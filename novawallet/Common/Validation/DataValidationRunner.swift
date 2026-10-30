@@ -7,13 +7,20 @@ final class DataValidationRunner {
     private var completionClosure: DataValidationRunnerCompletion?
     private var resumeClosure: DataValidationRunnerResumeClosure?
     private var stopClosure: DataValidationRunnerStopClosure?
+    private weak var observer: DataValidationObserving?
 
     init(validators: [DataValidating]) {
         self.validators = validators
+        observer = DataValidationScope.currentObserver
     }
 
     deinit {
         lastIndex = 0
+        report(.released)
+    }
+
+    private func report(_ event: @autoclosure () -> DataValidationEvent) {
+        observer?.didObserveValidation(event(), runner: ObjectIdentifier(self))
     }
 
     private func runValidation(from startIndex: Int) {
@@ -21,6 +28,7 @@ final class DataValidationRunner {
 
         for index in startIndex ..< validators.count {
             if let problem = validators[index].validate(notifying: self) {
+                report(.stopped(validators[index].validationId, problem))
                 stopClosure?(problem)
 
                 switch problem {
@@ -56,10 +64,12 @@ extension DataValidationRunner: DataValidationRunnerProtocol {
 
 extension DataValidationRunner: DataValidatingDelegate {
     func didCompleteWarningHandling() {
+        report(.resumed)
         runValidation(from: lastIndex + 1)
     }
 
     func didCompleteAsyncHandling() {
+        report(.resumed)
         runValidation(from: lastIndex + 1)
     }
 }
