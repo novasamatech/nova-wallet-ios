@@ -3142,6 +3142,10 @@
 		5EA503000000000000200004 /* DataValidationRunnerReportingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA503000000000000100004 /* DataValidationRunnerReportingTests.swift */; };
 		5EA505000000000000200001 /* RetryAlertObserving.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA505000000000000100001 /* RetryAlertObserving.swift */; };
 		5EA505000000000000200002 /* RetryAlertReporting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA505000000000000100002 /* RetryAlertReporting.swift */; };
+		5EA506000000000000200001 /* AnalyticsFunnelFamily.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100001 /* AnalyticsFunnelFamily.swift */; };
+		5EA506000000000000200002 /* FunnelTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100002 /* FunnelTracker.swift */; };
+		5EA506000000000000200003 /* StakeFunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100003 /* StakeFunnel.swift */; };
+		5EA506000000000000200004 /* SubtensorStakeFunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100004 /* SubtensorStakeFunnel.swift */; };
 		5EBDCC76C4957F83D1DACAD5 /* SwipeGovSetupProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = A558807C44AE52D76B4EE875 /* SwipeGovSetupProtocols.swift */; };
 		5ECC5F9E55FBC5CF2DD8664C /* GovernanceDelegateInfoWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8C16637ADA10892106DD304 /* GovernanceDelegateInfoWireframe.swift */; };
 		5F107F52BCEF8BA940800F88 /* AssetDetailsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A479F3338BE7DA2C846023FA /* AssetDetailsViewController.swift */; };
@@ -10135,6 +10139,10 @@
 		5EA503000000000000100004 /* DataValidationRunnerReportingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataValidationRunnerReportingTests.swift; sourceTree = "<group>"; };
 		5EA505000000000000100001 /* RetryAlertObserving.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryAlertObserving.swift; sourceTree = "<group>"; };
 		5EA505000000000000100002 /* RetryAlertReporting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetryAlertReporting.swift; sourceTree = "<group>"; };
+		5EA506000000000000100001 /* AnalyticsFunnelFamily.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsFunnelFamily.swift; sourceTree = "<group>"; };
+		5EA506000000000000100002 /* FunnelTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunnelTracker.swift; sourceTree = "<group>"; };
+		5EA506000000000000100003 /* StakeFunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StakeFunnel.swift; sourceTree = "<group>"; };
+		5EA506000000000000100004 /* SubtensorStakeFunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorStakeFunnel.swift; sourceTree = "<group>"; };
 		5EBB36DB4417444D901F40DF /* SubtensorStakeSetupPresenter+Delegates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SubtensorStakeSetupPresenter+Delegates.swift"; sourceTree = "<group>"; };
 		5F3E2B9A7C1D4E8F0A6B2C17 /* FinalizedHeaderOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinalizedHeaderOperationFactory.swift; sourceTree = "<group>"; };
 		5F4838C35D0C44D98ECD3551 /* SubtensorOperationStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorOperationStatusView.swift; sourceTree = "<group>"; };
@@ -24229,6 +24237,7 @@
 				0CE629DF2AA9B70200E250BD /* CalculatedReward.swift */,
 				D03EB73B177017CDD68E8FFA /* StakingType+Analytics.swift */,
 				0C0F6DFF2D42F1DE00943A7C /* StakingStake.swift */,
+				5EA506000000000000100003 /* StakeFunnel.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -30517,6 +30526,7 @@
 				7D3BD661FDBEA09B9F6EAEF5 /* SubtensorDataAnalytics.swift */,
 				8D16610B55A365746943D7D7 /* SubtensorSlippageAnalytics.swift */,
 				994205745CCDB4FD3A78384F /* SubtensorValidatorSelectAnalytics.swift */,
+				5EA506000000000000100004 /* SubtensorStakeFunnel.swift */,
 			);
 			path = Analytics;
 			sourceTree = "<group>";
@@ -32851,6 +32861,8 @@
 				A281AC1766B928972DD7B559 /* FeatureNavigationTracker.swift */,
 				93205EB2FA7D81BBF4C023E3 /* Error+AnalyticsFailureReason.swift */,
 				573304BB5E90CCC2045A572F /* ChainModel+Analytics.swift */,
+				5EA506000000000000100001 /* AnalyticsFunnelFamily.swift */,
+				5EA506000000000000100002 /* FunnelTracker.swift */,
 			);
 			path = Analytics;
 			sourceTree = "<group>";
@@ -40082,6 +40094,10 @@
 				68ED93EF3407985AFFEAB5C2 /* PresetEraOperationFactory.swift in Sources */,
 				CF2814F339FD1C2CD79098FE /* SubtensorShieldQuoteEstimator.swift in Sources */,
 				41FF7BC5E7C946404640E039 /* SubtensorShieldQuoteHandling.swift in Sources */,
+				5EA506000000000000200001 /* AnalyticsFunnelFamily.swift in Sources */,
+				5EA506000000000000200002 /* FunnelTracker.swift in Sources */,
+				5EA506000000000000200003 /* StakeFunnel.swift in Sources */,
+				5EA506000000000000200004 /* SubtensorStakeFunnel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
