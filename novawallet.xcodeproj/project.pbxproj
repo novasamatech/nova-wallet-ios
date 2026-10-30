@@ -7189,6 +7189,7 @@
 		FEEDAA0000000000000000D2 /* GlobalConfigProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDAA0000000000000000D1 /* GlobalConfigProviderTests.swift */; };
 		FEEDAB0000000000000000A3 /* NovaAuth in Frameworks */ = {isa = PBXBuildFile; productRef = FEEDAB0000000000000000A2 /* NovaAuth */; };
 		FEEDAB0000000000000000C3 /* NovaAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = FEEDAB0000000000000000C2 /* NovaAnalytics */; };
+		FEEDAB0000000000000000D3 /* NovaModuleSeam in Frameworks */ = {isa = PBXBuildFile; productRef = FEEDAB0000000000000000D2 /* NovaModuleSeam */; };
 		FEEDD0000000000000000110 /* AnalyticsFacadeFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDD0000000000000000010 /* AnalyticsFacadeFactory.swift */; };
 		FEEDD0000000000000000111 /* AnalyticsFacadeFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDD0000000000000000011 /* AnalyticsFacadeFactoryTests.swift */; };
 		FEEFFC5E525297E967321422 /* MevShieldSealer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F276A5E6574038DD659AC9D5 /* MevShieldSealer.swift */; };
@@ -14196,6 +14197,7 @@
 				0CAA10032E7A0003007E41C4 /* SDKLogger in Frameworks */,
 				FEEDAB0000000000000000A3 /* NovaAuth in Frameworks */,
 				FEEDAB0000000000000000C3 /* NovaAnalytics in Frameworks */,
+				FEEDAB0000000000000000D3 /* NovaModuleSeam in Frameworks */,
 				2DB5869A2EB8753800950F7D /* Lottie in Frameworks */,
 				0C8FCED02E6735F300034ED3 /* FirebaseFirestore in Frameworks */,
 				0C8FCEAE2E672CB000034ED3 /* Reachability in Frameworks */,
@@ -32979,6 +32981,7 @@
 				FEEDAB0000000000000000A1 /* XCLocalSwiftPackageReference "NovaAuth" */,
 				FEEDAB0000000000000000B1 /* XCLocalSwiftPackageReference "NovaOperationSupport" */,
 				FEEDAB0000000000000000C1 /* XCLocalSwiftPackageReference "NovaAnalytics" */,
+				FEEDAB0000000000000000D1 /* XCLocalSwiftPackageReference "NovaModuleSeam" */,
 				0C8FCE9D2E672B2200034ED3 /* XCRemoteSwiftPackageReference "Keystore-iOS" */,
 				0C8FCEA02E672BB000034ED3 /* XCRemoteSwiftPackageReference "UIKit-iOS" */,
 				0C8FCEA62E672BFB00034ED3 /* XCRemoteSwiftPackageReference "Foundation-iOS" */,
@@ -41223,6 +41226,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/NovaAnalytics;
 		};
+		FEEDAB0000000000000000D1 /* XCLocalSwiftPackageReference "NovaModuleSeam" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/NovaModuleSeam;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -41761,6 +41768,10 @@
 		FEEDAB0000000000000000C2 /* NovaAnalytics */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NovaAnalytics;
+		};
+		FEEDAB0000000000000000D2 /* NovaModuleSeam */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NovaModuleSeam;
 		};
 /* End XCSwiftPackageProductDependency section */
 
