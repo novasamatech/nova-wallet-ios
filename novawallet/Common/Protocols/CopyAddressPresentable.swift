@@ -1,6 +1,8 @@
 import UIKit
 import Keystore_iOS
+import NovaModuleSeam
 
+@ModuleSeam(refining: ModalAlertPresenting.self, UnifiedAddressPopupPresentable.self)
 protocol CopyAddressPresentable {
     func copyAddress(
         from view: ControllerBackedProtocol?,

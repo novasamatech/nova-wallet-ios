@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam(refining: AlertPresentable.self)
 protocol FeeRetryable {
     func presentFeeStatus(
         on view: ControllerBackedProtocol?,

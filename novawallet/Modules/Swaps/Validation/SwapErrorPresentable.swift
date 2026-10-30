@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam(refining: AlertPresentable.self, ErrorPresentable.self)
 protocol SwapErrorPresentable: BaseErrorPresentable {
     func presentNotEnoughLiquidity(from view: ControllerBackedProtocol, locale: Locale?)
 

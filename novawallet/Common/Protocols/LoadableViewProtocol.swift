@@ -1,6 +1,8 @@
 import UIKit
 import UIKit_iOS
+import NovaModuleSeam
 
+@ModuleSeam
 protocol LoadableViewProtocol: AnyObject {
     var loadableContentView: UIView! { get }
     var shouldDisableInteractionWhenLoading: Bool { get }

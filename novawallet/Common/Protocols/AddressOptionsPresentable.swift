@@ -1,6 +1,7 @@
 import UIKit
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 
 struct AccountAdditionalOption {
     let title: LocalizableResource<String>
@@ -9,6 +10,7 @@ struct AccountAdditionalOption {
     let onSelection: () -> Void
 }
 
+@ModuleSeam
 protocol AddressOptionsPresentable: ModalAlertPresenting, CopyAddressPresentable, UnifiedAddressPopupPresentable {
     func presentAccountOptions(
         from view: ControllerBackedProtocol,

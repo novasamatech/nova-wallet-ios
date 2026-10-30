@@ -1,5 +1,7 @@
 import UIKit
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SubtensorValidatorInfoPresentable: SubtensorSharedStateHolding {}
 
 extension SubtensorValidatorInfoPresentable {
