@@ -40,7 +40,7 @@ final class DataValidationRunnerReportingTests: XCTestCase {
 
 private extension DataValidationRunnerReportingTests {
     func scopedRunner(_ validator: DataValidating, observer scopeObserver: AnyObject? = nil) -> DataValidationRunner {
-        ModuleSeamScope.$current.withValue(ModuleSeamScope(observer: scopeObserver ?? observer)) {
+        ModuleSeamScope.withCurrent(ModuleSeamScope(observer: scopeObserver ?? observer)) {
             DataValidationRunner(validators: [validator])
         }
     }

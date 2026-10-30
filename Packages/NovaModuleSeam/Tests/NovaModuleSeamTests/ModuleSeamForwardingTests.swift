@@ -33,4 +33,16 @@ final class ModuleSeamForwardingTests: XCTestCase {
         seam.alert("x")
         XCTAssertNil(releasedTarget)
     }
+
+    func testTaskStartedInsideABindingDoesNotKeepTheScopeAlive() async {
+        var scope: ModuleSeamScope? = ModuleSeamScope(observer: nil)
+        weak let releasedScope = scope
+        let (gate, opener) = AsyncStream<Void>.makeStream()
+        let task = ModuleSeamScope.withCurrent(scope) { Task { for await _ in gate {}; return ModuleSeamScope.current } }
+        scope = nil
+        XCTAssertNil(releasedScope)
+        opener.finish()
+        let current = await task.value
+        XCTAssertNil(current)
+    }
 }

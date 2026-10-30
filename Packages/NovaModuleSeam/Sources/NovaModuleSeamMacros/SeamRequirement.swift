@@ -110,7 +110,7 @@ private extension SeamRequirement {
             + (returnClause.map { " \($0.trimmedDescription)" } ?? "")
 
         let forwarding = SeamSource.block(
-            (returnsValue ? "let moduleSeamResult = " : "") + "ModuleSeamScope.$current.withValue(seamScope)",
+            (returnsValue ? "let moduleSeamResult = " : "") + "ModuleSeamScope.withCurrent(seamScope)",
             ["\(target).\(function.name.text)(\(arguments))"]
         )
 

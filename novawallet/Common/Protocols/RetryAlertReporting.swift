@@ -19,7 +19,7 @@ enum RetryAlertReporting {
                 return
             }
 
-            ModuleSeamScope.$current.withValue(scope) {
+            ModuleSeamScope.withCurrent(scope) {
                 retryAction()
             }
         }

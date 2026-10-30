@@ -42,7 +42,7 @@ final class ModuleSeamExpansionTests: XCTestCase {
                     let moduleSeamCall = ProbeOutputCall.didReceivePrice(price)
                     let moduleSeamObserver = seamObserver as? any ProbeOutputObserver
                     moduleSeamObserver?.observe(moduleSeamCall, phase: .will)
-                    ModuleSeamScope.$current.withValue(seamScope) {
+                    ModuleSeamScope.withCurrent(seamScope) {
                         (seamTarget as? any ProbeOutput)?.didReceive(price: price)
                     }
                     moduleSeamObserver?.observe(moduleSeamCall, phase: .did)
@@ -52,7 +52,7 @@ final class ModuleSeamExpansionTests: XCTestCase {
                     let moduleSeamCall = ProbeOutputCall.didReceiveCompletion(completion)
                     let moduleSeamObserver = seamObserver as? any ProbeOutputObserver
                     moduleSeamObserver?.observe(moduleSeamCall, phase: .will)
-                    ModuleSeamScope.$current.withValue(seamScope) {
+                    ModuleSeamScope.withCurrent(seamScope) {
                         (seamTarget as? any ProbeOutput)?.didReceive(completion: completion)
                     }
                     moduleSeamObserver?.observe(moduleSeamCall, phase: .did)
