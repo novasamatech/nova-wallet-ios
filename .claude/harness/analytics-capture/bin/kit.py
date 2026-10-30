@@ -9,7 +9,9 @@ Called by apply.sh, revert.sh and diff.sh; stdlib only, Python 3.8+.
   kit.py hook-add <AnalyticsFacadeFactory.swift>
   kit.py hook-remove <AnalyticsFacadeFactory.swift>
   kit.py hook-check <AnalyticsFacadeFactory.swift>   exit 0 when the hook is absent
-  kit.py diff <before.txt> <after.txt>
+  kit.py diff [--reference] <before.txt> <after.txt>
+      exit 0 IDENTICAL, 1 DIFFERENT (or LEAK lines after), 2 REFUSED (empty capture, or a run log
+      that is missing or does not end with EXITCODE:0; --reference exempts <before.txt> from the log)
 """
 
 import difflib
@@ -198,13 +200,46 @@ def counts(lines):
     return "scenarios={} events={} nav={} leaks={}".format(count("## "), count("EVENT "), count("NAV "), count("LEAK "))
 
 
-def capture_diff(before_path, after_path):
+def run_log_path(capture_path):
+    path = Path(capture_path)
+    return path.with_suffix(".log") if path.suffix == ".txt" else Path(str(path) + ".log")
+
+
+def refuse(message):
+    print("REFUSED: " + message)
+    sys.exit(2)
+
+
+def check_capture(label, path, lines, is_reference):
+    if not any(line.startswith("## ") for line in lines):
+        refuse("the {} capture {} has no scenarios; a failed build or run leaves it empty".format(label, path))
+
+    if is_reference:
+        return
+
+    log = run_log_path(path)
+    if not log.is_file():
+        refuse(
+            "the {} capture {} has no run log {}; only a committed reference capture may skip it "
+            "(--reference, before only)".format(label, path, log)
+        )
+
+    log_lines = [line for line in log.read_text(errors="replace").splitlines() if line.strip()]
+    last = log_lines[-1] if log_lines else "nothing"
+    if last != "EXITCODE:0":
+        refuse("the {} run failed or did not finish: {} ends with \"{}\", not EXITCODE:0".format(label, log, last[:60]))
+
+
+def capture_diff(before_path, after_path, before_is_reference):
     before = Path(before_path).read_text().splitlines()
     after = Path(after_path).read_text().splitlines()
     leaks = sum(1 for line in after if line.startswith("LEAK "))
 
     print("before: " + counts(before))
     print("after:  " + counts(after))
+
+    check_capture("before", before_path, before, before_is_reference)
+    check_capture("after", after_path, after, False)
 
     if before == after and Path(before_path).read_bytes() == Path(after_path).read_bytes():
         print("IDENTICAL" + (" (but the after capture has LEAK lines)" if leaks else ""))
@@ -245,7 +280,9 @@ def main():
         "hook-add": lambda: hook_add(args[0]),
         "hook-remove": lambda: hook_remove(args[0]),
         "hook-check": lambda: hook_check(args[0]),
-        "diff": lambda: capture_diff(args[0], args[1]),
+        "diff": lambda: (
+            capture_diff(args[1], args[2], True) if args[0] == "--reference" else capture_diff(args[0], args[1], False)
+        ),
     }
     if command not in commands:
         fail("unknown command " + command)

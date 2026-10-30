@@ -60,7 +60,7 @@ with `-w`, so the kit you run need not exist in the commit you capture.
 ```bash
 bash $KIT/bin/apply.sh -w <worktree> [--examples] [<scenario.swift | folder>]...
 bash $KIT/bin/run.sh -w <worktree> -s <simulator-udid> [-d <derived-data>] [-c <TestClass>]... <out.txt>
-bash $KIT/bin/diff.sh <before.txt> <after.txt>
+bash $KIT/bin/diff.sh [--reference] <before.txt> <after.txt>
 bash $KIT/bin/revert.sh -w <worktree>
 ```
 
@@ -73,8 +73,13 @@ bash $KIT/bin/revert.sh -w <worktree>
 - Defaults: the simulator is the first booted one (`CAPTURE_SIMULATOR`); DerivedData is
   `~/Library/Developer/Xcode/DerivedData/analytics-capture-<worktree name>` (`CAPTURE_DERIVED_DATA`),
   about 15 GB, so delete it when done. Other overrides are in `bin/common.sh`.
-- `diff.sh` prints both captures' counts, then `IDENTICAL`, or the changed scenarios and a unified
-  diff. It exits 0 only for byte-identical captures with no `LEAK` line.
+- `diff.sh` prints both captures' counts, then `IDENTICAL` (exit 0), or the changed scenarios and
+  a unified diff (`DIFFERENT`, exit 1); `LEAK` lines in the after capture also exit 1. It first
+  refuses (`REFUSED`, exit 2) a capture with no scenarios, and a capture whose run log
+  (`<name>.log` next to it) is missing or does not end with `EXITCODE:0`, so two failed builds or
+  two runs failing the same assertion can never pass as `IDENTICAL`. `--reference` exempts a
+  committed before capture such as `expected.txt` from the run-log check, never from the
+  scenario check.
 
 ### Waiting for run.sh
 
@@ -85,9 +90,12 @@ runs, never use `tail -F | grep`, and never edit files in the worktree during th
 nohup bash $KIT/bin/run.sh -w "$WT" -s "$SIM" "$OUT/after-1.txt" > /dev/null 2>&1 &
 export LOG="$OUT/after-1.log"
 perl -e 'for(1..560){ last if system("grep -q ^EXITCODE: $ENV{LOG}")==0; sleep 1 }'
+grep -q '^EXITCODE:0$' "$LOG" || { grep -E 'error:|failed -|EXITCODE:' "$LOG" | tail -20; }
 ```
 
-Repeat the `perl` call until the grep hits (Workflow agents: at most 120 iterations per call).
+Repeat the `perl` call until the grep hits (Workflow agents: at most 120 iterations per call),
+then check the value: anything but `EXITCODE:0` is a failed build or a failed scenario, and its
+capture is unusable (`diff.sh` refuses it). Fix the cause and rerun under a new name.
 Use a new output name for every run. If you reuse one, a waiter that starts before `run.sh`
 truncates the old log sees its stale `EXITCODE:`; wait on `pgrep -f "run.sh.*after-1"` until it is
 empty instead. If the simulator says "Busy" or preflight fails, boot it
@@ -95,19 +103,36 @@ empty instead. If the simulator says "Busy" or preflight fails, boot it
 
 ## Recipe
 
-1. **Write the scenarios** in a folder outside the repo (your scratchpad), see below.
+1. **Write the scenarios** in a folder outside the repo (your scratchpad), see below. A change on
+   a screen that is already seam-wired uses one set of files for both commits. **A migration
+   cannot**: the assembly mirrors the ViewFactory object for object, and at the pre-change commit
+   there is no companion, no seams and no `<Protocol>Seam` types, so the post-migration assembly
+   does not compile there. A migration therefore needs three folders:
+   - `shared/`: the test class, the tests, the drive helpers, the fixtures and every double whose
+     protocol is the same on both commits;
+   - `legacy/`: the assembly as the pre-change ViewFactory builds it (`presenterEntry` and
+     `output` are the presenter itself, `companion: nil`), plus any double whose protocol the
+     migration changes;
+   - `seams/`: the assembly as the post-change ViewFactory builds it, with the same function
+     names and signatures, plus the post-change variants of those doubles.
+     `examples/staking-seams-pilot/SeamsPilotAssemblies.swift` is that post-change shape.
+
+   Test names, step labels and driving code are identical on both sides; only the assemblies
+   (and changed doubles) differ. Give each variant the same file name in both folders, so that
+   applying both by mistake fails `apply.sh`'s duplicate-name check.
 2. **Baseline on the pre-change commit**, in a temporary detached worktree, never in the main
    checkout:
    ```bash
    git worktree add --detach "$BASE" <pre-change-sha>
    cp <main checkout>/novawallet/env-vars.sh <main checkout>/novawallet/GoogleService-Info-*.plist "$BASE/novawallet/"
-   bash $KIT/bin/apply.sh -w "$BASE" "$SCENARIOS"
+   bash $KIT/bin/apply.sh -w "$BASE" "$SCENARIOS"                          # migration: "$SCENARIOS/shared" "$SCENARIOS/legacy"
    bash $KIT/bin/run.sh -w "$BASE" -s "$SIM" "$OUT/base.txt"     # detached, see above
    bash $KIT/bin/revert.sh -w "$BASE"; git worktree remove --force "$BASE"
    ```
    The three copied files are gitignored and needed for any build in a fresh worktree.
-3. **After the change**, in your working worktree: apply the same scenario files, run to
-   `after-1.txt`, then `diff.sh base.txt after-1.txt`.
+3. **After the change**, in your working worktree: apply the same scenario files (migration:
+   `"$SCENARIOS/shared" "$SCENARIOS/seams"`), run to `after-1.txt`, then
+   `diff.sh base.txt after-1.txt`.
    - A refactor or migration must give `IDENTICAL`.
    - An intended analytics change must show only the EVENT, NAV and STEP lines you meant to
      change. Account for every hunk in your report.
@@ -122,14 +147,16 @@ empty instead. If the simulator says "Busy" or preflight fails, boot it
 6. **Revert** with `revert.sh` and confirm `git status` lists only your own change.
 
 To check the kit itself: `apply.sh --examples`, run, and
-`diff.sh examples/staking-seams-pilot/expected.txt <out.txt>` gives `IDENTICAL` (87 scenarios,
+`diff.sh --reference examples/staking-seams-pilot/expected.txt <out.txt>` gives `IDENTICAL` (87 scenarios,
 165 events, 27 NAV lines at ba3224161). When a later change legitimately alters those five
 screens' analytics or wiring, update the examples and re-record `expected.txt` in the same commit.
 
 ## Writing scenarios
 
 - One class per feature, `final class <Feature>AnalyticsCaptureTests: AnalyticsCaptureTestCase {}`,
-  with the tests in extensions spread over files of under 400 lines. Every file name must be
+  with the tests in extensions spread over files of under 400 lines. The pilot is the exception:
+  it keeps its original name `AnalyticsSeamsHarnessTests`, because the test names inside
+  `expected.txt` carry the class name. Every file name must be
   unique within `novawalletTests`. XCTest runs tests alphabetically, so the capture lists them in
   that order (C10 before C2).
 - `scenario({ makeFoo() }) { m in … }` records `make` as step 1 and the module release as the
@@ -145,7 +172,8 @@ screens' analytics or wiring, update the examples and re-record `expected.txt` i
   makes the capture prove nothing. Return
   `CaptureModule(view:presenterEntry:output:interactor:wireframe:presenter:companion:)`, where
   `presenterEntry` is the presenter's anchor seam (the presenter itself on a legacy screen) and
-  `output` is what the interactor calls.
+  `output` is what the interactor calls. For a migration this means two assemblies, one per
+  commit (recipe step 1).
 - **NAV lines for analytics values passed to child modules.** A wireframe double method that
   opens a child module records `CaptureRecorder.nav("<method> key=value …")` with every
   analytics-relevant argument (source, recommended id, tracker set or not). When the real
@@ -162,9 +190,11 @@ screens' analytics or wiring, update the examples and re-record `expected.txt` i
 ## Pitfalls from the pilot
 
 - **Create companions and trackers inside the ViewFactory call**, that is inside the `make`
-  closure. A `FunnelTracker` and every companion read `AnalyticsFacadeFactory.createDefault()` when
-  they are created; one built in a fixture, a stored property or before `setUp` holds the no-op
-  facade (or a previous test's), and its events silently vanish.
+  closure. `FunnelTracker` reads `AnalyticsFacadeFactory.createDefault()` once, in its
+  initialiser, and so does any companion that stores a tracker; one built in a fixture, a stored
+  property or before `setUp` keeps the no-op facade (or a previous test's), and its events
+  silently vanish. Companions that send through `AnalyticsTracking` call `createDefault()` at send
+  time and are not affected, but the funnels they own are.
 - **Alert closures and child-module delegates bypass seams.** A retry button runs the alert's
   closure directly, and a child module calls back through its delegate, not through a seam. Add
   scenarios for every retry action that re-runs work (a request, a validation, a confirm):
