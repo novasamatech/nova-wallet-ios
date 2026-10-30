@@ -106,7 +106,12 @@ extension SubtensorClaimRewardsAnalytics: SubtensorBaseInteractorOutputProtocolO
             retry.beginFailureHandling(error.analyticsEndpoint)
         case (.didReceiveBaseError, .did):
             retry.endFailureHandling()
-        default:
+        case (.didReceivePrice, .will), (.didReceivePositions, .will), (.didReceivePositionsSyncFailed, .will),
+             (.didReceiveAssetBalance, _), (.didReceiveFee, _), (.didReceiveShieldQuote, _),
+             (.didReceiveShieldQuoteFallback, _), (.didReceiveBlockNumber, _), (.didReceivePreflight, _),
+             (.didReceiveQuote, _), (.didReceiveExistentialDeposit, _), (.didReceiveCatalogue, _),
+             (.didReceiveSubnetLogos, _), (.didReceiveNovaFeeRate, _), (.didReceiveCostBasis, _),
+             (.didReceiveRootHolds, _):
             break
         }
     }
