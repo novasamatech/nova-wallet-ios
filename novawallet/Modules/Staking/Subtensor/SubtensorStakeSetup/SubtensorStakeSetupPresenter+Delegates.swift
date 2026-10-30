@@ -178,7 +178,7 @@ private extension SubtensorStakeSetupPresenter {
             from: view,
             target: target,
             selectedHotkey: validatorState.validator?.hotkey,
-            analytics: SubtensorValidatorSelectAnalytics(recommendedHotkey: recommendedHotkey, abandonTracker: nil),
+            recommendedHotkey: recommendedHotkey,
             delegate: self
         )
     }

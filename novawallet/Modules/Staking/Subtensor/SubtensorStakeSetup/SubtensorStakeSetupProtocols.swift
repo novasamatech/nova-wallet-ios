@@ -1,5 +1,4 @@
 import Foundation
-import NovaAnalytics
 
 protocol SubtensorStakeSetupViewProtocol: ControllerBackedProtocol, LoadableViewProtocol {
     func didReceiveAmount(inputViewModel: AmountInputViewModelProtocol)
@@ -57,7 +56,8 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         from view: SubtensorStakeSetupViewProtocol?,
         browseState: SubtensorSubnetBrowseState,
         delegate: SubtensorSubnetSelectDelegate,
-        source: SubnetListSource
+        mode: SubtensorStakeSetupMode,
+        rootEntryPresentation: SubtensorRootEntryPresentation
     )
 
     func showConfirmation(
@@ -69,7 +69,7 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         from view: SubtensorStakeSetupViewProtocol?,
         target: SubtensorStakeTarget,
         selectedHotkey: AccountId?,
-        analytics: SubtensorValidatorSelectAnalytics,
+        recommendedHotkey: AccountId?,
         delegate: SubtensorValidatorSelectDelegate
     )
 
