@@ -24,7 +24,7 @@ final class SubtensorClaimRewardsPresenter {
     var pendingClaimHotkeys: Set<AccountId> = []
     var isPriceResolved = false
     var isInitiatedTracked = false
-    let dataAnalytics = SubtensorDataAnalytics(screen: .claim)
+    let dataAnalytics: SubtensorDataAnalytics? = SubtensorDataAnalytics(screen: .claim)
     private(set) var shownPreview: SubtensorRootClaimPreview
     private(set) var isNothingToClaim = false
     private(set) var isHandingOff = false

@@ -54,7 +54,7 @@ final class SubtensorUnstakeSetupPresenter {
     var novaFeeRate: BigRational?
     var isConfirmationShown = false
     var isBlockedTracked = false
-    let dataAnalytics = SubtensorDataAnalytics(screen: .unstakeSetup)
+    let dataAnalytics: SubtensorDataAnalytics? = SubtensorDataAnalytics(screen: .unstakeSetup)
 
     private var feeShape: FeeShape?
 

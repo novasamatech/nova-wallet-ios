@@ -65,7 +65,7 @@ final class SubtensorStakeSetupPresenter {
     var recommendedHotkey: AccountId?
     var isNoBalanceTracked = false
     let abandonTracker = AnalyticsAbandonTracker { nil }
-    let dataAnalytics = SubtensorDataAnalytics(screen: .setup)
+    let dataAnalytics: SubtensorDataAnalytics? = SubtensorDataAnalytics(screen: .setup)
 
     init(
         interactor: SubtensorStakeSetupInteractorInputProtocol,
@@ -336,7 +336,7 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
 
     func retry() {
         if presetError != nil {
-            dataAnalytics.trackRetry(.recommendations)
+            dataAnalytics?.trackRetry(.recommendations)
             retryPreset()
         } else {
             retryQuickPick()

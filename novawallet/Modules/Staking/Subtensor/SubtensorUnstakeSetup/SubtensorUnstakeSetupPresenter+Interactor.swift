@@ -80,7 +80,7 @@ private extension SubtensorUnstakeSetupPresenter {
             }
 
             if tracksRetry {
-                dataAnalytics.trackRetry(.chainRpc)
+                dataAnalytics?.trackRetry(.chainRpc)
             }
 
             interactor.loadSubnetsInfo(for: netuid)
@@ -125,7 +125,7 @@ extension SubtensorUnstakeSetupPresenter: SubtensorUnstakeSetupInteractorOutputP
 
     func didReceiveSubnetsInfoError(_ error: Error) {
         logger.error("Subtensor unstake subnets info failed: \(error)")
-        dataAnalytics.trackFailure(error, endpoint: .chainRpc)
+        dataAnalytics?.trackFailure(error, endpoint: .chainRpc)
 
         presentSubnetRetry(tracksRetry: true)
     }
