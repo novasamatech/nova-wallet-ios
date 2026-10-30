@@ -281,8 +281,7 @@ extension SubtensorStakeSetupPresenter {
                 self?.refreshPreflight()
             },
             quoteContext: createQuoteContext(),
-            isValidatorInactive: selectedValidatorItem?.isInactive == true,
-            analytics: createValidationReporter(for: target)
+            isValidatorInactive: selectedValidatorItem?.isInactive == true
         )
     }
 

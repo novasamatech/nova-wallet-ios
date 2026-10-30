@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam
 protocol RampPresentable {
     func showRampAction(
         from view: ControllerBackedProtocol?,

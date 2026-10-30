@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam
 protocol GetTokenOptionsPresentable: RampPresentable, AlertPresentable {
     var assetListObservable: AssetListModelObservable { get }
 }

@@ -100,7 +100,6 @@ extension SubtensorStakeSetupPresenter {
         let viewModel = viewModelFactory.createViewModel(for: input, locale: selectedLocale)
 
         view?.didReceive(viewModel: viewModel)
-        trackNoBalanceIfNeeded(input.amountState)
     }
 
     func selectCardHeader() {

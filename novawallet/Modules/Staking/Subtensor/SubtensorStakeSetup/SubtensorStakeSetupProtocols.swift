@@ -1,11 +1,14 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SubtensorStakeSetupViewProtocol: ControllerBackedProtocol, LoadableViewProtocol {
     func didReceiveAmount(inputViewModel: AmountInputViewModelProtocol)
     func didReceiveAmountAsset(viewModel: AssetBalanceViewModelProtocol)
     func didReceive(viewModel: SubtensorStakeSetupViewModel)
 }
 
+@ModuleSeam
 protocol SubtensorStakeSetupPresenterProtocol: AnyObject {
     func showAllSubnets()
     func retry()
@@ -36,6 +39,7 @@ protocol SubtensorStakeSetupInteractorInputProtocol: SubtensorBaseInteractorInpu
     func saveSlippage(_ tolerance: BigRational)
 }
 
+@ModuleSeam
 protocol SubtensorStakeSetupInteractorOutputProtocol: SubtensorBaseInteractorOutputProtocol {
     func didReceiveQuickPickSnapshot(_ result: Result<SubtensorQuickPickSnapshot, Error>)
     func didReceiveValidator(_ validator: SubtensorValidatorDirectoryItem?, on subnet: SubtensorSubnetRef)
@@ -49,6 +53,7 @@ protocol SubtensorStakeSetupInteractorOutputProtocol: SubtensorBaseInteractorOut
     func didReceiveBlockTime(_ blockTime: BlockTime)
 }
 
+@ModuleSeam
 protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentable, FeeRetryable,
     CommonRetryable, SubtensorErrorPresentable, GetTokenOptionsPresentable, SubtensorInfoSheetPresentable,
     SubtensorValidatorInfoPresentable, CollatorStakingDelegationSelectable {
