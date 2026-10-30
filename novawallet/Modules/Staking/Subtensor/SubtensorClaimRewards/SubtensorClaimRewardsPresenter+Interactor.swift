@@ -8,7 +8,6 @@ extension SubtensorClaimRewardsPresenter: SubtensorClaimRewardsInteractorOutputP
 
     func didReceivePrice(_ priceData: PriceData?) {
         price = priceData
-        isPriceResolved = true
 
         provideViewModel()
     }

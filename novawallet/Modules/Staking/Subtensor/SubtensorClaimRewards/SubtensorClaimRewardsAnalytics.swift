@@ -3,7 +3,6 @@ import NovaAnalytics
 import NovaModuleSeam
 
 protocol SubtensorClaimRewardsAnalyticsSource: AnyObject {
-    var isPriceResolved: Bool { get }
     var claimable: [SubtensorRootClaimPreview]? { get }
     var isPositionsSyncFailed: Bool { get }
     var isNothingToClaim: Bool { get }
@@ -31,6 +30,7 @@ final class SubtensorClaimRewardsAnalytics: AnalyticsTracking {
     private let chainAsset: ChainAsset
     private let outcomes = SubtensorValidationOutcomes()
     private let retry = SubtensorDataRetryPairing(screen: .claim)
+    private var isPriceResolved = false
     private var isInitiatedTracked = false
 
     init(model: SubtensorClaimRewardsModel, chainAsset: ChainAsset) {
@@ -62,8 +62,8 @@ private extension SubtensorClaimRewardsAnalytics {
     func trackInitiatedIfReady() {
         guard
             !isInitiatedTracked,
+            isPriceResolved,
             let source,
-            source.isPriceResolved,
             source.claimable != nil || source.isPositionsSyncFailed,
             !isWatchOnly,
             !source.isNothingToClaim,
@@ -108,7 +108,10 @@ extension SubtensorClaimRewardsAnalytics: StakingGenericRewardsPresenterProtocol
 extension SubtensorClaimRewardsAnalytics: SubtensorBaseInteractorOutputProtocolObserver {
     func observe(_ call: SubtensorBaseInteractorOutputProtocolCall, phase: ModuleSeamPhase) {
         switch (call, phase) {
-        case (.didReceivePrice, .did), (.didReceivePositions, .did), (.didReceivePositionsSyncFailed, .did):
+        case (.didReceivePrice, .did):
+            isPriceResolved = true
+            trackInitiatedIfReady()
+        case (.didReceivePositions, .did), (.didReceivePositionsSyncFailed, .did):
             trackInitiatedIfReady()
         case let (.didReceiveBaseError(error), .will):
             retry.data.trackFailure(error)
