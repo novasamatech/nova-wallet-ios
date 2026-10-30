@@ -11,8 +11,8 @@ extension GetTokenOptionsPresentable {
         destinationChainAsset: ChainAsset,
         locale: Locale
     ) {
-        let completion: GetTokenOptionsCompletion = { [weak self, weak purchaseHandler] result in
-            guard let self else {
+        let completion: GetTokenOptionsCompletion = { [weak self, weak purchaseHandler, weak view] result in
+            guard let self, let view else {
                 return
             }
 
