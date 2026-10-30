@@ -1,0 +1,983 @@
+## -[AnalyticsSeamsHarnessTests testA1_DirectConfirmCompletes]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 confirm
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"direct"}
+STEP 5 confirmation
+EVENT staking_completed {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"direct"}
+NAV presentExtrinsicSubmission completion=popBaseAndDismiss sender=true
+STEP 6 release
+## -[AnalyticsSeamsHarnessTests testA2_PoolConfirmFails]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 confirm
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"pool"}
+STEP 5 confirmation error
+EVENT staking_failed {"network":"Harness","reason":"network_error","staking_type":"pool"}
+STEP 6 release
+EVENT staking_abandoned {"stage":"confirm"}
+## -[AnalyticsSeamsHarnessTests testA3_DirectLeftWithoutConfirming]
+STEP 1 make
+STEP 2 setup
+STEP 3 release
+EVENT staking_abandoned {"stage":"confirm"}
+## -[AnalyticsSeamsHarnessTests testA4_DirectFeeMissingThenFeeRetry]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs without fee
+STEP 4 confirm
+STEP 5 drop alert
+STEP 6 fee error
+STEP 7 tap retry
+STEP 8 release
+EVENT staking_abandoned {"stage":"confirm"}
+## -[AnalyticsSeamsHarnessTests testC10_RootFeeFailureRetryThenFailsAgain]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 fee failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"confirm"}
+STEP 5 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"confirm"}
+STEP 6 fee failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"confirm"}
+STEP 7 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testC11_SkippedFeeFailureThenPreflightRetry]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs without fee and preflight
+STEP 4 fee failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"confirm"}
+STEP 5 drop alert
+STEP 6 fee
+STEP 7 confirm
+STEP 8 tap retry
+STEP 9 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testC12_SellDustRemainderWarningDropped]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 positions
+STEP 5 shield unavailable
+STEP 6 confirm
+STEP 7 drop alert
+EVENT staking_validation_shown {"flow":"unstake","kind":"dust_remainder","outcome":"cancelled","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 8 release
+## -[AnalyticsSeamsHarnessTests testC13_ValidatingQuoteFailsWithLiquidity]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 confirm
+STEP 6 validating quote failed
+EVENT staking_validation_shown {"flow":"stake","kind":"liquidity","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 7 drop alert
+STEP 8 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testC14_BannerAcknowledgedThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 confirm
+STEP 7 release
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testC14_BannerShownThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 release
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"cancelled","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testC14_WarningAlertDroppedThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 confirm
+STEP 6 drop alert
+EVENT staking_validation_shown {"flow":"stake","kind":"price_impact","outcome":"cancelled","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 7 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testC15_SellStalePositionsHoldAcknowledgementThenHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 positions
+STEP 5 shield available
+STEP 6 quote moved
+STEP 7 confirm
+STEP 8 positions sync failed
+STEP 9 confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"stale_data","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 10 drop alert
+STEP 11 positions synced
+STEP 12 shield available
+STEP 13 confirm
+STEP 14 validating quote verified
+EVENT staking_validation_shown {"flow":"unstake","kind":"price_moved","outcome":"proceeded","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=sell target=subnet:7 validator=A payAmount=10000000000 slippage=5/1000 quoteOut=488530000 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=true shield=true
+STEP 15 release
+## -[AnalyticsSeamsHarnessTests testC16_SameEndpointFailsTwiceReportedOnce]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 fee failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"confirm"}
+STEP 5 drop alert
+STEP 6 fee failure again
+STEP 7 drop alert
+STEP 8 preflight failure on the same endpoint
+STEP 9 drop alert
+STEP 10 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testC17_BannerClosedByNovaFeeUnavailable]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 nova fee unavailable
+EVENT bittensor_data_failed {"endpoint":"nova_utils_config","reason":"server_error","retryable":true,"screen":"confirm"}
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"cancelled","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 7 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testC18_BannerClosedByQuoteFailure]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 quote failed
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"confirm"}
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"cancelled","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 7 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testC19_ExistentialDepositFailureRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 existential deposit failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"confirm"}
+STEP 5 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"confirm"}
+STEP 6 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testC1_RootFeeInProgressThenLowBalance]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs without fee
+STEP 4 confirm
+EVENT staking_validation_shown {"flow":"stake","kind":"fee_in_progress","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 5 drop alert
+STEP 6 fee and low balance
+STEP 7 confirm
+EVENT staking_validation_shown {"flow":"stake","kind":"insufficient_balance","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 8 drop alert
+STEP 9 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testC20_SellPriceImpactProceededThenValidatingQuoteLiquidity]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 positions
+STEP 5 shield unavailable
+STEP 6 confirm
+STEP 7 tap proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"price_impact","outcome":"proceeded","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 8 validating quote failed
+EVENT staking_validation_shown {"flow":"unstake","kind":"liquidity","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testC21_SellFeeMissingThenFeePayerShort]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs without fee
+STEP 4 positions
+STEP 5 shield unavailable
+STEP 6 confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"fee_in_progress","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 7 drop alert
+STEP 8 fee and balance short of fee plus deposit
+STEP 9 confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"insufficient_balance","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 10 drop alert
+STEP 11 release
+## -[AnalyticsSeamsHarnessTests testC22_SellWithoutAcknowledgedQuoteQuoteMissing]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 positions
+STEP 5 confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"liquidity","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 6 drop alert
+STEP 7 release
+## -[AnalyticsSeamsHarnessTests testC23_SellOrderTooLarge]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 positions
+STEP 5 shield unavailable
+STEP 6 quote outside its own limit
+STEP 7 confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"order_too_large","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 8 drop alert
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testC24_RootUnstakeFeeFromPositionShort]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs with empty balance
+STEP 4 positions
+STEP 5 confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"insufficient_balance","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 6 drop alert
+STEP 7 release
+## -[AnalyticsSeamsHarnessTests testC25_AddStakeHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 confirm
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"add_stake","network":"Harness","price_moved":false,"staking_type":"subtensor","target":"root"}
+NAV showOperationResult origin=addStake target=root validator=A payAmount=2000000000 slippage=none quoteOut=none hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=false
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testC26_BuyMoreHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 confirm
+STEP 6 validating quote verified
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"buy_more","network":"Harness","price_moved":false,"staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=buyMore target=subnet:7 validator=A payAmount=2000000000 slippage=5/1000 quoteOut=39880000000 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=true shield=true
+STEP 7 release
+## -[AnalyticsSeamsHarnessTests testC27_ClaimOriginFeeMissingThenHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs without fee
+STEP 4 confirm
+EVENT staking_validation_shown {"flow":"claim","kind":"fee_in_progress","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 5 drop alert
+STEP 6 fee
+STEP 7 confirm
+NAV showOperationResult origin=claim target=root validator=A payAmount=2000000000 slippage=none quoteOut=none hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=false
+STEP 8 release
+## -[AnalyticsSeamsHarnessTests testC2_RootLeftWithoutConfirming]
+STEP 1 make
+STEP 2 setup
+STEP 3 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testC3_RootHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 confirm
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","price_moved":false,"staking_type":"subtensor","target":"root"}
+NAV showOperationResult origin=newPosition target=root validator=A payAmount=2000000000 slippage=none quoteOut=none hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=false
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testC4_WatchOnlyBlocked]
+STEP 1 make
+STEP 2 setup
+EVENT staking_blocked {"flow":"stake","reason":"watch_only","staking_type":"subtensor","target":"root","wallet_type":"watch_only"}
+STEP 3 inputs
+STEP 4 confirm
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testC5_ValidatingQuoteMovesPriceThenFreshQuoteThenHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield unavailable
+STEP 5 confirm
+STEP 6 validating quote moved
+STEP 7 fresh quote
+STEP 8 confirm
+STEP 9 validating quote verified
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"proceeded","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","price_moved":true,"staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=newPosition target=subnet:7 validator=A payAmount=2000000000 slippage=5/1000 quoteOut=39800399201 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=false
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testC6_PriceMovedAcknowledgedThenHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 confirm
+STEP 7 shield available
+STEP 8 confirm
+STEP 9 validating quote verified
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"proceeded","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","price_moved":true,"staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=newPosition target=subnet:7 validator=A payAmount=2000000000 slippage=5/1000 quoteOut=39098039215 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=true
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testC7_PriceMovesAgainAfterAcknowledgementThenHandOff]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 confirm
+STEP 7 shield available
+STEP 8 quote moved again
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 9 confirm
+STEP 10 shield available
+STEP 11 confirm
+STEP 12 validating quote verified
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"proceeded","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","price_moved":true,"staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=newPosition target=subnet:7 validator=A payAmount=2000000000 slippage=5/1000 quoteOut=38346153846 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=true
+STEP 13 release
+## -[AnalyticsSeamsHarnessTests testC8_ShieldUnavailableDoesNotHoldAcknowledgement]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs without fee
+STEP 4 shield unavailable
+STEP 5 quote moved
+STEP 6 confirm
+EVENT staking_validation_shown {"flow":"stake","kind":"fee_in_progress","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 7 drop alert
+STEP 8 fee
+STEP 9 confirm
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 10 validating quote verified
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","price_moved":false,"staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=newPosition target=subnet:7 validator=A payAmount=2000000000 slippage=5/1000 quoteOut=39098039215 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=false
+STEP 11 release
+## -[AnalyticsSeamsHarnessTests testC8_ShieldWaitingHoldsAcknowledgementThroughMissingFee]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 quote moved
+STEP 6 confirm
+STEP 7 confirm
+EVENT staking_validation_shown {"flow":"stake","kind":"fee_in_progress","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+STEP 8 drop alert
+STEP 9 shield available
+STEP 10 confirm
+STEP 11 validating quote verified
+EVENT staking_validation_shown {"flow":"stake","kind":"price_moved","outcome":"proceeded","stage":"confirm","staking_type":"subtensor","target":"subnet"}
+EVENT staking_confirmed {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","price_moved":true,"staking_type":"subtensor","target":"subnet"}
+NAV showOperationResult origin=newPosition target=subnet:7 validator=A payAmount=2000000000 slippage=5/1000 quoteOut=39098039215 hotkeys=1 empties=false locked=false taoPrice=100 costBasis=false shield=true
+STEP 12 release
+## -[AnalyticsSeamsHarnessTests testC9_NovaFeeUnavailableBlocksConfirm]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 shield available
+STEP 5 nova fee unavailable
+EVENT bittensor_data_failed {"endpoint":"nova_utils_config","reason":"server_error","retryable":true,"screen":"confirm"}
+STEP 6 confirm
+EVENT staking_blocked {"flow":"stake","reason":"trades_unavailable","staking_type":"subtensor","target":"subnet","wallet_type":"secrets"}
+STEP 7 drop alert
+STEP 8 release
+EVENT staking_abandoned {"stage":"confirm","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testR1_InitiatedOnceWhenReady]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 positions
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 5 positions synced
+STEP 6 release
+## -[AnalyticsSeamsHarnessTests testR2_WatchOnlyBlocked]
+STEP 1 make
+STEP 2 setup
+EVENT staking_blocked {"flow":"claim","reason":"watch_only","staking_type":"subtensor","target":"root","wallet_type":"watch_only"}
+STEP 3 price
+STEP 4 positions
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testR3_PendingClaimBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 positions
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 5 inputs
+STEP 6 pending claim
+STEP 7 confirm
+EVENT staking_blocked {"flow":"claim","reason":"claim_pending","staking_type":"subtensor","target":"root","wallet_type":"secrets"}
+STEP 8 drop alert
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testR4_FreshClaimableBelowMinimumBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 positions below minimum
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 5 inputs
+STEP 6 confirm
+EVENT staking_blocked {"flow":"claim","reason":"claim_below_minimum","staking_type":"subtensor","target":"root","wallet_type":"secrets"}
+STEP 7 drop alert
+STEP 8 release
+## -[AnalyticsSeamsHarnessTests testR5_StaleThenFeeMissingThenLowBalance]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 positions sync failed
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 5 confirm
+EVENT staking_validation_shown {"flow":"claim","kind":"stale_data","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 6 drop alert
+STEP 7 positions synced
+STEP 8 confirm
+EVENT staking_validation_shown {"flow":"claim","kind":"fee_in_progress","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 9 drop alert
+STEP 10 inputs with low balance
+STEP 11 confirm
+EVENT staking_validation_shown {"flow":"claim","kind":"insufficient_balance","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 12 drop alert
+STEP 13 release
+## -[AnalyticsSeamsHarnessTests testR6_PreflightFailureRetriedThenVerifyAtTapRetry]
+STEP 1 make
+STEP 2 setup
+STEP 3 price fee balance deposit
+STEP 4 preflight failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"claim"}
+STEP 5 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"claim"}
+STEP 6 preflight
+STEP 7 confirm
+STEP 8 tap retry
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testR7_SyncFailedThenPriceInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions sync failed
+STEP 4 price
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testR8_FeePaidButExistentialDepositViolated]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 positions
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 5 inputs with balance short of fee plus deposit
+STEP 6 confirm
+EVENT staking_validation_shown {"flow":"claim","kind":"insufficient_balance","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 7 drop alert
+STEP 8 release
+## -[AnalyticsSeamsHarnessTests testR9_VerifyAtTapRetryIntoLowBalance]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 inputs
+STEP 5 confirm without positions
+STEP 6 positions
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 7 balance drops
+STEP 8 tap retry
+EVENT staking_validation_shown {"flow":"claim","kind":"insufficient_balance","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testR9_VerifyAtTapRetryIntoPendingClaim]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 inputs
+STEP 5 confirm without positions
+STEP 6 positions
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 7 pending claim
+STEP 8 tap retry
+EVENT staking_blocked {"flow":"claim","reason":"claim_pending","staking_type":"subtensor","target":"root","wallet_type":"secrets"}
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testR9_VerifyAtTapRetryIntoStalePositions]
+STEP 1 make
+STEP 2 setup
+STEP 3 price
+STEP 4 inputs
+STEP 5 confirm without positions
+STEP 6 positions sync failed
+EVENT rewards_claim_initiated {"amount_bucket":"100_to_1k","network":"Harness","staking_type":"subtensor","target":"root","validators_count_bucket":"1"}
+STEP 7 tap retry
+EVENT staking_validation_shown {"flow":"claim","kind":"stale_data","outcome":"blocked","stage":"confirm","staking_type":"subtensor","target":"root"}
+STEP 8 drop alert
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testS10_RecommendationFailureRetriedThenFailsAgain]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 recommendation failure
+EVENT bittensor_data_failed {"endpoint":"recommendations","reason":"server_error","retryable":true,"screen":"setup"}
+STEP 5 retry
+EVENT bittensor_data_retry_tapped {"endpoint":"recommendations","screen":"setup"}
+STEP 6 recommendation failure
+EVENT bittensor_data_failed {"endpoint":"recommendations","reason":"server_error","retryable":true,"screen":"setup"}
+STEP 7 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS11_BuyMoreSubnetFailureRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnet failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"setup"}
+STEP 4 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"setup"}
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testS12_NovaFeeUnavailableThenProceedBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 quote and shield
+STEP 5 nova fee unavailable
+EVENT bittensor_data_failed {"endpoint":"nova_utils_config","reason":"server_error","retryable":true,"screen":"setup"}
+STEP 6 drop alert
+STEP 7 proceed
+EVENT staking_blocked {"flow":"stake","reason":"trades_unavailable","staking_type":"subtensor","target":"subnet","wallet_type":"secrets"}
+STEP 8 drop alert
+STEP 9 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS13_PriceImpactProceededThenOrderTooLargeThenQuoteMissing]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 quote and shield
+STEP 5 proceed
+STEP 6 tap proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"price_impact","outcome":"proceeded","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 7 quote outside its own limit
+STEP 8 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"order_too_large","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 9 drop alert
+STEP 10 amount changed and shield
+STEP 11 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"liquidity","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 12 drop alert
+STEP 13 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS14_RootFeeReserveViolatedThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 preset validator
+STEP 5 inputs
+STEP 6 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"fee_reserve","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 7 drop alert
+STEP 8 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testS15_RootFeeFailureRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 fee failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"setup"}
+STEP 4 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"setup"}
+STEP 5 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testS16_RecommendationDeviceBoundThenRejected]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 recommendation failure device bound
+STEP 5 retry
+EVENT bittensor_data_retry_tapped {"endpoint":"recommendations","screen":"setup"}
+STEP 6 recommendation failure rejected
+EVENT bittensor_data_failed {"endpoint":"recommendations","reason":"rejected","retryable":false,"screen":"setup"}
+STEP 7 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS17_RootFeeMissingThenBothBalanceChecks]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 preset validator
+STEP 5 inputs without fee
+STEP 6 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"fee_in_progress","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 7 drop alert
+STEP 8 fee and balance below amount
+STEP 9 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 10 drop alert
+STEP 11 balance covers amount but not fee
+STEP 12 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 13 drop alert
+STEP 14 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testS18_BuyMoreInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnet
+STEP 4 locked validator
+STEP 5 inputs
+STEP 6 quote and shield
+STEP 7 proceed
+STEP 8 validating quote verified
+EVENT staking_initiated {"amount_bucket":"100_to_1k","mode":"buy_more","network":"Harness","slippage_bucket":"low","staking_type":"subtensor","target":"subnet","validator_source":"existing_hotkey"}
+NAV showConfirmation origin=buyMore target=subnet:7 validator=A amount=2000000000 tolerance=5/1000 acknowledgedSpot=50000000 locked=false shieldFallback=false
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testS19_QuickPickApyResolvesSubnetThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 quick pick snapshot
+EVENT staking_type_selected {"netuid":"7","network":"Harness","selection_method":"quick_pick_apy","staking_type":"subtensor","target":"subnet"}
+STEP 4 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS1_QuickPickRootEntryLeft]
+STEP 1 make
+STEP 2 setup
+EVENT staking_type_selected {"netuid":"0","network":"Harness","selection_method":"quick_pick_root","staking_type":"subtensor","target":"root"}
+STEP 3 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testS20_QuickPickAgeResolvesSubnetThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 quick pick snapshot
+EVENT staking_type_selected {"netuid":"7","network":"Harness","selection_method":"quick_pick_age","staking_type":"subtensor","target":"subnet"}
+STEP 4 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS21_QuickPickRootEntryShowsSubnetsThenValidatorsWithChildRecommendation]
+STEP 1 make
+STEP 2 setup
+EVENT staking_type_selected {"netuid":"0","network":"Harness","selection_method":"quick_pick_root","staking_type":"subtensor","target":"root"}
+STEP 3 show all subnets
+NAV showAllSubnets source=setup_card sort=sevenDayChange hideThinPools=false
+STEP 4 subnet picked in child
+STEP 5 select validator
+NAV showValidatorSelection target=subnet:7 selected=none recommended=B abandonTracker=none
+STEP 6 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS2_QuickPickVisitResolvesSubnetThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 quick pick snapshot
+EVENT staking_type_selected {"netuid":"7","network":"Harness","selection_method":"quick_pick_pool_size","staking_type":"subtensor","target":"subnet"}
+STEP 4 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testS3_ZeroBalanceBlockedOnceThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 zero balance
+EVENT staking_blocked {"flow":"stake","reason":"no_balance","staking_type":"subtensor","target":"root","wallet_type":"secrets"}
+STEP 4 price
+STEP 5 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testS4_RootPresetValidatorInitiatedAfterChildPushes]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 preset validator
+STEP 5 show all subnets
+NAV showAllSubnets source=see_all_subnets sort=sevenDayChange hideThinPools=false
+STEP 6 select validator
+NAV showValidatorSelection target=root selected=A recommended=A abandonTracker=none
+STEP 7 inputs
+STEP 8 proceed
+EVENT staking_initiated {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","staking_type":"subtensor","target":"root","validator_source":"recommended"}
+NAV showConfirmation origin=newPosition target=root validator=A amount=2000000000 tolerance=none acknowledgedSpot=none locked=false shieldFallback=false
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testS5_RootManuallyPickedValidatorInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 preset validator
+STEP 5 select validator
+NAV showValidatorSelection target=root selected=A recommended=A abandonTracker=none
+STEP 6 validator picked in child
+STEP 7 inputs
+STEP 8 proceed
+EVENT staking_initiated {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","staking_type":"subtensor","target":"root","validator_source":"manual"}
+NAV showConfirmation origin=newPosition target=root validator=B amount=2000000000 tolerance=none acknowledgedSpot=none locked=false shieldFallback=false
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testS6_AddStakeExistingHotkeyInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 locked validator
+STEP 5 inputs
+STEP 6 proceed
+EVENT staking_initiated {"amount_bucket":"100_to_1k","mode":"add_stake","network":"Harness","staking_type":"subtensor","target":"root","validator_source":"existing_hotkey"}
+NAV showConfirmation origin=addStake target=root validator=A amount=2000000000 tolerance=none acknowledgedSpot=none locked=false shieldFallback=false
+STEP 7 release
+## -[AnalyticsSeamsHarnessTests testS7_RateUpdatedConfirmedThenRateUpdatedDropped]
+STEP 1 make
+STEP 2 setup
+STEP 3 inputs
+STEP 4 quote and shield
+STEP 5 proceed
+STEP 6 validating quote moved
+STEP 7 tap confirm
+EVENT staking_validation_shown {"flow":"stake","kind":"rate_updated","outcome":"proceeded","stage":"setup","staking_type":"subtensor","target":"subnet"}
+EVENT staking_initiated {"amount_bucket":"100_to_1k","mode":"new_position","network":"Harness","slippage_bucket":"low","staking_type":"subtensor","target":"subnet","validator_source":"recommended"}
+NAV showConfirmation origin=newPosition target=subnet:7 validator=A amount=2000000000 tolerance=5/1000 acknowledgedSpot=51000000 locked=false shieldFallback=false
+STEP 8 proceed
+STEP 9 validating quote moved again
+STEP 10 drop alert
+EVENT staking_validation_shown {"flow":"stake","kind":"rate_updated","outcome":"cancelled","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 11 release
+## -[AnalyticsSeamsHarnessTests testS8_RootBelowMinStakeThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 preset validator
+STEP 5 inputs
+STEP 6 proceed
+EVENT staking_validation_shown {"flow":"stake","kind":"min_stake","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 7 drop alert
+STEP 8 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
+## -[AnalyticsSeamsHarnessTests testS9_QuickPickReplacedBySubnetSelectThenLeft]
+STEP 1 make
+STEP 2 setup
+STEP 3 show all subnets
+NAV showAllSubnets source=setup_card sort=poolDepth hideThinPools=true
+STEP 4 subnet picked in child
+STEP 5 release
+EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"subnet"}
+## -[AnalyticsSeamsHarnessTests testU10_RootHoldsFailureRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 root holds failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"unstake_setup"}
+STEP 5 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"unstake_setup"}
+STEP 6 release
+## -[AnalyticsSeamsHarnessTests testU11_SellFeeMissingThenFeePayerShort]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs without fee
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"fee_in_progress","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 9 drop alert
+STEP 10 fee and balance short of fee plus deposit
+STEP 11 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 12 drop alert
+STEP 13 release
+## -[AnalyticsSeamsHarnessTests testU12_SellPriceImpactProceededThenRateUpdatedConfirmed]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+STEP 9 tap proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"price_impact","outcome":"proceeded","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 10 validating quote moved
+STEP 11 tap confirm
+EVENT staking_validation_shown {"flow":"unstake","kind":"rate_updated","outcome":"proceeded","stage":"setup","staking_type":"subtensor","target":"subnet"}
+EVENT unstake_initiated {"amount_bucket":"10_to_100","has_locked":false,"hotkey_count_bucket":"1","mode":"partial","network":"Harness","slippage_bucket":"high","staking_type":"subtensor","target":"subnet"}
+NAV showConfirmation origin=sell target=subnet:7 validator=A amount=10000000000 tolerance=3/100 acknowledgedSpot=47000000 locked=false shieldFallback=false
+STEP 12 release
+## -[AnalyticsSeamsHarnessTests testU13_SellValidatingQuoteFailsWithLiquidity]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+STEP 9 validating quote failed
+EVENT staking_validation_shown {"flow":"unstake","kind":"liquidity","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 10 drop alert
+STEP 11 release
+## -[AnalyticsSeamsHarnessTests testU14_SellQuoteMissingThenOrderTooLarge]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 amount changed and shield
+STEP 9 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"liquidity","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 10 drop alert
+STEP 11 quote outside its own limit
+STEP 12 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"order_too_large","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 13 drop alert
+STEP 14 release
+## -[AnalyticsSeamsHarnessTests testU15_RootFeeFromPositionShort]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 inputs with empty balance
+STEP 5 amount
+STEP 6 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 7 drop alert
+STEP 8 release
+## -[AnalyticsSeamsHarnessTests testU16_RootUnlockIntervalBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 inputs with unlock interval
+STEP 5 block number
+STEP 6 amount
+STEP 7 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"hold_locked","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 8 drop alert
+STEP 9 release
+## -[AnalyticsSeamsHarnessTests testU17_RootGroupExitHoldBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 two positions
+STEP 4 inputs with unlock interval without fee
+STEP 5 block number
+STEP 6 amount
+STEP 7 fee
+STEP 8 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"hold_locked","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testU18_SellRemainderErasedBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"hold_locked","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testU19_SellBelowMinimumOutBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"min_stake","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 9 drop alert
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testU1_RootHoldActiveBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 root holds
+STEP 5 block number
+EVENT staking_blocked {"flow":"unstake","reason":"root_hold","staking_type":"subtensor","target":"root","wallet_type":"secrets"}
+STEP 6 release
+## -[AnalyticsSeamsHarnessTests testU20_RootFullExitOfTwoHotkeysInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 two positions
+STEP 4 inputs without fee
+STEP 5 amount
+STEP 6 fee
+STEP 7 proceed
+EVENT unstake_initiated {"amount_bucket":"1k_to_10k","has_locked":false,"hotkey_count_bucket":"2","mode":"full","network":"Harness","staking_type":"subtensor","target":"root"}
+NAV showConfirmation origin=unstake target=root validator=A amount=20000000000 tolerance=none acknowledgedSpot=none locked=false shieldFallback=false
+STEP 8 release
+## -[AnalyticsSeamsHarnessTests testU2_RootAllLockedBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions all locked
+EVENT staking_blocked {"flow":"unstake","reason":"all_locked","staking_type":"subtensor","target":"root","wallet_type":"secrets"}
+STEP 4 release
+## -[AnalyticsSeamsHarnessTests testU3_RootPartialInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 inputs
+STEP 5 amount
+STEP 6 proceed
+EVENT unstake_initiated {"amount_bucket":"100_to_1k","has_locked":false,"hotkey_count_bucket":"1","mode":"partial","network":"Harness","staking_type":"subtensor","target":"root"}
+NAV showConfirmation origin=unstake target=root validator=A amount=4000000000 tolerance=none acknowledgedSpot=none locked=false shieldFallback=false
+STEP 7 release
+## -[AnalyticsSeamsHarnessTests testU3_RootPartialWithLockedStakeInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions partly locked
+STEP 4 inputs
+STEP 5 amount
+STEP 6 proceed
+EVENT unstake_initiated {"amount_bucket":"100_to_1k","has_locked":true,"hotkey_count_bucket":"1","mode":"partial","network":"Harness","staking_type":"subtensor","target":"root"}
+NAV showConfirmation origin=unstake target=root validator=A amount=4000000000 tolerance=none acknowledgedSpot=none locked=true shieldFallback=false
+STEP 7 release
+## -[AnalyticsSeamsHarnessTests testU4_SubnetSellWithSlippageInitiated]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+STEP 9 validating quote verified
+EVENT unstake_initiated {"amount_bucket":"10_to_100","has_locked":false,"hotkey_count_bucket":"1","mode":"partial","network":"Harness","slippage_bucket":"low","staking_type":"subtensor","target":"subnet"}
+NAV showConfirmation origin=sell target=subnet:7 validator=A amount=10000000000 tolerance=5/1000 acknowledgedSpot=50000000 locked=false shieldFallback=false
+STEP 10 release
+## -[AnalyticsSeamsHarnessTests testU5_SubnetsInfoFailureRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"unstake_setup"}
+STEP 4 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"unstake_setup"}
+STEP 5 release
+## -[AnalyticsSeamsHarnessTests testU6_SubnetMissingTwiceRetryAlertRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info without the subnet
+STEP 4 subnets info without the subnet
+STEP 5 tap retry
+STEP 6 release
+## -[AnalyticsSeamsHarnessTests testU7_DustDroppedThenExceedsAvailableThenStalePositions]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 proceed
+STEP 9 drop alert
+EVENT staking_validation_shown {"flow":"unstake","kind":"dust_remainder","outcome":"cancelled","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 10 amount above available with quote and shield
+STEP 11 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 12 drop alert
+STEP 13 positions sync failed
+STEP 14 proceed
+EVENT staking_validation_shown {"flow":"unstake","kind":"stale_data","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"subnet"}
+STEP 15 drop alert
+STEP 16 release
+## -[AnalyticsSeamsHarnessTests testU8_RootFeeFailureRetried]
+STEP 1 make
+STEP 2 setup
+STEP 3 positions
+STEP 4 fee failure
+EVENT bittensor_data_failed {"endpoint":"chain_rpc","reason":"transport","retryable":true,"screen":"unstake_setup"}
+STEP 5 tap retry
+EVENT bittensor_data_retry_tapped {"endpoint":"chain_rpc","screen":"unstake_setup"}
+STEP 6 release
+## -[AnalyticsSeamsHarnessTests testU9_SubnetTradesUnavailableThenProceedBlocked]
+STEP 1 make
+STEP 2 setup
+STEP 3 subnets info
+STEP 4 positions
+STEP 5 inputs
+STEP 6 amount
+STEP 7 quote and shield
+STEP 8 quote failed nova fee unavailable
+EVENT bittensor_data_failed {"endpoint":"nova_utils_config","reason":"server_error","retryable":true,"screen":"unstake_setup"}
+STEP 9 proceed
+EVENT staking_blocked {"flow":"unstake","reason":"trades_unavailable","staking_type":"subtensor","target":"subnet","wallet_type":"secrets"}
+STEP 10 drop alert
+STEP 11 release
