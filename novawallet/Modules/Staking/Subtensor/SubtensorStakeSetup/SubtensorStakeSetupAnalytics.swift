@@ -17,7 +17,14 @@ protocol SubtensorStakeSetupAnalyticsSource: AnyObject {
 extension SubtensorStakeSetupPresenter: SubtensorStakeSetupAnalyticsSource {
     var isValidatorPending: Bool { validatorState == .pending }
 
-    var stakeAmountState: SubtensorStakeSetupAmountState { createViewModelInput().amountState }
+    var stakeAmountState: SubtensorStakeSetupAmountState {
+        SubtensorStakeSetupAmountState(
+            mode: mode,
+            transferable: transferable,
+            maxAmount: maxAmount,
+            amount: inputAmount()
+        )
+    }
 }
 
 final class SubtensorStakeSetupAnalytics: AnalyticsTracking {
