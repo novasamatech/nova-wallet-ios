@@ -55,6 +55,9 @@ back to whatever is available.
 dependency is iOS-only, so `swift test` builds for macOS and fails — test them through
 `xcodebuild` against a simulator destination instead. `NovaOperationSupport` has no test target
 (it mirrors app-only helper code — see project-layout.md); build it rather than testing it.
+`NovaModuleSeam` is the exception: it builds on macOS, so run `(cd Packages/NovaModuleSeam && swift
+test)`. It is not in CI, and after a macro change you must `touch` its test files, because SwiftPM
+does not re-expand unchanged ones (see its README and code/analytics.md).
 
 ```bash
 (cd Packages/NovaAuth && RUN_IN_CI=true xcodebuild test -scheme NovaAuth \
@@ -134,8 +137,11 @@ Both run pinned versions through Mint, so results match CI and the build phases.
 
 ## Dependencies
 
-Mostly SPM, remote — plus three local packages under `Packages/`: `NovaAnalytics`,
-`NovaAuth`, and `NovaOperationSupport` (see project-layout.md). Versions are pinned in
+Mostly SPM, remote — plus four local packages under `Packages/`: `NovaAnalytics`,
+`NovaAuth`, `NovaOperationSupport` and `NovaModuleSeam` (see project-layout.md).
+`NovaModuleSeam` pins swift-syntax `exact: "601.0.1"` (the version Cuckoo already resolves) and
+compiles it from source on clean builds: about +30 s on a clean Debug build, nothing on
+incremental ones. Versions are pinned in
 one place, `novawallet.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 which also carries `logger-ios`, added when the local packages arrived. Testing a package on
 its own makes it write a `Packages/<Name>/Package.resolved`; those are git-ignored

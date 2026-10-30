@@ -133,6 +133,9 @@ Rules:
 - Wireframes are created without dependencies whenever possible; pass shared state through the
   Presenter/Interactor instead.
 - Do not create services inside the Interactor. Inject them from the ViewFactory.
+- A screen with analytics also builds its companion, `ModuleSeamScope` and `@ModuleSeam` seams here:
+  the view controller gets the presenter seam (`.anchor`), the interactor the output seam, and the
+  presenter a view seam (`.weakMember`) when the companion watches the view. See code/analytics.md.
 
 ## Ownership & Reference Rules
 

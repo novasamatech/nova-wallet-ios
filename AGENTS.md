@@ -31,6 +31,7 @@ anything else. Docs live in `.claude/docs/`.
 | Wireframes, presentables, sheets, deep links, tab bar             | `.claude/docs/code/navigation.md`                       |
 | Strings, locale handling, formatting amounts and dates            | `.claude/docs/code/localization.md`                     |
 | Errors, validation runners, logging                               | `.claude/docs/code/error-handling.md`                   |
+| Analytics: seams, companions, funnels, migrating legacy tracking  | `.claude/docs/code/analytics.md`                        |
 | Naming, comments, file size, lint/format rules                    | `.claude/docs/code/naming-and-hygiene.md`               |
 | Writing or fixing tests, Cuckoo mocks, integration tests          | `.claude/docs/code/testing.md`                          |
 | Build commands, configurations, flags, codegen, CI, dependencies  | `.claude/docs/code/build-and-tooling.md`                |
