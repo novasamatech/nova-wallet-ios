@@ -53,8 +53,6 @@ final class SubtensorUnstakeSetupPresenter {
     var costBasis: SubtensorCostBasisState = .loading
     var novaFeeRate: BigRational?
     var isConfirmationShown = false
-    var isBlockedTracked = false
-    let dataAnalytics: SubtensorDataAnalytics? = SubtensorDataAnalytics(screen: .unstakeSetup)
 
     private var feeShape: FeeShape?
 
@@ -377,7 +375,6 @@ extension SubtensorUnstakeSetupPresenter {
         )
 
         view?.didReceive(viewModel: viewModelFactory.createViewModel(for: input, locale: selectedLocale))
-        trackBlockedIfNeeded()
     }
 }
 
