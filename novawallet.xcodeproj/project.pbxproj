@@ -3146,6 +3146,7 @@
 		5EA506000000000000200002 /* FunnelTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100002 /* FunnelTracker.swift */; };
 		5EA506000000000000200003 /* StakeFunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100003 /* StakeFunnel.swift */; };
 		5EA506000000000000200004 /* SubtensorStakeFunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100004 /* SubtensorStakeFunnel.swift */; };
+		5EA506000000000000200005 /* FunnelTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100005 /* FunnelTrackerTests.swift */; };
 		5EBDCC76C4957F83D1DACAD5 /* SwipeGovSetupProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = A558807C44AE52D76B4EE875 /* SwipeGovSetupProtocols.swift */; };
 		5ECC5F9E55FBC5CF2DD8664C /* GovernanceDelegateInfoWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8C16637ADA10892106DD304 /* GovernanceDelegateInfoWireframe.swift */; };
 		5F107F52BCEF8BA940800F88 /* AssetDetailsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A479F3338BE7DA2C846023FA /* AssetDetailsViewController.swift */; };
@@ -10143,6 +10144,7 @@
 		5EA506000000000000100002 /* FunnelTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunnelTracker.swift; sourceTree = "<group>"; };
 		5EA506000000000000100003 /* StakeFunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StakeFunnel.swift; sourceTree = "<group>"; };
 		5EA506000000000000100004 /* SubtensorStakeFunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorStakeFunnel.swift; sourceTree = "<group>"; };
+		5EA506000000000000100005 /* FunnelTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunnelTrackerTests.swift; sourceTree = "<group>"; };
 		5EBB36DB4417444D901F40DF /* SubtensorStakeSetupPresenter+Delegates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SubtensorStakeSetupPresenter+Delegates.swift"; sourceTree = "<group>"; };
 		5F3E2B9A7C1D4E8F0A6B2C17 /* FinalizedHeaderOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinalizedHeaderOperationFactory.swift; sourceTree = "<group>"; };
 		5F4838C35D0C44D98ECD3551 /* SubtensorOperationStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorOperationStatusView.swift; sourceTree = "<group>"; };
@@ -32873,6 +32875,7 @@
 				FEED30000000000000000001 /* PrivacyManifestTests.swift */,
 				FEEDD0000000000000000011 /* AnalyticsFacadeFactoryTests.swift */,
 				FEEDAA0000000000000000B1 /* AnalyticsAppWiringTests.swift */,
+				5EA506000000000000100005 /* FunnelTrackerTests.swift */,
 			);
 			path = Analytics;
 			sourceTree = "<group>";
@@ -40356,6 +40359,7 @@
 				AFB39B6BF75041EABDF56DC7 /* SubtensorCostBasisServiceTests.swift in Sources */,
 				DB5DF5A18CE14F12AA059E4D /* ExtrinsicStatusTests.swift in Sources */,
 				00B3273060B75B8D57CA5AA3 /* MevShieldSealerTests.swift in Sources */,
+				5EA506000000000000200005 /* FunnelTrackerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
