@@ -3147,6 +3147,7 @@
 		5EA506000000000000200004 /* SubtensorStakeFunnel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100004 /* SubtensorStakeFunnel.swift */; };
 		5EA508000000000000200001 /* StartStakingConfirmAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA508000000000000100001 /* StartStakingConfirmAnalytics.swift */; };
 		5EA506000000000000200005 /* FunnelTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA506000000000000100005 /* FunnelTrackerTests.swift */; };
+		5EA509000000000000200001 /* SubtensorSharedStateHolding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA509000000000000100001 /* SubtensorSharedStateHolding.swift */; };
 		5EBDCC76C4957F83D1DACAD5 /* SwipeGovSetupProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = A558807C44AE52D76B4EE875 /* SwipeGovSetupProtocols.swift */; };
 		5ECC5F9E55FBC5CF2DD8664C /* GovernanceDelegateInfoWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8C16637ADA10892106DD304 /* GovernanceDelegateInfoWireframe.swift */; };
 		5F107F52BCEF8BA940800F88 /* AssetDetailsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A479F3338BE7DA2C846023FA /* AssetDetailsViewController.swift */; };
@@ -10146,6 +10147,7 @@
 		5EA506000000000000100004 /* SubtensorStakeFunnel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorStakeFunnel.swift; sourceTree = "<group>"; };
 		5EA508000000000000100001 /* StartStakingConfirmAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartStakingConfirmAnalytics.swift; sourceTree = "<group>"; };
 		5EA506000000000000100005 /* FunnelTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunnelTrackerTests.swift; sourceTree = "<group>"; };
+		5EA509000000000000100001 /* SubtensorSharedStateHolding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorSharedStateHolding.swift; sourceTree = "<group>"; };
 		5EBB36DB4417444D901F40DF /* SubtensorStakeSetupPresenter+Delegates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SubtensorStakeSetupPresenter+Delegates.swift"; sourceTree = "<group>"; };
 		5F3E2B9A7C1D4E8F0A6B2C17 /* FinalizedHeaderOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinalizedHeaderOperationFactory.swift; sourceTree = "<group>"; };
 		5F4838C35D0C44D98ECD3551 /* SubtensorOperationStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorOperationStatusView.swift; sourceTree = "<group>"; };
@@ -21222,6 +21224,7 @@
 				9FA41EBDCF24C9677C3A1BC0 /* SubtensorCallerPopping.swift */,
 				98AA56CC6D93450AAAD9D507 /* SubtensorEarnInfoPresentable.swift */,
 				33217CB880FE4E468B47CA90 /* SubtensorOperationResultPresenting.swift */,
+				5EA509000000000000100001 /* SubtensorSharedStateHolding.swift */,
 				DB25C60873BD49718F8F0E6D /* SubtensorYourBittensorPresentable.swift */,
 				E3DC7FF4678C4CE08ED082DA /* SubtensorEarnFlowRoot.swift */,
 				F4C36C2FD1AE4DB689B7AA36 /* SubtensorModalStack.swift */,
@@ -39964,6 +39967,7 @@
 				3895C4A693764784A099DA7C /* SubtensorPortfolioPositionView.swift in Sources */,
 				B8BF496992DE43CAA5E6FAC7 /* SubtensorPortfolioEmptyView.swift in Sources */,
 				5D0DAACA6A28412C87FA2452 /* SubtensorOperationResultPresenting.swift in Sources */,
+				5EA509000000000000200001 /* SubtensorSharedStateHolding.swift in Sources */,
 				73E64086311D42AA8CA1C1B4 /* SubtensorYourBittensorPresentable.swift in Sources */,
 				042FB3837D1342B8962653E5 /* SubtensorEarnFlowRoot.swift in Sources */,
 				1093610E623C4C7AB45FF8E9 /* SubtensorOperationResultProtocols.swift in Sources */,

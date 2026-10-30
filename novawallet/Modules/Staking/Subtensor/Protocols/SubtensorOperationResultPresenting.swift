@@ -4,9 +4,7 @@ protocol SubtensorOperationResultDelegate: AnyObject {
     func didRequestRetry()
 }
 
-protocol SubtensorOperationResultPresenting {
-    var state: SubtensorSharedStateProtocol { get }
-
+protocol SubtensorOperationResultPresenting: SubtensorSharedStateHolding {
     func showOperationResult(
         from view: ControllerBackedProtocol?,
         request: SubtensorOperationResultRequest,

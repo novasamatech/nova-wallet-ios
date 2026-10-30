@@ -1,8 +1,6 @@
 import UIKit
 
-protocol SubtensorValidatorInfoPresentable {
-    var state: SubtensorSharedStateProtocol { get }
-}
+protocol SubtensorValidatorInfoPresentable: SubtensorSharedStateHolding {}
 
 extension SubtensorValidatorInfoPresentable {
     func showValidatorInfo(
