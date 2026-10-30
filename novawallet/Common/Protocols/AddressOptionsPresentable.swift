@@ -54,7 +54,11 @@ extension AddressOptionsPresentable {
         chain: ChainModel,
         locale: Locale
     ) {
-        let copyClosure = {
+        let copyClosure = { [weak view] in
+            guard let view else {
+                return
+            }
+
             copyAddressCheckingFormat(
                 from: view,
                 address: address,
@@ -63,7 +67,11 @@ extension AddressOptionsPresentable {
             )
         }
 
-        let urlClosure = { (url: URL) in
+        let urlClosure = { [weak view] (url: URL) in
+            guard let view else {
+                return
+            }
+
             present(from: view, url: url)
         }
 
@@ -90,7 +98,11 @@ extension AddressOptionsPresentable {
         option: AccountAdditionalOption,
         locale: Locale
     ) {
-        let copyClosure = {
+        let copyClosure = { [weak view] in
+            guard let view else {
+                return
+            }
+
             copyAddressCheckingFormat(
                 from: view,
                 address: address,
@@ -99,7 +111,11 @@ extension AddressOptionsPresentable {
             )
         }
 
-        let urlClosure = { (url: URL) in
+        let urlClosure = { [weak view] (url: URL) in
+            guard let view else {
+                return
+            }
+
             present(from: view, url: url)
         }
 
@@ -126,7 +142,11 @@ extension AddressOptionsPresentable {
         scheme: HardwareWalletAddressScheme,
         locale: Locale
     ) {
-        let copyClosure = {
+        let copyClosure = { [weak view] in
+            guard let view else {
+                return
+            }
+
             copyAddress(
                 from: view,
                 address: address,
