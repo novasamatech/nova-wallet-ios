@@ -23,7 +23,7 @@ extension CommonRetryable where Self: AlertPresentable {
         var actions: [AlertPresentableAction] = [
             AlertPresentableAction(
                 title: R.string(preferredLanguages: viewModel.locale.rLanguages).localizable.commonRetry(),
-                handler: viewModel.retryAction
+                handler: RetryAlertReporting.reporting(viewModel.retryAction)
             )
         ]
 
@@ -137,7 +137,7 @@ extension CommonRetryable where Self: AlertPresentable {
     ) {
         let retryViewModel = AlertPresentableAction(
             title: actionTitle,
-            handler: retryAction
+            handler: RetryAlertReporting.reporting(retryAction)
         )
 
         let viewModel = AlertPresentableViewModel(
