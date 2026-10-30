@@ -11,7 +11,7 @@ Called by apply.sh, revert.sh and diff.sh; stdlib only, Python 3.8+.
   kit.py hook-check <AnalyticsFacadeFactory.swift>   exit 0 when the hook is absent
   kit.py diff [--reference] <before.txt> <after.txt>
       exit 0 IDENTICAL, 1 DIFFERENT (or LEAK lines after), 2 REFUSED (empty capture, or a run log
-      that is missing or does not end with EXITCODE:0; --reference exempts <before.txt> from the log)
+      that is missing or does not end with EXITCODE:0; --reference lets <before.txt> have no log)
 """
 
 import difflib
@@ -214,10 +214,11 @@ def check_capture(label, path, lines, is_reference):
     if not any(line.startswith("## ") for line in lines):
         refuse("the {} capture {} has no scenarios; a failed build or run leaves it empty".format(label, path))
 
-    if is_reference:
+    log = run_log_path(path)
+
+    if is_reference and not log.is_file():
         return
 
-    log = run_log_path(path)
     if not log.is_file():
         refuse(
             "the {} capture {} has no run log {}; only a committed reference capture may skip it "

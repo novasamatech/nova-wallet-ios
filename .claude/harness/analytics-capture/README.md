@@ -77,9 +77,9 @@ bash $KIT/bin/revert.sh -w <worktree>
   a unified diff (`DIFFERENT`, exit 1); `LEAK` lines in the after capture also exit 1. It first
   refuses (`REFUSED`, exit 2) a capture with no scenarios, and a capture whose run log
   (`<name>.log` next to it) is missing or does not end with `EXITCODE:0`, so two failed builds or
-  two runs failing the same assertion can never pass as `IDENTICAL`. `--reference` exempts a
-  committed before capture such as `expected.txt` from the run-log check, never from the
-  scenario check.
+  two runs failing the same assertion can never pass as `IDENTICAL`. `--reference` lets a
+  committed before capture such as `expected.txt` have no run log; a log next to it must still end
+  with `EXITCODE:0`, and the scenario check always applies.
 
 ### Waiting for run.sh
 
@@ -115,7 +115,8 @@ empty instead. If the simulator says "Busy" or preflight fails, boot it
      migration changes;
    - `seams/`: the assembly as the post-change ViewFactory builds it, with the same function
      names and signatures, plus the post-change variants of those doubles.
-     `examples/staking-seams-pilot/SeamsPilotAssemblies.swift` is that post-change shape.
+     `examples/staking-seams-pilot/SeamsPilotAssemblies.swift` and
+     `SeamsPilotSubtensorAssemblies.swift` are that post-change shape.
 
    Test names, step labels and driving code are identical on both sides; only the assemblies
    (and changed doubles) differ. Give each variant the same file name in both folders, so that
