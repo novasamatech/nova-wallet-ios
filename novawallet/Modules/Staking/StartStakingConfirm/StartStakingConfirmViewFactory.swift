@@ -1,6 +1,7 @@
 import Foundation
 import Foundation_iOS
 import Keystore_iOS
+import NovaModuleSeam
 
 struct StartStakingConfirmViewFactory {
     static func createView(
@@ -66,9 +67,17 @@ struct StartStakingConfirmViewFactory {
             balanceFactory: balanceViewModelFactory
         )
 
+        let analytics = StartStakingConfirmAnalytics(
+            stakingOption: .direct(validators),
+            chainAsset: state.chainAsset,
+            amount: amount
+        )
+
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = StartStakingDirectConfirmPresenter(
             model: validators,
-            interactor: interactor,
+            interactor: StartStakingConfirmInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: wireframe,
             amount: amount,
             chainAsset: state.chainAsset,
@@ -81,12 +90,14 @@ struct StartStakingConfirmViewFactory {
         )
 
         let view = StartStakingConfirmViewController(
-            presenter: presenter,
+            presenter: StartStakingConfirmPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: LocalizationManager.shared
         )
 
+        let outputSeam = StartStakingConfirmInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
         presenter.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
         dataValidatingFactory.view = view
 
         return view
@@ -122,9 +133,17 @@ struct StartStakingConfirmViewFactory {
             balanceFactory: balanceViewModelFactory
         )
 
+        let analytics = StartStakingConfirmAnalytics(
+            stakingOption: .pool(pool),
+            chainAsset: state.chainAsset,
+            amount: amount
+        )
+
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = StartStakingPoolConfirmPresenter(
             model: pool,
-            interactor: interactor,
+            interactor: StartStakingConfirmInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: wireframe,
             amount: amount,
             chainAsset: state.chainAsset,
@@ -136,12 +155,14 @@ struct StartStakingConfirmViewFactory {
         )
 
         let view = StartStakingConfirmViewController(
-            presenter: presenter,
+            presenter: StartStakingConfirmPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: LocalizationManager.shared
         )
 
+        let outputSeam = StartStakingConfirmInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
         presenter.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
         dataValidatingFactory.view = view
 
         return view

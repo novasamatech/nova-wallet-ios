@@ -1,5 +1,6 @@
 import Foundation
 import BigInt
+import NovaModuleSeam
 
 protocol StartStakingConfirmViewProtocol: ControllerBackedProtocol, LoadableViewProtocol {
     func didReceiveAmount(viewModel: BalanceViewModelProtocol)
@@ -10,6 +11,7 @@ protocol StartStakingConfirmViewProtocol: ControllerBackedProtocol, LoadableView
     func didReceiveStakingDetails(title: String, info: DisplayAddressViewModel)
 }
 
+@ModuleSeam
 protocol StartStakingConfirmPresenterProtocol: AnyObject {
     func setup()
     func selectSender()
@@ -17,6 +19,7 @@ protocol StartStakingConfirmPresenterProtocol: AnyObject {
     func confirm()
 }
 
+@ModuleSeam
 protocol StartStakingConfirmInteractorInputProtocol: AnyObject {
     func setup()
     func remakeSubscriptions()
@@ -25,6 +28,7 @@ protocol StartStakingConfirmInteractorInputProtocol: AnyObject {
     func submit()
 }
 
+@ModuleSeam
 protocol StartStakingConfirmInteractorOutputProtocol: AnyObject {
     func didReceive(assetBalance: AssetBalance?)
     func didReceive(price: PriceData?)
