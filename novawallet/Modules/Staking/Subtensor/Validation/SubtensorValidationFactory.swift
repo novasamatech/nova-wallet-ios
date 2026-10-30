@@ -130,7 +130,6 @@ final class SubtensorValidationFactory {
             context.onPriceMoved?(new)
         case let .rateChange(old, new):
             observer?.didObserveValidation(.asyncOutcome(.rateUpdateShown), runner: ObjectIdentifier(delegate))
-            context.onRateUpdateShown?()
             presentable.presentRateUpdated(
                 from: view,
                 oldRate: formatRate(old, alphaDisplayInfo: context.alphaDisplayInfo, locale: locale),
@@ -143,7 +142,6 @@ final class SubtensorValidationFactory {
             )
         case .unavailable:
             observer?.didObserveValidation(.asyncOutcome(.liquidityUnavailable), runner: ObjectIdentifier(delegate))
-            context.onLiquidityShown?()
             presentable.presentNotEnoughLiquidity(from: view, locale: locale)
         }
     }

@@ -13,10 +13,6 @@ extension SubtensorConfirmPresenter: SubtensorConfirmAnalyticsSource {
     var isPriceMovePending: Bool { quoteState?.isPriceMoved ?? false }
 }
 
-extension SubtensorConfirmPresenter {
-    var dataAnalytics: SubtensorDataAnalytics? { nil }
-}
-
 final class SubtensorConfirmAnalytics: AnalyticsTracking {
     private enum PriceMoveBanner {
         case shown

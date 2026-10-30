@@ -20,10 +20,6 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupAnalyticsSource {
     var stakeAmountState: SubtensorStakeSetupAmountState { createViewModelInput().amountState }
 }
 
-extension SubtensorStakeSetupPresenter {
-    var dataAnalytics: SubtensorDataAnalytics? { nil }
-}
-
 final class SubtensorStakeSetupAnalytics: AnalyticsTracking {
     private static let reportedValidations: Set<DataValidationId> = [
         .fee,

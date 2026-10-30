@@ -13,10 +13,6 @@ protocol SubtensorClaimRewardsAnalyticsSource: AnyObject {
 
 extension SubtensorClaimRewardsPresenter: SubtensorClaimRewardsAnalyticsSource {}
 
-extension SubtensorClaimRewardsPresenter {
-    var dataAnalytics: SubtensorDataAnalytics? { nil }
-}
-
 final class SubtensorClaimRewardsAnalytics: AnalyticsTracking {
     private static let reportedValidations: Set<DataValidationId> = [
         .positionsFresh,

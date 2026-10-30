@@ -14,10 +14,6 @@ protocol SubtensorUnstakeSetupAnalyticsSource: AnyObject {
 
 extension SubtensorUnstakeSetupPresenter: SubtensorUnstakeSetupAnalyticsSource {}
 
-extension SubtensorUnstakeSetupPresenter {
-    var dataAnalytics: SubtensorDataAnalytics? { nil }
-}
-
 final class SubtensorUnstakeSetupAnalytics: AnalyticsTracking {
     private static let reportedValidations: Set<DataValidationId> = [
         .fee,
