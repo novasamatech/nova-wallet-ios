@@ -8,19 +8,21 @@ extension ProbeRetrying where Self: ProbeAlerting { func retry(after action: @es
 
 private final class ProbeRecorder: ProbeScreen, ProbeRetryingObserver {
     var log: [String] = []
-    func alert(_ text: String) { log.append(text) }
+    weak var boundScope: ModuleSeamScope?
+    func alert(_ text: String) { log.append(text); boundScope = ModuleSeamScope.current }
     func observe(_: ProbeRetryingCall, phase: ModuleSeamPhase) { log.append("\(phase)") }
 }
 
 final class ModuleSeamForwardingTests: XCTestCase {
     func testInheritedAndRefiningParentsForwardThroughTheSeam() {
-        let target = ProbeRecorder()
-        let observer = ProbeRecorder()
+        let recorder = ProbeRecorder()
+        let scope = ModuleSeamScope(observer: recorder)
         var fired = false
-        ProbeScreenSeam(target, scope: ModuleSeamScope(observer: observer), role: .member).retry { fired = true }
-        XCTAssertEqual(target.log, ["retry"])
+        ProbeScreenSeam(recorder, scope: scope, role: .member).retry { fired = true }
+        XCTAssertEqual(recorder.log, ["will", "retry", "did"])
+        XCTAssertTrue(recorder.boundScope === scope)
+        XCTAssertNil(ModuleSeamScope.current)
         XCTAssertTrue(fired)
-        XCTAssertEqual(observer.log, ["will", "did"])
     }
 
     func testWeakMemberStopsForwardingOnceTheTargetIsReleased() throws {
