@@ -110,14 +110,6 @@ private extension SubtensorUnstakeSetupAnalytics {
             )
         )
     }
-
-    func isReported(_ event: DataValidationEvent) -> Bool {
-        guard case let .stopped(id?, _) = event, SubtensorValidationOutcomes.kind(for: id) != nil else {
-            return true
-        }
-
-        return Self.reportedValidations.contains(id)
-    }
 }
 
 extension SubtensorUnstakeSetupAnalytics: SubtensorUnstakeSetupViewProtocolObserver {
@@ -184,7 +176,7 @@ extension SubtensorUnstakeSetupAnalytics: SubtensorErrorPresentableObserver {
 
 extension SubtensorUnstakeSetupAnalytics: DataValidationObserving {
     func didObserveValidation(_ event: DataValidationEvent, runner: ObjectIdentifier) {
-        guard isReported(event) else {
+        guard SubtensorValidationOutcomes.isReported(event, allowlist: Self.reportedValidations) else {
             return
         }
 

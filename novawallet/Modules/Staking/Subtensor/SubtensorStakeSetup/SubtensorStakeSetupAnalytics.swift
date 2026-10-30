@@ -169,14 +169,6 @@ private extension SubtensorStakeSetupAnalytics {
 
         return model.validator.hotkey == source?.recommendedHotkey ? .recommended : .manual
     }
-
-    func isReported(_ event: DataValidationEvent) -> Bool {
-        guard case let .stopped(id?, _) = event, SubtensorValidationOutcomes.kind(for: id) != nil else {
-            return true
-        }
-
-        return Self.reportedValidations.contains(id)
-    }
 }
 
 extension SubtensorStakeSetupAnalytics: SubtensorStakeSetupPresenterProtocolObserver {
@@ -287,7 +279,7 @@ extension SubtensorStakeSetupAnalytics: SubtensorErrorPresentableObserver {
 
 extension SubtensorStakeSetupAnalytics: DataValidationObserving {
     func didObserveValidation(_ event: DataValidationEvent, runner: ObjectIdentifier) {
-        guard isReported(event) else {
+        guard SubtensorValidationOutcomes.isReported(event, allowlist: Self.reportedValidations) else {
             return
         }
 

@@ -58,6 +58,14 @@ final class SubtensorValidationOutcomes: AnalyticsTracking {
             return nil
         }
     }
+
+    static func isReported(_ event: DataValidationEvent, allowlist: Set<DataValidationId>) -> Bool {
+        guard case let .stopped(id?, _) = event, kind(for: id) != nil else {
+            return true
+        }
+
+        return allowlist.contains(id)
+    }
 }
 
 private extension SubtensorValidationOutcomes {

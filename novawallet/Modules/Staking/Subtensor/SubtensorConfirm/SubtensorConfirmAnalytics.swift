@@ -183,14 +183,6 @@ private extension SubtensorConfirmAnalytics {
             return false
         }
     }
-
-    func isReported(_ event: DataValidationEvent) -> Bool {
-        guard case let .stopped(id, _) = event else {
-            return true
-        }
-
-        return id.map { Self.reportedValidations.contains($0) } ?? false
-    }
 }
 
 extension SubtensorConfirmAnalytics: SubtensorConfirmPresenterProtocolObserver {
@@ -263,7 +255,7 @@ extension SubtensorConfirmAnalytics: DataValidationObserving {
             holdPriceMoveAcknowledgement()
         }
 
-        guard isReported(event) else {
+        guard SubtensorValidationOutcomes.isReported(event, allowlist: Self.reportedValidations) else {
             return
         }
 

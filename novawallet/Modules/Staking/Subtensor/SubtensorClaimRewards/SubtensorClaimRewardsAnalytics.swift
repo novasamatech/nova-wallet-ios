@@ -81,14 +81,6 @@ private extension SubtensorClaimRewardsAnalytics {
             )
         )
     }
-
-    func isReported(_ event: DataValidationEvent) -> Bool {
-        guard case let .stopped(id, _) = event else {
-            return true
-        }
-
-        return id.map { Self.reportedValidations.contains($0) } ?? false
-    }
 }
 
 extension SubtensorClaimRewardsAnalytics: StakingGenericRewardsPresenterProtocolObserver {
@@ -136,7 +128,7 @@ extension SubtensorClaimRewardsAnalytics: DataValidationObserving {
             trackBlocked(.claimPending)
         }
 
-        guard isReported(event) else {
+        guard SubtensorValidationOutcomes.isReported(event, allowlist: Self.reportedValidations) else {
             return
         }
 
