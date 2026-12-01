@@ -19,7 +19,7 @@ final class ChainModelExternalBalancesTests: XCTestCase {
             withoutConfig.chainAssetsWithExternalBalances().map(\.asset.assetId),
             withConfig.chainAssetsWithExternalBalances().map(\.asset.assetId)
         )
-        XCTAssertFalse(withConfig.secondaryPoolsChainAsset.canHaveNominationPools)
+        XCTAssertEqual(withConfig.secondaryPoolsChainAsset.externalBalanceSources, [])
     }
 
     func testChainWithoutSubstrateRuntimeIsNotTracked() {

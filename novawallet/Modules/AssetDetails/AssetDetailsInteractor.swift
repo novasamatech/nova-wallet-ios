@@ -23,6 +23,7 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
     private var assetBalanceSubscription: StreamableProvider<AssetBalance>?
     var externalBalanceSubscription: StreamableProvider<ExternalAssetBalance>?
     var externalBalanceSources: ExternalBalanceSources = []
+    var awaitsFullSync = false
     private var assetHoldsSubscription: StreamableProvider<AssetHold>?
     private var swapsCall = CancellableCallStore()
 
@@ -238,6 +239,14 @@ extension AssetDetailsInteractor: AssetDetailsInteractorInputProtocol {
         setAvailableOperations(hasSwaps: false)
 
         setupSwapService()
+    }
+
+    func becomeActive() {
+        watchChainUntilFullSync()
+    }
+
+    func becomeInactive() {
+        stopWatchingChain()
     }
 
     func closeAHMAlert() {

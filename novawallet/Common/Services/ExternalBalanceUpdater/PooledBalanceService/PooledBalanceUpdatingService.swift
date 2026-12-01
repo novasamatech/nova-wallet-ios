@@ -13,6 +13,17 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         let runtimeService: RuntimeCodingServiceProtocol
     }
 
+    // What the subscriptions of the service depend on in a runtime: a change of any of it restarts them
+    struct RuntimeFeatures: Equatable {
+        let hasPools: Bool
+        let hasDelegatedStaking: Bool
+
+        init(codingFactory: RuntimeCoderFactoryProtocol) {
+            hasPools = NominationPools.isSupported(by: codingFactory)
+            hasDelegatedStaking = codingFactory.hasStorage(for: DelegatedStakingPallet.delegatorsPath)
+        }
+    }
+
     let accountId: AccountId
     let chainAsset: ChainAsset
     let runtimeConnectionStore: RuntimeConnectionStoring
@@ -23,8 +34,8 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
 
     private let poolsSupportCallStore = CancellableCallStore()
 
-    // nil until the runtime tells whether it has the pallet
-    private var hasPools: Bool?
+    // nil until the runtime is known
+    private var runtimeFeatures: RuntimeFeatures?
 
     private var poolMemberSubscription: CallbackStorageSubscription<NominationPools.PoolMember>?
 
@@ -63,7 +74,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
 
         // a repeated attempt starts from scratch, otherwise the pool state subscription is never restored
         state = nil
-        hasPools = nil
+        runtimeFeatures = nil
 
         // observers are deduplicated, a repeated attempt does not add a second one
         eventCenter.add(observer: self, dispatchIn: workingQueue)
@@ -75,7 +86,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         eventCenter.remove(observer: self)
         poolsSupportCallStore.cancel()
         state = nil
-        hasPools = nil
+        runtimeFeatures = nil
         clearSubscriptions()
 
         logger.debug("Stop pool external sync for: \(chainAsset.chain.name) \(accountId.toHexString())")
@@ -125,7 +136,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                 switch result {
                 case let .success(codingFactory):
                     self?.apply(
-                        hasPools: NominationPools.isSupported(by: codingFactory),
+                        runtimeFeatures: RuntimeFeatures(codingFactory: codingFactory),
                         remoteSource: remoteSource
                     )
                 case let .failure(error):
@@ -138,21 +149,23 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         }
     }
 
-    private func apply(hasPools newHasPools: Bool, remoteSource: RemoteSource) {
-        // a runtime upgrade that left the pallet as it was must not restart the subscriptions
-        guard isActive, hasPools != newHasPools else {
+    private func apply(runtimeFeatures newFeatures: RuntimeFeatures, remoteSource: RemoteSource) {
+        // a runtime upgrade that changed nothing the subscriptions depend on must not restart them
+        guard isActive, runtimeFeatures != newFeatures else {
             return
         }
 
-        hasPools = newHasPools
+        runtimeFeatures = newFeatures
 
-        if newHasPools {
+        // What is subscribed depends on the runtime: with delegated staking the part of the stake held on
+        // the member's own account is subscribed too, otherwise it would be counted twice
+        clearSubscriptions()
+        state = nil
+
+        if newFeatures.hasPools {
             subscribePoolResolution(for: accountId, remoteSource: remoteSource)
         } else {
             logger.debug("No nomination pools in runtime: \(chainAsset.chain.name)")
-
-            clearSubscriptions()
-            state = nil
 
             // a stake kept from a runtime that had the pallet must leave the balance
             saveState(nil)

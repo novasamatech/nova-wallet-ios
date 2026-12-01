@@ -2067,7 +2067,6 @@
 "analytics.details.ip" = "Địa chỉ IP của bạn được sử dụng một lần để xác định quốc gia, sau đó bị xóa — không bao giờ được gửi đến nhà cung cấp dịch vụ phân tích của chúng tôi";
 "common.new.badge" = "Mới";
 "deeplink.error.staking.not.supported.message" = "Staking không được hỗ trợ cho tài sản này";
-"deeplink.error.staking.asset.not.found.message" = "Staking không được hỗ trợ cho tài sản này";
 "feature.unsupported.sheet.message.subtensor.staking" = "Để Stake TAO, vui lòng chuyển sang một loại ví khác.";
 "feature.unsupported.sheet.title.subtensor.staking" = "Staking Bittensor không được hỗ trợ cho ví %@.";
 "staking.subtensor.alert.stale.message" = "Không thể làm mới các vị thế của bạn. Số tiền hiển thị có thể đã lỗi thời.";

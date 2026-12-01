@@ -7,7 +7,14 @@ extension AssetDetailsInteractor {
 
         // The pool stake is not synced while the network is in light sync, and the chain this screen was
         // opened with does not change. So the network is watched until it gets to full sync, no longer.
-        guard chainAsset.chain.isLightSyncMode else {
+        awaitsFullSync = chainAsset.chain.isLightSyncMode
+    }
+
+    // The registry keeps a subscriber until it is told to drop it, a deallocated one included. So the
+    // network is watched only while the screen is shown: the screen tells when it appears and when it goes
+    // away. A subscriber gets the current chains at once, so nothing is missed in between.
+    func watchChainUntilFullSync() {
+        guard awaitsFullSync else {
             return
         }
 
@@ -20,14 +27,27 @@ extension AssetDetailsInteractor {
         ) { [weak self] changes in
             let chains: [ChainModel] = changes.allChangedItems()
 
-            guard let self, let chain = chains.first(where: { $0.chainId == chainId }), chain.isFullSyncMode else {
+            guard
+                let self,
+                awaitsFullSync,
+                let chain = chains.first(where: { $0.chainId == chainId }),
+                chain.isFullSyncMode else {
                 return
             }
 
+            awaitsFullSync = false
             chainRegistry.chainsUnsubscribe(self)
 
             updateExternalBalanceSubscription(for: chain)
         }
+    }
+
+    func stopWatchingChain() {
+        guard awaitsFullSync else {
+            return
+        }
+
+        chainRegistry.chainsUnsubscribe(self)
     }
 }
 

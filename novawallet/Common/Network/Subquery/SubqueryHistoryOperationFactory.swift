@@ -15,11 +15,19 @@ enum SubqueryHistoryError: Error {
     case poolRewardsNotSupported
 }
 
+/// Decides for the history requests whether they ask for pool rewards, and is told when the source refuses
+/// them, so that the refusal is remembered and the next requests do not run into it again
+protocol SubqueryPoolRewardsPolicyProtocol: AnyObject {
+    var requestsPoolRewards: Bool { get }
+
+    func poolRewardsRefused()
+}
+
 final class SubqueryHistoryOperationFactory {
     let url: URL
     let filter: WalletHistoryFilter
     let assetId: String?
-    let poolStakingSupportClosure: () -> CompoundOperationWrapper<Bool>
+    let poolRewardsPolicy: SubqueryPoolRewardsPolicyProtocol
     let hasSwaps: Bool
     let chainFormat: ChainFormat
 
@@ -27,14 +35,14 @@ final class SubqueryHistoryOperationFactory {
         url: URL,
         filter: WalletHistoryFilter,
         assetId: String?,
-        poolStakingSupportClosure: @escaping () -> CompoundOperationWrapper<Bool>,
+        poolRewardsPolicy: SubqueryPoolRewardsPolicyProtocol,
         hasSwaps: Bool,
         chainFormat: ChainFormat
     ) {
         self.url = url
         self.filter = filter
         self.assetId = assetId
-        self.poolStakingSupportClosure = poolStakingSupportClosure
+        self.poolRewardsPolicy = poolRewardsPolicy
         self.hasSwaps = hasSwaps
         self.chainFormat = chainFormat
     }
@@ -45,19 +53,6 @@ private extension SubqueryHistoryOperationFactory {
         static let poolRewardField = "poolReward"
         static let validationFailedCode = "GRAPHQL_VALIDATION_FAILED"
         static let suggestionSeparator = " Did you mean "
-    }
-
-    struct Refusal: Decodable {
-        struct Extensions: Decodable {
-            let code: String?
-        }
-
-        struct Reason: Decodable {
-            let message: String
-            let extensions: Extensions?
-        }
-
-        let errors: [Reason]
     }
 }
 
@@ -230,19 +225,18 @@ private extension SubqueryHistoryOperationFactory {
         """
     }
 
-    // The query is built when the request starts: only then it is known whether pool rewards are asked for
     func createFetchOperation(
         accountId: AccountId,
         count: Int,
         cursor: String?,
-        hasPoolStakingClosure: @escaping () throws -> Bool
+        hasPoolStaking: Bool
     ) -> NetworkOperation<SubqueryHistoryData> {
         let requestFactory = BlockNetworkRequestFactory {
             let queryString = try self.createQuery(
                 accountId,
                 count: count,
                 cursor: cursor,
-                hasPoolStaking: hasPoolStakingClosure()
+                hasPoolStaking: hasPoolStaking
             )
 
             var request = URLRequest(url: self.url)
@@ -267,20 +261,12 @@ private extension SubqueryHistoryOperationFactory {
 
     // The source answers so when a field or a filter of the request is not in its schema; a request refused
     // for any other reason, a malformed one included, is not a matter of pool rewards
-    static func isPoolRewardsRefusal(_ data: Data) -> Bool {
-        let refusal: Refusal
-
-        do {
-            refusal = try JSONDecoder().decode(Refusal.self, from: data)
-        } catch {
-            return false
-        }
-
-        return !refusal.errors.isEmpty && refusal.errors.allSatisfy { reason in
+    static func isPoolRewardsRefusal(_ refusal: SubqueryErrors) -> Bool {
+        !refusal.errors.isEmpty && refusal.errors.allSatisfy { reason in
             // "Did you mean ..." names fields the source does have, not the one it refused
             let refusedPart = reason.message.components(separatedBy: Constants.suggestionSeparator).first
 
-            return reason.extensions?.code == Constants.validationFailedCode &&
+            return reason.code == Constants.validationFailedCode &&
                 refusedPart?.contains("\"\(Constants.poolRewardField)\"") == true
         }
     }
@@ -292,25 +278,38 @@ extension SubqueryHistoryOperationFactory: SubqueryHistoryOperationFactoryProtoc
         count: Int,
         cursor: String?
     ) -> CompoundOperationWrapper<SubqueryHistoryData> {
-        let poolStakingSupportWrapper = poolStakingSupportClosure()
+        // decided once for the request: its answer is then either with pool rewards or without them
+        let hasPoolStaking = poolRewardsPolicy.requestsPoolRewards
 
-        let fetchOperation = createFetchOperation(accountId: accountId, count: count, cursor: cursor) {
-            try poolStakingSupportWrapper.targetOperation.extractNoCancellableResultData()
+        let fetchOperation = createFetchOperation(
+            accountId: accountId,
+            count: count,
+            cursor: cursor,
+            hasPoolStaking: hasPoolStaking
+        )
+
+        guard hasPoolStaking else {
+            return CompoundOperationWrapper(targetOperation: fetchOperation)
         }
-
-        fetchOperation.addDependency(poolStakingSupportWrapper.targetOperation)
 
         // A source without pool rewards in its schema refuses the whole request, transfers included. That
         // refusal alone is answered with one more request without pool rewards, any other result is final.
-        let fallbackOperation = createFetchOperation(accountId: accountId, count: count, cursor: cursor) { false }
+        let fallbackOperation = createFetchOperation(
+            accountId: accountId,
+            count: count,
+            cursor: cursor,
+            hasPoolStaking: false
+        )
 
-        fallbackOperation.configurationBlock = {
+        fallbackOperation.configurationBlock = { [poolRewardsPolicy] in
             do {
                 let history = try fetchOperation.extractNoCancellableResultData()
 
                 fallbackOperation.result = .success(history)
             } catch SubqueryHistoryError.poolRewardsNotSupported {
-                // no result is set, so the operation sends its request
+                // No result is set, so the operation sends its request. The policy remembers the refusal:
+                // the source is not asked for pool rewards again and their transfers stay in the list.
+                poolRewardsPolicy.poolRewardsRefused()
             } catch {
                 fallbackOperation.result = .failure(error)
             }
@@ -318,9 +317,7 @@ extension SubqueryHistoryOperationFactory: SubqueryHistoryOperationFactoryProtoc
 
         fallbackOperation.addDependency(fetchOperation)
 
-        return poolStakingSupportWrapper
-            .insertingTail(operation: fetchOperation)
-            .insertingTail(operation: fallbackOperation)
+        return CompoundOperationWrapper(targetOperation: fallbackOperation, dependencies: [fetchOperation])
     }
 
     private func createProcessingBlock() -> NetworkResultFactoryBlock<SubqueryHistoryData> {
@@ -329,7 +326,14 @@ extension SubqueryHistoryOperationFactory: SubqueryHistoryOperationFactoryProtoc
                 return .failure(connectionError)
             }
 
-            if let data, Self.isPoolRewardsRefusal(data) {
+            guard let data else {
+                return .failure(Self.createError(from: response) ?? NetworkBaseError.unexpectedEmptyData)
+            }
+
+            let answer = Result { try JSONDecoder().decode(SubqueryResponse<SubqueryHistoryData>.self, from: data) }
+
+            // a refusal of pool rewards comes with an error status, so it is looked for before the status
+            if case let .success(.errors(refusal)) = answer, Self.isPoolRewardsRefusal(refusal) {
                 return .failure(SubqueryHistoryError.poolRewardsNotSupported)
             }
 
@@ -337,29 +341,14 @@ extension SubqueryHistoryOperationFactory: SubqueryHistoryOperationFactoryProtoc
                 return .failure(error)
             }
 
-            guard let data = data else {
-                return .failure(NetworkBaseError.unexpectedEmptyData)
-            }
-
-            do {
-                let history = try Self.decodeHistory(from: data)
+            switch answer {
+            case let .success(.data(history)):
                 return .success(history)
-            } catch {
+            case let .success(.errors(errors)):
+                return .failure(errors)
+            case let .failure(error):
                 return .failure(error)
             }
-        }
-    }
-
-    private static func decodeHistory(from data: Data) throws -> SubqueryHistoryData {
-        let response = try JSONDecoder().decode(
-            SubqueryResponse<SubqueryHistoryData>.self,
-            from: data
-        )
-        switch response {
-        case let .errors(error):
-            throw error
-        case let .data(response):
-            return response
         }
     }
 

@@ -2067,7 +2067,6 @@
 "analytics.details.ip" = "Ваш IP используется один раз для определения вашей страны, а затем удаляется — он никогда не передаётся нашему провайдеру аналитики";
 "common.new.badge" = "Новое";
 "deeplink.error.staking.not.supported.message" = "Staking не поддерживается для этого актива";
-"deeplink.error.staking.asset.not.found.message" = "Staking не поддерживается для этого актива";
 "feature.unsupported.sheet.message.subtensor.staking" = "Чтобы выполнить Stake TAO, переключитесь на другой тип кошелька.";
 "feature.unsupported.sheet.title.subtensor.staking" = "Staking Bittensor не поддерживается для кошельков %@.";
 "staking.subtensor.alert.stale.message" = "Не удалось обновить ваши позиции. Отображаемые суммы могут быть устаревшими.";

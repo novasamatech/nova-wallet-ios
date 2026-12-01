@@ -2067,7 +2067,6 @@
 "analytics.details.ip" = "Seu IP é usado uma vez para identificar seu país e, em seguida, excluído — ele nunca chega ao nosso provedor de análises";
 "common.new.badge" = "Novo";
 "deeplink.error.staking.not.supported.message" = "O staking não é compatível com este ativo";
-"deeplink.error.staking.asset.not.found.message" = "O staking não é compatível com este ativo";
 "feature.unsupported.sheet.message.subtensor.staking" = "Para fazer staking de TAO, mude para outro tipo de carteira.";
 "feature.unsupported.sheet.title.subtensor.staking" = "O staking de Bittensor não é compatível com carteiras %@.";
 "staking.subtensor.alert.stale.message" = "Não foi possível atualizar suas posições. Os valores exibidos podem estar desatualizados.";

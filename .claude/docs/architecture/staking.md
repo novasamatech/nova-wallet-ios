@@ -122,22 +122,57 @@ removing `nomination-pools` from the config never hides a member's funds:
 - the pool stake counted in a token's balance — `PooledBalanceUpdatingService`, which keeps the
   `nominationPools` external balance row;
 - pool rewards and slashes in a token's history, and hiding transfers from pool accounts —
-  `AssetHistoryFacade`, `PoolStakingHistoryFiltersProvider`.
+  `PoolOperationsHistoryMode`, `AssetHistoryFacade`, `PoolStakingHistoryFiltersProvider`.
 
-Both use one condition: `ChainAsset.canHaveNominationPools` (the native token of a chain whose
+Both use one condition: `ChainModel.canHaveNominationPools(for:)` (the native token of a chain whose
 runtime is synced) and then `NominationPools.isSupported(by:)` on that chain's coder factory. A chain
 in light sync is skipped on purpose — `ChainRegistry.getRuntimeProvider(for:)` switches it to full
 sync. Do not bring `hasPoolStaking` back into these paths.
 
-The history never waits for the runtime and never fails because of it. Both history consumers ask
-`PoolsRuntimeOperationFactory` (`Modules/TransactionHistory/Service/`), which answers "no pools"
-while the provider has no snapshot (`hasSnapshot`) or the coder factory request fails; then the
-history is requested without pool operations and no transfers are hidden. The answer is taken again
-when it can change: the remote request asks on every page, and `TransactionHistoryInteractor`
-rebuilds the local filters on `RuntimeCoderCreated` of the token's chain — the presenter applies a
-new filter to every operation it already shows. A history source whose schema has no `poolReward`
-refuses the whole request; `SubqueryHistoryOperationFactory` answers that refusal alone with one
-request without pool rewards.
+`PooledBalanceUpdatingService` asks the runtime again on every `RuntimeCoderCreated` of its chain and
+restarts its subscriptions when what they depend on changed (`RuntimeFeatures`: the pools pallet and
+the `DelegatedStaking` pallet, whose part of the stake is subscribed separately).
+
+### Pool operations in a token's history
+
+A payout of a pool is listed as a reward only in a history requested with pool operations
+(`poolReward`); in any other history the transfer from the pool's account is its only record. So the
+rule is: **transfers of a pool's own accounts are hidden only in a history that was actually
+requested with pool operations and whose answer is on the screen.** A payout must never be missing
+from the list, not even for a moment.
+
+One object per open history holds that decision, `PoolOperationsHistoryMode`
+(`Modules/TransactionHistory/Service/`), and both sides read it, so they cannot disagree:
+
+- the request — `SubqueryHistoryOperationFactory` reads `requestsPoolRewards` once per page request
+  (through `SubqueryPoolRewardsPolicyProtocol`);
+- the filter — `TransactionHistoryPoolTransfersFilter` reads `hidesPoolTransfers` on every check, so
+  it follows the mode at once. `PoolStakingHistoryFiltersProvider` only derives the pool accounts
+  from the runtime.
+
+`TransactionHistoryInteractor` drives the mode:
+
+- It asks `PoolsRuntimeOperationFactory` whether the network has pools before the first request and
+  on every `RuntimeCoderCreated` of the token's chain. That factory never waits: it answers "no
+  pools" while the provider has no snapshot (`hasSnapshot`) or the coder factory request fails, so
+  the history never waits for the runtime and never fails because of it.
+- When the answer changes while the history is open, the history is requested again from the first
+  page, once per change. What is on the screen stays there with the transfers listed. Pages loaded
+  by the previous request leave the list together with the first page of the new one
+  (`TransactionHistoryShownOperations`).
+- Transfers get hidden when the first page of a request with pool operations has been handed to the
+  presenter (`TransactionHistoryHybridFetcher` hands over what the first page changed in the storage
+  before it reports that the request is over), or when the operations stored by an earlier opening
+  contain a pool operation. Then the filters are built again, which makes the presenter apply them
+  to every operation it has.
+- A runtime upgrade on a network that already had pools changes nothing in what is requested; the
+  filters are built again, since the pool accounts come from the runtime.
+
+A history source whose schema has no `poolReward` refuses the whole request (HTTP 400 with
+`GRAPHQL_VALIDATION_FAILED` naming the field). `SubqueryHistoryOperationFactory` answers that refusal
+alone with one request without pool rewards and reports it to the mode, which remembers it for as
+long as the history is open, logs it once with the chain, requests the next pages without pool
+rewards and keeps the transfers listed.
 
 Which external balances a token has is one value, `ExternalBalanceSources`
 (`ChainModel.externalBalanceSources(for:)`: nomination pools, crowdloans, Bittensor staking). The
@@ -151,7 +186,13 @@ gets from light to full sync for other reasons while the screen is open. So the 
 read from that copy alone. `PoolsRuntimeOperationFactory` takes the chain from
 `chainRegistry.getChain(for:)` (it does not switch the sync mode) on every question, and a token
 page opened on a light sync network watches its chain until it is in full sync and then renews its
-external balance subscription (`AssetDetailsInteractor+ExternalBalances.swift`).
+external balance subscription (`AssetDetailsInteractor+ExternalBalances.swift`). The registry keeps
+a subscriber until `chainsUnsubscribe`, a deallocated one included, so the page watches only while
+it is shown: the view controller reports `viewDidAppear` / `viewDidDisappear` through the presenter
+(`becomeActive()` / `becomeInactive()`), and a new subscriber is handed the current chains at once.
+
+A service returned by an `ExternalAssetBalanceServiceFactoryProtocol` must release its subscriptions
+in `deactivate()`: `throttle()` calls `stopSyncUp()` only while a sync is in progress.
 
 ## Hard Rules
 

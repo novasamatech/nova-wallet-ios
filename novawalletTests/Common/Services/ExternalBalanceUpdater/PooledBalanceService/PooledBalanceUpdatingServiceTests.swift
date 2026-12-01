@@ -102,6 +102,35 @@ final class PooledBalanceUpdatingServiceTests: XCTestCase {
         XCTAssertEqual(setup.repository.models, [setup.keptBalance])
     }
 
+    // With delegated staking a part of the stake is held on the member's own account and is subscribed
+    // separately. A runtime that gets it while the service runs has to be subscribed anew, otherwise that
+    // part is counted twice until the app restarts.
+    func testRuntimeUpgradeAddingDelegatedStakingResubscribesAndKeepsStake() throws {
+        // given
+        let chainAsset = ChainModelGenerator.generatePoolsChain().nativePoolsChainAsset
+        let setup = try makeSetup(for: chainAsset, runtimes: [.withPools, .withPoolsAndDelegatedStaking])
+
+        setup.service.setup()
+        wait(for: [setup.connection.subscribed], timeout: Constants.defaultExpectationDuration)
+
+        // when
+        setup.service.processRuntimeCoderReady(event: RuntimeCoderCreated(chainId: chainAsset.chain.chainId))
+
+        // then
+        wait(for: [setup.connection.cancelled], timeout: Constants.defaultExpectationDuration)
+        wait(for: [setup.connection.expectSubscriptions(count: 2)], timeout: Timing.syncTimeout)
+
+        XCTAssertEqual(setup.repository.models, [setup.keptBalance])
+        XCTAssertTrue(setup.repository.removedIdentifiers.isEmpty)
+
+        // the same runtime once more changes nothing
+        let resubscribed = setup.connection.expectNoSubscription()
+        setup.service.processRuntimeCoderReady(event: RuntimeCoderCreated(chainId: chainAsset.chain.chainId))
+        wait(for: [resubscribed], timeout: Constants.defaultExpectationDuration)
+
+        XCTAssertEqual(setup.runtimeStore.runtimeRequests, 3)
+    }
+
     func testOtherChainRuntimeUpgradeIsIgnored() throws {
         // given
         let chainAsset = ChainModelGenerator.generatePoolsChain().nativePoolsChainAsset

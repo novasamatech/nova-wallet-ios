@@ -2,18 +2,94 @@ import Foundation
 @testable import novawallet
 import Cuckoo
 import Operation_iOS
+import SubstrateSdk
 
 enum PoolsRuntimeFixture {
+    /// the pallet of pools without the pallet of delegated staking, as runtimes had it at first
     case withPools
+    /// the same runtime after an upgrade that brought delegated staking
+    case withPoolsAndDelegatedStaking
     case withoutPools
 
     func createCodingFactory() throws -> RuntimeCoderFactoryProtocol {
         switch self {
         case .withPools:
-            try RuntimeCodingServiceStub.createWestendCodingFactory()
+            return try RuntimeCodingServiceStub.createWestendCodingFactory()
+        case .withPoolsAndDelegatedStaking:
+            let runtimeMetadataContainer = try RuntimeHelper.createRuntimeMetadata("westend-metadata")
+            let typeCatalog = try RuntimeHelper.createTypeRegistryCatalog(
+                from: "runtime-default",
+                networkName: "runtime-westend",
+                runtimeMetadataContainer: runtimeMetadataContainer
+            )
+
+            return RuntimeCoderFactory(
+                catalog: typeCatalog,
+                specVersion: 49,
+                txVersion: 4,
+                metadata: DelegatedStakingMetadata(metadata: runtimeMetadataContainer.metadata)
+            )
         case .withoutPools:
-            try RuntimeCodingServiceStub.createBittensorCodingFactory()
+            return try RuntimeCodingServiceStub.createBittensorCodingFactory()
         }
+    }
+}
+
+/// The metadata of a runtime with the storage of delegators added to it. The fixtures have no runtime with
+/// both pallets; the added storage is shaped as the storage of pool members, which is also keyed by account.
+private struct DelegatedStakingMetadata: RuntimeMetadataProtocol {
+    let metadata: RuntimeMetadataProtocol
+
+    func getStorageMetadata(in moduleName: String, storageName: String) -> StorageEntryMetadata? {
+        let delegators = DelegatedStakingPallet.delegatorsPath
+
+        guard moduleName == delegators.moduleName, storageName == delegators.itemName else {
+            return metadata.getStorageMetadata(in: moduleName, storageName: storageName)
+        }
+
+        let poolMembers = NominationPools.poolMembersPath
+
+        return metadata.getStorageMetadata(in: poolMembers.moduleName, storageName: poolMembers.itemName)
+    }
+
+    func getCall(from module: String, with name: String) -> CallMetadata? {
+        metadata.getCall(from: module, with: name)
+    }
+
+    func getCallByModuleIndex(_ moduleIndex: UInt8, callIndex: UInt8) -> CallMetadata? {
+        metadata.getCallByModuleIndex(moduleIndex, callIndex: callIndex)
+    }
+
+    func getModuleIndex(_ name: String) -> UInt8? {
+        metadata.getModuleIndex(name)
+    }
+
+    func getModuleName(by index: UInt8) -> String? {
+        metadata.getModuleName(by: index)
+    }
+
+    func getCallIndex(in moduleName: String, callName: String) -> UInt8? {
+        metadata.getCallIndex(in: moduleName, callName: callName)
+    }
+
+    func getConstant(in moduleName: String, constantName: String) -> ModuleConstantMetadata? {
+        metadata.getConstant(in: moduleName, constantName: constantName)
+    }
+
+    func getEventForModuleIndex(_ moduleIndex: UInt8, eventIndex: UInt32) -> EventMetadata? {
+        metadata.getEventForModuleIndex(moduleIndex, eventIndex: eventIndex)
+    }
+
+    func getRuntimeApiMethod(for runtimeApiName: String, methodName: String) -> RuntimeApiQueryResult? {
+        metadata.getRuntimeApiMethod(for: runtimeApiName, methodName: methodName)
+    }
+
+    func getSignedExtensions() -> [String] {
+        metadata.getSignedExtensions()
+    }
+
+    func getSignedExtensionType(for identifier: String) -> String? {
+        metadata.getSignedExtensionType(for: identifier)
     }
 }
 

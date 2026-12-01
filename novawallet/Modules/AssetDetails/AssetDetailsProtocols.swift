@@ -10,6 +10,8 @@ protocol AssetDetailsViewProtocol: AnyObject, ControllerBackedProtocol, Containa
 
 protocol AssetDetailsPresenterProtocol: AnyObject {
     func setup()
+    func becomeActive()
+    func becomeInactive()
     func handleSend()
     func handleReceive()
     func handleBuySell()
@@ -22,6 +24,8 @@ protocol AssetDetailsPresenterProtocol: AnyObject {
 
 protocol AssetDetailsInteractorInputProtocol: AnyObject {
     func setup()
+    func becomeActive()
+    func becomeInactive()
     func closeAHMAlert()
 }
 

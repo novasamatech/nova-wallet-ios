@@ -1,7 +1,8 @@
 import Foundation
 import Operation_iOS
 
-typealias TransactionSyncResultClosure = (WalletRemoteHistoryData) -> Void
+/// Gets the first page of the source and what has been stored for it
+typealias TransactionSyncResultClosure = (WalletRemoteHistoryData, TransactionHistoryMergeResult) -> Void
 
 final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleaning {
     let remoteOperationFactory: WalletRemoteHistoryFactoryProtocol
@@ -123,9 +124,10 @@ final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleani
                 try saveOperation.extractNoCancellableResultData()
 
                 let remoteData = try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
+                let mergeResult = try mergeOperation.extractNoCancellableResultData()
 
                 self?.complete(nil)
-                self?.completionClosure(remoteData)
+                self?.completionClosure(remoteData, mergeResult)
 
             } catch {
                 self?.complete(error)

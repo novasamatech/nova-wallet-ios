@@ -3,13 +3,48 @@ import XCTest
 import Operation_iOS
 
 final class PoolStakingHistoryFiltersProviderTests: XCTestCase {
-    func testPoolAccountsAreHiddenByRuntimeWithoutStakingConfig() throws {
+    func testPoolAccountsAreKnownByRuntimeWithoutStakingConfig() throws {
         let chain = ChainModelGenerator.generatePoolsChain(nativeStakings: nil)
 
         let filters = try fetchFilters(for: chain.nativePoolsChainAsset, runtime: .ready(.withPools))
 
         XCTAssertEqual(filters.count, 1)
-        XCTAssertTrue(filters.first is TransactionHistoryAccountPrefixFilter)
+        XCTAssertTrue(filters.first is TransactionHistoryPoolTransfersFilter)
+    }
+
+    // The accounts of the pools come from the runtime; whether their transfers are hidden is up to the
+    // history: only one requested with pool operations lists a payout as a reward too
+    func testPoolTransferIsHiddenOnlyWhileHistoryShowsPoolOperations() throws {
+        // given
+        let chainAsset = ChainModelGenerator.generatePoolsChain().nativePoolsChainAsset
+        let mode = PoolOperationsHistoryMode(chainName: chainAsset.chain.name, logger: RecordingLogger())
+
+        let filter = try XCTUnwrap(fetchFilters(for: chainAsset, runtime: .ready(.withPools), mode: mode).first)
+
+        let poolPayout = try TransactionHistoryItem.makeTransfer(
+            from: HistorySourceNode.poolAccountId(),
+            chainAsset: chainAsset
+        )
+        let otherTransfer = try TransactionHistoryItem.makeTransfer(
+            from: AccountId.random(of: 32)!,
+            chainAsset: chainAsset
+        )
+
+        // the history was requested without pool operations
+        XCTAssertTrue(filter.shouldDisplayOperation(model: poolPayout))
+
+        // it is requested with them, the answer is not on the screen yet
+        XCTAssertTrue(mode.apply(networkHasPools: true))
+        XCTAssertTrue(filter.shouldDisplayOperation(model: poolPayout))
+
+        // the answer is on the screen
+        XCTAssertTrue(mode.confirmPoolOperationsShown())
+        XCTAssertFalse(filter.shouldDisplayOperation(model: poolPayout))
+        XCTAssertTrue(filter.shouldDisplayOperation(model: otherTransfer))
+
+        // the source turned out to refuse pool rewards
+        mode.poolRewardsRefused()
+        XCTAssertTrue(filter.shouldDisplayOperation(model: poolPayout))
     }
 
     func testNothingIsHiddenWithoutPalletWhateverConfigSays() throws {
@@ -37,7 +72,7 @@ final class PoolStakingHistoryFiltersProviderTests: XCTestCase {
     }
 
     // the sync mode is read from the registry, not from the chain the history was opened with
-    func testPoolAccountsAreHiddenOnceChainOfOpenHistoryIsInFullSync() throws {
+    func testPoolAccountsAreKnownOnceChainOfOpenHistoryIsInFullSync() throws {
         let openedWith = ChainModelGenerator.generatePoolsChain(syncMode: .light)
 
         let filters = try fetchFilters(
@@ -46,7 +81,7 @@ final class PoolStakingHistoryFiltersProviderTests: XCTestCase {
             currentChain: openedWith.updatingSyncMode(for: .full)
         )
 
-        XCTAssertTrue(filters.first is TransactionHistoryAccountPrefixFilter)
+        XCTAssertTrue(filters.first is TransactionHistoryPoolTransfersFilter)
     }
 
     // the history is not shown before its filters are known, so they must be known at once in every case below
@@ -82,7 +117,8 @@ private extension PoolStakingHistoryFiltersProviderTests {
     func fetchFilters(
         for chainAsset: ChainAsset,
         runtime: PoolsRuntimeState?,
-        currentChain: ChainModel? = nil
+        currentChain: ChainModel? = nil,
+        mode: PoolOperationsHistoryModeProtocol? = nil
     ) throws -> [TransactionHistoryLocalFilterProtocol] {
         let knownChain = chainAsset.asset.isUtility ? currentChain ?? chainAsset.chain : nil
 
@@ -91,6 +127,10 @@ private extension PoolStakingHistoryFiltersProviderTests {
             poolsRuntimeFactory: PoolsRuntimeOperationFactory(
                 chainRegistry: MockChainRegistryProtocol().applyingPools(chain: knownChain, runtime: runtime),
                 logger: Logger.shared
+            ),
+            poolOperationsMode: mode ?? PoolOperationsHistoryMode(
+                chainName: chainAsset.chain.name,
+                logger: RecordingLogger()
             )
         )
 

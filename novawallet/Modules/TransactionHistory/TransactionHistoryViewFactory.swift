@@ -84,8 +84,11 @@ struct TransactionHistoryViewFactory {
 
         let poolsRuntimeFactory = PoolsRuntimeOperationFactory(chainRegistry: chainRegistry, logger: Logger.shared)
 
+        // one decision for this history: what it requests and what it hides cannot disagree
+        let poolOperationsMode = PoolOperationsHistoryMode(chainName: chainAsset.chain.name, logger: Logger.shared)
+
         let fetcherFactory = TransactionHistoryFetcherFactory(
-            remoteHistoryFacade: AssetHistoryFacade(poolsRuntimeFactory: poolsRuntimeFactory),
+            remoteHistoryFacade: AssetHistoryFacade(poolRewardsPolicy: poolOperationsMode),
             providerFactory: subscriptionFactory,
             repositoryFactory: repositoryFactory,
             operationQueue: operationQueue
@@ -94,7 +97,11 @@ struct TransactionHistoryViewFactory {
         let localFilterFactory = TransactionHistoryLocalFilterFactory.createFromKnownProviders(
             for: chainAsset,
             chainRegistry: chainRegistry,
-            poolsRuntimeFactory: poolsRuntimeFactory,
+            poolFiltersProvider: PoolStakingHistoryFiltersProvider(
+                chainAsset: chainAsset,
+                poolsRuntimeFactory: poolsRuntimeFactory,
+                poolOperationsMode: poolOperationsMode
+            ),
             operationQueue: OperationManagerFacade.sharedDefaultQueue,
             logger: Logger.shared
         )
@@ -108,6 +115,8 @@ struct TransactionHistoryViewFactory {
             fetcherFactory: fetcherFactory,
             chainRegistry: chainRegistry,
             localFilterFactory: localFilterFactory,
+            poolsRuntimeFactory: poolsRuntimeFactory,
+            poolOperationsMode: poolOperationsMode,
             eventCenter: EventCenter.shared,
             priceLocalSubscriptionFactory: PriceProviderFactory.shared,
             currencyManager: currencyManager,

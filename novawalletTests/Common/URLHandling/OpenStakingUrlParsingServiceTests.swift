@@ -97,6 +97,24 @@ final class OpenStakingUrlParsingServiceTests: XCTestCase {
         )
     }
 
+    // The message of an asset that does not exist is the one the app had before the hint about a DApp was
+    // written, so it stays translated: a key that a language lacks is shown as the key itself
+    func testUnknownAssetMessageIsTranslatedInEveryLanguage() {
+        let key = "deeplink.error.staking.not.supported.message"
+        let languages = Bundle.main.localizations.filter { $0 != "Base" }
+
+        XCTAssertEqual(languages.count, 14)
+
+        for language in languages {
+            let message = OpenScreenUrlParsingError.StakingScreenError.assetNotFound.message(
+                locale: Locale(identifier: language)
+            )
+
+            XCTAssertEqual(message?.isEmpty, false, language)
+            XCTAssertNotEqual(message, key, language)
+        }
+    }
+
     // MARK: - Private
 
     private func parse(
