@@ -5,15 +5,15 @@ final class ExternalAssetBalanceStreambleSource: StreamableSourceProtocol {
     typealias Model = ExternalAssetBalance
     typealias CommitNotificationBlock = ((Result<Int, Error>?) -> Void)
 
-    let automaticSyncServices: [SyncServiceProtocol]
-    let pollingSyncServices: [SyncServiceProtocol]
+    let automaticSyncServices: [ExternalBalanceSyncServiceProtocol]
+    let pollingSyncServices: [ExternalBalanceSyncServiceProtocol]
     let chainAssetId: ChainAssetId
     let accountId: AccountId
     let eventCenter: EventCenterProtocol
 
     init(
-        automaticSyncServices: [SyncServiceProtocol],
-        pollingSyncServices: [SyncServiceProtocol],
+        automaticSyncServices: [ExternalBalanceSyncServiceProtocol],
+        pollingSyncServices: [ExternalBalanceSyncServiceProtocol],
         chainAssetId: ChainAssetId,
         accountId: AccountId,
         eventCenter: EventCenterProtocol
@@ -33,7 +33,7 @@ final class ExternalAssetBalanceStreambleSource: StreamableSourceProtocol {
 
     deinit {
         (automaticSyncServices + pollingSyncServices).forEach {
-            $0.stopSyncUp()
+            $0.throttle()
         }
     }
 

@@ -4,13 +4,17 @@ extension TransactionHistoryLocalFilterFactory {
     static func createFromKnownProviders(
         for chainAsset: ChainAsset,
         chainRegistry: ChainRegistryProtocol,
+        poolsRuntimeFactory: PoolsRuntimeOperationFactoryProtocol,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) -> TransactionHistoryLocalFilterFactory {
         TransactionHistoryLocalFilterFactory(
             providers: [
                 ConstantHistoryFiltersProvider(filters: [TransactionHistoryPhishingFilter()]),
-                PoolStakingHistoryFiltersProvider(chainAsset: chainAsset, chainRegistry: chainRegistry),
+                PoolStakingHistoryFiltersProvider(
+                    chainAsset: chainAsset,
+                    poolsRuntimeFactory: poolsRuntimeFactory
+                ),
                 MythosHistoryFiltersProvider(
                     chainAsset: chainAsset,
                     chainRegistry: chainRegistry,

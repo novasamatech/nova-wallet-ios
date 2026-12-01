@@ -10,6 +10,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
     let chainAsset: ChainAsset
     let priceLocalSubscriptionFactory: PriceProviderFactoryProtocol
     let localFilterFactory: TransactionHistoryLocalFilterFactoryProtocol
+    let eventCenter: EventCenterProtocol
     let ahmInfoFactory: AHMFullInfoFactoryProtocol
     let metaAccount: MetaAccountModel
     let accountId: AccountId
@@ -28,6 +29,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
         fetcherFactory: TransactionHistoryFetcherFactoryProtocol,
         chainRegistry: ChainRegistryProtocol,
         localFilterFactory: TransactionHistoryLocalFilterFactoryProtocol,
+        eventCenter: EventCenterProtocol,
         priceLocalSubscriptionFactory: PriceProviderFactoryProtocol,
         currencyManager: CurrencyManagerProtocol,
         ahmInfoFactory: AHMFullInfoFactoryProtocol,
@@ -39,6 +41,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
         self.fetcherFactory = fetcherFactory
         self.chainRegistry = chainRegistry
         self.localFilterFactory = localFilterFactory
+        self.eventCenter = eventCenter
         self.priceLocalSubscriptionFactory = priceLocalSubscriptionFactory
         self.pageSize = pageSize
         self.metaAccount = metaAccount
@@ -164,6 +167,9 @@ extension TransactionHistoryInteractor: TransactionHistoryInteractorInputProtoco
     }
 
     func setup() {
+        // the observer is kept weakly by the event center, so it needs no removal when the screen goes away
+        eventCenter.add(observer: self, dispatchIn: .main)
+
         provideAHMInfo()
         provideLocalFilter()
         setupPriceHistorySubscription()
@@ -220,6 +226,21 @@ extension TransactionHistoryInteractor: TransactionHistoryFetcherDelegate {
     func didUpdateFetchingState() {
         guard let fetcher = fetcher else { return }
         presenter?.didReceiveFetchingState(isComplete: !fetcher.isFetching)
+    }
+}
+
+// MARK: - EventVisitorProtocol
+
+extension TransactionHistoryInteractor: EventVisitorProtocol {
+    // Filters that depend on the runtime are built without waiting for it. When the runtime of the token's
+    // network gets known or is upgraded they are built again, and the presenter applies them to every
+    // operation it already has.
+    func processRuntimeCoderReady(event: RuntimeCoderCreated) {
+        guard event.chainId == chainAsset.chain.chainId else {
+            return
+        }
+
+        provideLocalFilter()
     }
 }
 

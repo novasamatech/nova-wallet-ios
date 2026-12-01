@@ -2067,6 +2067,7 @@
 "analytics.details.ip" = "Az IP-címedet egyszer használjuk fel az országod megállapításához, majd töröljük – soha nem jut el az analitikai szolgáltatónkhoz";
 "common.new.badge" = "Új";
 "deeplink.error.staking.not.supported.message" = "A stakingelés nem támogatott ennél az eszköznél";
+"deeplink.error.staking.asset.not.found.message" = "A stakingelés nem támogatott ennél az eszköznél";
 "feature.unsupported.sheet.message.subtensor.staking" = "TAO stakeléséhez váltson más típusú tárcára.";
 "feature.unsupported.sheet.title.subtensor.staking" = "A Bittensor-stakelés nem támogatott a %@ tárcák esetében";
 "staking.subtensor.alert.stale.message" = "Nem sikerült frissítenünk a pozícióit. A megjelenített összegek elavultak lehetnek.";

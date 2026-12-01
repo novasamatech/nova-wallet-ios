@@ -265,68 +265,12 @@ private extension AssetListDefaultAssetsTests {
     }
 
     func makeInteractor(provider: DefaultAssetsProviding) -> VisibilityRecordingInteractor {
-        let queue = OperationQueue()
-        let storage = UserDataStorageTestFacade()
-        let settings = SelectedWalletSettings(storageFacade: storage, operationQueue: queue)
-        settings.internalValue = AccountGenerator.generateMetaAccount(generatingChainAccounts: 0)
-        let registry = MockChainRegistryProtocol().applyDefault(for: [])
-
-        return VisibilityRecordingInteractor(
-            selectedWalletSettings: settings,
-            chainRegistry: registry,
-            walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryStub(),
-            externalBalancesSubscriptionFactory: EmptyExternalBalancesFactory(),
-            priceLocalSubscriptionFactory: PriceProviderFactoryStub(),
-            assetVisibilitySubscriptionFactory: AssetVisibilityLocalSubscriptionFactory(
-                chainRegistry: registry,
-                storageFacade: storage,
-                operationManager: OperationManager(operationQueue: queue),
-                logger: Logger.shared
-            ),
-            defaultAssetsProvider: provider,
-            operationQueue: queue,
-            currencyManager: CurrencyManagerStub()
-        )
+        AssetListInteractorTestSetup.makeInteractor(provider: provider)
     }
 
     func receiveRows(in interactor: AssetListBaseInteractor) {
         interactor.handleAssetVisibility(result: .success([]), metaId: interactor.selectedWalletSettings.value.metaId)
     }
-}
-
-private final class VisibilityRecordingInteractor: AssetListBaseInteractor {
-    var onVisibility: (() -> Void)?
-
-    override func subscribeChains() {}
-
-    override func didResolveVisibility(hasHiddenAssets _: Bool) {
-        onVisibility?()
-    }
-}
-
-private struct AssetListDefaultsStub: DefaultAssetsProviding {
-    let cached: DefaultAssetsList?
-    let remote: Result<DefaultAssetsList, Error>
-
-    var cachedDefaultAssets: DefaultAssetsList? { cached }
-
-    func createDefaultAssetsWrapper() -> CompoundOperationWrapper<DefaultAssetsList> {
-        if let cached { return .createWithResult(cached) }
-        return createRefreshDefaultAssetsWrapper()
-    }
-
-    func createRefreshDefaultAssetsWrapper() -> CompoundOperationWrapper<DefaultAssetsList> {
-        CompoundOperationWrapper(targetOperation: ClosureOperation { try remote.get() })
-    }
-}
-
-private struct EmptyExternalBalancesFactory: ExternalBalanceLocalSubscriptionFactoryProtocol {
-    func getExternalAssetBalanceProvider(
-        for _: AccountId,
-        chainAsset _: ChainAsset
-    ) -> StreamableProvider<ExternalAssetBalance>? { nil }
-
-    func getAllExternalAssetBalanceProvider() -> StreamableProvider<ExternalAssetBalance>? { nil }
 }
 
 private final class EmptyBannersViewProvider: UIViewController, BannersViewProviderProtocol {

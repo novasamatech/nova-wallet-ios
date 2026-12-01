@@ -76,7 +76,10 @@ extension OpenScreenUrlParsingError.StakingScreenError {
         return switch self {
         case .chainNotFound:
             R.string(preferredLanguages: languages).localizable.deeplinkErrorInvalidChainIdMessage()
-        case .assetNotFound, .stakingNotSupported:
+        case .assetNotFound:
+            R.string(preferredLanguages: languages).localizable.deeplinkErrorStakingAssetNotFoundMessage()
+        case .stakingNotSupported:
+            // the asset exists but the app offers no staking for it: only here a DApp is worth a try
             R.string(preferredLanguages: languages).localizable.deeplinkErrorStakingNotSupportedMessage()
         }
     }

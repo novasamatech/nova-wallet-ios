@@ -4,33 +4,39 @@ import SubstrateSdk
 
 final class PoolStakingHistoryFiltersProvider {
     let chainAsset: ChainAsset
-    let chainRegistry: ChainRegistryProtocol
+    let poolsRuntimeFactory: PoolsRuntimeOperationFactoryProtocol
 
-    init(chainAsset: ChainAsset, chainRegistry: ChainRegistryProtocol) {
+    init(chainAsset: ChainAsset, poolsRuntimeFactory: PoolsRuntimeOperationFactoryProtocol) {
         self.chainAsset = chainAsset
-        self.chainRegistry = chainRegistry
+        self.poolsRuntimeFactory = poolsRuntimeFactory
     }
 }
 
-private extension PoolStakingHistoryFiltersProvider {
-    func createPoolAccountPrefixWrapper(
-        for runtimeProvider: RuntimeProviderProtocol,
-        chainAsset: ChainAsset
-    ) -> CompoundOperationWrapper<[TransactionHistoryLocalFilterProtocol]> {
-        let codingFactoryOperation = runtimeProvider.fetchCoderFactoryOperation()
+extension PoolStakingHistoryFiltersProvider: TransactionHistoryFilterProviderProtocol {
+    // The history is not shown before its filters are known, so they do not wait for the runtime: without
+    // it transfers of pool accounts are not hidden, and the filters are asked for again when it changes
+    func createFiltersWrapper() -> CompoundOperationWrapper<[TransactionHistoryLocalFilterProtocol]> {
+        let codingFactoryWrapper = poolsRuntimeFactory.createPoolsCodingFactoryWrapper(for: chainAsset)
 
+        // without a coder factory this operation fails and its result is not read
         let constantOperation = StorageConstantOperation<BytesCodable>(path: NominationPools.palletIdPath)
         constantOperation.configurationBlock = {
             do {
-                constantOperation.codingFactory = try codingFactoryOperation.extractNoCancellableResultData()
+                constantOperation.codingFactory = try codingFactoryWrapper.targetOperation
+                    .extractNoCancellableResultData()
             } catch {
                 constantOperation.result = .failure(error)
             }
         }
 
-        constantOperation.addDependency(codingFactoryOperation)
+        constantOperation.addDependency(codingFactoryWrapper.targetOperation)
 
-        let mergeOperation = ClosureOperation<[TransactionHistoryLocalFilterProtocol]> {
+        let mergeOperation = ClosureOperation<[TransactionHistoryLocalFilterProtocol]> { [chainAsset] in
+            // without pools there are neither pool accounts to hide nor a pallet id to read
+            guard try codingFactoryWrapper.targetOperation.extractNoCancellableResultData() != nil else {
+                return []
+            }
+
             let palletId = try constantOperation.extractNoCancellableResultData().wrappedValue
 
             let accountPrefix = try NominationPools.derivedAccountPrefix(for: palletId)
@@ -40,26 +46,11 @@ private extension PoolStakingHistoryFiltersProvider {
             return [filter]
         }
 
+        mergeOperation.addDependency(codingFactoryWrapper.targetOperation)
         mergeOperation.addDependency(constantOperation)
 
-        let dependencies = [codingFactoryOperation, constantOperation]
-
-        return CompoundOperationWrapper(targetOperation: mergeOperation, dependencies: dependencies)
-    }
-}
-
-extension PoolStakingHistoryFiltersProvider: TransactionHistoryFilterProviderProtocol {
-    func createFiltersWrapper() -> CompoundOperationWrapper<[TransactionHistoryLocalFilterProtocol]> {
-        guard chainAsset.asset.hasPoolStaking else {
-            return CompoundOperationWrapper.createWithResult([])
-        }
-
-        do {
-            let runtimeProvider = try chainRegistry.getRuntimeProviderOrError(for: chainAsset.chain.chainId)
-
-            return createPoolAccountPrefixWrapper(for: runtimeProvider, chainAsset: chainAsset)
-        } catch {
-            return .createWithError(error)
-        }
+        return codingFactoryWrapper
+            .insertingTail(operation: constantOperation)
+            .insertingTail(operation: mergeOperation)
     }
 }

@@ -17,14 +17,14 @@ extension SubqueryHistoryOperationFactory: WalletRemoteHistoryFactoryProtocol {
 
         let subqueryContext = SubqueryHistoryContext(context: pagination.context ?? [:])
 
-        let fetchOperation = createOperation(
+        let fetchWrapper = createWrapper(
             accountId: accountId,
             count: pagination.count,
             cursor: subqueryContext.cursor
         )
 
         let mapOperation = ClosureOperation<WalletRemoteHistoryData> {
-            let subqueryData = try fetchOperation.extractNoCancellableResultData()
+            let subqueryData = try fetchWrapper.targetOperation.extractNoCancellableResultData()
 
             let nextCursor = subqueryData.historyElements.pageInfo.endCursor
             let nextContext = SubqueryHistoryContext(cursor: nextCursor, isFirst: false).toContext()
@@ -35,11 +35,8 @@ extension SubqueryHistoryOperationFactory: WalletRemoteHistoryFactoryProtocol {
             )
         }
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(
-            targetOperation: mapOperation,
-            dependencies: [fetchOperation]
-        )
+        return fetchWrapper.insertingTail(operation: mapOperation)
     }
 }

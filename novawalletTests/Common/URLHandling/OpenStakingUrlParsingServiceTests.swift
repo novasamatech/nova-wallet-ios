@@ -80,6 +80,23 @@ final class OpenStakingUrlParsingServiceTests: XCTestCase {
         }
     }
 
+    // A DApp is worth a try for an asset the app knows but offers no staking for, not for an asset that
+    // does not exist
+    func testOnlyUnsupportedStakingSuggestsDApp() {
+        let locale = Locale(identifier: "en")
+        let notSupported = "Staking is not supported for this asset"
+
+        XCTAssertEqual(
+            OpenScreenUrlParsingError.StakingScreenError.stakingNotSupported.message(locale: locale),
+            notSupported + ". Try staking through a DApp."
+        )
+
+        XCTAssertEqual(
+            OpenScreenUrlParsingError.StakingScreenError.assetNotFound.message(locale: locale),
+            notSupported
+        )
+    }
+
     // MARK: - Private
 
     private func parse(

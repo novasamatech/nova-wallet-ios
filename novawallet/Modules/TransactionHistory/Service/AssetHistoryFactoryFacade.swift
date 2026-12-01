@@ -9,6 +9,12 @@ protocol AssetHistoryFactoryFacadeProtocol {
 }
 
 final class AssetHistoryFacade {
+    let poolsRuntimeFactory: PoolsRuntimeOperationFactoryProtocol
+
+    init(poolsRuntimeFactory: PoolsRuntimeOperationFactoryProtocol) {
+        self.poolsRuntimeFactory = poolsRuntimeFactory
+    }
+
     func createSubqueryFactory(
         for chainAsset: ChainAsset,
         filter: WalletHistoryFilter
@@ -37,7 +43,9 @@ final class AssetHistoryFacade {
                 url: url,
                 filter: mappedFilter,
                 assetId: historyAssetId,
-                hasPoolStaking: asset.hasPoolStaking,
+                poolStakingSupportClosure: { [poolsRuntimeFactory] in
+                    Self.createPoolStakingSupportWrapper(for: chainAsset, poolsRuntimeFactory: poolsRuntimeFactory)
+                },
                 hasSwaps: chainAsset.chain.hasSwaps,
                 chainFormat: chainAsset.chain.chainFormat
             )
@@ -89,6 +97,24 @@ final class AssetHistoryFacade {
             baseUrl: url,
             chainId: chainAsset.chain.chainId
         )
+    }
+}
+
+private extension AssetHistoryFacade {
+    // asked on every page: pool rewards join the history at the first request after the runtime got known
+    static func createPoolStakingSupportWrapper(
+        for chainAsset: ChainAsset,
+        poolsRuntimeFactory: PoolsRuntimeOperationFactoryProtocol
+    ) -> CompoundOperationWrapper<Bool> {
+        let codingFactoryWrapper = poolsRuntimeFactory.createPoolsCodingFactoryWrapper(for: chainAsset)
+
+        let supportOperation = ClosureOperation<Bool> {
+            try codingFactoryWrapper.targetOperation.extractNoCancellableResultData() != nil
+        }
+
+        supportOperation.addDependency(codingFactoryWrapper.targetOperation)
+
+        return codingFactoryWrapper.insertingTail(operation: supportOperation)
     }
 }
 

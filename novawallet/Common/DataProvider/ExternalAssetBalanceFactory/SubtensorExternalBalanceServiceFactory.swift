@@ -30,7 +30,7 @@ extension SubtensorExternalBalanceServiceFactory: ExternalAssetBalanceServiceFac
     func createAutomaticSyncServices(
         for _: ChainAsset,
         accountId _: AccountId
-    ) -> [SyncServiceProtocol] {
+    ) -> [ExternalBalanceSyncServiceProtocol] {
         []
     }
 
@@ -39,8 +39,8 @@ extension SubtensorExternalBalanceServiceFactory: ExternalAssetBalanceServiceFac
     func createPollingSyncServices(
         for chainAsset: ChainAsset,
         accountId: AccountId
-    ) -> [SyncServiceProtocol] {
-        guard chainAsset.asset.hasSubtensorStaking else {
+    ) -> [ExternalBalanceSyncServiceProtocol] {
+        guard chainAsset.externalBalanceSources.contains(.subtensorStaking) else {
             return []
         }
 

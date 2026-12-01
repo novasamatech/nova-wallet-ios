@@ -113,6 +113,46 @@ Never hardcode era counts or block times — always derive them through these fa
 Calls are built from `Common/Substrate/Calls/Staking`, `.../NominationPools`,
 `.../ParachainStaking`, `.../MythosStaking`, `.../BagList`.
 
+## Pool Stake Outside the Staking Section
+
+The `staking` list of the network config decides only what the Staking section offers (dashboard,
+start staking, staking links). Two things outside it follow the chain's **runtime** instead, so that
+removing `nomination-pools` from the config never hides a member's funds:
+
+- the pool stake counted in a token's balance — `PooledBalanceUpdatingService`, which keeps the
+  `nominationPools` external balance row;
+- pool rewards and slashes in a token's history, and hiding transfers from pool accounts —
+  `AssetHistoryFacade`, `PoolStakingHistoryFiltersProvider`.
+
+Both use one condition: `ChainAsset.canHaveNominationPools` (the native token of a chain whose
+runtime is synced) and then `NominationPools.isSupported(by:)` on that chain's coder factory. A chain
+in light sync is skipped on purpose — `ChainRegistry.getRuntimeProvider(for:)` switches it to full
+sync. Do not bring `hasPoolStaking` back into these paths.
+
+The history never waits for the runtime and never fails because of it. Both history consumers ask
+`PoolsRuntimeOperationFactory` (`Modules/TransactionHistory/Service/`), which answers "no pools"
+while the provider has no snapshot (`hasSnapshot`) or the coder factory request fails; then the
+history is requested without pool operations and no transfers are hidden. The answer is taken again
+when it can change: the remote request asks on every page, and `TransactionHistoryInteractor`
+rebuilds the local filters on `RuntimeCoderCreated` of the token's chain — the presenter applies a
+new filter to every operation it already shows. A history source whose schema has no `poolReward`
+refuses the whole request; `SubqueryHistoryOperationFactory` answers that refusal alone with one
+request without pool rewards.
+
+Which external balances a token has is one value, `ExternalBalanceSources`
+(`ChainModel.externalBalanceSources(for:)`: nomination pools, crowdloans, Bittensor staking). The
+tracked tokens of the Assets list, the guards of the three sync service factories and the cache key
+of a balance provider are all derived from it, so a change of any source while the app runs gives
+the token a new provider with the right services. A balance provider stops its services with
+`throttle()`, never with `stopSyncUp()`.
+
+A screen keeps the `ChainAsset` it was opened with, and its sync mode can be out of date: a network
+gets from light to full sync for other reasons while the screen is open. So the condition is never
+read from that copy alone. `PoolsRuntimeOperationFactory` takes the chain from
+`chainRegistry.getChain(for:)` (it does not switch the sync mode) on every question, and a token
+page opened on a light sync network watches its chain until it is in full sync and then renews its
+external balance subscription (`AssetDetailsInteractor+ExternalBalances.swift`).
+
 ## Hard Rules
 
 1. **Branch on staking type explicitly.** A change to "staking" that only touches the relaychain path

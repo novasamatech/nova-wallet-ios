@@ -8,17 +8,32 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         let supportsDelegatedStaking: Bool
     }
 
+    struct RemoteSource {
+        let connection: JSONRPCEngine
+        let runtimeService: RuntimeCodingServiceProtocol
+    }
+
     let accountId: AccountId
     let chainAsset: ChainAsset
-    let connection: JSONRPCEngine
-    let runtimeService: RuntimeCodingServiceProtocol
+    let runtimeConnectionStore: RuntimeConnectionStoring
     let repository: AnyDataProviderRepository<PooledAssetBalance>
+    let eventCenter: EventCenterProtocol
     let workingQueue: DispatchQueue
     let operationQueue: OperationQueue
+
+    private let poolsSupportCallStore = CancellableCallStore()
+
+    // nil until the runtime tells whether it has the pallet
+    private var hasPools: Bool?
 
     private var poolMemberSubscription: CallbackStorageSubscription<NominationPools.PoolMember>?
 
     private var stateSubscription: CallbackBatchStorageSubscription<PooledBalanceStateChange>?
+
+    // Each number grows when its subscription is replaced or dropped. A callback that was already on its
+    // way at that moment carries the previous number and is ignored: it belongs to a sync that is over.
+    private var poolMemberGeneration = 0
+    private var stateGeneration = 0
 
     private var state: PooledBalanceState?
 
@@ -26,8 +41,8 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         accountId: AccountId,
         chainAsset: ChainAsset,
         repository: AnyDataProviderRepository<PooledAssetBalance>,
-        connection: JSONRPCEngine,
-        runtimeService: RuntimeCodingServiceProtocol,
+        runtimeConnectionStore: RuntimeConnectionStoring,
+        eventCenter: EventCenterProtocol,
         operationQueue: OperationQueue,
         workingQueue: DispatchQueue,
         logger: LoggerProtocol
@@ -35,8 +50,8 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         self.accountId = accountId
         self.chainAsset = chainAsset
         self.repository = repository
-        self.connection = connection
-        self.runtimeService = runtimeService
+        self.runtimeConnectionStore = runtimeConnectionStore
+        self.eventCenter = eventCenter
         self.workingQueue = workingQueue
         self.operationQueue = operationQueue
 
@@ -46,14 +61,29 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
     override func performSyncUp() {
         clearSubscriptions()
 
-        subscribePoolResolution(for: accountId)
+        // a repeated attempt starts from scratch, otherwise the pool state subscription is never restored
+        state = nil
+        hasPools = nil
+
+        // observers are deduplicated, a repeated attempt does not add a second one
+        eventCenter.add(observer: self, dispatchIn: workingQueue)
+
+        resolvePoolsSupport()
     }
 
     override func stopSyncUp() {
+        eventCenter.remove(observer: self)
+        poolsSupportCallStore.cancel()
         state = nil
+        hasPools = nil
         clearSubscriptions()
 
         logger.debug("Stop pool external sync for: \(chainAsset.chain.name) \(accountId.toHexString())")
+    }
+
+    // throttle() skips stopSyncUp() once a sync completed, while the subscriptions stay alive after that
+    override func deactivate() {
+        stopSyncUp()
     }
 
     private func clearSubscriptions() {
@@ -63,35 +93,105 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
 
     private func clearPoolMemberSubscription() {
         poolMemberSubscription = nil
+        poolMemberGeneration += 1
     }
 
     private func clearStateSubscription() {
         stateSubscription?.unsubscribe()
         stateSubscription = nil
+        stateGeneration += 1
     }
 
-    private func subscribePoolResolution(for accountId: AccountId) {
+    private func resolvePoolsSupport() {
+        poolsSupportCallStore.cancel()
+
+        do {
+            let remoteSource = try RemoteSource(
+                connection: runtimeConnectionStore.getConnection(),
+                runtimeService: runtimeConnectionStore.getRuntimeProvider()
+            )
+
+            let wrapper = CompoundOperationWrapper(
+                targetOperation: remoteSource.runtimeService.fetchCoderFactoryOperation()
+            )
+
+            executeCancellable(
+                wrapper: wrapper,
+                inOperationQueue: operationQueue,
+                backingCallIn: poolsSupportCallStore,
+                runningCallbackIn: workingQueue,
+                mutex: mutex
+            ) { [weak self] result in
+                switch result {
+                case let .success(codingFactory):
+                    self?.apply(
+                        hasPools: NominationPools.isSupported(by: codingFactory),
+                        remoteSource: remoteSource
+                    )
+                case let .failure(error):
+                    self?.completeImmediate(error)
+                }
+            }
+        } catch {
+            logger.error("No connection or runtime for pool external sync: \(chainAsset.chain.name)")
+            completeImmediate(error)
+        }
+    }
+
+    private func apply(hasPools newHasPools: Bool, remoteSource: RemoteSource) {
+        // a runtime upgrade that left the pallet as it was must not restart the subscriptions
+        guard isActive, hasPools != newHasPools else {
+            return
+        }
+
+        hasPools = newHasPools
+
+        if newHasPools {
+            subscribePoolResolution(for: accountId, remoteSource: remoteSource)
+        } else {
+            logger.debug("No nomination pools in runtime: \(chainAsset.chain.name)")
+
+            clearSubscriptions()
+            state = nil
+
+            // a stake kept from a runtime that had the pallet must leave the balance
+            saveState(nil)
+        }
+    }
+
+    private func subscribePoolResolution(for accountId: AccountId, remoteSource: RemoteSource) {
         let request = MapSubscriptionRequest(storagePath: NominationPools.poolMembersPath, localKey: .empty) {
             BytesCodable(wrappedValue: accountId)
         }
 
+        clearPoolMemberSubscription()
+
+        let generation = poolMemberGeneration
+
         poolMemberSubscription = CallbackStorageSubscription(
             request: request,
-            connection: connection,
-            runtimeService: runtimeService,
+            connection: remoteSource.connection,
+            runtimeService: remoteSource.runtimeService,
             repository: nil,
             operationQueue: operationQueue,
             callbackQueue: workingQueue
         ) { [weak self] result in
             self?.mutex.lock()
 
-            self?.handlePoolMember(result: result, accountId: accountId)
+            if self?.isActive == true, self?.poolMemberGeneration == generation {
+                self?.handlePoolMember(result: result, accountId: accountId, remoteSource: remoteSource)
+            }
 
             self?.mutex.unlock()
         }
     }
 
-    private func handlePoolMember(result: Result<NominationPools.PoolMember?, Error>, accountId: AccountId) {
+    /// Must be called under the mutex, for a change of the current pool member subscription only
+    func handlePoolMember(
+        result: Result<NominationPools.PoolMember?, Error>,
+        accountId: AccountId,
+        remoteSource: RemoteSource
+    ) {
         switch result {
         case let .success(optPoolMember):
             markSyncingImmediate()
@@ -112,9 +212,16 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                     stakingDelegation: nil
                 )
 
-                resolveStateParamsAndSubscribeState(for: poolMember, accountId: accountId)
+                resolveStateParamsAndSubscribeState(
+                    for: poolMember,
+                    accountId: accountId,
+                    remoteSource: remoteSource
+                )
             } else {
                 state = nil
+
+                // the pool the member left has nothing to tell anymore
+                clearStateSubscription()
 
                 saveState(nil)
             }
@@ -123,45 +230,14 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         }
     }
 
-    private func createStateParamsWrapper() -> CompoundOperationWrapper<StateParams> {
-        let codingFactoryOperation = runtimeService.fetchCoderFactoryOperation()
-        let palletIdOperation = StorageConstantOperation<BytesCodable>(
-            path: NominationPools.palletIdPath,
-            fallbackValue: nil
-        )
+    private func resolveStateParamsAndSubscribeState(
+        for poolMember: NominationPools.PoolMember,
+        accountId: AccountId,
+        remoteSource: RemoteSource
+    ) {
+        let generation = poolMemberGeneration
 
-        palletIdOperation.configurationBlock = {
-            do {
-                palletIdOperation.codingFactory = try codingFactoryOperation.extractNoCancellableResultData()
-            } catch {
-                palletIdOperation.result = .failure(error)
-            }
-        }
-
-        palletIdOperation.addDependency(codingFactoryOperation)
-
-        let mergeOperation = ClosureOperation<StateParams> {
-            let palletId = try palletIdOperation.extractNoCancellableResultData().wrappedValue
-            let codingFactory = try codingFactoryOperation.extractNoCancellableResultData()
-
-            let supportsDelegatedStaking = codingFactory.hasStorage(for: DelegatedStakingPallet.delegatorsPath)
-
-            return StateParams(palletId: palletId, supportsDelegatedStaking: supportsDelegatedStaking)
-        }
-
-        mergeOperation.addDependency(palletIdOperation)
-        mergeOperation.addDependency(codingFactoryOperation)
-
-        return CompoundOperationWrapper(
-            targetOperation: mergeOperation,
-            dependencies: [codingFactoryOperation, palletIdOperation]
-        )
-    }
-
-    private func resolveStateParamsAndSubscribeState(for poolMember: NominationPools.PoolMember, accountId: AccountId) {
-        let currentPoolSubscription = poolMemberSubscription
-
-        let wrapper = createStateParamsWrapper()
+        let wrapper = createStateParamsWrapper(for: remoteSource.runtimeService)
 
         execute(
             wrapper: wrapper,
@@ -174,7 +250,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                 self?.mutex.unlock()
             }
 
-            guard self?.poolMemberSubscription === currentPoolSubscription else {
+            guard self?.isActive == true, self?.poolMemberGeneration == generation else {
                 self?.logger.warning("Tried to query pallet id but subscription changed")
                 return
             }
@@ -193,7 +269,8 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                         for: poolAccountId,
                         poolId: poolMember.poolId,
                         delegatorAccountId: accountId,
-                        supportsDelegatedStaking: stateParams.supportsDelegatedStaking
+                        supportsDelegatedStaking: stateParams.supportsDelegatedStaking,
+                        remoteSource: remoteSource
                     )
                 } else {
                     self?.logger.error("Can't derive pool account id")
@@ -206,70 +283,16 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         }
     }
 
-    private func prepareStateRequests(
-        for poolAccountId: AccountId,
-        poolId: NominationPools.PoolId,
-        delegatorAccountId: AccountId,
-        supportsDelegatedStaking: Bool
-    ) -> [BatchStorageSubscriptionRequest] {
-        let ledgerRequest = BatchStorageSubscriptionRequest(
-            innerRequest: MapSubscriptionRequest(
-                storagePath: Staking.stakingLedger,
-                localKey: .empty,
-                keyParamClosure: {
-                    BytesCodable(wrappedValue: poolAccountId)
-                }
-            ),
-            mappingKey: PooledBalanceStateChange.Key.ledger.rawValue
-        )
-
-        let subPoolsRequest = BatchStorageSubscriptionRequest(
-            innerRequest: MapSubscriptionRequest(
-                storagePath: NominationPools.subPoolsPath,
-                localKey: .empty,
-                keyParamClosure: {
-                    StringScaleMapper(value: poolId)
-                }
-            ),
-            mappingKey: PooledBalanceStateChange.Key.subpools.rawValue
-        )
-
-        let bondedPoolRequest = BatchStorageSubscriptionRequest(
-            innerRequest: MapSubscriptionRequest(
-                storagePath: NominationPools.bondedPoolPath,
-                localKey: .empty,
-                keyParamClosure: {
-                    StringScaleMapper(value: poolId)
-                }
-            ),
-            mappingKey: PooledBalanceStateChange.Key.bonded.rawValue
-        )
-
-        if supportsDelegatedStaking {
-            let delegatedStakingRequest = BatchStorageSubscriptionRequest(
-                innerRequest: MapSubscriptionRequest(
-                    storagePath: DelegatedStakingPallet.delegatorsPath,
-                    localKey: .empty,
-                    keyParamClosure: {
-                        BytesCodable(wrappedValue: delegatorAccountId)
-                    }
-                ),
-                mappingKey: PooledBalanceStateChange.Key.stakingDelegation.rawValue
-            )
-
-            return [ledgerRequest, bondedPoolRequest, subPoolsRequest, delegatedStakingRequest]
-        } else {
-            return [ledgerRequest, bondedPoolRequest, subPoolsRequest]
-        }
-    }
-
     private func subscribeState(
         for poolAccountId: AccountId,
         poolId: NominationPools.PoolId,
         delegatorAccountId: AccountId,
-        supportsDelegatedStaking: Bool
+        supportsDelegatedStaking: Bool,
+        remoteSource: RemoteSource
     ) {
         clearStateSubscription()
+
+        let generation = stateGeneration
 
         let requests = prepareStateRequests(
             for: poolAccountId,
@@ -280,15 +303,17 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
 
         stateSubscription = CallbackBatchStorageSubscription(
             requests: requests,
-            connection: connection,
-            runtimeService: runtimeService,
+            connection: remoteSource.connection,
+            runtimeService: remoteSource.runtimeService,
             repository: nil,
             operationQueue: operationQueue,
             callbackQueue: workingQueue
         ) { [weak self] result in
             self?.mutex.lock()
 
-            self?.handleStateSubscription(result: result)
+            if self?.isActive == true, self?.stateGeneration == generation {
+                self?.handleStateSubscription(result: result)
+            }
 
             self?.mutex.unlock()
         }
@@ -315,47 +340,25 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
             completeImmediate(error)
         }
     }
+}
 
-    private func saveState(_ state: PooledBalanceState?) {
-        let optItem: PooledAssetBalance?
-        let removeIdentifier: String?
-
-        if let poolId = state?.poolId {
-            guard let stake = state?.stakeNotIncludedIntoDelegatedStaking else {
-                return
-            }
-
-            optItem = PooledAssetBalance(
-                chainAssetId: chainAsset.chainAssetId,
-                accountId: accountId,
-                amount: stake,
-                poolId: poolId
-            )
-
-            removeIdentifier = nil
-        } else {
-            optItem = nil
-
-            removeIdentifier = PooledAssetBalance.createIdentifier(from: chainAsset.chainAssetId, accountId: accountId)
+extension PooledBalanceUpdatingService: EventVisitorProtocol {
+    func processRuntimeCoderReady(event: RuntimeCoderCreated) {
+        guard event.chainId == chainAsset.chain.chainId else {
+            return
         }
 
-        let saveOperation = repository.saveOperation({
-            optItem.map { [$0] } ?? []
-        }, {
-            removeIdentifier.map { [$0] } ?? []
-        })
+        mutex.lock()
 
-        saveOperation.completionBlock = { [weak self] in
-            self?.workingQueue.async {
-                do {
-                    _ = try saveOperation.extractNoCancellableResultData()
-                    self?.complete(nil)
-                } catch {
-                    self?.complete(error)
-                }
-            }
+        defer {
+            mutex.unlock()
         }
 
-        operationQueue.addOperation(saveOperation)
+        guard isActive else {
+            return
+        }
+
+        // a runtime upgrade may add or remove the pallet
+        resolvePoolsSupport()
     }
 }

@@ -2067,6 +2067,7 @@
 "analytics.details.ip" = "あなたのIPアドレスは国を記録するために一度だけ使用され、その後削除されます — アナリティクスプロバイダーに送信されることはありません";
 "common.new.badge" = "新着";
 "deeplink.error.staking.not.supported.message" = "このアセットではStakingはサポートされていません";
+"deeplink.error.staking.asset.not.found.message" = "このアセットではStakingはサポートされていません";
 "feature.unsupported.sheet.message.subtensor.staking" = "TAOをStakeするには、別の種類のウォレットに切り替えてください。";
 "feature.unsupported.sheet.title.subtensor.staking" = "%@ウォレットではBittensorのStakingはサポートされていません";
 "staking.subtensor.alert.stale.message" = "ポジションを更新できませんでした。表示されている金額は最新ではない可能性があります。";
