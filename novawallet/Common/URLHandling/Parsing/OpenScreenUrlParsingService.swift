@@ -79,9 +79,21 @@ extension OpenScreenUrlParsingError.StakingScreenError {
         case .assetNotFound:
             R.string(preferredLanguages: languages).localizable.deeplinkErrorStakingNotSupportedMessage()
         case .stakingNotSupported:
-            // the asset exists but the app offers no staking for it: only here a DApp is worth a try
-            R.string(preferredLanguages: languages).localizable.deeplinkErrorStakingNotSupportedDappHintMessage()
+            stakingNotSupportedMessage(languages: languages)
         }
+    }
+
+    // The asset exists but the app offers no staking for it: only here a DApp is worth a try. A language
+    // gets the text with that hint from a localisation run, and until then asking for it gives the key
+    // itself. So a language without it shows the message the app had before, which every language has.
+    private func stakingNotSupportedMessage(languages: [String]) -> String {
+        let strings = R.string(preferredLanguages: languages).localizable
+        let hintResource = strings.deeplinkErrorStakingNotSupportedDappHintMessage
+        let hint = hintResource()
+
+        let isTranslated = !hint.isEmpty && hint != hintResource.key.description
+
+        return isTranslated ? hint : strings.deeplinkErrorStakingNotSupportedMessage()
     }
 }
 

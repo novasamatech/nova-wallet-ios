@@ -50,19 +50,16 @@ final class TransactionHistoryHybridFetcher {
         remoteFetcher?.delegate = localFetcher.delegate
     }
 
-    // What the first page changed in the storage reaches the delegate through the local fetcher too, but at
-    // a moment nobody can tell. Handing the same changes over here, with this fetcher as their source, says
-    // when the answer of the network is on the screen. Applying them twice changes nothing.
+    // What the first page changed in the storage reaches the delegate through the local fetcher too, as
+    // changes of the storage and at a moment nobody can tell. Handing the same changes over here as a page
+    // of the source says when the answer of the source is on the screen. Applying them twice changes nothing.
     private func notifyFirstPage(storedAs mergeResult: TransactionHistoryMergeResult) {
-        let storedIdentifiers = Set(mergeResult.historyItems.map(\.identifier))
-
-        let removals = mergeResult.identifiersToRemove
-            .filter { !storedIdentifiers.contains($0) }
+        let removals = mergeResult.identifiersToDelete
             .map { DataProviderChange<TransactionHistoryItem>.delete(deletedIdentifier: $0) }
 
         let updates = mergeResult.historyItems.map { DataProviderChange.insert(newItem: $0) }
 
-        delegate?.didReceiveHistoryChanges(self, changes: removals + updates)
+        delegate?.didReceiveHistoryChanges(self, changes: removals + updates, origin: .source)
     }
 }
 

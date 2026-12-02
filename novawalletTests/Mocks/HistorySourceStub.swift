@@ -89,12 +89,22 @@ final class HistorySourceStubURLProtocol: URLProtocol {
 
     /// The answers are given one by one; a request beyond them fails
     static func reset(answers: [HistorySourceAnswer] = []) {
+        let answersMutex = NSLock()
         var remained = answers
 
-        reset { _ in remained.isEmpty ? nil : remained.removeFirst() }
+        reset { _ in
+            answersMutex.lock()
+
+            defer {
+                answersMutex.unlock()
+            }
+
+            return remained.isEmpty ? nil : remained.removeFirst()
+        }
     }
 
-    /// The responder is called under the lock of the stub, one request at a time
+    /// The responder is called on the thread of a request and outside the lock of the stub, so it may hold
+    /// its answer back until the test lets it go; requests may come at the same time
     static func reset(answering newResponder: @escaping Responder) {
         mutex.lock()
 
@@ -109,13 +119,12 @@ final class HistorySourceStubURLProtocol: URLProtocol {
     private static func takeAnswer(for query: String) -> HistorySourceAnswer? {
         mutex.lock()
 
-        defer {
-            mutex.unlock()
-        }
-
         queries.append(query)
+        let currentResponder = responder
 
-        return responder?(query)
+        mutex.unlock()
+
+        return currentResponder?(query)
     }
 
     override class func canInit(with request: URLRequest) -> Bool {

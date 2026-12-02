@@ -12,7 +12,8 @@ extension ChainModelGenerator {
         secondaryStakings: [StakingType]? = nil,
         syncMode: ChainSyncMode = .full,
         hasSubstrateRuntime: Bool = true,
-        hasCrowdloans: Bool = false
+        hasCrowdloans: Bool = false,
+        hasHistorySource: Bool = true
     ) -> ChainModel {
         let assets = [
             generatePoolsAsset(AssetModel.utilityAssetId, stakings: nativeStakings),
@@ -46,7 +47,7 @@ extension ChainModelGenerator {
             types: template.types,
             icon: template.icon,
             options: template.options,
-            externalApis: LocalChainExternalApiSet(localApis: [historyApi]),
+            externalApis: hasHistorySource ? LocalChainExternalApiSet(localApis: [historyApi]) : nil,
             explorers: template.explorers,
             order: template.order,
             additional: template.additional,

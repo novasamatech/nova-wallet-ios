@@ -18,6 +18,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
     let accountId: AccountId
     let pageSize: Int
     let operationQueue: OperationQueue
+    let logger: LoggerProtocol
 
     private var fetcher: TransactionHistoryFetching?
     private var priceProvider: AnySingleValueProvider<PriceHistory>?
@@ -28,7 +29,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
     private var currentFilter: WalletHistoryFilter = .all
     private var isHistoryRequested = false
     private var isHistoryRequestedAgain = false
-    private var shownOperations = TransactionHistoryShownOperations()
+    private var awaitsFirstPageOfRestart = false
 
     init(
         accountId: AccountId,
@@ -44,7 +45,8 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
         currencyManager: CurrencyManagerProtocol,
         ahmInfoFactory: AHMFullInfoFactoryProtocol,
         operationQueue: OperationQueue,
-        pageSize: Int
+        pageSize: Int,
+        logger: LoggerProtocol
     ) {
         self.accountId = accountId
         self.chainAsset = chainAsset
@@ -59,6 +61,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
         self.metaAccount = metaAccount
         self.ahmInfoFactory = ahmInfoFactory
         self.operationQueue = operationQueue
+        self.logger = logger
         self.currencyManager = currencyManager
     }
 
@@ -143,8 +146,9 @@ private extension TransactionHistoryInteractor {
             switch result {
             case let .success(poolsCodingFactory):
                 self?.apply(networkHasPools: poolsCodingFactory != nil)
-            case .failure:
+            case let .failure(error):
                 // the decision stays as it is, and the history is not held back by this question
+                self?.logger.error("Can't tell whether the network has pools: \(error)")
                 self?.requestHistoryIfNeeded()
             }
         }
@@ -159,10 +163,11 @@ private extension TransactionHistoryInteractor {
         }
 
         if isRequestChanged {
-            // From the first page again, once per change of the answer. What is on the screen stays there,
-            // with the transfers of pool accounts listed, until the first page of the new request arrives.
+            // From the first page again, once per change of the answer and with the filter of the user.
+            // What is in the list stays there until the first page of the new request arrives.
             isHistoryRequestedAgain = true
-            shownOperations.startNewRequest()
+            awaitsFirstPageOfRestart = true
+            presenter?.didRestartHistory()
             setupFetcher(for: currentFilter)
         }
 
@@ -272,8 +277,9 @@ extension TransactionHistoryInteractor: TransactionHistoryInteractorInputProtoco
     func set(filter: WalletHistoryFilter) {
         currentFilter = filter
 
-        // the presenter has emptied its list for the new filter
-        shownOperations.reset()
+        // the list is filled anew for the filter, so it also decides anew what it hides
+        poolOperationsMode.startList(for: filter)
+        awaitsFirstPageOfRestart = false
 
         // the first request has not started yet and will take this filter
         guard isHistoryRequested else {
@@ -308,24 +314,33 @@ extension TransactionHistoryInteractor: PriceLocalStorageSubscriber, PriceLocalS
 
 extension TransactionHistoryInteractor: TransactionHistoryFetcherDelegate {
     func didReceiveHistoryChanges(
-        _ source: TransactionHistoryFetching,
-        changes: [DataProviderChange<TransactionHistoryItem>]
+        _: TransactionHistoryFetching,
+        changes: [DataProviderChange<TransactionHistoryItem>],
+        origin: TransactionHistoryChangesOrigin
     ) {
-        let isRequestedPage = source === fetcher
+        presenter?.didReceive(changes: changes)
 
-        shownOperations.apply(changes: changes)
+        let mayHavePoolOperations: Bool
 
-        // the pages of a previous request leave the list together with the first page of the new one
-        let leftovers = isRequestedPage ? shownOperations.finishNewRequest() : []
+        switch origin {
+        case .source:
+            if awaitsFirstPageOfRestart {
+                awaitsFirstPageOfRestart = false
+                presenter?.didReceiveFirstPageOfRestartedHistory()
+            }
 
-        presenter?.didReceive(changes: changes + leftovers.map { .delete(deletedIdentifier: $0) })
+            // The answer of the source is in the list. Whether the source was asked for pool rewards is up
+            // to the mode: every change of that replaces the fetcher, so a page is of the current kind.
+            mayHavePoolOperations = true
+        case .storage:
+            // the storage tells nothing about the current request, only what an earlier one left in it
+            mayHavePoolOperations = hasStoredPoolOperations(in: changes)
+        }
 
         // Transfers of pool accounts may be hidden from now on: the rewards that stand for them have just
         // been handed over. The mode has switched already, building the filters again makes the list
         // apply it.
-        if
-            isRequestedPage || hasStoredPoolOperations(in: changes),
-            poolOperationsMode.confirmPoolOperationsShown() {
+        if mayHavePoolOperations, poolOperationsMode.confirmPoolOperationsShown() {
             provideLocalFilter()
         }
     }

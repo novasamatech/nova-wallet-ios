@@ -122,7 +122,8 @@ struct TransactionHistoryViewFactory {
             currencyManager: currencyManager,
             ahmInfoFactory: ahmInfoFactory,
             operationQueue: OperationManagerFacade.sharedDefaultQueue,
-            pageSize: 100
+            pageSize: 100,
+            logger: Logger.shared
         )
     }
 }

@@ -130,7 +130,7 @@ private extension SubqueryHistoryOperationFactory {
         return SubqueryInnerFilter(inner: SubqueryCompoundFilter.or(filters)).rawSubqueryFilter()
     }
 
-    func prepareFilter(hasPoolStaking: Bool) -> String {
+    func prepareFilter(withPoolRewards: Bool) -> String {
         var filterStrings: [String] = []
 
         if filter.contains(.extrinsics) {
@@ -140,7 +140,7 @@ private extension SubqueryHistoryOperationFactory {
         if filter.contains(.rewardsAndSlashes) {
             var childFilters: [SubqueryFilter] = [SubqueryIsNotNullFilter(fieldName: "reward")]
 
-            if hasPoolStaking {
+            if withPoolRewards {
                 childFilters.append(SubqueryIsNotNullFilter(fieldName: Constants.poolRewardField))
             }
 
@@ -169,7 +169,7 @@ private extension SubqueryHistoryOperationFactory {
         _ accountId: AccountId,
         count: Int,
         cursor: String?,
-        hasPoolStaking: Bool
+        withPoolRewards: Bool
     ) throws -> String {
         var address = try accountId.toAddress(using: chainFormat)
         var legacyAddress = try address.toLegacySubstrateAddress(for: chainFormat)
@@ -181,8 +181,8 @@ private extension SubqueryHistoryOperationFactory {
 
         let after = cursor.map { "\"\($0)\"" } ?? "null"
         let transferField = assetId != nil ? "assetTransfer" : "transfer"
-        let filterString = prepareFilter(hasPoolStaking: hasPoolStaking)
-        let poolRewardField = hasPoolStaking ? Constants.poolRewardField : ""
+        let filterString = prepareFilter(withPoolRewards: withPoolRewards)
+        let poolRewardField = withPoolRewards ? Constants.poolRewardField : ""
         let swapField = hasSwaps ? "swap" : ""
         let addressFilter = if let legacyAddress {
             "address: { in: [\"\(address)\", \"\(legacyAddress)\"] }"
@@ -229,14 +229,14 @@ private extension SubqueryHistoryOperationFactory {
         accountId: AccountId,
         count: Int,
         cursor: String?,
-        hasPoolStaking: Bool
+        withPoolRewards: Bool
     ) -> NetworkOperation<SubqueryHistoryData> {
         let requestFactory = BlockNetworkRequestFactory {
             let queryString = try self.createQuery(
                 accountId,
                 count: count,
                 cursor: cursor,
-                hasPoolStaking: hasPoolStaking
+                withPoolRewards: withPoolRewards
             )
 
             var request = URLRequest(url: self.url)
@@ -279,16 +279,16 @@ extension SubqueryHistoryOperationFactory: SubqueryHistoryOperationFactoryProtoc
         cursor: String?
     ) -> CompoundOperationWrapper<SubqueryHistoryData> {
         // decided once for the request: its answer is then either with pool rewards or without them
-        let hasPoolStaking = poolRewardsPolicy.requestsPoolRewards
+        let withPoolRewards = poolRewardsPolicy.requestsPoolRewards
 
         let fetchOperation = createFetchOperation(
             accountId: accountId,
             count: count,
             cursor: cursor,
-            hasPoolStaking: hasPoolStaking
+            withPoolRewards: withPoolRewards
         )
 
-        guard hasPoolStaking else {
+        guard withPoolRewards else {
             return CompoundOperationWrapper(targetOperation: fetchOperation)
         }
 
@@ -298,7 +298,7 @@ extension SubqueryHistoryOperationFactory: SubqueryHistoryOperationFactoryProtoc
             accountId: accountId,
             count: count,
             cursor: cursor,
-            hasPoolStaking: false
+            withPoolRewards: false
         )
 
         fallbackOperation.configurationBlock = { [poolRewardsPolicy] in

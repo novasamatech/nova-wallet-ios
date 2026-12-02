@@ -3,9 +3,9 @@ import SubstrateSdk
 import Operation_iOS
 
 extension PooledBalanceUpdatingService {
-    func createStateParamsWrapper(
+    func createPalletIdWrapper(
         for runtimeService: RuntimeCodingServiceProtocol
-    ) -> CompoundOperationWrapper<StateParams> {
+    ) -> CompoundOperationWrapper<Data> {
         let codingFactoryOperation = runtimeService.fetchCoderFactoryOperation()
         let palletIdOperation = StorageConstantOperation<BytesCodable>(
             path: NominationPools.palletIdPath,
@@ -22,20 +22,14 @@ extension PooledBalanceUpdatingService {
 
         palletIdOperation.addDependency(codingFactoryOperation)
 
-        let mergeOperation = ClosureOperation<StateParams> {
-            let palletId = try palletIdOperation.extractNoCancellableResultData().wrappedValue
-            let codingFactory = try codingFactoryOperation.extractNoCancellableResultData()
-
-            let supportsDelegatedStaking = codingFactory.hasStorage(for: DelegatedStakingPallet.delegatorsPath)
-
-            return StateParams(palletId: palletId, supportsDelegatedStaking: supportsDelegatedStaking)
+        let mapOperation = ClosureOperation<Data> {
+            try palletIdOperation.extractNoCancellableResultData().wrappedValue
         }
 
-        mergeOperation.addDependency(palletIdOperation)
-        mergeOperation.addDependency(codingFactoryOperation)
+        mapOperation.addDependency(palletIdOperation)
 
         return CompoundOperationWrapper(
-            targetOperation: mergeOperation,
+            targetOperation: mapOperation,
             dependencies: [codingFactoryOperation, palletIdOperation]
         )
     }

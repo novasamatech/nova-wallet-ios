@@ -3,17 +3,13 @@ import SubstrateSdk
 import Operation_iOS
 
 final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetching {
-    struct StateParams {
-        let palletId: Data
-        let supportsDelegatedStaking: Bool
-    }
-
     struct RemoteSource {
         let connection: JSONRPCEngine
         let runtimeService: RuntimeCodingServiceProtocol
     }
 
-    // What the subscriptions of the service depend on in a runtime: a change of any of it restarts them
+    // What the subscriptions of the service depend on in a runtime: a change of any of it restarts them, and
+    // they are made from these values alone
     struct RuntimeFeatures: Equatable {
         let hasPools: Bool
         let hasDelegatedStaking: Bool
@@ -250,7 +246,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
     ) {
         let generation = poolMemberGeneration
 
-        let wrapper = createStateParamsWrapper(for: remoteSource.runtimeService)
+        let wrapper = createPalletIdWrapper(for: remoteSource.runtimeService)
 
         execute(
             wrapper: wrapper,
@@ -263,18 +259,22 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                 self?.mutex.unlock()
             }
 
-            guard self?.isActive == true, self?.poolMemberGeneration == generation else {
+            // the features of the runtime are the ones that restart the subscriptions when they change
+            guard
+                self?.isActive == true,
+                self?.poolMemberGeneration == generation,
+                let runtimeFeatures = self?.runtimeFeatures else {
                 self?.logger.warning("Tried to query pallet id but subscription changed")
                 return
             }
 
             switch result {
-            case let .success(stateParams):
+            case let .success(palletId):
                 if
                     let poolAccountId = try? NominationPools.derivedAccount(
                         for: poolMember.poolId,
                         accountType: .bonded,
-                        palletId: stateParams.palletId
+                        palletId: palletId
                     ) {
                     self?.logger.debug("Derived pool account id: \(poolAccountId.toHex())")
 
@@ -282,7 +282,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                         for: poolAccountId,
                         poolId: poolMember.poolId,
                         delegatorAccountId: accountId,
-                        supportsDelegatedStaking: stateParams.supportsDelegatedStaking,
+                        supportsDelegatedStaking: runtimeFeatures.hasDelegatedStaking,
                         remoteSource: remoteSource
                     )
                 } else {

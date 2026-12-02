@@ -131,17 +131,16 @@ sync. Do not bring `hasPoolStaking` back into these paths.
 
 `PooledBalanceUpdatingService` asks the runtime again on every `RuntimeCoderCreated` of its chain and
 restarts its subscriptions when what they depend on changed (`RuntimeFeatures`: the pools pallet and
-the `DelegatedStaking` pallet, whose part of the stake is subscribed separately).
+the `DelegatedStaking` pallet, whose part of the stake is subscribed separately). The subscriptions
+are made from those same values, never from another look at the runtime.
 
 ### Pool operations in a token's history
 
-A payout of a pool is listed as a reward only in a history requested with pool operations
-(`poolReward`); in any other history the transfer from the pool's account is its only record. So the
-rule is: **transfers of a pool's own accounts are hidden only in a history that was actually
-requested with pool operations and whose answer is on the screen.** A payout must never be missing
-from the list, not even for a moment.
+A payout of a pool is listed as a reward only in a history requested with pool rewards
+(`poolReward`); in any other history the transfer from the pool's account is its only record. A
+payout must never be missing from a list that includes rewards, not even for a moment.
 
-One object per open history holds that decision, `PoolOperationsHistoryMode`
+One object per open history holds the decision, `PoolOperationsHistoryMode`
 (`Modules/TransactionHistory/Service/`), and both sides read it, so they cannot disagree:
 
 - the request — `SubqueryHistoryOperationFactory` reads `requestsPoolRewards` once per page request
@@ -150,6 +149,39 @@ One object per open history holds that decision, `PoolOperationsHistoryMode`
   it follows the mode at once. `PoolStakingHistoryFiltersProvider` only derives the pool accounts
   from the runtime.
 
+What `hidesPoolTransfers` answers on a network whose runtime has pools:
+
+| List (filter of the user) | Transfers of pool accounts |
+| --- | --- |
+| includes rewards (All, Rewards, any mix with rewards) | hidden only after pool operations are in the list — see "confirmation" below |
+| excludes rewards (Transfers, ...) | hidden at once; such a list shows no payout of a pool at all, as before the pool history followed the runtime |
+| any, after the source refused `poolReward` | never hidden |
+
+Without pools in the runtime nothing is hidden. Whether a list without rewards should show payouts
+is an open product question; do not change the second row without a decision.
+
+**Confirmation** that pool operations are in the list comes from two places only, and the interactor
+passes both to `confirmPoolOperationsShown()`:
+
+- a page of the history source. Every fetcher states where its changes come from
+  (`TransactionHistoryChangesOrigin` in `didReceiveHistoryChanges(_:changes:origin:)`):
+  - `TransactionHistoryHybridFetcher` (filter All, network with a history source) reports `.source`
+    once, for the first page: it hands over what that page changed in the storage before it reports
+    that the request is over. Its inner remote fetcher reports the next pages;
+  - `TransactionHistoryRemoteFetcher` (any other filter) reports `.source` for every page, the first
+    one and the next ones;
+  - `TransactionHistoryLocalFetcher` (stored operations; the only fetcher of a network without a
+    history source) reports `.storage` always. It requests nothing, so it never confirms by itself.
+
+  A page counts only while the mode says that such a request asks for pool rewards. Every change of
+  that answer replaces the fetcher, so a page is always of the current kind;
+- a pool operation among the operations kept in the storage (not identified by its extrinsic hash):
+  a first page requested without pool rewards would have removed it. This holds only until the
+  screen requests the history again because the runtime answer changed.
+
+The confirmation is dropped whenever the list starts anew: the runtime answer changed, or the user
+picked a filter (`startList(for:)`).
+
 `TransactionHistoryInteractor` drives the mode:
 
 - It asks `PoolsRuntimeOperationFactory` whether the network has pools before the first request and
@@ -157,14 +189,11 @@ One object per open history holds that decision, `PoolOperationsHistoryMode`
   pools" while the provider has no snapshot (`hasSnapshot`) or the coder factory request fails, so
   the history never waits for the runtime and never fails because of it.
 - When the answer changes while the history is open, the history is requested again from the first
-  page, once per change. What is on the screen stays there with the transfers listed. Pages loaded
-  by the previous request leave the list together with the first page of the new one
-  (`TransactionHistoryShownOperations`).
-- Transfers get hidden when the first page of a request with pool operations has been handed to the
-  presenter (`TransactionHistoryHybridFetcher` hands over what the first page changed in the storage
-  before it reports that the request is over), or when the operations stored by an earlier opening
-  contain a pool operation. Then the filters are built again, which makes the presenter apply them
-  to every operation it has.
+  page, once per change and with the filter the user has. The presenter keeps its list
+  (`didRestartHistory()`) and drops what only the previous request had brought, its next pages, when
+  the first page of the new request arrives (`didReceiveFirstPageOfRestartedHistory()`).
+- After a confirmation the filters are built again, which makes the presenter apply them to every
+  operation it has.
 - A runtime upgrade on a network that already had pools changes nothing in what is requested; the
   filters are built again, since the pool accounts come from the runtime.
 

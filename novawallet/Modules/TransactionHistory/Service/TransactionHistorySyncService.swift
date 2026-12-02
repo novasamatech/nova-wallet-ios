@@ -39,14 +39,7 @@ final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleani
         repository.saveOperation({
             try mergeOperation.extractNoCancellableResultData().historyItems
         }, {
-            let result = try mergeOperation.extractNoCancellableResultData()
-
-            /**
-             *  We delete local items that appeared remotely but as we also save remote items then
-             *  no need to remove them locally.
-             */
-            let savedItemsDict = result.historyItems.reduceToDict()
-            return result.identifiersToRemove.filter { savedItemsDict[$0] == nil }
+            try mergeOperation.extractNoCancellableResultData().identifiersToDelete
         })
     }
 

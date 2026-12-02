@@ -7,6 +7,7 @@ import SubstrateSdk
 final class SubscriptionRecordingEngine: TestJSONRPCEngine {
     private let mutex = NSLock()
     private var methods: [String] = []
+    private var keyCounts: [Int] = []
     private var noValueUpdates: [() -> Void] = []
 
     private(set) var subscribed = XCTestExpectation(description: "Subscribed to storage")
@@ -25,6 +26,17 @@ final class SubscriptionRecordingEngine: TestJSONRPCEngine {
         }
 
         return methods
+    }
+
+    /// For every subscription made so far, how many storage keys it asked for
+    var subscribedKeyCounts: [Int] {
+        mutex.lock()
+
+        defer {
+            mutex.unlock()
+        }
+
+        return keyCounts
     }
 
     /// From now on a subscription is a failure of the test that waits for the returned expectation
@@ -56,7 +68,7 @@ final class SubscriptionRecordingEngine: TestJSONRPCEngine {
 
     override func subscribe<P: Encodable, T: Decodable>(
         _ method: String,
-        params _: P?,
+        params: P?,
         unsubscribeMethod _: String,
         updateClosure: @escaping (T) -> Void,
         failureClosure _: @escaping (Error, Bool) -> Void
@@ -64,9 +76,13 @@ final class SubscriptionRecordingEngine: TestJSONRPCEngine {
         let update = #"{"block":"0x00","changes":[["0x00",null]]}"#
         let notification = #"{"jsonrpc":"2.0","method":"state_storage","params":{"subscription":"1","result":\#(update)}}"#
 
+        // a storage subscription sends its keys as the only parameter
+        let keys = try params.map { try JSONDecoder().decode([[String]].self, from: JSONEncoder().encode($0)) }
+
         mutex.lock()
 
         methods.append(method)
+        keyCounts.append(keys?.first?.count ?? 0)
         noValueUpdates.append {
             do {
                 try updateClosure(JSONDecoder().decode(T.self, from: Data(notification.utf8)))

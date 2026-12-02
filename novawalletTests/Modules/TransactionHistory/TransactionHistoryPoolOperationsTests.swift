@@ -218,6 +218,49 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         assertPayoutWasNeverMissing(in: fixture)
     }
 
+    // MARK: A network without a history source
+
+    // Nothing is requested there, so nothing tells that payouts are listed as rewards: what the storage
+    // has stays in the list, however often the filters are built
+    func testStoredTransferOfPoolStaysListedWithoutHistorySource() throws {
+        // given
+        let chainAsset = ChainModelGenerator.generatePoolsChain(hasHistorySource: false).nativePoolsChainAsset
+        let storageFacade = SubstrateStorageTestFacade()
+        let fixture = try makeFixture(for: chainAsset, runtime: .ready(.withPools), storageFacade: storageFacade)
+
+        let storedTransfer = AssetTransactionGenerator.generateExtrinsic(
+            from: HistorySourceNode.poolAccountId(),
+            to: fixture.accountId,
+            chainAsset: chainAsset
+        )
+
+        let repository = SubstrateRepositoryFactory(storageFacade: storageFacade).createUtilityAssetTxRepository(
+            for: fixture.address,
+            chainId: chainAsset.chain.chainId,
+            assetId: chainAsset.asset.assetId,
+            source: .substrate
+        )
+
+        OperationQueue().addOperations([repository.saveOperation({ [storedTransfer] }, { [] })], waitUntilFinished: true)
+
+        HistorySourceStubURLProtocol.reset()
+
+        // when
+        let listed = fixture.shown.expectShown([storedTransfer.identifier])
+        fixture.open()
+        wait(for: [listed], timeout: Constants.defaultExpectationDuration)
+
+        let rebuilt = fixture.output.expectLocalFilter()
+        fixture.notifyRuntimeReady()
+        wait(for: [rebuilt], timeout: Constants.defaultExpectationDuration)
+
+        // then
+        XCTAssertEqual(fixture.shown.shownOperations.last, [storedTransfer.identifier])
+        XCTAssertFalse(fixture.poolOperationsMode.hidesPoolTransfers)
+        XCTAssertTrue(HistorySourceStubURLProtocol.receivedQueries.isEmpty)
+        XCTAssertTrue(fixture.output.errors.isEmpty)
+    }
+
     // MARK: The source refuses pool rewards
 
     func testRefusedPoolRewardsKeepTransfersListedAndAreNotAskedAgain() throws {

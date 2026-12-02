@@ -131,6 +131,44 @@ final class PooledBalanceUpdatingServiceTests: XCTestCase {
         XCTAssertEqual(setup.runtimeStore.runtimeRequests, 3)
     }
 
+    // What is subscribed for a member is decided by the same answer of the runtime that decides the
+    // restart: the stake held on the member's own account is one more storage key
+    func testStakeOnOwnAccountIsSubscribedByRuntimeThatRestartsSubscriptions() throws {
+        // given
+        let chainAsset = ChainModelGenerator.generatePoolsChain().nativePoolsChainAsset
+        let setup = try makeSetup(for: chainAsset, runtimes: [.withPools, .withPoolsAndDelegatedStaking])
+
+        // the keys of both kinds of state can be made with this runtime
+        let stateRuntime = try RuntimeCodingServiceStub(
+            factory: PoolsRuntimeFixture.withPoolsAndDelegatedStaking.createCodingFactory()
+        )
+
+        let member = NominationPools.PoolMember(
+            poolId: 1,
+            points: 100,
+            lastRecordedRewardCounter: 0,
+            unbondingEras: []
+        )
+
+        setup.service.setup()
+        wait(for: [setup.connection.subscribed], timeout: Constants.defaultExpectationDuration)
+
+        try deliverPoolMember(member, to: setup, runtimeService: stateRuntime)
+        wait(for: [setup.connection.expectSubscriptions(count: 2)], timeout: Timing.syncTimeout)
+
+        XCTAssertEqual(setup.connection.subscribedKeyCounts.last, 3)
+
+        // when
+        setup.service.processRuntimeCoderReady(event: RuntimeCoderCreated(chainId: chainAsset.chain.chainId))
+        wait(for: [setup.connection.expectSubscriptions(count: 3)], timeout: Timing.syncTimeout)
+
+        try deliverPoolMember(member, to: setup, runtimeService: stateRuntime)
+        wait(for: [setup.connection.expectSubscriptions(count: 4)], timeout: Timing.syncTimeout)
+
+        // then
+        XCTAssertEqual(setup.connection.subscribedKeyCounts.last, 4)
+    }
+
     func testOtherChainRuntimeUpgradeIsIgnored() throws {
         // given
         let chainAsset = ChainModelGenerator.generatePoolsChain().nativePoolsChainAsset
@@ -272,10 +310,14 @@ final class PooledBalanceUpdatingServiceTests: XCTestCase {
 }
 
 private extension PooledBalanceUpdatingServiceTests {
-    func deliverPoolMember(_ member: NominationPools.PoolMember?, to setup: Setup) throws {
+    func deliverPoolMember(
+        _ member: NominationPools.PoolMember?,
+        to setup: Setup,
+        runtimeService: RuntimeCodingServiceProtocol? = nil
+    ) throws {
         let remoteSource = try PooledBalanceUpdatingService.RemoteSource(
             connection: setup.connection,
-            runtimeService: RuntimeCodingServiceStub.createWestendService()
+            runtimeService: runtimeService ?? RuntimeCodingServiceStub.createWestendService()
         )
 
         setup.service.mutex.lock()

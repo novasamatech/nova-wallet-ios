@@ -76,7 +76,7 @@ final class TransactionHistoryRuntimeFilterTests: XCTestCase {
         // given
         let chainAsset = ChainModelGenerator.generatePoolsChain().nativePoolsChainAsset
         let poolAccountPrefix = Data([0x6D, 0x6F, 0x64, 0x6C])
-        let poolPayout = try TransactionHistoryItem.makeTransfer(
+        let poolPayout = AssetTransactionGenerator.generateExtrinsic(
             from: poolAccountPrefix + Data(repeating: 1, count: 28),
             chainAsset: chainAsset
         )

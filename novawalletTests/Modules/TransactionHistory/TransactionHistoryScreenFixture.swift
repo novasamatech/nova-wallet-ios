@@ -78,7 +78,8 @@ final class TransactionHistoryScreenFixture {
             currencyManager: CurrencyManagerStub(),
             ahmInfoFactory: NoAHMInfoFactory(),
             operationQueue: operationQueue,
-            pageSize: pageSize
+            pageSize: pageSize,
+            logger: logger
         )
 
         presenter = TransactionHistoryPresenter(
@@ -126,6 +127,32 @@ enum HistorySourceNode {
         return element(identifier: identifier, address: receiver, block: block, content: #""transfer":\#(transfer)"#)
     }
 
+    /// What the account of a history got and how its source answers a query: a payout of a pool at block
+    /// 100 (ids "100-1" for the transfer from the pool, "100-2" for the reward) and a transfer from another
+    /// account at block 90 (id "90-1"). A query gets the kinds of operations it asks for, and the reward
+    /// only when it asks for pool rewards.
+    static func payoutAndTransfer(to address: AccountAddress, chainAsset: ChainAsset) throws -> (String) -> [String] {
+        let chainFormat = chainAsset.chain.chainFormat
+        let poolAddress = try poolAccountId().toAddress(using: chainFormat)
+        let otherAddress = try AccountId.random(of: 32)!.toAddress(using: chainFormat)
+
+        let payoutReward = poolReward(identifier: "100-2", address: address, block: 100)
+        let payoutTransfer = transfer(identifier: "100-1", from: poolAddress, to: address, block: 100)
+        let otherTransfer = transfer(identifier: "90-1", from: otherAddress, to: address, block: 90)
+
+        return { query in
+            let rewards = query.contains(poolRewardsCondition) ? [payoutReward] : []
+            let transfers = query.contains(transfersCondition) ? [payoutTransfer, otherTransfer] : []
+
+            return rewards + transfers
+        }
+    }
+
+    /// How a query asks for pool rewards, for other rewards and for transfers
+    static let poolRewardsCondition = "poolReward: { isNull: false }"
+    static let rewardsCondition = "reward: { isNull: false }"
+    static let transfersCondition = "transfer: { isNull: false }"
+
     static func poolReward(identifier: String, address: AccountAddress, block: Int) -> String {
         let reward = #"{"eventIdx":2,"amount":"100","isReward":true,"poolId":1}"#
 
@@ -143,34 +170,6 @@ enum HistorySourceNode {
 
         return #"{"id":"\#(identifier)","blockNumber":\#(block),"extrinsicIdx":1,"extrinsicHash":"\#(hash)","# +
             #""timestamp":"\#(1_700_000_000 + block)","address":"\#(address)",\#(content)}"#
-    }
-}
-
-extension TransactionHistoryItem {
-    /// A successful transfer of the token to a random account
-    static func makeTransfer(from sender: AccountId, chainAsset: ChainAsset) throws -> TransactionHistoryItem {
-        let hash = Data.random(of: 32)!.toHexWithPrefix()
-        let source = TransactionHistoryItemSource.substrate
-
-        return try TransactionHistoryItem(
-            identifier: TransactionHistoryItem.createIdentifier(from: hash, source: source),
-            source: source,
-            chainId: chainAsset.chain.chainId,
-            assetId: chainAsset.asset.assetId,
-            sender: sender.toAddress(using: chainAsset.chain.chainFormat),
-            receiver: AccountId.random(of: 32)!.toAddress(using: chainAsset.chain.chainFormat),
-            amountInPlank: "100",
-            status: .success,
-            txHash: hash,
-            timestamp: 0,
-            fee: nil,
-            feeAssetId: nil,
-            blockNumber: 100,
-            txIndex: 0,
-            callPath: .transfer,
-            call: nil,
-            swap: nil
-        )
     }
 }
 
@@ -220,6 +219,14 @@ final class HistoryOutputRelay: TransactionHistoryInteractorOutputProtocol {
         presenter?.didReceive(changes: changes)
     }
 
+    func didRestartHistory() {
+        presenter?.didRestartHistory()
+    }
+
+    func didReceiveFirstPageOfRestartedHistory() {
+        presenter?.didReceiveFirstPageOfRestartedHistory()
+    }
+
     func didReceive(priceCalculator: TokenPriceCalculatorProtocol) {
         presenter?.didReceive(priceCalculator: priceCalculator)
     }
@@ -249,12 +256,6 @@ final class CountingHistoryFetcherFactory: TransactionHistoryFetcherFactoryProto
         createdFetchers += 1
 
         return try factory?.createFetcher(for: accountId, chainAsset: chainAsset, pageSize: pageSize, filter: filter)
-    }
-}
-
-struct NoAHMInfoFactory: AHMFullInfoFactoryProtocol {
-    func fetch(by _: ChainModel.Id) -> CompoundOperationWrapper<AHMFullInfo?> {
-        .createWithResult(nil)
     }
 }
 

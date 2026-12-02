@@ -7298,14 +7298,15 @@
 		94A4C31494DF8BA6C0161CB3 /* RecordingExternalBalancesFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 973EB25168098087AABCDD18 /* RecordingExternalBalancesFactory.swift */; };
 		34AF5DB26C7BE06571A18C96 /* AssetDetailsExternalBalancesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AEAAE9390BCC23AE47E196 /* AssetDetailsExternalBalancesTests.swift */; };
 		8CD6D7B2809F9807EFDDC91D /* PoolOperationsHistoryMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB41515B8F16C703DFF6A154 /* PoolOperationsHistoryMode.swift */; };
-		92324DA95DF1EB76E811C61C /* TransactionHistoryShownOperations.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4544225359EE2F2AABBBC73 /* TransactionHistoryShownOperations.swift */; };
 		895280BBB0213FFE5BECD161 /* TransactionHistoryPoolTransfersFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3EB66905C02089A9AD1712 /* TransactionHistoryPoolTransfersFilter.swift */; };
 		F1F7BFF0F51D5A439CE76685 /* HistorySourceStub.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C8DF0914E8D75A4F769F8AF /* HistorySourceStub.swift */; };
 		F6CF925BA6A1C118D1AFA4F1 /* RecordingLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927E3AC06AC767EEF25067A9 /* RecordingLogger.swift */; };
 		4C3A31FA45C1540B3CE7D1EF /* TransactionHistoryScreenFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30A03B1E8079E0425927D5D /* TransactionHistoryScreenFixture.swift */; };
 		DE028CE1BD0C43935385CA06 /* TransactionHistoryPoolOperationsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8CA6B7024F096801AE6ED15 /* TransactionHistoryPoolOperationsTests.swift */; };
 		990CB00433B91BC0E5F60BA2 /* PoolOperationsHistoryModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00F86AB867E1AEC1783F6316 /* PoolOperationsHistoryModeTests.swift */; };
-		52464C508DB0607456019E81 /* TransactionHistoryShownOperationsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19464F6F47D3CBE07D0C2650 /* TransactionHistoryShownOperationsTests.swift */; };
+		F4A199236A1D3381CC07B8D3 /* NoAHMInfoFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3994A83A0C99CEDE0E60C36 /* NoAHMInfoFactory.swift */; };
+		632C5BC77142EEC7239BC53C /* TransactionHistoryUserFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DB319AC6E1D379185A5E5EA /* TransactionHistoryUserFilterTests.swift */; };
+		07339A5692F5226E3F3D9EC1 /* TransactionHistoryPresenterRestartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BA2FDCFA155017B6CD4BA4 /* TransactionHistoryPresenterRestartTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -14343,14 +14344,15 @@
 		973EB25168098087AABCDD18 /* RecordingExternalBalancesFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingExternalBalancesFactory.swift; sourceTree = "<group>"; };
 		A2AEAAE9390BCC23AE47E196 /* AssetDetailsExternalBalancesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailsExternalBalancesTests.swift; sourceTree = "<group>"; };
 		AB41515B8F16C703DFF6A154 /* PoolOperationsHistoryMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoolOperationsHistoryMode.swift; sourceTree = "<group>"; };
-		F4544225359EE2F2AABBBC73 /* TransactionHistoryShownOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryShownOperations.swift; sourceTree = "<group>"; };
 		AD3EB66905C02089A9AD1712 /* TransactionHistoryPoolTransfersFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryPoolTransfersFilter.swift; sourceTree = "<group>"; };
 		5C8DF0914E8D75A4F769F8AF /* HistorySourceStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySourceStub.swift; sourceTree = "<group>"; };
 		927E3AC06AC767EEF25067A9 /* RecordingLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingLogger.swift; sourceTree = "<group>"; };
 		D30A03B1E8079E0425927D5D /* TransactionHistoryScreenFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryScreenFixture.swift; sourceTree = "<group>"; };
 		C8CA6B7024F096801AE6ED15 /* TransactionHistoryPoolOperationsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryPoolOperationsTests.swift; sourceTree = "<group>"; };
 		00F86AB867E1AEC1783F6316 /* PoolOperationsHistoryModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoolOperationsHistoryModeTests.swift; sourceTree = "<group>"; };
-		19464F6F47D3CBE07D0C2650 /* TransactionHistoryShownOperationsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryShownOperationsTests.swift; sourceTree = "<group>"; };
+		D3994A83A0C99CEDE0E60C36 /* NoAHMInfoFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoAHMInfoFactory.swift; sourceTree = "<group>"; };
+		6DB319AC6E1D379185A5E5EA /* TransactionHistoryUserFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryUserFilterTests.swift; sourceTree = "<group>"; };
+		18BA2FDCFA155017B6CD4BA4 /* TransactionHistoryPresenterRestartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryPresenterRestartTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -14556,6 +14558,8 @@
 				F7FAD1CAD666E4F74071A138 /* TransactionHistoryRuntimeFilterTests.swift */,
 				D30A03B1E8079E0425927D5D /* TransactionHistoryScreenFixture.swift */,
 				C8CA6B7024F096801AE6ED15 /* TransactionHistoryPoolOperationsTests.swift */,
+				6DB319AC6E1D379185A5E5EA /* TransactionHistoryUserFilterTests.swift */,
+				18BA2FDCFA155017B6CD4BA4 /* TransactionHistoryPresenterRestartTests.swift */,
 			);
 			path = TransactionHistory;
 			sourceTree = "<group>";
@@ -23868,6 +23872,7 @@
 				78ADB9D8377FC5B96D0BBB22 /* SubscriptionRecordingEngine.swift */,
 				5C8DF0914E8D75A4F769F8AF /* HistorySourceStub.swift */,
 				927E3AC06AC767EEF25067A9 /* RecordingLogger.swift */,
+				D3994A83A0C99CEDE0E60C36 /* NoAHMInfoFactory.swift */,
 			);
 			path = Mocks;
 			sourceTree = "<group>";
@@ -27302,7 +27307,6 @@
 				84981EED29D4608800948306 /* TransactionHistoryFetcherFactory.swift */,
 				0B963350A7CE5787E71B355A /* PoolsRuntimeOperationFactory.swift */,
 				AB41515B8F16C703DFF6A154 /* PoolOperationsHistoryMode.swift */,
-				F4544225359EE2F2AABBBC73 /* TransactionHistoryShownOperations.swift */,
 			);
 			path = Service;
 			sourceTree = "<group>";
@@ -33267,7 +33271,6 @@
 			children = (
 				714B410D1FA307B96C4FC07D /* AssetHistoryFacadePoolRewardsTests.swift */,
 				00F86AB867E1AEC1783F6316 /* PoolOperationsHistoryModeTests.swift */,
-				19464F6F47D3CBE07D0C2650 /* TransactionHistoryShownOperationsTests.swift */,
 			);
 			path = Service;
 			sourceTree = "<group>";
@@ -37081,7 +37084,6 @@
 				2D7A57012E5D000300000002 /* SubtensorStakedBalance.swift in Sources */,
 				84953F70293615D20033F47D /* AssetHistoryFactoryFacade.swift in Sources */,
 				E7EDDACB149CDC79A95F0786 /* PoolsRuntimeOperationFactory.swift in Sources */,
-				92324DA95DF1EB76E811C61C /* TransactionHistoryShownOperations.swift in Sources */,
 				8CD6D7B2809F9807EFDDC91D /* PoolOperationsHistoryMode.swift in Sources */,
 				2DCC87712C598DE40028C3CA /* CloudBackupUpdatePasswordConfirmWireframe.swift in Sources */,
 				84F13F1C26F2B8C2006725FF /* JSONRPCError+Presentable.swift in Sources */,
@@ -40613,7 +40615,9 @@
 				A5C200000000000000000108 /* AnalyticsPrivacyTests.swift in Sources */,
 				0CAA10082E7A0008007E41C4 /* LoggerSDKConformanceTests.swift in Sources */,
 				D0A400000000000000000002 /* AssetListDefaultAssetsTests.swift in Sources */,
-				52464C508DB0607456019E81 /* TransactionHistoryShownOperationsTests.swift in Sources */,
+				07339A5692F5226E3F3D9EC1 /* TransactionHistoryPresenterRestartTests.swift in Sources */,
+				632C5BC77142EEC7239BC53C /* TransactionHistoryUserFilterTests.swift in Sources */,
+				F4A199236A1D3381CC07B8D3 /* NoAHMInfoFactory.swift in Sources */,
 				990CB00433B91BC0E5F60BA2 /* PoolOperationsHistoryModeTests.swift in Sources */,
 				DE028CE1BD0C43935385CA06 /* TransactionHistoryPoolOperationsTests.swift in Sources */,
 				4C3A31FA45C1540B3CE7D1EF /* TransactionHistoryScreenFixture.swift in Sources */,

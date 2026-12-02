@@ -189,7 +189,7 @@ private extension AssetDetailsExternalBalancesTests {
     ) -> AssetDetailsInteractor {
         AssetDetailsInteractor(
             chainRegistry: chainRegistry.mock,
-            ahmInfoFactory: UnusedAHMInfoFactory(),
+            ahmInfoFactory: NoAHMInfoFactory(),
             settingsManager: InMemorySettingsManager(),
             selectedMetaAccount: AccountGenerator.generateMetaAccount(generatingChainAccounts: 0),
             chainAsset: chainAsset,
@@ -321,12 +321,6 @@ private struct UnusedViewModelFactory: AssetDetailsViewModelFactoryProtocol {
 
     func createAssetDetailsModel(chainAsset _: ChainAsset) -> AssetDetailsModel {
         fatalError("Unused in this test")
-    }
-}
-
-private struct UnusedAHMInfoFactory: AHMFullInfoFactoryProtocol {
-    func fetch(by _: ChainModel.Id) -> CompoundOperationWrapper<AHMFullInfo?> {
-        .createWithResult(nil)
     }
 }
 

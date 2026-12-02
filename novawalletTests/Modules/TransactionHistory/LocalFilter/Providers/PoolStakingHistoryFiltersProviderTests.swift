@@ -21,11 +21,11 @@ final class PoolStakingHistoryFiltersProviderTests: XCTestCase {
 
         let filter = try XCTUnwrap(fetchFilters(for: chainAsset, runtime: .ready(.withPools), mode: mode).first)
 
-        let poolPayout = try TransactionHistoryItem.makeTransfer(
+        let poolPayout = AssetTransactionGenerator.generateExtrinsic(
             from: HistorySourceNode.poolAccountId(),
             chainAsset: chainAsset
         )
-        let otherTransfer = try TransactionHistoryItem.makeTransfer(
+        let otherTransfer = AssetTransactionGenerator.generateExtrinsic(
             from: AccountId.random(of: 32)!,
             chainAsset: chainAsset
         )
