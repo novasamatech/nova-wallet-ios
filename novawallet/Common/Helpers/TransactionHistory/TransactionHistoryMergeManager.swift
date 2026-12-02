@@ -5,6 +5,14 @@ import SubstrateSdk
 struct TransactionHistoryMergeResult {
     let historyItems: [TransactionHistoryItem]
     let identifiersToRemove: [String]
+
+    /// What leaves the storage for good. A stored item that appeared remotely is among `identifiersToRemove`
+    /// too, but it is saved again with `historyItems`, so it needs no removal.
+    var identifiersToDelete: [String] {
+        let savedIdentifiers = Set(historyItems.map(\.identifier))
+
+        return identifiersToRemove.filter { !savedIdentifiers.contains($0) }
+    }
 }
 
 enum TransactionHistoryMergeItem {

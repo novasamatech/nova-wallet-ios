@@ -82,8 +82,13 @@ struct TransactionHistoryViewFactory {
             operationQueue: OperationManagerFacade.sharedDefaultQueue
         )
 
+        let poolsRuntimeFactory = PoolsRuntimeOperationFactory(chainRegistry: chainRegistry, logger: Logger.shared)
+
+        // one decision for this history: what it requests and what it hides cannot disagree
+        let poolOperationsMode = PoolOperationsHistoryMode(chainName: chainAsset.chain.name, logger: Logger.shared)
+
         let fetcherFactory = TransactionHistoryFetcherFactory(
-            remoteHistoryFacade: AssetHistoryFacade(),
+            remoteHistoryFacade: AssetHistoryFacade(poolRewardsPolicy: poolOperationsMode),
             providerFactory: subscriptionFactory,
             repositoryFactory: repositoryFactory,
             operationQueue: operationQueue
@@ -92,6 +97,11 @@ struct TransactionHistoryViewFactory {
         let localFilterFactory = TransactionHistoryLocalFilterFactory.createFromKnownProviders(
             for: chainAsset,
             chainRegistry: chainRegistry,
+            poolFiltersProvider: PoolStakingHistoryFiltersProvider(
+                chainAsset: chainAsset,
+                poolsRuntimeFactory: poolsRuntimeFactory,
+                poolOperationsMode: poolOperationsMode
+            ),
             operationQueue: OperationManagerFacade.sharedDefaultQueue,
             logger: Logger.shared
         )
@@ -105,11 +115,15 @@ struct TransactionHistoryViewFactory {
             fetcherFactory: fetcherFactory,
             chainRegistry: chainRegistry,
             localFilterFactory: localFilterFactory,
+            poolsRuntimeFactory: poolsRuntimeFactory,
+            poolOperationsMode: poolOperationsMode,
+            eventCenter: EventCenter.shared,
             priceLocalSubscriptionFactory: PriceProviderFactory.shared,
             currencyManager: currencyManager,
             ahmInfoFactory: ahmInfoFactory,
             operationQueue: OperationManagerFacade.sharedDefaultQueue,
-            pageSize: 100
+            pageSize: 100,
+            logger: Logger.shared
         )
     }
 }

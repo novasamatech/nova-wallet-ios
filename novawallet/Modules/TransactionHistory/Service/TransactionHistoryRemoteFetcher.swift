@@ -65,7 +65,7 @@ final class TransactionHistoryRemoteFetcher: AnyCancellableCleaning {
 
                     strongSelf.pagination = .init(count: strongSelf.pageSize, context: result.context)
 
-                    strongSelf.delegate?.didReceiveHistoryChanges(strongSelf, changes: changes)
+                    strongSelf.delegate?.didReceiveHistoryChanges(strongSelf, changes: changes, origin: .source)
                 } catch {
                     strongSelf.delegate?.didReceiveHistoryError(strongSelf, error: .remoteFetchFailed(error))
                 }

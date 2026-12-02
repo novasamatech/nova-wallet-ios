@@ -32,6 +32,11 @@ final class TransactionHistoryHybridFetcher {
         self.pageSize = pageSize
     }
 
+    // A fetch that is replaced must not finish later and overwrite what the next one stored
+    deinit {
+        syncService?.throttle()
+    }
+
     private func createRemoteFetcher(from result: WalletRemoteHistoryData) {
         remoteFetcher = TransactionHistoryRemoteFetcher(
             accountId: accountId,
@@ -43,6 +48,18 @@ final class TransactionHistoryHybridFetcher {
         )
 
         remoteFetcher?.delegate = localFetcher.delegate
+    }
+
+    // What the first page changed in the storage reaches the delegate through the local fetcher too, as
+    // changes of the storage and at a moment nobody can tell. Handing the same changes over here as a page
+    // of the source says when the answer of the source is on the screen. Applying them twice changes nothing.
+    private func notifyFirstPage(storedAs mergeResult: TransactionHistoryMergeResult) {
+        let removals = mergeResult.identifiersToDelete
+            .map { DataProviderChange<TransactionHistoryItem>.delete(deletedIdentifier: $0) }
+
+        let updates = mergeResult.historyItems.map { DataProviderChange.insert(newItem: $0) }
+
+        delegate?.didReceiveHistoryChanges(self, changes: removals + updates, origin: .source)
     }
 }
 
@@ -80,10 +97,11 @@ extension TransactionHistoryHybridFetcher: TransactionHistoryFetching {
             repository: repository,
             pageSize: pageSize,
             operationQueue: operationQueue
-        ) { [weak self] result in
+        ) { [weak self] result, mergeResult in
             self?.syncService = nil
             self?.createRemoteFetcher(from: result)
             DispatchQueue.main.async {
+                self?.notifyFirstPage(storedAs: mergeResult)
                 self?.delegate?.didUpdateFetchingState()
             }
         }

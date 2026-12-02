@@ -28,7 +28,8 @@ extension TransactionHistoryLocalFetcher: TransactionHistoryFetching {
                 return
             }
 
-            strongSelf.delegate?.didReceiveHistoryChanges(strongSelf, changes: changes)
+            // this fetcher requests nothing from a history source
+            strongSelf.delegate?.didReceiveHistoryChanges(strongSelf, changes: changes, origin: .storage)
         }
 
         let failureClosure: (Error) -> Void = { [weak self] error in

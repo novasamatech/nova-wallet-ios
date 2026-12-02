@@ -37,14 +37,25 @@ final class ExternalBalanceLocalSubscriptionFactory: SubstrateLocalSubscriptionF
     private func createAutomaticSyncServices(
         chainAsset: ChainAsset,
         accountId: AccountId
-    ) -> [SyncServiceProtocol] {
+    ) -> [ExternalBalanceSyncServiceProtocol] {
         serviceFactories.flatMap { $0.createAutomaticSyncServices(for: chainAsset, accountId: accountId) }
+    }
+
+    // A provider keeps the sync services it was created with, and which of them a token has can change
+    // while the app runs (the chain's sync mode, its config), so that is a part of the provider's identity
+    private func createCacheKey(for accountId: AccountId, chainAsset: ChainAsset) -> String {
+        [
+            "externalBalances",
+            accountId.toHex(),
+            chainAsset.chainAssetId.stringValue,
+            String(chainAsset.externalBalanceSources.rawValue)
+        ].joined(separator: "-")
     }
 
     private func createPollingSyncServices(
         chainAsset: ChainAsset,
         accountId: AccountId
-    ) -> [SyncServiceProtocol] {
+    ) -> [ExternalBalanceSyncServiceProtocol] {
         serviceFactories.flatMap { $0.createPollingSyncServices(for: chainAsset, accountId: accountId) }
     }
 }
@@ -57,6 +68,7 @@ enum ExternalBalanceLocalSubscriptionFacade {
         let operationQueue = OperationManagerFacade.sharedDefaultQueue
         let workingQueue = DispatchQueue.global(qos: .userInitiated)
         let logger = Logger.shared
+        let eventCenter = EventCenter.shared
 
         let crowdloanServiceFactory = CrowdloanExternalServiceFactory(
             storageFacade: storageFacade,
@@ -72,9 +84,10 @@ enum ExternalBalanceLocalSubscriptionFacade {
         let poolServiceFactory = NominationPoolExternalServiceFactory(
             storageFacade: storageFacade,
             chainRegistry: chainRegistry,
+            eventCenter: eventCenter,
             operationQueue: operationQueue,
             workingQueue: workingQueue,
-            logger: Logger.shared
+            logger: logger
         )
 
         let subtensorServiceFactory = SubtensorExternalBalanceServiceFactory(
@@ -90,7 +103,7 @@ enum ExternalBalanceLocalSubscriptionFacade {
             serviceFactories: [crowdloanServiceFactory, poolServiceFactory, subtensorServiceFactory],
             chainRegistry: chainRegistry,
             storageFacade: storageFacade,
-            eventCenter: EventCenter.shared,
+            eventCenter: eventCenter,
             operationQueue: operationQueue,
             logger: logger
         )
@@ -114,7 +127,7 @@ extension ExternalBalanceLocalSubscriptionFactory: ExternalBalanceLocalSubscript
         for accountId: AccountId,
         chainAsset: ChainAsset
     ) -> StreamableProvider<ExternalAssetBalance>? {
-        let cacheKey = "externalBalances-\(accountId.toHex())-\(chainAsset.chainAssetId.stringValue)"
+        let cacheKey = createCacheKey(for: accountId, chainAsset: chainAsset)
 
         if let provider = getProvider(for: cacheKey) as? StreamableProvider<ExternalAssetBalance> {
             return provider

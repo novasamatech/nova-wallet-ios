@@ -9,6 +9,12 @@ protocol AssetHistoryFactoryFacadeProtocol {
 }
 
 final class AssetHistoryFacade {
+    let poolRewardsPolicy: SubqueryPoolRewardsPolicyProtocol
+
+    init(poolRewardsPolicy: SubqueryPoolRewardsPolicyProtocol) {
+        self.poolRewardsPolicy = poolRewardsPolicy
+    }
+
     func createSubqueryFactory(
         for chainAsset: ChainAsset,
         filter: WalletHistoryFilter
@@ -37,7 +43,7 @@ final class AssetHistoryFacade {
                 url: url,
                 filter: mappedFilter,
                 assetId: historyAssetId,
-                hasPoolStaking: asset.hasPoolStaking,
+                poolRewardsPolicy: poolRewardsPolicy,
                 hasSwaps: chainAsset.chain.hasSwaps,
                 chainFormat: chainAsset.chain.chainFormat
             )

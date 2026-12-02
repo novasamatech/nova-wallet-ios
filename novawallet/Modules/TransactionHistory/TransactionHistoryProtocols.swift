@@ -26,6 +26,13 @@ protocol TransactionHistoryInteractorOutputProtocol: AnyObject {
     func didReceive(ahmFullInfo: AHMFullInfo)
     func didReceive(error: TransactionHistoryError)
     func didReceive(changes: [DataProviderChange<TransactionHistoryItem>])
+
+    /// The history is requested again from its first page. The list keeps what it has until that page comes.
+    func didReceiveHistoryRestart()
+
+    /// The first page of the history requested again is in the list. What only the previous request had
+    /// brought, its next pages, leaves the list.
+    func didReceiveFirstPageOfRestartedHistory()
     func didReceive(priceCalculator: TokenPriceCalculatorProtocol)
     func didReceive(localFilter: TransactionHistoryLocalFilterProtocol)
     func didReceiveFetchingState(isComplete: Bool)

@@ -86,6 +86,11 @@ final class CrowdloanOnChainSyncService: BaseSyncService {
         crowdloanCancellable.cancel()
         clearContributionSubscription()
     }
+
+    // throttle() skips stopSyncUp() once a sync completed, while the contribution subscription stays alive
+    override func deactivate() {
+        stopSyncUp()
+    }
 }
 
 private extension CrowdloanOnChainSyncService {

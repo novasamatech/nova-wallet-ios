@@ -220,25 +220,6 @@ struct ChainModel: Equatable, Hashable {
         options?.contains(where: { $0 == .pushNotifications }) ?? false
     }
 
-    func chainAssetsWithExternalBalances() -> [ChainAsset] {
-        assets.compactMap { asset in
-            guard
-                asset.hasPoolStaking
-                || asset.hasSubtensorStaking
-                || asset.isUtility && hasCrowdloans else {
-                return nil
-            }
-
-            return ChainAsset(chain: self, asset: asset)
-        }
-    }
-
-    func chainAssetIdsWithExternalBalances() -> Set<ChainAssetId> {
-        let chainAssets = chainAssetsWithExternalBalances()
-
-        return Set(chainAssets.map(\.chainAssetId))
-    }
-
     var isRelaychain: Bool { parentId == nil }
 
     func utilityAssets() -> Set<AssetModel> {

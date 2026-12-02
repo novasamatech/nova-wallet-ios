@@ -13,6 +13,9 @@ final class TransactionHistoryPresenter {
 
     private var ahmFullInfo: AHMFullInfo?
     private var items: [String: TransactionHistoryItem] = [:]
+
+    // While the history is requested again: what the list had before and nobody has handed over since
+    private var itemsOfPreviousRequest: Set<String>?
     private var filter: WalletHistoryFilter = .all
     private var priceCalculator: TokenPriceCalculatorProtocol?
     private var localFilter: TransactionHistoryLocalFilterProtocol?
@@ -56,8 +59,18 @@ final class TransactionHistoryPresenter {
         view.didReceive(viewModel: sections)
     }
 
+    // an operation handed over again, or removed already, is no leftover of the previous request
+    private func keepHandedOver(_ changes: [DataProviderChange<TransactionHistoryItem>]) {
+        guard itemsOfPreviousRequest != nil else {
+            return
+        }
+
+        changes.forEach { itemsOfPreviousRequest?.remove($0.identifier) }
+    }
+
     private func clear() {
         items = [:]
+        itemsOfPreviousRequest = nil
         reloadView()
     }
 }
@@ -133,6 +146,24 @@ extension TransactionHistoryPresenter: TransactionHistoryInteractorOutputProtoco
     func didReceive(changes: [DataProviderChange<TransactionHistoryItem>]) {
         if !changes.isEmpty {
             items = changes.mergeToDict(items)
+            keepHandedOver(changes)
+            reloadView()
+        }
+    }
+
+    func didReceiveHistoryRestart() {
+        itemsOfPreviousRequest = (itemsOfPreviousRequest ?? []).union(items.keys)
+    }
+
+    func didReceiveFirstPageOfRestartedHistory() {
+        guard let leftovers = itemsOfPreviousRequest else {
+            return
+        }
+
+        itemsOfPreviousRequest = nil
+
+        if !leftovers.isEmpty {
+            leftovers.forEach { items[$0] = nil }
             reloadView()
         }
     }

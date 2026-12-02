@@ -137,6 +137,14 @@ extension AssetDetailsPresenter: AssetDetailsPresenterProtocol {
         updateView()
     }
 
+    func becomeActive() {
+        interactor.becomeActive()
+    }
+
+    func becomeInactive() {
+        interactor.becomeInactive()
+    }
+
     func handleSend() {
         wireframe.showSendTokens(
             from: view,

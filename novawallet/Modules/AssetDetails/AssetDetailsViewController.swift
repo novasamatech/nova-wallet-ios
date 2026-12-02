@@ -43,6 +43,18 @@ final class AssetDetailsViewController: UIViewController, ViewHolder {
         applyLocalization()
         presenter.setup()
     }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+
+        presenter.becomeActive()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+
+        presenter.becomeInactive()
+    }
 }
 
 private extension AssetDetailsViewController {

@@ -3,6 +3,12 @@ import SubstrateSdk
 import BigInt
 
 extension NominationPools {
+    // The pool stake in a balance and the pool operations in a history follow the runtime;
+    // the staking list of the network config only decides what the Staking section offers
+    static func isSupported(by codingFactory: RuntimeCoderFactoryProtocol) -> Bool {
+        codingFactory.hasStorage(for: poolMembersPath)
+    }
+
     static func derivedAccountPrefix(for palletId: Data) throws -> Data {
         guard let prefix = "modl".data(using: .utf8) else {
             throw CommonError.dataCorruption

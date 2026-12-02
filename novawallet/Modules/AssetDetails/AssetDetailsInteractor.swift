@@ -21,13 +21,15 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
     private var assetLocksSubscription: StreamableProvider<AssetLock>?
     private var priceSubscription: StreamableProvider<PriceData>?
     private var assetBalanceSubscription: StreamableProvider<AssetBalance>?
-    private var externalBalanceSubscription: StreamableProvider<ExternalAssetBalance>?
+    var externalBalanceSubscription: StreamableProvider<ExternalAssetBalance>?
+    var externalBalanceSources: ExternalBalanceSources = []
+    var awaitsFullSync = false
     private var assetHoldsSubscription: StreamableProvider<AssetHold>?
     private var swapsCall = CancellableCallStore()
 
     private var assetExchangeService: AssetsExchangeServiceProtocol?
 
-    private var accountId: AccountId? {
+    var accountId: AccountId? {
         selectedMetaAccount.fetch(for: chainAsset.chain.accountRequest())?.accountId
     }
 
@@ -232,18 +234,19 @@ extension AssetDetailsInteractor: AssetDetailsInteractorInputProtocol {
             assetId: chainAsset.asset.assetId
         )
 
-        if chainAsset.chain.chainAssetIdsWithExternalBalances().contains(chainAsset.chainAssetId) {
-            externalBalanceSubscription = subscribeToExternalAssetBalancesProvider(
-                for: accountId,
-                chainAsset: chainAsset
-            )
-        } else {
-            externalBalanceSubscription = nil
-        }
+        setupExternalBalanceSubscription()
 
         setAvailableOperations(hasSwaps: false)
 
         setupSwapService()
+    }
+
+    func becomeActive() {
+        watchChainUntilFullSync()
+    }
+
+    func becomeInactive() {
+        stopWatchingChain()
     }
 
     func closeAHMAlert() {
@@ -345,22 +348,5 @@ extension AssetDetailsInteractor: SelectedCurrencyDepending {
         }
 
         presenter.didReceive(selectedCurrency: selectedCurrency)
-    }
-}
-
-// MARK: ExternalAssetBalanceSubscriber
-
-extension AssetDetailsInteractor: ExternalAssetBalanceSubscriber, ExternalAssetBalanceSubscriptionHandler {
-    func handleExternalAssetBalances(
-        result: Result<[DataProviderChange<ExternalAssetBalance>], Error>,
-        accountId _: AccountId,
-        chainAsset _: ChainAsset
-    ) {
-        switch result {
-        case let .success(externalBalanceChanges):
-            presenter?.didReceive(externalBalanceChanges: externalBalanceChanges)
-        case let .failure(error):
-            presenter?.didReceive(error: .externalBalances(error))
-        }
     }
 }

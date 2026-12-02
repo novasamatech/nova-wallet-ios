@@ -4,6 +4,7 @@ import Operation_iOS
 final class NominationPoolExternalServiceFactory {
     let storageFacade: StorageFacadeProtocol
     let chainRegistry: ChainRegistryProtocol
+    let eventCenter: EventCenterProtocol
     let operationQueue: OperationQueue
     let workingQueue: DispatchQueue
     let logger: LoggerProtocol
@@ -11,12 +12,14 @@ final class NominationPoolExternalServiceFactory {
     init(
         storageFacade: StorageFacadeProtocol,
         chainRegistry: ChainRegistryProtocol,
+        eventCenter: EventCenterProtocol,
         operationQueue: OperationQueue,
         workingQueue: DispatchQueue,
         logger: LoggerProtocol
     ) {
         self.storageFacade = storageFacade
         self.chainRegistry = chainRegistry
+        self.eventCenter = eventCenter
         self.operationQueue = operationQueue
         self.workingQueue = workingQueue
         self.logger = logger
@@ -27,18 +30,17 @@ extension NominationPoolExternalServiceFactory: ExternalAssetBalanceServiceFacto
     func createAutomaticSyncServices(
         for chainAsset: ChainAsset,
         accountId: AccountId
-    ) -> [SyncServiceProtocol] {
-        guard let stakings = chainAsset.asset.stakings, stakings.contains(.nominationPools) else {
+    ) -> [ExternalBalanceSyncServiceProtocol] {
+        guard chainAsset.externalBalanceSources.contains(.nominationPools) else {
             return []
         }
 
-        let chainId = chainAsset.chain.chainId
-
-        guard
-            let connection = chainRegistry.getConnection(for: chainId),
-            let runtimeService = chainRegistry.getRuntimeProvider(for: chainId) else {
-            return []
-        }
+        // the connection and the runtime are resolved by the service on every attempt:
+        // when they are missing now the sync is repeated instead of being dropped for good
+        let runtimeConnectionStore = ChainRegistryRuntimeConnectionStore(
+            chainId: chainAsset.chain.chainId,
+            chainRegistry: chainRegistry
+        )
 
         let mapper = PooledAssetBalanceMapper()
 
@@ -48,11 +50,11 @@ extension NominationPoolExternalServiceFactory: ExternalAssetBalanceServiceFacto
             accountId: accountId,
             chainAsset: chainAsset,
             repository: AnyDataProviderRepository(repository),
-            connection: connection,
-            runtimeService: runtimeService,
+            runtimeConnectionStore: runtimeConnectionStore,
+            eventCenter: eventCenter,
             operationQueue: operationQueue,
             workingQueue: workingQueue,
-            logger: Logger.shared
+            logger: logger
         )
 
         return [service]
@@ -61,7 +63,7 @@ extension NominationPoolExternalServiceFactory: ExternalAssetBalanceServiceFacto
     func createPollingSyncServices(
         for _: ChainAsset,
         accountId _: AccountId
-    ) -> [SyncServiceProtocol] {
+    ) -> [ExternalBalanceSyncServiceProtocol] {
         []
     }
 }

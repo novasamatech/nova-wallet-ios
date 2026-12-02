@@ -24,7 +24,10 @@ final class CrowdloanExternalServiceFactory {
 }
 
 private extension CrowdloanExternalServiceFactory {
-    func createOnChainSyncService(chainId: ChainModel.Id, accountId: AccountId) -> SyncServiceProtocol {
+    func createOnChainSyncService(
+        chainId: ChainModel.Id,
+        accountId: AccountId
+    ) -> ExternalBalanceSyncServiceProtocol {
         let mapper = CrowdloanContributionDataMapper()
 
         let onChainFilter = NSPredicate.crowdloanContribution(
@@ -52,8 +55,11 @@ private extension CrowdloanExternalServiceFactory {
 }
 
 extension CrowdloanExternalServiceFactory: ExternalAssetBalanceServiceFactoryProtocol {
-    func createAutomaticSyncServices(for chainAsset: ChainAsset, accountId: AccountId) -> [SyncServiceProtocol] {
-        guard chainAsset.chain.hasCrowdloans, chainAsset.asset.isUtility else {
+    func createAutomaticSyncServices(
+        for chainAsset: ChainAsset,
+        accountId: AccountId
+    ) -> [ExternalBalanceSyncServiceProtocol] {
+        guard chainAsset.externalBalanceSources.contains(.crowdloans) else {
             return []
         }
 
@@ -64,7 +70,10 @@ extension CrowdloanExternalServiceFactory: ExternalAssetBalanceServiceFactoryPro
         return [onchainSyncService]
     }
 
-    func createPollingSyncServices(for _: ChainAsset, accountId _: AccountId) -> [SyncServiceProtocol] {
+    func createPollingSyncServices(
+        for _: ChainAsset,
+        accountId _: AccountId
+    ) -> [ExternalBalanceSyncServiceProtocol] {
         []
     }
 }

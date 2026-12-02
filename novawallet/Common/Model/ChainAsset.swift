@@ -34,6 +34,10 @@ extension ChainAsset {
     var isUtilityAsset: Bool {
         chain.utilityAsset()?.assetId == asset.assetId
     }
+
+    var externalBalanceSources: ExternalBalanceSources {
+        chain.externalBalanceSources(for: asset)
+    }
 }
 
 extension ChainAssetId {

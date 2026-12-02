@@ -24,7 +24,8 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
 
     private var externalBalancesSubscriptions: [ChainAssetId: StreamableProvider<ExternalAssetBalance>] = [:]
     private var externalBalances: [ChainAssetId: [ExternalAssetBalance]] = [:]
-    private var externalBalancesChainAssetIds = Set<ChainAssetId>()
+    // tracked token -> what is synced for it
+    private var externalBalancesTracking: [ChainAssetId: ExternalBalanceSources] = [:]
 
     private(set) var priceSubscription: StreamableProvider<PriceData>?
     private(set) var availableTokenPrice: [ChainAssetId: AssetModel.PriceId] = [:]
@@ -74,7 +75,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
         externalBalancesSubscriptions.values.forEach { $0.removeObserver(self) }
         externalBalancesSubscriptions = [:]
         externalBalances = [:]
-        externalBalancesChainAssetIds = .init()
+        externalBalancesTracking = [:]
     }
 
     private func convertToAccountDependentChanges(
@@ -292,16 +293,37 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
         }
 
         let chainAssets = allChains.flatMap { $0.chainAssetsWithExternalBalances() }
-        let newChainAssetIds = Set(chainAssets.map(\.chainAssetId))
+        let newTracking = chainAssets.reduce(into: [ChainAssetId: ExternalBalanceSources]()) {
+            $0[$1.chainAssetId] = $1.externalBalanceSources
+        }
 
-        guard !chainAssets.isEmpty, externalBalancesChainAssetIds != newChainAssetIds else {
+        guard externalBalancesTracking != newTracking else {
             return
         }
 
-        clearExternalBalancesSubscription()
-        externalBalancesChainAssetIds = newChainAssetIds
+        // Only the difference is applied: dropping a provider also stops the remote sync behind it,
+        // and the native token of every runtime synced chain is tracked here. A provider keeps the
+        // services it was created with, so a token whose set of them changed gets a new one.
+        let previousTracking = externalBalancesTracking
+        let removedChainAssetIds = previousTracking.keys.filter { newTracking[$0] == nil }
+        let renewedChainAssets = chainAssets.filter {
+            previousTracking[$0.chainAssetId] != newTracking[$0.chainAssetId]
+        }
 
-        chainAssets.forEach { chainAsset in
+        externalBalancesTracking = newTracking
+
+        (removedChainAssetIds + renewedChainAssets.map(\.chainAssetId)).forEach { chainAssetId in
+            externalBalancesSubscriptions[chainAssetId]?.removeObserver(self)
+            externalBalancesSubscriptions[chainAssetId] = nil
+            externalBalances[chainAssetId] = nil
+        }
+
+        if !removedChainAssetIds.isEmpty {
+            // a removed provider reports nothing anymore, so its balances are taken away from here
+            baseBuilder?.applyExternalBalances(.success(externalBalances))
+        }
+
+        renewedChainAssets.forEach { chainAsset in
             let request = chainAsset.chain.accountRequest()
 
             guard let accountId = selectedMetaAccount.fetch(for: request)?.accountId else {
@@ -578,6 +600,11 @@ extension AssetListBaseInteractor: ExternalAssetBalanceSubscriptionHandler, Exte
             logger?.warning(
                 "Missing account for chain: \(chainAsset.chain.name)"
             )
+            return
+        }
+
+        // a change delivered after its token stopped being tracked must not bring the balance back
+        guard externalBalancesTracking[chainAsset.chainAssetId] != nil else {
             return
         }
 
