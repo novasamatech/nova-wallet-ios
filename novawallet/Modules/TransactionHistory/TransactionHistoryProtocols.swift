@@ -28,7 +28,7 @@ protocol TransactionHistoryInteractorOutputProtocol: AnyObject {
     func didReceive(changes: [DataProviderChange<TransactionHistoryItem>])
 
     /// The history is requested again from its first page. The list keeps what it has until that page comes.
-    func didRestartHistory()
+    func didReceiveHistoryRestart()
 
     /// The first page of the history requested again is in the list. What only the previous request had
     /// brought, its next pages, leaves the list.

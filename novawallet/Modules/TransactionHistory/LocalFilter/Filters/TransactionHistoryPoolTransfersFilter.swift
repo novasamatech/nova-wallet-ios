@@ -1,8 +1,8 @@
 import Foundation
 
-/// Hides the transfers of a pool's own accounts, but only while the history on the screen was requested with
-/// pool operations: there a payout is listed as a reward. In any other history the transfer is the only
-/// record of the payout and stays. The mode is asked on every check, so the filter follows it at once.
+/// Hides the transfers of a pool's own accounts while the mode of the history says so. When that is, is the
+/// rule of `PoolOperationsHistoryMode`; this filter only knows which accounts belong to pools. The mode is
+/// asked on every check, so the filter follows it at once.
 final class TransactionHistoryPoolTransfersFilter {
     let poolAccountsFilter: TransactionHistoryLocalFilterProtocol
     let poolOperationsMode: PoolOperationsHistoryModeProtocol

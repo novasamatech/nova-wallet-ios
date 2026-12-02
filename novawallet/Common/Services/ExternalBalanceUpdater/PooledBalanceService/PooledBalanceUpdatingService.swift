@@ -221,7 +221,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                     stakingDelegation: nil
                 )
 
-                resolveStateParamsAndSubscribeState(
+                resolvePalletIdAndSubscribeState(
                     for: poolMember,
                     accountId: accountId,
                     remoteSource: remoteSource
@@ -239,7 +239,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
         }
     }
 
-    private func resolveStateParamsAndSubscribeState(
+    private func resolvePalletIdAndSubscribeState(
         for poolMember: NominationPools.PoolMember,
         accountId: AccountId,
         remoteSource: RemoteSource
@@ -259,12 +259,15 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                 self?.mutex.unlock()
             }
 
-            // the features of the runtime are the ones that restart the subscriptions when they change
-            guard
-                self?.isActive == true,
-                self?.poolMemberGeneration == generation,
-                let runtimeFeatures = self?.runtimeFeatures else {
+            guard self?.isActive == true, self?.poolMemberGeneration == generation else {
                 self?.logger.warning("Tried to query pallet id but subscription changed")
+                return
+            }
+
+            // the features of the runtime are the ones that restart the subscriptions when they change
+            guard let runtimeFeatures = self?.runtimeFeatures else {
+                self?.logger.error("Pool member is known before the runtime features of its network")
+                self?.completeImmediate(CommonError.dataCorruption)
                 return
             }
 
@@ -290,7 +293,7 @@ final class PooledBalanceUpdatingService: BaseSyncService, RuntimeConstantFetchi
                     self?.completeImmediate(CommonError.dataCorruption)
                 }
             case let .failure(error):
-                self?.logger.error("Can't get state params \(error)")
+                self?.logger.error("Can't get pallet id \(error)")
                 self?.completeImmediate(error)
             }
         }

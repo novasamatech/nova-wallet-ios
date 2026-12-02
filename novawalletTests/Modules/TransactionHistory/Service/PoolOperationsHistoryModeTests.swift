@@ -67,7 +67,6 @@ final class PoolOperationsHistoryModeTests: XCTestCase {
         mode.poolRewardsRefused()
 
         XCTAssertFalse(mode.requestsPoolRewards)
-        XCTAssertFalse(mode.requestsPoolRewards)
         XCTAssertFalse(mode.hidesPoolTransfers)
 
         // nothing brings pool operations back for this history: neither a page nor another runtime

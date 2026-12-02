@@ -28,7 +28,6 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
 
     private var currentFilter: WalletHistoryFilter = .all
     private var isHistoryRequested = false
-    private var isHistoryRequestedAgain = false
     private var awaitsFirstPageOfRestart = false
 
     init(
@@ -165,9 +164,8 @@ private extension TransactionHistoryInteractor {
         if isRequestChanged {
             // From the first page again, once per change of the answer and with the filter of the user.
             // What is in the list stays there until the first page of the new request arrives.
-            isHistoryRequestedAgain = true
             awaitsFirstPageOfRestart = true
-            presenter?.didRestartHistory()
+            presenter?.didReceiveHistoryRestart()
             setupFetcher(for: currentFilter)
         }
 
@@ -175,17 +173,14 @@ private extension TransactionHistoryInteractor {
         provideLocalFilter()
     }
 
-    // Operations stored by an earlier opening of the history are shown before the source answers. A pool
-    // operation among them tells that they were requested with pool operations: a first page requested
-    // without them removes every stored operation it does not contain, except the ones identified by their
-    // extrinsic hash, as those sent from this app are. That holds until this screen requests the history
-    // again: from then on a request of its own may still be writing to the storage.
+    // Operations kept in the storage are shown before the source answers. A pool operation among them tells
+    // that the stored first page was requested with pool operations: a first page requested without them
+    // removes every stored operation it does not contain, except the ones identified by their extrinsic
+    // hash, as those sent from this app are. That holds after the history was requested again too: a
+    // request that was replaced cannot write once it is stopped (`TransactionHistorySyncService`), and what
+    // it wrote before is what the fetcher of the new request reads.
     func hasStoredPoolOperations(in changes: [DataProviderChange<TransactionHistoryItem>]) -> Bool {
-        guard !isHistoryRequestedAgain else {
-            return false
-        }
-
-        return changes.contains { change in
+        changes.contains { change in
             guard let item = change.item else {
                 return false
             }
@@ -318,29 +313,31 @@ extension TransactionHistoryInteractor: TransactionHistoryFetcherDelegate {
         changes: [DataProviderChange<TransactionHistoryItem>],
         origin: TransactionHistoryChangesOrigin
     ) {
-        presenter?.didReceive(changes: changes)
-
         let mayHavePoolOperations: Bool
 
         switch origin {
         case .source:
-            if awaitsFirstPageOfRestart {
-                awaitsFirstPageOfRestart = false
-                presenter?.didReceiveFirstPageOfRestartedHistory()
-            }
-
-            // The answer of the source is in the list. Whether the source was asked for pool rewards is up
-            // to the mode: every change of that replaces the fetcher, so a page is of the current kind.
+            // The answer of the source. Whether the source was asked for pool rewards is up to the mode:
+            // every change of that replaces the fetcher, so a page is of the current kind.
             mayHavePoolOperations = true
         case .storage:
             // the storage tells nothing about the current request, only what an earlier one left in it
             mayHavePoolOperations = hasStoredPoolOperations(in: changes)
         }
 
-        // Transfers of pool accounts may be hidden from now on: the rewards that stand for them have just
-        // been handed over. The mode has switched already, building the filters again makes the list
-        // apply it.
-        if mayHavePoolOperations, poolOperationsMode.confirmPoolOperationsShown() {
+        // The rewards that stand for the transfers of pool accounts come with these changes, so the mode
+        // is switched before they are handed over: the list draws them once, with the transfers hidden.
+        let isHidingChanged = mayHavePoolOperations && poolOperationsMode.confirmPoolOperationsShown()
+
+        presenter?.didReceive(changes: changes)
+
+        if origin == .source, awaitsFirstPageOfRestart {
+            awaitsFirstPageOfRestart = false
+            presenter?.didReceiveFirstPageOfRestartedHistory()
+        }
+
+        // an empty page changes nothing in the list, so nothing makes it apply its filters again
+        if isHidingChanged, changes.isEmpty {
             provideLocalFilter()
         }
     }

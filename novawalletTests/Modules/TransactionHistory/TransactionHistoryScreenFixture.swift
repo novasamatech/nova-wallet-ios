@@ -127,26 +127,8 @@ enum HistorySourceNode {
         return element(identifier: identifier, address: receiver, block: block, content: #""transfer":\#(transfer)"#)
     }
 
-    /// What the account of a history got and how its source answers a query: a payout of a pool at block
-    /// 100 (ids "100-1" for the transfer from the pool, "100-2" for the reward) and a transfer from another
-    /// account at block 90 (id "90-1"). A query gets the kinds of operations it asks for, and the reward
-    /// only when it asks for pool rewards.
-    static func payoutAndTransfer(to address: AccountAddress, chainAsset: ChainAsset) throws -> (String) -> [String] {
-        let chainFormat = chainAsset.chain.chainFormat
-        let poolAddress = try poolAccountId().toAddress(using: chainFormat)
-        let otherAddress = try AccountId.random(of: 32)!.toAddress(using: chainFormat)
-
-        let payoutReward = poolReward(identifier: "100-2", address: address, block: 100)
-        let payoutTransfer = transfer(identifier: "100-1", from: poolAddress, to: address, block: 100)
-        let otherTransfer = transfer(identifier: "90-1", from: otherAddress, to: address, block: 90)
-
-        return { query in
-            let rewards = query.contains(poolRewardsCondition) ? [payoutReward] : []
-            let transfers = query.contains(transfersCondition) ? [payoutTransfer, otherTransfer] : []
-
-            return rewards + transfers
-        }
-    }
+    /// The field of a history element that holds a pool reward: a query that names it asks for pool rewards
+    static let poolRewardField = "poolReward"
 
     /// How a query asks for pool rewards, for other rewards and for transfers
     static let poolRewardsCondition = "poolReward: { isNull: false }"
@@ -170,6 +152,89 @@ enum HistorySourceNode {
 
         return #"{"id":"\#(identifier)","blockNumber":\#(block),"extrinsicIdx":1,"extrinsicHash":"\#(hash)","# +
             #""timestamp":"\#(1_700_000_000 + block)","address":"\#(address)",\#(content)}"#
+    }
+}
+
+/// What the account of the histories in these tests got, as its source has it: a payout of a pool (the
+/// transfer from the pool's account and, for a query with pool rewards, the reward) and an older transfer
+/// from another account.
+struct HistoryPayout {
+    /// The identifiers the operations have in the list
+    static let transferId = HistorySourceNode.operationId("100-1")
+    static let rewardId = HistorySourceNode.operationId("100-2")
+    static let otherTransferId = HistorySourceNode.operationId("90-1")
+
+    let transfer: String
+    let reward: String
+    let otherTransfer: String
+
+    init(to address: AccountAddress, chainAsset: ChainAsset) throws {
+        let chainFormat = chainAsset.chain.chainFormat
+        let poolAddress = try HistorySourceNode.poolAccountId().toAddress(using: chainFormat)
+        let otherAddress = try AccountId.random(of: 32)!.toAddress(using: chainFormat)
+
+        transfer = HistorySourceNode.transfer(identifier: "100-1", from: poolAddress, to: address, block: 100)
+        reward = HistorySourceNode.poolReward(identifier: "100-2", address: address, block: 100)
+        otherTransfer = HistorySourceNode.transfer(identifier: "90-1", from: otherAddress, to: address, block: 90)
+    }
+
+    /// The operations a query gets: the kinds it asks for, and the reward only with pool rewards
+    func nodes(for query: String) -> [String] {
+        let rewards = query.contains(HistorySourceNode.poolRewardsCondition) ? [reward] : []
+        let transfers = query.contains(HistorySourceNode.transfersCondition) ? [transfer, otherTransfer] : []
+
+        return rewards + transfers
+    }
+}
+
+extension XCTestCase {
+    /// From the moment the payout got into the list, every state of the list had its transfer or its reward
+    func assertPayoutWasNeverMissing(
+        in shownOperations: [Set<String>],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let payout: Set<String> = [HistoryPayout.transferId, HistoryPayout.rewardId]
+        let sinceListed = shownOperations.drop { $0.isDisjoint(with: payout) }
+
+        XCTAssertFalse(sinceListed.isEmpty, file: file, line: line)
+        XCTAssertTrue(sinceListed.allSatisfy { !$0.isDisjoint(with: payout) }, file: file, line: line)
+    }
+
+    /// No state of the list had the payout both as a reward and as a transfer
+    func assertPayoutWasNeverListedTwice(
+        in shownOperations: [Set<String>],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let payout: Set<String> = [HistoryPayout.transferId, HistoryPayout.rewardId]
+
+        XCTAssertTrue(shownOperations.allSatisfy { !$0.isSuperset(of: payout) }, file: file, line: line)
+    }
+}
+
+/// Lets a test hold the answers of the stubbed history source back, to look at what the list shows before
+/// the source answers
+final class HistorySourceGate {
+    @Atomic(defaultValue: false) private var isClosed: Bool
+
+    private let opened = DispatchSemaphore(value: 0)
+
+    func close() {
+        isClosed = true
+    }
+
+    /// Called by the source on the thread of a request
+    func waitIfClosed() {
+        if isClosed {
+            opened.wait()
+        }
+    }
+
+    /// Lets one held answer go, and every later one
+    func open() {
+        isClosed = false
+        opened.signal()
     }
 }
 
@@ -219,8 +284,8 @@ final class HistoryOutputRelay: TransactionHistoryInteractorOutputProtocol {
         presenter?.didReceive(changes: changes)
     }
 
-    func didRestartHistory() {
-        presenter?.didRestartHistory()
+    func didReceiveHistoryRestart() {
+        presenter?.didReceiveHistoryRestart()
     }
 
     func didReceiveFirstPageOfRestartedHistory() {

@@ -7307,6 +7307,7 @@
 		F4A199236A1D3381CC07B8D3 /* NoAHMInfoFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3994A83A0C99CEDE0E60C36 /* NoAHMInfoFactory.swift */; };
 		632C5BC77142EEC7239BC53C /* TransactionHistoryUserFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DB319AC6E1D379185A5E5EA /* TransactionHistoryUserFilterTests.swift */; };
 		07339A5692F5226E3F3D9EC1 /* TransactionHistoryPresenterRestartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BA2FDCFA155017B6CD4BA4 /* TransactionHistoryPresenterRestartTests.swift */; };
+		D03DF6A579A094407BF695F5 /* TransactionHistorySyncServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A25D735ED482A9EEB3CBBCA3 /* TransactionHistorySyncServiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -14353,6 +14354,7 @@
 		D3994A83A0C99CEDE0E60C36 /* NoAHMInfoFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoAHMInfoFactory.swift; sourceTree = "<group>"; };
 		6DB319AC6E1D379185A5E5EA /* TransactionHistoryUserFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryUserFilterTests.swift; sourceTree = "<group>"; };
 		18BA2FDCFA155017B6CD4BA4 /* TransactionHistoryPresenterRestartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryPresenterRestartTests.swift; sourceTree = "<group>"; };
+		A25D735ED482A9EEB3CBBCA3 /* TransactionHistorySyncServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistorySyncServiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -33271,6 +33273,7 @@
 			children = (
 				714B410D1FA307B96C4FC07D /* AssetHistoryFacadePoolRewardsTests.swift */,
 				00F86AB867E1AEC1783F6316 /* PoolOperationsHistoryModeTests.swift */,
+				A25D735ED482A9EEB3CBBCA3 /* TransactionHistorySyncServiceTests.swift */,
 			);
 			path = Service;
 			sourceTree = "<group>";
@@ -40615,6 +40618,7 @@
 				A5C200000000000000000108 /* AnalyticsPrivacyTests.swift in Sources */,
 				0CAA10082E7A0008007E41C4 /* LoggerSDKConformanceTests.swift in Sources */,
 				D0A400000000000000000002 /* AssetListDefaultAssetsTests.swift in Sources */,
+				D03DF6A579A094407BF695F5 /* TransactionHistorySyncServiceTests.swift in Sources */,
 				07339A5692F5226E3F3D9EC1 /* TransactionHistoryPresenterRestartTests.swift in Sources */,
 				632C5BC77142EEC7239BC53C /* TransactionHistoryUserFilterTests.swift in Sources */,
 				F4A199236A1D3381CC07B8D3 /* NoAHMInfoFactory.swift in Sources */,

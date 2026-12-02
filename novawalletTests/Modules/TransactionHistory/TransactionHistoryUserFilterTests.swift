@@ -9,10 +9,6 @@ import Operation_iOS
 /// A list that includes rewards hides the transfer of the pool only after the rewards are in it. A list
 /// without rewards lists no payout of a pool at all, as it was before the pool history followed the runtime.
 final class TransactionHistoryUserFilterTests: XCTestCase {
-    private var payoutTransfer: String { HistorySourceNode.operationId("100-1") }
-    private var payoutReward: String { HistorySourceNode.operationId("100-2") }
-    private var otherTransfer: String { HistorySourceNode.operationId("90-1") }
-
     override func setUp() {
         super.setUp()
 
@@ -33,7 +29,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         let fixture = try makeFixture(runtime: .ready(.withPools))
 
         // when: the runtime has not answered yet, its answer comes with the next turn of the main queue
-        let listed = fixture.shown.expectShown([otherTransfer])
+        let listed = fixture.shown.expectShown([HistoryPayout.otherTransferId])
         fixture.open()
         fixture.presenter.historyFilterDidEdit(filter: .transfers)
 
@@ -50,13 +46,13 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         // given
         let fixture = try makeFixture(runtime: .ready(.withPools))
 
-        let allListed = fixture.shown.expectShown([payoutReward, otherTransfer])
+        let allListed = fixture.shown.expectShown([HistoryPayout.rewardId, HistoryPayout.otherTransferId])
         fixture.open()
         wait(for: [allListed], timeout: Constants.defaultExpectationDuration)
 
         // when
         let reloadsBefore = fixture.shown.shownOperations.count
-        let transfersListed = fixture.shown.expectShown([otherTransfer])
+        let transfersListed = fixture.shown.expectShown([HistoryPayout.otherTransferId])
         fixture.presenter.historyFilterDidEdit(filter: .transfers)
 
         // then
@@ -66,19 +62,19 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
 
         // the transfer of the pool is hidden from the start, not only after a page
         let shownUnderFilter = fixture.shown.shownOperations.dropFirst(reloadsBefore)
-        XCTAssertTrue(shownUnderFilter.allSatisfy { !$0.contains(payoutTransfer) })
+        XCTAssertTrue(shownUnderFilter.allSatisfy { !$0.contains(HistoryPayout.transferId) })
     }
 
     func testRewardsFilterRequestsPoolRewardsAndListsPayoutAsReward() throws {
         // given
         let fixture = try makeFixture(runtime: .ready(.withPools))
 
-        let allListed = fixture.shown.expectShown([payoutReward, otherTransfer])
+        let allListed = fixture.shown.expectShown([HistoryPayout.rewardId, HistoryPayout.otherTransferId])
         fixture.open()
         wait(for: [allListed], timeout: Constants.defaultExpectationDuration)
 
         // when
-        let rewardsListed = fixture.shown.expectShown([payoutReward])
+        let rewardsListed = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.presenter.historyFilterDidEdit(filter: .rewardsAndSlashes)
 
         // then
@@ -93,7 +89,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         let fixture = try makeFixture(runtime: .ready(.withPools))
 
         // when
-        let listed = fixture.shown.expectShown([payoutReward, otherTransfer])
+        let listed = fixture.shown.expectShown([HistoryPayout.rewardId, HistoryPayout.otherTransferId])
         fixture.open()
         fixture.presenter.historyFilterDidEdit(filter: [.transfers, .rewardsAndSlashes])
 
@@ -102,6 +98,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
 
         XCTAssertEqual(requests, [Request(transfers: true, rewards: true, poolRewards: true)])
         assertPayoutWasNeverMissing(in: fixture.shown.shownOperations)
+        assertPayoutWasNeverListedTwice(in: fixture.shown.shownOperations)
     }
 
     // MARK: The runtime gets known under a filter
@@ -118,7 +115,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         // when
         try fixture.registryState.set(.ready(.withPools))
 
-        let rewardListed = fixture.shown.expectShown([payoutReward])
+        let rewardListed = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.notifyRuntimeReady()
 
         // then
@@ -135,7 +132,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         // given
         let fixture = try makeFixture(runtime: .notBuilt)
 
-        let transfersListed = fixture.shown.expectShown([payoutTransfer, otherTransfer])
+        let transfersListed = fixture.shown.expectShown([HistoryPayout.transferId, HistoryPayout.otherTransferId])
         fixture.open()
         fixture.presenter.historyFilterDidEdit(filter: .transfers)
         wait(for: [transfersListed], timeout: Constants.defaultExpectationDuration)
@@ -143,7 +140,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         // when
         try fixture.registryState.set(.ready(.withPools))
 
-        let poolTransferHidden = fixture.shown.expectShown([otherTransfer])
+        let poolTransferHidden = fixture.shown.expectShown([HistoryPayout.otherTransferId])
         let requestedAgain = fixture.view.expectLoadingStopped()
         fixture.notifyRuntimeReady()
 
@@ -151,7 +148,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
         wait(for: [poolTransferHidden, requestedAgain], timeout: Constants.defaultExpectationDuration)
 
         XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 2)
-        XCTAssertEqual(fixture.shown.shownOperations.last, [otherTransfer])
+        XCTAssertEqual(fixture.shown.shownOperations.last, [HistoryPayout.otherTransferId])
 
         let transfersOnly = Request(transfers: true, rewards: false, poolRewards: false)
         XCTAssertEqual(requests, [transfersOnly, transfersOnly])
@@ -165,19 +162,7 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
     func testStoredTransferOfPoolIsListedAgainUntilRewardsComeAfterFilterRoundTrip() throws {
         // given
         let fixture = try makeFixture(runtime: .ready(.withPools), answersWithPayout: false)
-        let chainFormat = fixture.chainAsset.chain.chainFormat
-        let poolAddress = try HistorySourceNode.poolAccountId().toAddress(using: chainFormat)
-        let otherAddress = try AccountId.random(of: 32)!.toAddress(using: chainFormat)
-
-        let reward = HistorySourceNode.poolReward(identifier: "100-2", address: fixture.address, block: 100)
-        let transfer = HistorySourceNode.transfer(
-            identifier: "100-1",
-            from: poolAddress,
-            to: fixture.address,
-            block: 100
-        )
-        let other = HistorySourceNode.transfer(identifier: "90-1", from: otherAddress, to: fixture.address, block: 90)
-
+        let payout = try HistoryPayout(to: fixture.address, chainAsset: fixture.chainAsset)
         let source = LaggingSource()
 
         HistorySourceStubURLProtocol.reset { query in
@@ -186,43 +171,103 @@ final class TransactionHistoryUserFilterTests: XCTestCase {
             }
 
             guard source.hasIndexedReward, query.contains(HistorySourceNode.poolRewardsCondition) else {
-                return .page(nodes: [transfer, other])
+                return .page(nodes: [payout.transfer, payout.otherTransfer])
             }
 
-            // the answer with the reward is held back until the test has looked at the list
-            source.answerAllowed.wait()
+            source.gate.waitIfClosed()
 
-            return .page(nodes: [reward, transfer, other])
+            return .page(nodes: [payout.reward, payout.transfer, payout.otherTransfer])
         }
 
         addTeardownBlock {
-            source.answerAllowed.signal()
+            source.gate.open()
         }
 
-        let allListed = fixture.shown.expectShown([otherTransfer])
+        let allListed = fixture.shown.expectShown([HistoryPayout.otherTransferId])
         let allRequested = fixture.view.expectLoadingStopped()
         fixture.open()
         wait(for: [allListed, allRequested], timeout: Constants.defaultExpectationDuration)
 
-        let transfersListed = fixture.shown.expectShown([otherTransfer])
+        let transfersListed = fixture.shown.expectShown([HistoryPayout.otherTransferId])
         fixture.presenter.historyFilterDidEdit(filter: .transfers)
         wait(for: [transfersListed], timeout: Constants.defaultExpectationDuration)
 
-        // when
+        // when: the source has the reward now, and its answer is held back
         source.hasIndexedReward = true
+        source.gate.close()
 
         let reloadsBefore = fixture.shown.shownOperations.count
-        let storedTransferListed = fixture.shown.expectShown([payoutTransfer, otherTransfer])
+        let storedTransferListed = fixture.shown.expectShown([HistoryPayout.transferId, HistoryPayout.otherTransferId])
         fixture.presenter.historyFilterDidEdit(filter: .all)
 
         // then: the stored transfer is listed while the source has not answered
         wait(for: [storedTransferListed], timeout: Constants.defaultExpectationDuration)
 
-        let rewardListed = fixture.shown.expectShown([payoutReward, otherTransfer])
-        source.answerAllowed.signal()
+        let rewardListed = fixture.shown.expectShown([HistoryPayout.rewardId, HistoryPayout.otherTransferId])
+        source.gate.open()
         wait(for: [rewardListed], timeout: Constants.defaultExpectationDuration)
 
-        assertPayoutWasNeverMissing(in: Array(fixture.shown.shownOperations.dropFirst(reloadsBefore)))
+        let shownSinceReturn = Array(fixture.shown.shownOperations.dropFirst(reloadsBefore))
+        assertPayoutWasNeverMissing(in: shownSinceReturn)
+        assertPayoutWasNeverListedTwice(in: shownSinceReturn)
+    }
+
+    // The history was requested again while the screen was open, because the runtime got known. What the
+    // new request stored is as good as what an earlier opening stored: back on "all" the stored reward
+    // hides the stored transfer of the pool at once, before the source answers.
+    func testStoredRewardHidesStoredTransferAfterFilterRoundTripOnceRuntimeGotKnown() throws {
+        // given
+        let fixture = try makeFixture(runtime: .notBuilt, answersWithPayout: false)
+        let payout = try HistoryPayout(to: fixture.address, chainAsset: fixture.chainAsset)
+        let gate = HistorySourceGate()
+
+        HistorySourceStubURLProtocol.reset { query in
+            gate.waitIfClosed()
+
+            return .page(nodes: payout.nodes(for: query))
+        }
+
+        addTeardownBlock {
+            gate.open()
+        }
+
+        let listedWithoutPools = fixture.shown.expectShown([HistoryPayout.transferId, HistoryPayout.otherTransferId])
+        let requestedWithoutPools = fixture.view.expectLoadingStopped()
+        fixture.open()
+        wait(for: [listedWithoutPools, requestedWithoutPools], timeout: Constants.defaultExpectationDuration)
+
+        try fixture.registryState.set(.ready(.withPools))
+
+        let listedWithPools = fixture.shown.expectShown([HistoryPayout.rewardId, HistoryPayout.otherTransferId])
+        let requestedWithPools = fixture.view.expectLoadingStopped()
+        fixture.notifyRuntimeReady()
+        wait(for: [listedWithPools, requestedWithPools], timeout: Constants.defaultExpectationDuration)
+
+        let transfersListed = fixture.shown.expectShown([HistoryPayout.otherTransferId])
+        let transfersRequested = fixture.view.expectLoadingStopped()
+        fixture.presenter.historyFilterDidEdit(filter: .transfers)
+        wait(for: [transfersListed, transfersRequested], timeout: Constants.defaultExpectationDuration)
+
+        // when: the source does not answer
+        gate.close()
+
+        let reloadsBefore = fixture.shown.shownOperations.count
+        let storedListed = fixture.shown.expectShown([HistoryPayout.rewardId, HistoryPayout.otherTransferId])
+        fixture.presenter.historyFilterDidEdit(filter: .all)
+
+        // then: from the stored operations the list shows the reward without the transfer of the pool
+        wait(for: [storedListed], timeout: Constants.defaultExpectationDuration)
+
+        XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 4)
+
+        let answered = fixture.view.expectLoadingStopped()
+        gate.open()
+        wait(for: [answered], timeout: Constants.defaultExpectationDuration)
+
+        let shownSinceReturn = Array(fixture.shown.shownOperations.dropFirst(reloadsBefore))
+        assertPayoutWasNeverMissing(in: shownSinceReturn)
+        assertPayoutWasNeverListedTwice(in: shownSinceReturn)
+        XCTAssertEqual(shownSinceReturn.last, [HistoryPayout.rewardId, HistoryPayout.otherTransferId])
     }
 }
 
@@ -256,32 +301,18 @@ private extension TransactionHistoryUserFilterTests {
         )
 
         if answersWithPayout {
-            let nodes = try HistorySourceNode.payoutAndTransfer(to: fixture.address, chainAsset: chainAsset)
+            let payout = try HistoryPayout(to: fixture.address, chainAsset: chainAsset)
 
-            HistorySourceStubURLProtocol.reset { .page(nodes: nodes($0)) }
+            HistorySourceStubURLProtocol.reset { .page(nodes: payout.nodes(for: $0)) }
         }
 
         return fixture
     }
-
-    /// From the moment the payout got into the list, every state of the list had its transfer or its reward
-    func assertPayoutWasNeverMissing(
-        in shownOperations: [Set<String>],
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        let payout: Set<String> = [payoutTransfer, payoutReward]
-        let sinceListed = shownOperations.drop { $0.isDisjoint(with: payout) }
-
-        XCTAssertFalse(sinceListed.isEmpty, file: file, line: line)
-        XCTAssertTrue(sinceListed.allSatisfy { !$0.isDisjoint(with: payout) }, file: file, line: line)
-    }
 }
 
-/// A source that gets the reward of a payout indexed later than its transfer, and whose answer with the
-/// reward waits until the test allows it
+/// A source that gets the reward of a payout indexed later than its transfer
 private final class LaggingSource {
     @Atomic(defaultValue: false) var hasIndexedReward: Bool
 
-    let answerAllowed = DispatchSemaphore(value: 0)
+    let gate = HistorySourceGate()
 }

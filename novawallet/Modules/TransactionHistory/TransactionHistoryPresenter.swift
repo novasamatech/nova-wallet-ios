@@ -65,14 +65,7 @@ final class TransactionHistoryPresenter {
             return
         }
 
-        changes.forEach { change in
-            switch change {
-            case let .insert(item), let .update(item):
-                itemsOfPreviousRequest?.remove(item.identifier)
-            case let .delete(identifier):
-                itemsOfPreviousRequest?.remove(identifier)
-            }
-        }
+        changes.forEach { itemsOfPreviousRequest?.remove($0.identifier) }
     }
 
     private func clear() {
@@ -158,7 +151,7 @@ extension TransactionHistoryPresenter: TransactionHistoryInteractorOutputProtoco
         }
     }
 
-    func didRestartHistory() {
+    func didReceiveHistoryRestart() {
         itemsOfPreviousRequest = (itemsOfPreviousRequest ?? []).union(items.keys)
     }
 

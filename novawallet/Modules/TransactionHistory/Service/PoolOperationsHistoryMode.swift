@@ -44,6 +44,11 @@ final class PoolOperationsHistoryMode {
         self.chainName = chainName
         self.logger = logger
     }
+
+    /// Whether a request for the history asks for pool rewards. Read under the mutex.
+    private var arePoolRewardsRequested: Bool {
+        networkHasPools && !isRefusedBySource
+    }
 }
 
 extension PoolOperationsHistoryMode: PoolOperationsHistoryModeProtocol {
@@ -54,7 +59,7 @@ extension PoolOperationsHistoryMode: PoolOperationsHistoryModeProtocol {
             mutex.unlock()
         }
 
-        guard networkHasPools, !isRefusedBySource else {
+        guard arePoolRewardsRequested else {
             return false
         }
 
@@ -99,7 +104,7 @@ extension PoolOperationsHistoryMode: PoolOperationsHistoryModeProtocol {
         }
 
         // a list without rewards is not requested with pool rewards, whatever page it gets
-        guard networkHasPools, !isRefusedBySource, listIncludesRewards, !arePoolOperationsShown else {
+        guard arePoolRewardsRequested, listIncludesRewards, !arePoolOperationsShown else {
             return false
         }
 
@@ -117,7 +122,7 @@ extension PoolOperationsHistoryMode: SubqueryPoolRewardsPolicyProtocol {
             mutex.unlock()
         }
 
-        return networkHasPools && !isRefusedBySource
+        return arePoolRewardsRequested
     }
 
     func poolRewardsRefused() {

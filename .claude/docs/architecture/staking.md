@@ -157,8 +157,10 @@ What `hidesPoolTransfers` answers on a network whose runtime has pools:
 | excludes rewards (Transfers, ...) | hidden at once; such a list shows no payout of a pool at all, as before the pool history followed the runtime |
 | any, after the source refused `poolReward` | never hidden |
 
-Without pools in the runtime nothing is hidden. Whether a list without rewards should show payouts
-is an open product question; do not change the second row without a decision.
+Without pools in the runtime nothing is hidden. The second row is a product decision: a filter chosen
+by the user stays as it was, so a list that leaves rewards and slashes out lists a pool payout
+neither as a reward nor as a transfer (spec `pool-staking-balance`, decision of 2026-12-02; "Filter
+chosen by the user" in its `pool-history.md`). Do not change that row without a new decision.
 
 **Confirmation** that pool operations are in the list comes from two places only, and the interactor
 passes both to `confirmPoolOperationsShown()`:
@@ -176,8 +178,12 @@ passes both to `confirmPoolOperationsShown()`:
   A page counts only while the mode says that such a request asks for pool rewards. Every change of
   that answer replaces the fetcher, so a page is always of the current kind;
 - a pool operation among the operations kept in the storage (not identified by its extrinsic hash):
-  a first page requested without pool rewards would have removed it. This holds only until the
-  screen requests the history again because the runtime answer changed.
+  a first page requested without pool rewards would have removed it. This holds after the history
+  was requested again too, because a replaced request cannot write any more: the hybrid fetcher
+  stops its `TransactionHistorySyncService` when it is released, and that service hands its write to
+  the storage under the lock that stopping takes. The storage works in the order it is asked, so a
+  write of the previous request is either ahead of everything the next request reads and writes, or
+  it never happens.
 
 The confirmation is dropped whenever the list starts anew: the runtime answer changed, or the user
 picked a filter (`startList(for:)`).
@@ -190,10 +196,11 @@ picked a filter (`startList(for:)`).
   the history never waits for the runtime and never fails because of it.
 - When the answer changes while the history is open, the history is requested again from the first
   page, once per change and with the filter the user has. The presenter keeps its list
-  (`didRestartHistory()`) and drops what only the previous request had brought, its next pages, when
+  (`didReceiveHistoryRestart()`) and drops what only the previous request had brought, its next pages, when
   the first page of the new request arrives (`didReceiveFirstPageOfRestartedHistory()`).
-- After a confirmation the filters are built again, which makes the presenter apply them to every
-  operation it has.
+- The mode is confirmed before a batch is handed to the presenter, so the list draws the batch once,
+  with the transfers already hidden. Only for an empty batch, which makes the presenter draw
+  nothing, the filters are built again to make it apply the mode.
 - A runtime upgrade on a network that already had pools changes nothing in what is requested; the
   filters are built again, since the pool accounts come from the runtime.
 

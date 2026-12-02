@@ -4,9 +4,9 @@ import Operation_iOS
 import SubstrateSdk
 
 final class AssetHistoryFacadePoolRewardsTests: XCTestCase {
-    private let poolRewardField = "poolReward"
-    private let poolRewardFilter = "poolReward: { isNull: false }"
-    private let rewardFilter = "reward: { isNull: false }"
+    private let poolRewardField = HistorySourceNode.poolRewardField
+    private let poolRewardFilter = HistorySourceNode.poolRewardsCondition
+    private let rewardFilter = HistorySourceNode.rewardsCondition
 
     override func tearDown() {
         HistorySourceStubURLProtocol.reset()

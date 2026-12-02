@@ -6,12 +6,6 @@ import Operation_iOS
 /// transfer from an account of the pool in any other. These tests open a history against a source that
 /// answers both ways and check that the payout is in the list at every moment, exactly once in the end.
 final class TransactionHistoryPoolOperationsTests: XCTestCase {
-    private let poolRewardField = "poolReward"
-
-    private var payoutTransfer: String { HistorySourceNode.operationId("100-1") }
-    private var payoutReward: String { HistorySourceNode.operationId("100-2") }
-    private var olderTransfer: String { HistorySourceNode.operationId("90-1") }
-
     override func setUp() {
         super.setUp()
 
@@ -33,7 +27,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         try answerWithPayout(to: fixture)
 
         let requestedWithoutPools = fixture.view.expectLoadingStopped()
-        let transferShown = fixture.shown.expectShown([payoutTransfer])
+        let transferShown = fixture.shown.expectShown([HistoryPayout.transferId])
         fixture.open()
         wait(for: [requestedWithoutPools, transferShown], timeout: Constants.defaultExpectationDuration)
 
@@ -42,7 +36,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         // when
         try fixture.registryState.set(.ready(.withPools))
 
-        let rewardShownAlone = fixture.shown.expectShown([payoutReward])
+        let rewardShownAlone = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.notifyRuntimeReady()
 
         // then
@@ -50,7 +44,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
 
         XCTAssertEqual(queriesWithPoolRewards, [false, true])
         XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 2)
-        assertPayoutWasNeverMissing(in: fixture)
+        assertPayoutWasNeverMissing(in: fixture.shown.shownOperations)
 
         // one more runtime of the same kind changes nothing in what is requested
         let rebuilt = fixture.output.expectLocalFilter()
@@ -58,7 +52,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         wait(for: [rebuilt], timeout: Constants.defaultExpectationDuration)
 
         XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 2)
-        XCTAssertEqual(fixture.shown.shownOperations.last, [payoutReward])
+        XCTAssertEqual(fixture.shown.shownOperations.last, [HistoryPayout.rewardId])
     }
 
     // A history opened while its network was in light sync keeps that chain. The network gets to full sync
@@ -77,14 +71,14 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         fixture.registryState.chain = openedWith.updatingSyncMode(for: .full)
         try fixture.registryState.set(.ready(.withPools))
 
-        let rewardShownAlone = fixture.shown.expectShown([payoutReward])
+        let rewardShownAlone = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.notifyRuntimeReady()
 
         // then
         wait(for: [rewardShownAlone], timeout: Constants.defaultExpectationDuration)
 
         XCTAssertEqual(queriesWithPoolRewards, [false, true])
-        assertPayoutWasNeverMissing(in: fixture)
+        assertPayoutWasNeverMissing(in: fixture.shown.shownOperations)
     }
 
     // The pages loaded by the request without pool operations do not belong to the new request: they leave
@@ -92,44 +86,39 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
     func testPagesOfPreviousRequestLeaveListWithFirstPageOfNewRequest() throws {
         // given
         let fixture = try makeFixture(runtime: .notBuilt)
-        let address = fixture.address
-        let poolAddress = try HistorySourceNode.poolAccountId().toAddress(using: fixture.chainAsset.chain.chainFormat)
-        let otherAddress = try AccountId.random(of: 32)!.toAddress(using: fixture.chainAsset.chain.chainFormat)
+        let payout = try HistoryPayout(to: fixture.address, chainAsset: fixture.chainAsset)
 
-        let transfer = HistorySourceNode.transfer(identifier: "100-1", from: poolAddress, to: address, block: 100)
-        let reward = HistorySourceNode.poolReward(identifier: "100-2", address: address, block: 100)
-        let older = HistorySourceNode.transfer(identifier: "90-1", from: otherAddress, to: address, block: 90)
-
-        HistorySourceStubURLProtocol.reset { [poolRewardField] query in
+        HistorySourceStubURLProtocol.reset { query in
             if query.contains("after: \"next\"") {
-                return .page(nodes: [older])
+                return .page(nodes: [payout.otherTransfer])
             }
 
-            let nodes = query.contains(poolRewardField) ? [reward, transfer] : [transfer]
+            let hasPoolRewards = query.contains(HistorySourceNode.poolRewardField)
+            let nodes = hasPoolRewards ? [payout.reward, payout.transfer] : [payout.transfer]
 
             return .page(nodes: nodes, endCursor: "next")
         }
 
-        let firstPageShown = fixture.shown.expectShown([payoutTransfer])
+        let firstPageShown = fixture.shown.expectShown([HistoryPayout.transferId])
         let firstPageRequested = fixture.view.expectLoadingStopped()
         fixture.open()
         wait(for: [firstPageRequested, firstPageShown], timeout: Constants.defaultExpectationDuration)
 
-        let secondPageShown = fixture.shown.expectShown([payoutTransfer, olderTransfer])
+        let secondPageShown = fixture.shown.expectShown([HistoryPayout.transferId, HistoryPayout.otherTransferId])
         fixture.presenter.loadNext()
         wait(for: [secondPageShown], timeout: Constants.defaultExpectationDuration)
 
         // when
         try fixture.registryState.set(.ready(.withPools))
 
-        let rewardShownAlone = fixture.shown.expectShown([payoutReward])
+        let rewardShownAlone = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.notifyRuntimeReady()
 
         // then
         wait(for: [rewardShownAlone], timeout: Constants.defaultExpectationDuration)
 
         XCTAssertEqual(queriesWithPoolRewards, [false, false, true])
-        assertPayoutWasNeverMissing(in: fixture)
+        assertPayoutWasNeverMissing(in: fixture.shown.shownOperations)
     }
 
     // MARK: The runtime is known when the history opens
@@ -140,7 +129,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         try answerWithPayout(to: fixture)
 
         // when
-        let rewardShownAlone = fixture.shown.expectShown([payoutReward])
+        let rewardShownAlone = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.open()
 
         // then
@@ -148,7 +137,8 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
 
         XCTAssertEqual(queriesWithPoolRewards, [true])
         XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 1)
-        assertPayoutWasNeverMissing(in: fixture)
+        assertPayoutWasNeverMissing(in: fixture.shown.shownOperations)
+        assertPayoutWasNeverListedTwice(in: fixture.shown.shownOperations)
     }
 
     func testRuntimeUpgradeWithKnownPoolsDoesNotRequestHistoryAgain() throws {
@@ -156,7 +146,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         let fixture = try makeFixture(runtime: .ready(.withPools))
         try answerWithPayout(to: fixture)
 
-        let rewardShownAlone = fixture.shown.expectShown([payoutReward])
+        let rewardShownAlone = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.open()
         wait(for: [rewardShownAlone], timeout: Constants.defaultExpectationDuration)
 
@@ -172,7 +162,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 1)
         XCTAssertEqual(queriesWithPoolRewards, [true])
         XCTAssertEqual(fixture.output.knowsPoolAccounts, true)
-        XCTAssertEqual(fixture.shown.shownOperations.last, [payoutReward])
+        XCTAssertEqual(fixture.shown.shownOperations.last, [HistoryPayout.rewardId])
     }
 
     // What an earlier opening stored is shown before the source answers: with the rewards among it the
@@ -191,7 +181,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         )
         try answerWithPayout(to: earlier)
 
-        let stored = earlier.shown.expectShown([payoutReward])
+        let stored = earlier.shown.expectShown([HistoryPayout.rewardId])
 
         withExtendedLifetime(earlier) {
             earlier.open()
@@ -208,14 +198,15 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
             storageFacade: storageFacade
         )
 
-        let rewardShownAlone = fixture.shown.expectShown([payoutReward])
+        let rewardShownAlone = fixture.shown.expectShown([HistoryPayout.rewardId])
         fixture.open()
 
         // then
         wait(for: [rewardShownAlone], timeout: Constants.defaultExpectationDuration)
 
         XCTAssertEqual(queriesWithPoolRewards.contains(false), false)
-        assertPayoutWasNeverMissing(in: fixture)
+        assertPayoutWasNeverMissing(in: fixture.shown.shownOperations)
+        assertPayoutWasNeverListedTwice(in: fixture.shown.shownOperations)
     }
 
     // MARK: A network without a history source
@@ -266,29 +257,25 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
     func testRefusedPoolRewardsKeepTransfersListedAndAreNotAskedAgain() throws {
         // given
         let fixture = try makeFixture(runtime: .ready(.withPools))
-        let address = fixture.address
-        let poolAddress = try HistorySourceNode.poolAccountId().toAddress(using: fixture.chainAsset.chain.chainFormat)
+        let payout = try HistoryPayout(to: fixture.address, chainAsset: fixture.chainAsset)
 
-        let transfer = HistorySourceNode.transfer(identifier: "100-1", from: poolAddress, to: address, block: 100)
-        let older = HistorySourceNode.transfer(identifier: "90-1", from: poolAddress, to: address, block: 90)
-
-        HistorySourceStubURLProtocol.reset { [poolRewardField] query in
-            if query.contains(poolRewardField) {
+        HistorySourceStubURLProtocol.reset { query in
+            if query.contains(HistorySourceNode.poolRewardField) {
                 return .raw(status: 400, body: CapturedHistoryRefusal.poolRewardField)
             }
 
             return query.contains("after: \"next\"")
-                ? .page(nodes: [older])
-                : .page(nodes: [transfer], endCursor: "next")
+                ? .page(nodes: [payout.otherTransfer])
+                : .page(nodes: [payout.transfer], endCursor: "next")
         }
 
         // when
         let firstPageRequested = fixture.view.expectLoadingStopped()
-        let firstPageShown = fixture.shown.expectShown([payoutTransfer])
+        let firstPageShown = fixture.shown.expectShown([HistoryPayout.transferId])
         fixture.open()
         wait(for: [firstPageRequested, firstPageShown], timeout: Constants.defaultExpectationDuration)
 
-        let secondPageShown = fixture.shown.expectShown([payoutTransfer, olderTransfer])
+        let secondPageShown = fixture.shown.expectShown([HistoryPayout.transferId, HistoryPayout.otherTransferId])
         fixture.presenter.loadNext()
         wait(for: [secondPageShown], timeout: Constants.defaultExpectationDuration)
 
@@ -300,7 +287,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
         // then
         XCTAssertEqual(queriesWithPoolRewards, [true, false, false])
         XCTAssertEqual(fixture.fetcherFactory.createdFetchers, 1)
-        XCTAssertEqual(fixture.shown.shownOperations.last, [payoutTransfer, olderTransfer])
+        XCTAssertEqual(fixture.shown.shownOperations.last, [HistoryPayout.transferId, HistoryPayout.otherTransferId])
         XCTAssertEqual(fixture.output.knowsPoolAccounts, true)
 
         let warnings = fixture.logger.warnings.filter { $0.contains(fixture.chainAsset.chain.name) }
@@ -370,7 +357,7 @@ final class TransactionHistoryPoolOperationsTests: XCTestCase {
 private extension TransactionHistoryPoolOperationsTests {
     /// For every request the source received so far, whether it asked for pool rewards
     var queriesWithPoolRewards: [Bool] {
-        HistorySourceStubURLProtocol.receivedQueries.map { $0.contains(poolRewardField) }
+        HistorySourceStubURLProtocol.receivedQueries.map { $0.contains(HistorySourceNode.poolRewardField) }
     }
 
     /// `currentChain` is the chain as the registry has it now, when it differs from the one the history is
@@ -396,14 +383,12 @@ private extension TransactionHistoryPoolOperationsTests {
     /// The account of the history got one payout of a pool. A request with pool rewards is answered with the
     /// reward and the transfer that paid it, a request without them with the transfer only.
     func answerWithPayout(to fixture: TransactionHistoryScreenFixture) throws {
-        let address = fixture.address
-        let poolAddress = try HistorySourceNode.poolAccountId().toAddress(using: fixture.chainAsset.chain.chainFormat)
+        let payout = try HistoryPayout(to: fixture.address, chainAsset: fixture.chainAsset)
 
-        let transfer = HistorySourceNode.transfer(identifier: "100-1", from: poolAddress, to: address, block: 100)
-        let reward = HistorySourceNode.poolReward(identifier: "100-2", address: address, block: 100)
+        HistorySourceStubURLProtocol.reset { query in
+            let hasPoolRewards = query.contains(HistorySourceNode.poolRewardField)
 
-        HistorySourceStubURLProtocol.reset { [poolRewardField] query in
-            .page(nodes: query.contains(poolRewardField) ? [reward, transfer] : [transfer])
+            return .page(nodes: hasPoolRewards ? [payout.reward, payout.transfer] : [payout.transfer])
         }
     }
 
@@ -425,18 +410,5 @@ private extension TransactionHistoryPoolOperationsTests {
         XCTAssertTrue(fixture.output.errors.isEmpty)
 
         return queriesWithPoolRewards
-    }
-
-    /// From the moment the payout got into the list, every state of the list had its transfer or its reward
-    func assertPayoutWasNeverMissing(
-        in fixture: TransactionHistoryScreenFixture,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        let payout: Set<String> = [payoutTransfer, payoutReward]
-        let sinceListed = fixture.shown.shownOperations.drop { $0.isDisjoint(with: payout) }
-
-        XCTAssertFalse(sinceListed.isEmpty, file: file, line: line)
-        XCTAssertTrue(sinceListed.allSatisfy { !$0.isDisjoint(with: payout) }, file: file, line: line)
     }
 }

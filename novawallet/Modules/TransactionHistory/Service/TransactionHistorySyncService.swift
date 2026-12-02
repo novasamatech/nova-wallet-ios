@@ -36,11 +36,52 @@ final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleani
     private func createLocalSaveWrapper(
         depending mergeOperation: BaseOperation<TransactionHistoryMergeResult>
     ) -> BaseOperation<Void> {
-        repository.saveOperation({
+        let saveOperation = repository.saveOperation({
             try mergeOperation.extractNoCancellableResultData().historyItems
         }, {
             try mergeOperation.extractNoCancellableResultData().identifiersToDelete
         })
+
+        return AsyncClosureOperation { [weak self] completion in
+            guard let self else {
+                throw BaseOperationError.parentOperationCancelled
+            }
+
+            try submitUnlessStopped(saveOperation, completion: completion)
+        }
+    }
+
+    // A sync that was stopped must not write: the history may have been requested again by then, and a late
+    // write would put a first page of the previous kind over the one of the new request. Cancelling is not
+    // enough for that, since it does not reach a save that has already started. So the write is handed to
+    // the storage under the lock that stopping takes: once `throttle()` has returned, it is either queued
+    // in the storage, which works in the order it is asked, ahead of whatever the next request does there,
+    // or it never happens.
+    private func submitUnlessStopped(
+        _ saveOperation: BaseOperation<Void>,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) throws {
+        mutex.lock()
+
+        defer {
+            mutex.unlock()
+        }
+
+        guard isActive else {
+            throw BaseOperationError.parentOperationCancelled
+        }
+
+        saveOperation.completionBlock = {
+            do {
+                try saveOperation.extractNoCancellableResultData()
+                completion(.success(()))
+            } catch {
+                completion(.failure(error))
+            }
+        }
+
+        // runs up to the point where the storage has got the write, the rest goes on in the storage
+        saveOperation.start()
     }
 
     private func createHistoryMergeOperation(

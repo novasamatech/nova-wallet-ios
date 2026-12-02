@@ -16,7 +16,7 @@ final class TransactionHistoryPresenterRestartTests: XCTestCase {
         setup.presenter.didReceive(changes: items.prefix(3).map { .insert(newItem: $0) })
 
         // when: the storage hands the first operation over again, the new page brings the fourth
-        setup.presenter.didRestartHistory()
+        setup.presenter.didReceiveHistoryRestart()
 
         XCTAssertEqual(setup.shown.shownOperations.last, identifiers(of: items.prefix(3)))
 
@@ -36,17 +36,37 @@ final class TransactionHistoryPresenterRestartTests: XCTestCase {
         XCTAssertEqual(setup.shown.shownOperations.last, identifiers(of: [items[0], items[1], items[3]]))
     }
 
+    // an operation that the storage removed while the new request was on its way is no leftover any more
+    func testOperationRemovedInTheMeantimeIsNotRemovedAgain() {
+        // given
+        let setup = makeSetup()
+        let items = makeItems(1)
+
+        setup.presenter.didReceive(changes: [.insert(newItem: items[0])])
+        setup.presenter.didReceiveHistoryRestart()
+        setup.presenter.didReceive(changes: [.delete(deletedIdentifier: items[0].identifier)])
+
+        XCTAssertEqual(setup.shown.shownOperations.last, [])
+
+        // when
+        let reloadsBefore = setup.shown.shownOperations.count
+        setup.presenter.didReceiveFirstPageOfRestartedHistory()
+
+        // then: nothing is left to remove, so the list is not drawn again
+        XCTAssertEqual(setup.shown.shownOperations.count, reloadsBefore)
+    }
+
     func testRequestRepeatedBeforeItsFirstPageKeepsEarlierLeftovers() {
         // given
         let setup = makeSetup()
         let items = makeItems(3)
 
         setup.presenter.didReceive(changes: [.insert(newItem: items[0])])
-        setup.presenter.didRestartHistory()
+        setup.presenter.didReceiveHistoryRestart()
         setup.presenter.didReceive(changes: [.insert(newItem: items[1])])
 
         // when
-        setup.presenter.didRestartHistory()
+        setup.presenter.didReceiveHistoryRestart()
         setup.presenter.didReceive(changes: [.insert(newItem: items[2])])
         setup.presenter.didReceiveFirstPageOfRestartedHistory()
 
@@ -65,7 +85,7 @@ final class TransactionHistoryPresenterRestartTests: XCTestCase {
         XCTAssertEqual(setup.shown.shownOperations.last, [items[0].identifier])
 
         // when: the history is requested again and then the user picks a filter
-        setup.presenter.didRestartHistory()
+        setup.presenter.didReceiveHistoryRestart()
         setup.presenter.historyFilterDidEdit(filter: .transfers)
         setup.presenter.didReceive(changes: [.insert(newItem: items[1])])
         setup.presenter.didReceiveFirstPageOfRestartedHistory()
