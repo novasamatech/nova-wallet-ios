@@ -23,8 +23,8 @@ private extension HydraAaveSwapQuoteFactory {
 }
 
 extension HydraAaveSwapQuoteFactory {
-    // The rate is always 1:1 and in both directions the output asset is the one that leaves the pool,
-    // so the amount is bounded by the output asset's liquidity, whatever is available of the input one
+    // The rate is always 1:1. The runtime reports, per side, how much of that asset a trade can produce:
+    // free underlying for the reserve, supply-cap headroom for the aToken, so the output side bounds the amount
     static func calculateQuote(
         for args: HydraExchange.QuoteArgs,
         remoteState: HydraAave.PoolData
