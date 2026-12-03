@@ -26,13 +26,14 @@ env:
 jobs:
   build:
     name: Build app
+    # The signed device archive duplicates the compile the test job already does, and
+    # "Distribute to Firebase" archives every develop push. Keep it for release PRs only.
+    if: github.base_ref == 'main'
     runs-on: macos-26
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup iOS Environment
         uses: ./.github/actions/install
@@ -81,8 +82,30 @@ jobs:
           scw_default_project_id: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
           scw_default_organization_id: ${{ secrets.SCW_DEFAULT_ORGANIZATION_ID }}
 
+      # A cold simulator boot costs minutes once the build is done; boot it while compiling.
+      # Picks the same device scan does: the Scanfile device on the newest iOS runtime.
+      - name: Boot test simulator in background
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          name = "iPhone 17 Pro"
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              if ".iOS-" not in runtime:
+                  continue
+              version = [int(p) for p in runtime.split(".iOS-")[1].split("-")]
+              found += [(version, d["udid"]) for d in devices if d["name"] == name]
+          print(max(found)[1] if found else "")
+          ')
+          echo "Pre-booting iPhone 17 Pro: ${UDID:-not found}"
+          if [ -n "$UDID" ]; then
+            nohup xcrun simctl bootstatus "$UDID" -b > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
+          fi
+
       - name: Run tests
-        run: bundle exec fastlane run_unit_tests
+        run: |
+          cat "$RUNNER_TEMP/simulator-boot.log" 2>/dev/null || true
+          bundle exec fastlane run_unit_tests
 
   package-tests:
     name: Run ${{ matrix.package }} unit tests

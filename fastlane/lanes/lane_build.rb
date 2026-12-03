@@ -63,9 +63,10 @@ lane :base_build_app do |options|
     scheme: scheme,
     output_name: output_name,
     configuration: configuration,
-    xcargs: "-skipPackagePluginValidation -skipMacroValidation RUN_IN_CI=#{ENV['RUN_IN_CI']}",
+    xcargs: "-skipPackagePluginValidation -skipMacroValidation COMPILER_INDEX_STORE_ENABLE=NO RUN_IN_CI=#{ENV['RUN_IN_CI']}",
     clean: true,
-    cloned_source_packages_path: 'source_packages',
+    # Same directory the CI SPM cache restores (.github/actions/install)
+    cloned_source_packages_path: '.source_packages',
     export_options: {
       method: export_method,
       provisioningProfiles: provisioning_profiles,

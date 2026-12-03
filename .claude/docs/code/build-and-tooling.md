@@ -175,11 +175,16 @@ GitHub Actions (`.github/workflows/`), runners `macos-26`, Xcode 26.5, shared se
 
 | Workflow                | Trigger              | Does                                                    |
 |-------------------------|----------------------|---------------------------------------------------------|
-| `pull_request.yml`      | PR                   | `build_app_ci` + `run_unit_tests`                       |
+| `pull_request.yml`      | PR                   | `run_unit_tests` + package tests; `build_app_ci` only for PRs into `main` |
 | `push_develop.yml`      | push to `develop`    | Builds `Dev` and distributes to Firebase (`dev-team`)   |
 | `bump_version.yml`      | manual/tagging       | Version bump                                            |
 | `update_signing_data.yml` | manual             | `fastlane update_signing` (match)                        |
 | `pr_workflow.yml`       | PR to `main`         | Maintains the release-notes comment on the PR            |
+
+SPM checkouts live in `.source_packages/`: the install action caches that directory and the
+fastlane lanes pass it as `cloned_source_packages_path`, so both must name the same path. CI
+builds run with code coverage and the index store off; the test job boots its simulator in the
+background while the app compiles.
 
 `RUN_IN_CI=true` disables the lint/format build phases in CI (they run as their own concern) —
 so lint failures show locally, not on the CI build.
