@@ -43,6 +43,17 @@ final class HydraAaveSwapQuoteFactoryTests: XCTestCase {
         XCTAssertEqual(amount, 5_000_000)
     }
 
+    func testSellReserveToATokenFailsWhenAmountExceedsATokenLiquidity() {
+        // given
+        let pool = makePool(reserveLiquidity: 11_000_000_000_000, aTokenLiquidity: 999_999)
+
+        // when
+        let args = makeArgs(assetIn: reserve, assetOut: aToken, amount: 1_000_000, direction: .sell)
+
+        // then
+        assertQuoteCalcFailed(for: args, pool: pool)
+    }
+
     // MARK: - Buy
 
     func testBuyATokenToReserveFailsWhenReserveHasNoLiquidity() {
@@ -66,6 +77,30 @@ final class HydraAaveSwapQuoteFactoryTests: XCTestCase {
 
         // then
         XCTAssertEqual(amount, 1_000_000)
+    }
+
+    func testBuyReserveToATokenFailsWhenAmountExceedsATokenLiquidity() {
+        // given
+        let pool = makePool(reserveLiquidity: 11_000_000_000_000, aTokenLiquidity: 999_999)
+
+        // when
+        let args = makeArgs(assetIn: reserve, assetOut: aToken, amount: 1_000_000, direction: .buy)
+
+        // then
+        assertQuoteCalcFailed(for: args, pool: pool)
+    }
+
+    // MARK: - Pool membership
+
+    func testQuoteFailsWhenOutputAssetIsNotInPool() {
+        // given
+        let pool = makePool(reserveLiquidity: 11_000_000_000_000, aTokenLiquidity: 11_000_000_000_000)
+
+        // when
+        let args = makeArgs(assetIn: reserve, assetOut: 9999, amount: 1_000_000, direction: .sell)
+
+        // then
+        assertQuoteCalcFailed(for: args, pool: pool)
     }
 }
 
