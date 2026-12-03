@@ -12,11 +12,14 @@ lane :test_build do |options|
   # Base scan parameters for running tests
   scan_params = {
     clean: true,
-    cloned_source_packages_path: 'source_packages',
+    # Same directory the CI SPM cache restores (.github/actions/install)
+    cloned_source_packages_path: '.source_packages',
     scheme: scheme,
     project: "novawallet.xcodeproj",
     configuration: "Debug",
-    xcargs: "-skipPackagePluginValidation -skipMacroValidation RUN_IN_CI=#{ENV['RUN_IN_CI']}",
+    # Nothing reads coverage or the index here; both only slow the build down
+    code_coverage: false,
+    xcargs: "-skipPackagePluginValidation -skipMacroValidation COMPILER_INDEX_STORE_ENABLE=NO RUN_IN_CI=#{ENV['RUN_IN_CI']}",
     output_directory: "./fastlane/test_output/",
     disable_concurrent_testing: true
   }
