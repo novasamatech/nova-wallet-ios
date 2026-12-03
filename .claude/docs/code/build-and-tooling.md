@@ -183,8 +183,9 @@ GitHub Actions (`.github/workflows/`), runners `macos-26`, Xcode 26.5, shared se
 
 SPM checkouts live in `.source_packages/`: the install action caches that directory and the
 fastlane lanes pass it as `cloned_source_packages_path`, so both must name the same path. CI
-builds run with code coverage and the index store off; the test job boots its simulator in the
-background while the app compiles.
+builds run with code coverage and the index store off. Do not boot the test simulator in the
+background while the app compiles: on the 3-core runner it slowed the whole build down by more
+than it saved (PR #1944).
 
 `RUN_IN_CI=true` disables the lint/format build phases in CI (they run as their own concern) —
 so lint failures show locally, not on the CI build.
