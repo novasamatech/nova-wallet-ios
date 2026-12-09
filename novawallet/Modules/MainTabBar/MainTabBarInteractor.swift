@@ -7,12 +7,10 @@ import NovaAnalytics
 final class MainTabBarInteractor: AnyProviderAutoCleaning {
     weak var presenter: MainTabBarInteractorOutputProtocol?
 
-    let applicationHandler: ApplicationHandlerProtocol
     let eventCenter: EventCenterProtocol
     let secretImportService: SecretImportServiceProtocol
     let walletMigrationService: WalletMigrationServiceProtocol
     let screenOpenService: ScreenOpenServiceProtocol
-    let preSyncServiceCoodrinator: PreSyncServiceCoordinatorProtocol
     let serviceCoordinator: ServiceCoordinatorProtocol
     let transactionTrackingFacade: TransactionTrackingFacadeProtocol
     let exchangerOrderTracker: ExchangerOrderTracking
@@ -42,9 +40,7 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     }
 
     init(
-        applicationHandler: ApplicationHandlerProtocol,
         eventCenter: EventCenterProtocol,
-        preSyncServiceCoodrinator: PreSyncServiceCoordinatorProtocol,
         serviceCoordinator: ServiceCoordinatorProtocol,
         transactionTrackingFacade: TransactionTrackingFacadeProtocol,
         exchangerOrderTracker: ExchangerOrderTracking,
@@ -63,7 +59,6 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
-        self.applicationHandler = applicationHandler
         self.eventCenter = eventCenter
         self.secretImportService = secretImportService
         self.walletMigrationService = walletMigrationService
@@ -71,7 +66,6 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         self.notificationsPromoService = notificationsPromoService
         self.pushScreenOpenService = pushScreenOpenService
         self.cloudBackupMediator = cloudBackupMediator
-        self.preSyncServiceCoodrinator = preSyncServiceCoodrinator
         self.serviceCoordinator = serviceCoordinator
         self.transactionTrackingFacade = transactionTrackingFacade
         self.exchangerOrderTracker = exchangerOrderTracker
@@ -94,28 +88,13 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
 
 private extension MainTabBarInteractor {
     func startServices() {
-        let preSyncSetupWrapper = preSyncServiceCoodrinator.setup()
-
-        execute(
-            wrapper: preSyncSetupWrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case .success:
-                self?.serviceCoordinator.setup()
-                self?.transactionTrackingFacade.activate()
-                self?.exchangerOrderTracker.activate()
-                self?.inAppUpdatesService.syncUp()
-                self?.applicationHandler.delegate = self
-            case .failure:
-                self?.logger.error("Failed on setup pre sync services")
-            }
-        }
+        serviceCoordinator.setup()
+        transactionTrackingFacade.activate()
+        exchangerOrderTracker.activate()
+        inAppUpdatesService.syncUp()
     }
 
     func stopServices() {
-        preSyncServiceCoodrinator.throttle()
         serviceCoordinator.throttle()
         inAppUpdatesService.stopSyncUp()
     }
@@ -300,26 +279,5 @@ extension MainTabBarInteractor: CloudBackupSynсUIPresenting {
 
     func cloudBackupDidSync(mediator _: CloudBackupSyncMediating, for purpose: CloudBackupSynсPurpose) {
         presenter?.didSyncCloudBackup(on: purpose)
-    }
-}
-
-// MARK: - ApplicationHandlerDelegate
-
-extension MainTabBarInteractor: ApplicationHandlerDelegate {
-    func didReceiveDidBecomeActive(notification _: Notification) {
-        let updateServicesWrapper = preSyncServiceCoodrinator.updateOnAppBecomeActive()
-
-        execute(
-            wrapper: updateServicesWrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case .success:
-                self?.showAhmInfoOrNext()
-            case .failure:
-                self?.logger.error("Failed on update pre sync services")
-            }
-        }
     }
 }

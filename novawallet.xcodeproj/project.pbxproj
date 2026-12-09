@@ -2332,8 +2332,6 @@
 		2DC002DF2E86D27D00D49A42 /* ObservableInMemoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002DD2E86D27D00D49A42 /* ObservableInMemoryCache.swift */; };
 		2DC002E12E86D59900D49A42 /* AHMInfoRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E02E86D59900D49A42 /* AHMInfoRepository.swift */; };
 		2DC002E32E895DB200D49A42 /* AHMInfoFetchOeprationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E22E895DB200D49A42 /* AHMInfoFetchOeprationFactory.swift */; };
-		2DC002E52E8A56AC00D49A42 /* PreSyncServiceCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E42E8A56AC00D49A42 /* PreSyncServiceCoordinator.swift */; };
-		2DC002E72E8A5A0000D49A42 /* AHMInfoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E62E8A5A0000D49A42 /* AHMInfoService.swift */; };
 		2DC002E92E8A6E4500D49A42 /* AHMInfoShownChains.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */; };
 		2DC002EA2E8A6E6E00D49A42 /* AHMInfoShownChains.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */; };
 		2DC002EF2E8B05CD00D49A42 /* StackIconChainCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002EE2E8B05CD00D49A42 /* StackIconChainCell.swift */; };
@@ -9793,8 +9791,6 @@
 		2DC002DD2E86D27D00D49A42 /* ObservableInMemoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservableInMemoryCache.swift; sourceTree = "<group>"; };
 		2DC002E02E86D59900D49A42 /* AHMInfoRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoRepository.swift; sourceTree = "<group>"; };
 		2DC002E22E895DB200D49A42 /* AHMInfoFetchOeprationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoFetchOeprationFactory.swift; sourceTree = "<group>"; };
-		2DC002E42E8A56AC00D49A42 /* PreSyncServiceCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreSyncServiceCoordinator.swift; sourceTree = "<group>"; };
-		2DC002E62E8A5A0000D49A42 /* AHMInfoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoService.swift; sourceTree = "<group>"; };
 		2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoShownChains.swift; sourceTree = "<group>"; };
 		2DC002EE2E8B05CD00D49A42 /* StackIconChainCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackIconChainCell.swift; sourceTree = "<group>"; };
 		2DC002F12E8B9F8800D49A42 /* InlinableAlertView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InlinableAlertView.swift; sourceTree = "<group>"; };
@@ -20825,17 +20821,8 @@
 			isa = PBXGroup;
 			children = (
 				84BE209D25E85CCA00B4748C /* ServiceCoordinator.swift */,
-				2DC002E42E8A56AC00D49A42 /* PreSyncServiceCoordinator.swift */,
 			);
 			path = ServiceCoordinators;
-			sourceTree = "<group>";
-		};
-		2DC002ED2E8AEB6A00D49A42 /* AssetHubMigrationInfo */ = {
-			isa = PBXGroup;
-			children = (
-				2DC002E62E8A5A0000D49A42 /* AHMInfoService.swift */,
-			);
-			path = AssetHubMigrationInfo;
 			sourceTree = "<group>";
 		};
 		2DC002F02E8B9F7000D49A42 /* InlinableAlertView */ = {
@@ -23839,7 +23826,6 @@
 				FEEDAA0000000000000000A1 /* Analytics */,
 				2E4ED365661A4DDB8B291B52 /* AssetVisibility */,
 				AA1014D50747A645B9585D3C /* Announcements */,
-				2DC002ED2E8AEB6A00D49A42 /* AssetHubMigrationInfo */,
 				2D51D68A2E5D9F42008AB208 /* MultisigNotificationsPromo */,
 				0CD9801D2E268EA4005251E1 /* WalletDelayedExecution */,
 				0C521C0E2E1728C500ABAC97 /* CallFormatting */,
@@ -36113,7 +36099,6 @@
 				8428768724AE046300D91AD8 /* LanguageSelectionViewFactory.swift in Sources */,
 				84953F6E2935E35D0033F47D /* EtherscanHistoryContext.swift in Sources */,
 				84D2F1A727743DB00040C680 /* StaticImageViewModel.swift in Sources */,
-				2DC002E52E8A56AC00D49A42 /* PreSyncServiceCoordinator.swift in Sources */,
 				841E5532282CD86C00C8438F /* StakingMainPresenterFactory.swift in Sources */,
 				0CFF82352D8C305A00DB17A4 /* XcmTransferOrigin.swift in Sources */,
 				84031C17263EC95C008FD9D4 /* SetPayeeCall.swift in Sources */,
@@ -38978,7 +38963,6 @@
 				AA1041D2DDE33272269B066B /* StakingDashboardAnnouncementCell.swift in Sources */,
 				0C3272932CD246DD00FC1B42 /* AssetExchangeOperationFee+Crosschain.swift in Sources */,
 				0C85F5BE2E133B8A003789DC /* CallWeightOperationFactory.swift in Sources */,
-				2DC002E72E8A5A0000D49A42 /* AHMInfoService.swift in Sources */,
 				04B85867D67D56994D99FF14 /* NftListProtocols.swift in Sources */,
 				E9625CE429290F5504728D62 /* NftListWireframe.swift in Sources */,
 				841816712824F4F30007684A /* ParachainStakingCollatorSnapshot.swift in Sources */,

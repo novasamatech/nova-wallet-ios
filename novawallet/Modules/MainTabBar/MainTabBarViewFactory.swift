@@ -6,16 +6,12 @@ import Keystore_iOS
 final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
     static func createView() -> MainTabBarViewProtocol? {
         let localizationManager = LocalizationManager.shared
-        let preSyncServiceCoordinator = PreSyncServiceCoordinator.createDefault()
         let serviceCoordinator = ServiceCoordinator.createDefault(for: URLHandlingServiceFacade.shared)
 
         let wireframe = MainTabBarWireframe()
 
         guard
-            let interactor = createInteractor(
-                preSyncServiceCoordinator: preSyncServiceCoordinator,
-                serviceCoordinator: serviceCoordinator
-            ),
+            let interactor = createInteractor(serviceCoordinator: serviceCoordinator),
             let controllers = createControllers(
                 localizationManager: localizationManager,
                 serviceCoordinator: serviceCoordinator,
@@ -45,10 +41,7 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
 // MARK: Private
 
 private extension MainTabBarViewFactory {
-    static func createInteractor(
-        preSyncServiceCoordinator: PreSyncServiceCoordinatorProtocol,
-        serviceCoordinator: ServiceCoordinatorProtocol
-    ) -> MainTabBarInteractor? {
+    static func createInteractor(serviceCoordinator: ServiceCoordinatorProtocol) -> MainTabBarInteractor? {
         let urlServiceFacade: URLHandlingServiceFacadeProtocol = URLHandlingServiceFacade.shared
 
         guard
@@ -84,9 +77,7 @@ private extension MainTabBarViewFactory {
         )
 
         return MainTabBarInteractor(
-            applicationHandler: ApplicationHandler(),
             eventCenter: EventCenter.shared,
-            preSyncServiceCoodrinator: preSyncServiceCoordinator,
             serviceCoordinator: serviceCoordinator,
             transactionTrackingFacade: TransactionTrackingFacade.shared,
             exchangerOrderTracker: ExchangerOrderTracker.shared,

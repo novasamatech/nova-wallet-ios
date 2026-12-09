@@ -21,7 +21,6 @@ extension MainTabBarInteractor {
         let promptActions: [OnLaunchActionProtocol] = [
             OnLaunchAction.AnalyticsConsent(),
             OnLaunchAction.PushNotificationsSetup(),
-            OnLaunchAction.AHMInfoSetup(),
             OnLaunchAction.MultisigNotificationsPromo()
         ]
 
@@ -31,29 +30,6 @@ extension MainTabBarInteractor {
         onLaunchQueue.delegate = self
 
         onLaunchQueue.runNext()
-    }
-
-    func showAhmInfoOrNext(nextOnLaunchClosure: (() -> Void)? = nil) {
-        let wrapper = preSyncServiceCoodrinator.ahmInfoService.fetchPassedMigrationsInfo()
-
-        execute(
-            wrapper: wrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case let .success(info):
-                guard !info.isEmpty else {
-                    nextOnLaunchClosure?()
-                    return
-                }
-                self?.presenter?.didRequestAHMInfoOpen(with: info)
-            case let .failure(error):
-                self?.logger.error("Error fetching AHM info: \(error)")
-            }
-
-            nextOnLaunchClosure?()
-        }
     }
 }
 
@@ -160,12 +136,6 @@ private extension MainTabBarInteractor {
         }
     }
 
-    func showAhmInfoOrNextAction() {
-        securedLayer.scheduleExecutionIfAuthorized { [weak self] in
-            self?.showAhmInfoOrNext { self?.onLaunchQueue.runNext() }
-        }
-    }
-
     func setupNotificationPromoObserver() {
         notificationsPromoService.add(
             observer: self,
@@ -205,9 +175,5 @@ extension MainTabBarInteractor: OnLaunchActionsQueueDelegate {
 
     func onLaunchProcessMultisigNotificationPromo(_: OnLaunchAction.MultisigNotificationsPromo) {
         setupMultisigNotificationPromoOrNextAction()
-    }
-
-    func onLaunchProcessAHMInfoSetup(_: OnLaunchAction.AHMInfoSetup) {
-        showAhmInfoOrNextAction()
     }
 }
