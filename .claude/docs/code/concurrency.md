@@ -43,9 +43,17 @@ Conventions:
 
 - **`extractNoCancellableResultData()`** is how you read a dependency's result. It throws the
   dependency's error, which propagates through the wrapper. Never use `result` + force unwrap.
-- **Compose with the helpers** — `insertingHead(operations:)`, `insertingTail(operation:)`,
-  `addDependency(operations:)`, `addDependency(wrapper:)`, `OperationCombiningService` (for merging a
-  dynamic number of wrappers) — instead of hand-assembling `allOperations` arrays.
+- **Straight chain**: extend one wrapper with `insertingHead(operations:)` /
+  `insertingTail(operation:)` after `addDependency(operations:)` / `addDependency(wrapper:)`.
+- **Fan-in** (one operation reads two or more independent wrappers): add each dependency, then
+  build `CompoundOperationWrapper(targetOperation: mapOperation, dependencies: a.allOperations +
+  b.allOperations)` (e.g. `HydraAaveCollateralLimitFactory`).
+- **A wrapper built from an earlier result**:
+  `OperationCombiningService<T>.compoundNonOptionalWrapper(operationQueue:)` — read the earlier
+  result inside, early-out with `.createWithResult(…)`, then
+  `addDependency(wrapper: earlier)` and `insertingHead(operations: earlier.allOperations)`
+  (e.g. `SwapSetupPrefillResolver`).
+- `OperationCombiningService` itself merges a dynamic number of wrappers.
 - `CompoundOperationWrapper.createWithResult(_:)` / `.createWithError(_:)` for the trivial cases;
   they are used ~300 times and are the right answer for early returns.
 - Name factories `*OperationFactory` and their methods `create…Wrapper` / `create…Operation`.
@@ -123,6 +131,9 @@ Queues are injected through the ViewFactory so tests can substitute a synchronou
 - Services that keep mutable state guard it with an `NSLock` (`BaseSyncService`, `ChainRegistry`,
   `BaseLocalSubscriptionFactory` all do). Follow that pattern rather than inventing a queue-confined
   design.
+- **The lock is `private let mutex = NSLock()`.** Under it, only read and write the type's own state
+  and copy out what you need; `mutex.unlock()`, then call callbacks, `cancel()` or other services
+  (e.g. `TimeLimitedLongrun`). `defer { mutex.unlock() }` only when the section calls nothing out.
 
 ## Retries, Debounce, Timers
 
@@ -138,10 +149,13 @@ Queues are injected through the ViewFactory so tests can substitute a synchronou
 1. **No `async`/`await` in the app target.** Wrap callback APIs in `AsyncClosureOperation` instead.
 2. **Every cancellable request gets a `CancellableCallStore`** and is cancelled on teardown and
    before re-issuing.
-3. **`[weak self]` in every operation callback.** Operations outlive screens.
+3. **`[weak self]` in every `execute`/`executeCancellable` completion and subscription callback.**
+   Operations outlive screens. `ClosureOperation` and `compoundNonOptionalWrapper` closures inside
+   a wrapper capture what they read and do not need `[weak self]`.
 4. **Errors propagate through `extractNoCancellableResultData()`** — no `try?` that turns a failure
    into a silent `nil`.
-5. **Don't block.** Never `waitUntilFinished: true` on the main thread.
+5. **Don't block.** Never `waitUntilFinished: true` on the main thread in app code (tests do it on
+   purpose, see code/testing.md).
 6. **One queue per concern.** Reuse `OperationManagerFacade`'s queues; injected, not hardcoded.
 
 NovaAuth uses `novaAuthOwnerQueue` for short serial state changes, `novaAuthBootstrapQueue`

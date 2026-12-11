@@ -5,7 +5,10 @@ give a concrete fix.
 
 ## Error Handling
 
-- [ ] No force unwraps (`!`), no `as!` — guard/throw instead
+- [ ] No force unwraps (`!`), no `as!` — guard/throw instead; R.swift asset lookups
+      (`R.color.colorX()!`, `R.image.iconX()!`) where a non-optional is needed are the exception
+- [ ] An optional input falls back only with a `logger.warning` or a named state; required inputs
+      propagate
 - [ ] No `fatalError` outside `init?(coder:)` stubs and `ViewHolder.rootView`
 - [ ] No `try?` collapsing a failure into a default; no `?? 0` on amounts
 - [ ] Typed error enum per domain; `CommonError` only for infrastructure failures
@@ -28,10 +31,14 @@ give a concrete fix.
 
 - [ ] No `async`/`await`, actors, `AsyncStream`, or new Combine usage
 - [ ] Results read with `extractNoCancellableResultData()`, not `result` + unwrap
-- [ ] Wrappers composed with `insertingHead`/`insertingTail`/`addDependency`/`OperationCombiningService`
-- [ ] `[weak self]` in every operation callback
+- [ ] Straight chains via `insertingHead`/`insertingTail`; fan-in via
+      `CompoundOperationWrapper(targetOperation:dependencies:)`; a wrapper built from an earlier
+      result via `OperationCombiningService.compoundNonOptionalWrapper`
+- [ ] `[weak self]` in every `execute`/`executeCancellable` completion and subscription callback
+- [ ] Lock is `private let mutex = NSLock()`; no callbacks or calls into other objects while it is
+      held
 - [ ] `CancellableCallStore` used for anything the user can re-trigger; cancelled on teardown
-- [ ] No `waitUntilFinished: true` on the main thread
+- [ ] No `waitUntilFinished: true` on the main thread in app code
 - [ ] Queue taken from `OperationManagerFacade` and injected, not created inline
 - [ ] Debounce (`Debouncer`) on rapidly changing inputs feeding network calls
 
@@ -57,7 +64,8 @@ give a concrete fix.
 - [ ] Colors via `R.color.*`, fonts via `UIFont` style extensions, images via `R.image.*`
 - [ ] Composite styles via `apply(style:)` / `applyDefaultStyle()` rather than ad-hoc property sets
 - [ ] No light-mode branches or `traitCollection` appearance checks
-- [ ] No magic numbers — nested `Constants` enum
+- [ ] No magic numbers — `UIConstants` for screen-standard metrics, a `Constants` enum in an
+      extension for the rest
 - [ ] Existing components from `Common/View`, `Common/ViewController`, `UIKit_iOS` reused
 - [ ] Cells bind view models; no formatting or image loading logic inline
 - [ ] Images loaded through `ImageViewModelProtocol` (cancellable)
@@ -70,19 +78,27 @@ give a concrete fix.
 - [ ] No hardcoded user-visible strings
 - [ ] Every string uses `R.string(preferredLanguages: locale.rLanguages).localizable.*`
 - [ ] `applyLocalization()` implemented and re-runs `setupLocalization()`
-- [ ] Locale-dependent factory output is `LocalizableResource<T>`
+- [ ] View-model factories take `locale: Locale` and return plain values; the Presenter is
+      `Localizable` and re-provides the view from `applyLocalization()`
 - [ ] Amounts/prices/dates via formatter factories, not interpolation
-- [ ] New keys added to `en.lproj` (and the extension catalog when push-facing)
+- [ ] Existing `common.*`/feature keys reused; new keys dotted lowercase, added to `en.lproj` only
+      (and the extension catalog when push-facing)
 
 **Ref:** code/localization.md
 
 ## Naming & Hygiene
 
-- [ ] VIPER suffixes exact; protocols end with `Protocol` (except `*Presentable`/trait style)
+- [ ] VIPER suffixes exact; factories, facades, services and VIPER protocols end with `Protocol`;
+      a small role protocol is named `-ing` (`SwapLastPairStoring`); traits read as adjectives
 - [ ] Descriptive names, no abbreviations, domain typealiases over raw `String`/`Data`
 - [ ] Interactor→Presenter callbacks named `didReceive(...)`
+- [ ] New classes are `final` unless built for subclassing
 - [ ] Private methods in a `private extension` under `// MARK: Private`
-- [ ] Comments explain *why*; no restating code, no commented-out code
+- [ ] Large types split into `Type+Concern.swift` extension files
+- [ ] No comments by default (`///` included); a kept one stops a wrong "fix" and is true for every
+      case; no ADR, ticket or other-repository references; no commented-out code
+- [ ] Bug fixed with the smallest diff in the code's existing shape; no speculative generality
+- [ ] Existing helpers, views and strings reused; a second copy extracted into a shared helper
 - [ ] Dead code, unused imports, and debug leftovers removed
 - [ ] No `print`/`NSLog`; logger injected, not `Logger.shared` in a method body
 - [ ] No secrets, mnemonics, or keys in logs or error text
@@ -98,8 +114,9 @@ give a concrete fix.
 - [ ] Protocols, not concrete types
 - [ ] Non-optional when always present
 - [ ] No `.shared` singleton access inside Presenter/Interactor/service method bodies
+- [ ] Analytics tracked through the `AnalyticsTracking` mix-in; no tracker injected
 
-**Ref:** architecture/services-lifecycle.md
+**Ref:** architecture/services-lifecycle.md, code/naming-and-hygiene.md
 
 ## Persistence
 
@@ -108,13 +125,14 @@ give a concrete fix.
 - [ ] `BigUInt` stored as `String` per convention
 - [ ] Predicates in `NSPredicate` extensions, not inline
 - [ ] `SettingsManager` instead of `UserDefaults`
-- [ ] Schema change accompanied by a model version + migration
+- [ ] Schema change accompanied by a model version + migration and the
+      `*StorageParams.modelVersion` switch
 
 **Ref:** code/data-persistence.md, code/migrations.md
 
 ## Chain & Networking
 
-- [ ] Connection/runtime from `ChainRegistry`
+- [ ] Connection/runtime from `ChainRegistry` through the throwing `…OrError` accessors
 - [ ] Storage paths and calls from declared types, not string tuples
 - [ ] Decoding uses the chain's coder factory
 - [ ] Typed HTTP constants (`HttpMethod`, `HttpContentType`, `HttpHeaderKey`)
@@ -130,7 +148,17 @@ give a concrete fix.
 - [ ] Cuckoo mocks regenerated; `Cuckoofile.toml` updated for new mocked protocols
 - [ ] No `sleep()`; `XCTestExpectation` + `wait(for:timeout:)`
 - [ ] In-memory storage facades, never the real store
-- [ ] Behaviour change comes with test updates (presenter, mapper, maths, migration)
+- [ ] Behaviour change updates the tests that already cover it
+- [ ] New tests target pure logic, operation factories, mappers, maths, migrations or parsing;
+      no new presenter suite, Cuckoo view/wireframe mocks, hand-written spy or UI-frame assertions
+- [ ] No test for a single analytics event (catalog case or Presenter emission); analytics tests
+      change only with the shared mechanism (buckets, content values, envelope, consent, upload)
+- [ ] A few core tests per feature, sized like the sibling feature's suite
+- [ ] Behaviour-sentence test names, `final` test class, helpers in a `private extension`; no
+      `// given`/`// when`/`// then` comments or assertion messages
+- [ ] Wrappers run on a fresh `OperationQueue` with `waitUntilFinished: true`, results read with
+      `extractNoCancellableResultData()`
+- [ ] No production API, `init` parameter or widened visibility that only tests use
 
 **Ref:** code/testing.md
 

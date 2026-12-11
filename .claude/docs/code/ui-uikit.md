@@ -67,16 +67,17 @@ final class SomeViewLayout: UIView {
 
     private func setupLayout() {
         addSubview(containerView)
-        containerView.snp.makeConstraints {
-            $0.top.equalToSuperview().inset(Constants.verticalSpacing)
-            $0.leading.trailing.bottom.equalToSuperview()
+        containerView.snp.makeConstraints { make in
+            make.top.equalToSuperview().inset(Constants.verticalSpacing)
+            make.leading.trailing.equalToSuperview().inset(UIConstants.horizontalInset)
+            make.bottom.equalToSuperview()
         }
     }
 }
 
-extension SomeViewLayout {
+private extension SomeViewLayout {
     enum Constants {
-        static let verticalSpacing: CGFloat = 16
+        static let verticalSpacing: CGFloat = 12
     }
 }
 ```
@@ -84,8 +85,12 @@ extension SomeViewLayout {
 Conventions:
 
 - Subviews are `let` properties built with `UIView.create { }` (`Common/Extension/UIKit/UIView+Create.swift`).
-- Layout uses SnapKit (`snp.makeConstraints`).
-- Magic numbers go in a nested `Constants` enum, not inline.
+- Layout uses SnapKit; the closure names its parameter (`{ make in make.top… }`), `$0` only for a
+  one-line constraint.
+- Screen-standard metrics come from `UIConstants` (`horizontalInset`, `actionHeight`,
+  `actionBottomInset`); never redeclare them locally.
+- Other magic numbers go in a `Constants` enum in an extension at the bottom of the file, not
+  inline (non-private when another type reads it, e.g. a cell height).
 - Expose derived accessors (`var titleLabel: UILabel { container.valueTop }`) instead of letting the
   ViewController reach into nested views.
 - `bind(viewModel:)` methods on the layout/cell keep binding logic out of the ViewController when a
@@ -102,6 +107,8 @@ literal in a view. Token names describe role, not value:
 `colorSecondaryScreenBackground`, `colorBottomSheetBackground`, `colorChipsBackground`, …
 
 If a design needs a colour that has no token, add the token to the asset catalog — do not inline it.
+Where an API needs a non-optional `UIColor` (`fillColor`, `cgColor`, text attributes), force-unwrap
+the lookup (`R.color.colorX()!`); no `?? .clear` fallback.
 
 **Fonts** — `UIFont` extensions in `Common/Extension/UIKit/UIFont+Style.swift`
 (`.regularFootnote`, `.semiBoldBody`, `.h3Title`, `.boldTitle2`, `.p1Paragraph`, …), all backed by
@@ -155,7 +162,7 @@ Presenters never hand domain models to the view. Build view models with a factor
   `WalletSwitchViewModelFactory`, `IdentityViewModelFactory`
 - `LoadableViewModelState<T>` for loading/loaded states, `GenericViewState` for empty/error/content
 
-Locale-dependent view models are `LocalizableResource<T>` (see code/localization.md).
+View-model factories take `locale: Locale` and return plain view models (see code/localization.md).
 
 ## Feedback & Chrome
 
@@ -169,7 +176,8 @@ Locale-dependent view models are `LocalizableResource<T>` (see code/localization
 1. **No layout in the ViewController.** If you are writing `addSubview` there, move it.
 2. **No literal colors, fonts, or images.** `R.color` / `UIFont` styles / `R.image` only.
 3. **Dark mode only.** No `traitCollection.userInterfaceStyle` branches, no light variants.
-4. **No magic numbers.** Nested `Constants` enum per layout.
+4. **No magic numbers.** `UIConstants` for screen-standard metrics, a `Constants` enum in an
+   extension for the rest.
 5. **Reuse before building.** Check `Common/View`, `Common/ViewController`, and `UIKit_iOS` first.
 6. **Cells stay dumb.** Bind a view model; do formatting in the factory.
 7. **`required init?(coder:)` is `@available(*, unavailable)` + `fatalError`** — the standard shape in

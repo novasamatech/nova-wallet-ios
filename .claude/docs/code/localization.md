@@ -20,6 +20,10 @@ let title = R.string(preferredLanguages: locale.rLanguages).localizable.walletRe
   `%@`/`%d` placeholders in the English string.
 - English (`en.lproj/Localizable.strings`) is the source of truth. Add the key there; translations
   are managed externally. Never ship a hardcoded user-visible string.
+- **Reuse before adding.** Search `en.lproj/Localizable.strings` for a key with the same text or
+  meaning, `common.*` first (`commonAll()`, `commonDone()`, `commonGotIt()`), before adding one.
+- **New keys are dotted lowercase** `feature.screen.element`
+  (e.g. `swaps.token.select.your.tokens`); generic ones go under `common.`.
 
 ## Localizable / LocalizationManager
 
@@ -61,32 +65,46 @@ private extension SomeViewController {
 automatically when the language changes — **every** screen with static copy must implement it
 (there are ~330 implementations; a screen without one shows stale text after a language switch).
 
-## LocalizableResource
+## Locale in View Models
 
-Presenters must not format strings for a fixed locale. Anything locale-dependent produced by a
-factory is a `LocalizableResource<T>`:
-
-```swift
-func balanceFromPrice(
-    targetAssetInfo: AssetBalanceDisplayInfo,
-    amount: Decimal,
-    priceData: PriceData?
-) -> LocalizableResource<BalanceViewModelProtocol>
-```
-
-The view resolves it at bind time:
+View-model factories take the locale and return plain view models:
 
 ```swift
-let viewModel = balanceViewModel.value(for: selectedLocale)
+protocol SwapTokenSelectViewModelFactoryProtocol {
+    func createListViewModel(
+        from list: SwapTokenSelectList?,
+        params: SwapTokenSelectListViewModelParams,
+        locale: Locale
+    ) -> SwapTokenSelectListViewModel
+}
 ```
 
-This is why `applyLocalization()` can re-render without re-fetching data: the Presenter keeps the
-`LocalizableResource` and re-resolves it.
+The Presenter keeps domain state, not view models. It conforms to `Localizable`
+(`localizationManager` injected), passes `selectedLocale` to the factory from its `provideX()`
+methods, and re-runs them when the language changes:
 
-Use `LocalizableResource` for:
-- view models built in a factory
-- error content (`ErrorContentConvertible.toErrorContent(for:)` takes a `Locale?`)
-- anything cached across a language change
+```swift
+extension SomePresenter: Localizable {
+    func applyLocalization() {
+        guard view?.isSetup == true else {
+            return
+        }
+
+        provideTitle()
+        provideList()
+    }
+}
+```
+
+`applyLocalization()` re-renders without re-fetching data because the domain state is still there.
+Error content takes the locale directly (`ErrorContentConvertible.toErrorContent(for:)`).
+
+`LocalizableResource<T>` stays for:
+- formatters injected into a factory (`LocalizableResource<NumberFormatter>`,
+  `LocalizableResource<TokenFormatter>`), resolved inside it with `.value(for: locale)`
+- existing APIs that return one (e.g. `BalanceViewModelFactoryFacade`) — resolve them inside your
+  factory the same way
+- static content handed to a sheet that resolves it later (e.g. `SwapSlippageSheetConfiguration`)
 
 ## Formatting
 
@@ -115,10 +133,12 @@ to the key or to English.
 
 1. **No hardcoded user-visible strings.** Every one goes through `R.string(preferredLanguages:)`.
 2. **Always thread the locale.** Never call the string API without `preferredLanguages:`.
-3. **Every screen implements `applyLocalization()`** and re-runs `setupLocalization()`.
-4. **Locale-dependent factory output is `LocalizableResource<T>`.**
-5. **Add new keys to `en.lproj`** (and the extension's catalog when relevant); do not edit other
-   languages by hand.
+3. **Every screen implements `applyLocalization()`**: the ViewController re-runs
+   `setupLocalization()`, the Presenter re-runs its `provideX()` methods.
+4. **View-model factories take `locale: Locale` and return plain values.** `LocalizableResource<T>`
+   is for injected formatters, existing APIs that return one, and sheet content.
+5. **Reuse an existing key first; add new keys to `en.lproj` only** (and the extension's catalog
+   when relevant); do not edit other languages by hand.
 6. **Use the formatter factories** for amounts, prices, and dates — never manual interpolation.
 
 ## Related

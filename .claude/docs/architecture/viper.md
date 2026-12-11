@@ -33,6 +33,13 @@ Modules/{Feature}/{ModuleName}/
 Larger areas nest by feature: `Modules/Staking/NominationPools/Unstake/Confirm/...`,
 `Modules/Vote/Governance/ReferendumVote/...`. Keep the 7-file module shape intact at the leaf level.
 
+- **A module with no data work has no Interactor.** A picker or filter sheet that only reshapes the
+  inputs it was given (no subscriptions, no operations) is View + Presenter + Wireframe +
+  ViewFactory + Protocols; the ViewFactory passes the inputs and a `completion` closure to the
+  Presenter (e.g. `Swaps/TokenSelect/Networks`).
+- **A large Presenter or ViewController is split into `Type+Concern.swift` extension files**
+  (`SwapSetupPresenter+Inputs.swift`, `+Interactor`, `+Analytics`); see code/naming-and-hygiene.md.
+
 ## Protocol Contracts
 
 `{ModuleName}Protocols.swift` declares all five boundaries:
@@ -86,7 +93,9 @@ user action → ViewController → Presenter → Interactor → operations / sub
 1. **ViewController** owns lifecycle, localisation refresh, and target/action wiring. It forwards
    raw user intent to the Presenter and binds finished view models to `rootView`.
 2. **Presenter** holds the module state, converts domain models into view models (usually via a
-   `ViewModelFactory`), and drives the Wireframe.
+   `ViewModelFactory`), and drives the Wireframe. It updates the view through private `provideX()`
+   methods (read state, call the factory with `selectedLocale`, call `view?.didReceive…`), called
+   from `setup()`, interactor callbacks and `applyLocalization()`.
 3. **Interactor** performs all data work: local subscriptions, remote subscriptions, operation
    wrappers, service calls. It knows nothing about view models.
 4. **Wireframe** performs navigation and presents shared UI (alerts, sheets, share sheets).
@@ -98,7 +107,7 @@ The ViewFactory is the **only** place a module is constructed. It resolves share
 `LocalizationManager.shared`, `Logger.shared`), builds the four VIPER pieces and wires them:
 
 ```swift
-struct AssetReceiveViewFactory {
+enum AssetReceiveViewFactory {
     static func createView(
         chainAsset: ChainAsset,
         metaChainAccountResponse: MetaChainAccountResponse
@@ -128,6 +137,8 @@ struct AssetReceiveViewFactory {
 
 Rules:
 
+- **A new ViewFactory is a caseless `enum`** of `static func`s; an existing `struct` ViewFactory
+  stays a `struct` when you edit it.
 - `createView` returns an optional; return `nil` when a precondition is missing (no account for the
   chain, unsupported asset type) instead of force-unwrapping.
 - Wireframes are created without dependencies whenever possible; pass shared state through the
@@ -151,6 +162,21 @@ final class SomeInteractor {
 The ViewController holds the Presenter strongly; the Presenter holds Interactor and Wireframe
 strongly; back-references are weak. Never invert this.
 
+## Embedded Child Modules
+
+When a screen embeds another module (a chart, banners, a form inside a tab host), the child's
+`Protocols.swift` declares its interface under `// MARK: Module Interface`:
+
+- `XModuleInputProtocol` — commands from the parent
+- `XModuleOutputProtocol` — events to the parent; optional ones get empty default implementations
+- `XInputOwnerProtocol { var xModule: XModuleInputProtocol? { get set } }`
+- `XViewProviderProtocol: ControllerBackedProtocol` with a `setup…(on:view:)` helper in an
+  extension that adds the child controller and its view
+
+The parent's ViewFactory calls the child's factory with `output: presenter, inputOwner: presenter`
+and passes the child's view provider into the parent ViewController's `init`; the parent Presenter
+holds `weak var xModule`. Examples: `AssetPriceChartProtocols.swift`, `BannersProtocols.swift`.
+
 ## Hard Rules
 
 1. **ViewController never talks to the Interactor** — always through the Presenter.
@@ -163,8 +189,9 @@ strongly; back-references are weak. Never invert this.
 7. **Cancel in-flight work when inputs change.** Interactors hold `CancellableCallStore`s and clear
    providers before re-subscribing (see code/concurrency.md).
 8. **Localisation is refreshed, not baked in.** ViewControllers implement `setupLocalization()` and
-   re-run it from `applyLocalization()`; Presenters emit `LocalizableResource`s where the string
-   depends on locale (see code/localization.md).
+   re-run it from `applyLocalization()`; Presenters pass `selectedLocale` to their view-model
+   factories and re-run their `provideX()` methods from `applyLocalization()` (see
+   code/localization.md).
 
 ## Shared State Between Modules
 

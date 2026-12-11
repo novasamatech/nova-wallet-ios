@@ -4,7 +4,7 @@ Two test targets, XCTest, Cuckoo for mocks.
 
 | Target                        | Runs in PR CI | Purpose                                             |
 |-------------------------------|---------------|-----------------------------------------------------|
-| `novawalletTests`             | yes           | Unit tests — presenters, factories, mappers, helpers |
+| `novawalletTests`             | yes           | Unit tests — domain logic, factories, mappers, helpers |
 | `novawalletIntegrationTests`  | no            | Live chain/backend tests, run manually               |
 
 PR CI runs `bundle exec fastlane run_unit_tests`, which builds and tests the `novawallet` scheme.
@@ -75,30 +75,45 @@ stubs exist for things Cuckoo cannot express well: `ChainRegistryStub`, `Extrins
 ## Test Shape
 
 ```swift
-class SomeTests: XCTestCase {
-    func testSomething() throws {
-        // given
-        let view = MockSomeViewProtocol()
-        let wireframe = MockSomeWireframeProtocol()
+final class SomeLimitCheckTests: XCTestCase {
+    func testAmountBelowTheExistentialDepositIsBlocked() throws {
+        let route = makeRoute(amount: 999_999_999_999)
 
-        // when
-        let presenter = try setupPresenter(for: view, wireframe: wireframe)
-        let expectation = XCTestExpectation()
-        stub(view) { ... }
+        let result = try runCheck(route)
 
-        presenter.proceed()
+        XCTAssertEqual(result, .belowMinimum(.init(minimumAmount: 1_000_000_000_000)))
+    }
+}
 
-        // then
-        wait(for: [expectation], timeout: 10.0)
+private extension SomeLimitCheckTests {
+    func runCheck(_ route: AssetExchangeRoute) throws -> SomeLimitCheck {
+        let wrapper = SomeLimitCheck.createWrapper(for: route)
+
+        OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: true)
+
+        return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 }
 ```
 
 Conventions:
 
-- `// given` / `// when` / `// then` section comments — used consistently across the suite.
-- Presenter tests drive the real Presenter with mocked view/wireframe and a real-ish Interactor built
-  on in-memory storage facades.
+- **Test names are behaviour sentences**: `test<Subject><Does><Condition>`, no underscores
+  (e.g. `testFailedExistentialDepositFetchWithoutPoolLimitAsksForRetry`).
+- **`final class <Subject>Tests: XCTestCase`**; fixtures and helpers (`make…`, `run…`) go in a
+  `private extension <Subject>Tests` below the class.
+- **No `// given` / `// when` / `// then` or other explanatory comments** in new tests; blank
+  lines separate arrange, act and assert. Older suites that have them keep them.
+- **One behaviour per test.** No messages on assertions; `XCTUnwrap` instead of an optional
+  fallback.
+- **A wrapper is tested by running it** on a fresh `OperationQueue()` with `waitUntilFinished: true`
+  and reading `targetOperation.extractNoCancellableResultData()`, so a failure is thrown
+  (`XCTAssertThrowsError`). Use an expectation only when the wrapper waits for something external
+  (a timer, an injected callback).
+- **Result, decision and error types are `Equatable`** so a test compares the whole value with
+  `XCTAssertEqual` instead of `if case` (e.g. `SwapPoolTradeLimitCheck`, `TimeLimitedLongrunError`).
+- Existing presenter suites of older modules drive the real Presenter with Cuckoo view/wireframe
+  mocks and in-memory storage facades (see What to Test for when to touch them).
 - Async assertions use `XCTestExpectation` + `wait(for:timeout:)`. **No `sleep()`**.
 - `Constants.defaultExpectationDuration` for short waits; longer explicit timeouts where operations
   are involved.
@@ -107,17 +122,34 @@ Conventions:
 
 ## What to Test
 
+Decision logic lives in pure types or static functions that take every input, `now` included, as
+parameters (e.g. `HydraAave.CollateralPosition.calculateLimit(…)`,
+`SwapTokenSelectNetworksArranger.savedNetworks(…)`); the service or interactor only feeds it and
+applies the result. Test that type directly, without mocks.
+
 | Layer                            | Test it because…                                    |
 |----------------------------------|-----------------------------------------------------|
-| Presenters                       | View-model assembly and wireframe routing are the app's logic |
+| Pure decision types / functions  | The rule itself, at its boundaries                    |
 | Operation factories / services   | Wrapper composition and error propagation             |
 | CoreData mappers                 | Round-trip fidelity and corrupt-data throwing        |
 | Reward/fee/balance maths         | Silent numeric regressions are expensive              |
 | Migrations                       | Data loss is unrecoverable                            |
 | Parsing (SCALE, JSON, QR, links) | Format drift                                          |
 
-Every behaviour change in a module with existing tests must update those tests — Presenter and
-mapper suites are the usual peers.
+- **No new presenter suites**: no Cuckoo view/wireframe mocks, hand-written spies (analytics
+  included) or assertions on UI frames for a feature. Existing presenter suites are still updated
+  when their module's behaviour changes.
+- **Analytics is tested at the shared mechanism, not per event**: a new event gets no test of its
+  own, neither a catalog case for its name and properties nor a check that a Presenter emits it.
+  `Packages/NovaAnalytics/Tests` covers what every event passes through (buckets,
+  `AnalyticsContentValue` validation, the envelope, consent, upload); add a test there only when
+  that mechanism changes, such as a new bucket type or content kind.
+- **A feature gets a few core tests** (the boundary at and below a limit, one failure path), sized
+  like the sibling feature's suite (e.g. AssetHub swaps against Hydration), not one test per branch.
+- **No production code that exists only for tests**: no test-only constant, `init` parameter or
+  protocol requirement, and no restructuring or widened visibility of existing code to reach it
+  from a test. New decision logic is written as a pure function from the start.
+- A behaviour change in code that already has tests updates those tests in the same PR.
 
 ## Integration Tests
 
@@ -139,7 +171,10 @@ governance fetching, cloud backup.
 3. **Regenerate Cuckoo mocks** and update `Cuckoofile.toml` when protocols change.
 4. **No `sleep()`, no arbitrary delays.** Expectations only.
 5. **In-memory storage facades** for anything touching CoreData — never the real store.
-6. **Update tests in the same PR as the behaviour change.**
+6. **Update existing tests in the same PR as the behaviour change.**
+7. **Test pure logic, factories, mappers, maths, migrations and parsing**; no new presenter
+   suites, spies or per-event analytics tests.
+8. **No production API, `init` parameter or widened visibility that only tests use.**
 
 ## Related
 

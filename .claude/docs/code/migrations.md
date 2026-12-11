@@ -38,11 +38,14 @@ current version to `current`, applying either an inferred mapping or an explicit
 2. Make it the current model version.
 3. Add the matching case to `UserStorageVersion` / `SubstrateStorageVersion` with the exact model
    file name, and extend `nextVersion` for the previous case.
-4. If the change is not inferrable (renames, entity splits, value transformations), add an
+4. Switch `UserStorageParams.modelVersion` / `SubstrateStorageParams.modelVersion`
+   (`Common/Storage/*DataStorageFacade.swift`) to the new case: the facade opens the store with that
+   model and `RootPresenterFactory` hands it to the migrator.
+5. If the change is not inferrable (renames, entity splits, value transformations), add an
    `.xcmappingmodel` plus an `NSEntityMigrationPolicy` (see `SingleToMultiassetMigrationPolicy`,
    `AssetIconURLToStringMigrationPolicy`).
-5. Update the mapper in `Common/Storage/EntityToModel/`.
-6. Add or extend a test in `novawalletTests/Common/Migration/`.
+6. Update the mapper in `Common/Storage/EntityToModel/`.
+7. Add or extend a test in `novawalletTests/Common/Migration/`.
 
 **A schema change without a new version corrupts existing installs.** There is no "recreate the
 store" fallback for the user store — it holds wallets.
@@ -91,7 +94,8 @@ complex migration.
 ## Hard Rules
 
 1. **Never modify a shipped model version.** Add a new one.
-2. **Version chains are contiguous.** Every case needs a `nextVersion` entry.
+2. **Version chains are contiguous.** Every case needs a `nextVersion` entry, and
+   `*StorageParams.modelVersion` points at the newest case.
 3. **Custom transformations need a mapping model + policy**, and a test.
 4. **Keystore changes are transactional** — buffer, then `finalize()`.
 5. **Migrations must be idempotent and cheap.** They run on every cold start; guard with a flag when
