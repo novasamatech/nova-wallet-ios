@@ -5,7 +5,11 @@ before the line-by-line pass in review/code-checklist.md.
 
 ## Module Structure
 
-- [ ] New screens are full VIPER modules with all 7 files (or a documented reason not to)
+- [ ] New screens are full VIPER modules with all 7 files; a module with no data work has no
+      Interactor
+- [ ] A new ViewFactory is a caseless `enum`
+- [ ] An embedded child module is wired through `ModuleInput`/`ModuleOutput`/`InputOwner`
+      protocols in the parent's ViewFactory
 - [ ] `Protocols.swift` updated alongside any layer signature change
 - [ ] Module assembled only in its `ViewFactory`; no `Interactor()`/`Presenter()` elsewhere
 - [ ] `createView` returns `nil` on missing preconditions instead of force-unwrapping
@@ -62,7 +66,8 @@ before the line-by-line pass in review/code-checklist.md.
 ## Persistence
 
 - [ ] Repository + mapper; no direct `NSManagedObjectContext`
-- [ ] Schema change ships a new model version + version enum case + `nextVersion`
+- [ ] Schema change ships a new model version + version enum case + `nextVersion` + the
+      `*StorageParams.modelVersion` switch
 - [ ] Non-inferrable change has a mapping model and policy, with a test
 - [ ] Partial updates use a dedicated mapper, not fetch-modify-save
 - [ ] `SettingsManager` for preferences; keystore only via `KeystoreProtocol`
@@ -106,7 +111,10 @@ push-notifications.md
 ## Cross-Cutting
 
 - [ ] Change is confined to the stated scope; no unrelated edits
-- [ ] Tests updated in the same PR (presenter, mapper, maths, migration as applicable)
+- [ ] Existing tests updated in the same PR; new tests on pure logic, factories, mappers, maths or
+      migrations, not new presenter suites
+- [ ] A bug fix keeps the code's existing shape; no new types, refactors or persisted-key changes
+      alongside it
 - [ ] Integration tests considered for chain-interaction changes
 - [ ] Files kept under ~400 lines; large additions split
 

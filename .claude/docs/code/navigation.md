@@ -67,6 +67,12 @@ implementation in `Common/Protocols/`.
 
 Use these instead of hand-rolled `UIPresentationController` subclasses.
 
+- **A sheet's presentation is configured in its ViewFactory**: `view.modalTransitioningFactory =
+  ModalSheetPresentationFactory(configuration: .novaManual)`, `modalPresentationStyle = .custom`,
+  `preferredContentSize` (e.g. `SwapTokenSelectNetworksViewFactory`). The wireframe only calls
+  `present(_:animated:)`. A sheet several wireframes present is configured in its `*Presentable`.
+- Card-style screens are presented with `presentWithCardLayout(_:animated:)`.
+
 ## Flow Completion
 
 Multi-step flows end by unwinding, not by pushing a "done" screen:
