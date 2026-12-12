@@ -13,11 +13,18 @@ private struct EvmSignedTransaction {
     let rawData: Data
     let nonce: BigUInt
 
-    func resolveHash(from sendResult: Result<String, Error>?, logger: LoggerProtocol) throws -> String {
+    func resolveHash(
+        from sendResult: Result<String, Error>?,
+        trustsNodeAnswers: Bool,
+        logger: LoggerProtocol
+    ) throws -> String {
         switch sendResult {
-        case let .success(transactionHash):
+        case let .success(transactionHash) where trustsNodeAnswers:
             return transactionHash
-        case let .failure(error as JSONRPCError) where error.isDefinitiveEvmSendRejection:
+        case let .success(transactionHash):
+            return localHash(replacing: transactionHash, logger: logger)
+        case let .failure(error as JSONRPCError)
+            where error.isDefinitiveEvmSendRejection(trustsNodePolicy: trustsNodeAnswers):
             throw error
         case let .failure(error):
             logger.warning("Evm send outcome is uncertain, watching local hash: \(error)")
@@ -26,6 +33,18 @@ private struct EvmSignedTransaction {
         }
 
         return try rawData.keccak256().toHex(includePrefix: true)
+    }
+
+    func localHash(replacing nodeHash: String, logger: LoggerProtocol) -> String {
+        guard let localHash = try? rawData.keccak256().toHex(includePrefix: true) else {
+            return nodeHash
+        }
+
+        if localHash.lowercased() != nodeHash.lowercased() {
+            logger.warning("Evm send answered a hash other than the local one, watching local hash")
+        }
+
+        return localHash
     }
 }
 
@@ -77,6 +96,7 @@ final class EvmTransactionService {
     let chainFormat: ChainFormat
     let evmChainId: String
     let operationQueue: OperationQueue
+    let trustsNodeAnswers: Bool
     let logger: LoggerProtocol
 
     init(
@@ -88,6 +108,7 @@ final class EvmTransactionService {
         nonceProvider: EvmNonceProviderProtocol,
         chain: ChainModel,
         operationQueue: OperationQueue,
+        trustsNodeAnswers: Bool = true,
         logger: LoggerProtocol = Logger.shared
     ) {
         self.accountId = accountId
@@ -99,6 +120,7 @@ final class EvmTransactionService {
         chainFormat = chain.chainFormat
         evmChainId = chain.evmChainId
         self.operationQueue = operationQueue
+        self.trustsNodeAnswers = trustsNodeAnswers
         self.logger = logger
     }
 
@@ -112,6 +134,7 @@ final class EvmTransactionService {
         chainFormat: ChainFormat,
         evmChainId: String,
         operationQueue: OperationQueue,
+        trustsNodeAnswers: Bool = true,
         logger: LoggerProtocol = Logger.shared
     ) {
         self.accountId = accountId
@@ -123,6 +146,7 @@ final class EvmTransactionService {
         self.chainFormat = chainFormat
         self.evmChainId = evmChainId
         self.operationQueue = operationQueue
+        self.trustsNodeAnswers = trustsNodeAnswers
         self.logger = logger
     }
 }
@@ -280,11 +304,12 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
 
             sendOperation.addDependency(transactionWrapper.targetOperation)
 
-            let mapOperation = ClosureOperation<EvmSubmittedTransaction> { [accountId, logger] in
+            let mapOperation = ClosureOperation<EvmSubmittedTransaction> { [accountId, logger, trustsNodeAnswers] in
                 let signedTransaction = try transactionWrapper.targetOperation.extractNoCancellableResultData()
 
                 let transactionHash = try signedTransaction.resolveHash(
                     from: sendOperation.result,
+                    trustsNodeAnswers: trustsNodeAnswers,
                     logger: logger
                 )
 

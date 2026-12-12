@@ -20,6 +20,12 @@ protocol ExtrinsicSubmitMonitorFactoryProtocol {
         matchingEvents: ExtrinsicEventsMatching?,
         completingOn completion: ExtrinsicMonitorCompletion
     ) -> ExtrinsicSubmitMonitorWrapper
+
+    func submitAndMonitorWrapper(
+        builtExtrinsic: ExtrinsicBuiltModel,
+        matchingEvents: ExtrinsicEventsMatching?,
+        completingOn completion: ExtrinsicMonitorCompletion
+    ) -> CompoundOperationWrapper<ExtrinsicMonitorSubmission>
 }
 
 extension ExtrinsicSubmitMonitorFactoryProtocol {
@@ -109,14 +115,53 @@ extension ExtrinsicSubmissionMonitorFactory: ExtrinsicSubmitMonitorFactoryProtoc
         matchingEvents: ExtrinsicEventsMatching?,
         completingOn completion: ExtrinsicMonitorCompletion
     ) -> ExtrinsicSubmitMonitorWrapper {
+        createMonitorWrapper(matchingEvents: matchingEvents, completingOn: completion) { idClosure, statusClosure in
+            self.submissionService.submitAndWatch(
+                extrinsicBuilderClosure,
+                payingIn: feeAssetId,
+                signer: signer,
+                runningIn: self.processingQueue,
+                subscriptionIdClosure: idClosure,
+                notificationClosure: statusClosure
+            )
+        }
+    }
+
+    func submitAndMonitorWrapper(
+        builtExtrinsic: ExtrinsicBuiltModel,
+        matchingEvents: ExtrinsicEventsMatching?,
+        completingOn completion: ExtrinsicMonitorCompletion
+    ) -> CompoundOperationWrapper<ExtrinsicMonitorSubmission> {
+        createMonitorWrapper(matchingEvents: matchingEvents, completingOn: completion) { idClosure, statusClosure in
+            self.processingQueue.async {
+                self.submissionService.submitAndWatch(
+                    builtExtrinsic: builtExtrinsic,
+                    runningIn: self.processingQueue,
+                    subscriptionIdClosure: idClosure,
+                    notificationClosure: statusClosure
+                )
+            }
+        }.monitorWrapper
+    }
+}
+
+private extension ExtrinsicSubmissionMonitorFactory {
+    typealias SubmitAndWatchClosure = (
+        @escaping ExtrinsicSubscriptionIdClosure,
+        @escaping ExtrinsicSubscriptionStatusClosure
+    ) -> Void
+
+    func createMonitorWrapper(
+        matchingEvents: ExtrinsicEventsMatching?,
+        completingOn completion: ExtrinsicMonitorCompletion,
+        submitAndWatch: @escaping SubmitAndWatchClosure
+    ) -> ExtrinsicSubmitMonitorWrapper {
         let submissionStore = ExtrinsicSubmissionStore()
 
         let watchOperation = createSubmissionOperation(
-            extrinsicBuilderClosure: extrinsicBuilderClosure,
-            payingIn: feeAssetId,
-            signer: signer,
             completingOn: completion,
-            submissionStore: submissionStore
+            submissionStore: submissionStore,
+            submitAndWatch: submitAndWatch
         )
 
         let submittedOperation = ClosureOperation<ExtrinsicSubmittedModel> {
@@ -162,47 +207,41 @@ extension ExtrinsicSubmissionMonitorFactory: ExtrinsicSubmitMonitorFactoryProtoc
 
         return ExtrinsicSubmitMonitorWrapper(submissionOperation: submittedOperation, monitorWrapper: monitorWrapper)
     }
-}
 
-private extension ExtrinsicSubmissionMonitorFactory {
     func createSubmissionOperation(
-        extrinsicBuilderClosure: @escaping ExtrinsicBuilderClosure,
-        payingIn feeAssetId: ChainAssetId?,
-        signer: SigningWrapperProtocol,
         completingOn completion: ExtrinsicMonitorCompletion,
-        submissionStore: ExtrinsicSubmissionStore
+        submissionStore: ExtrinsicSubmissionStore,
+        submitAndWatch: @escaping SubmitAndWatchClosure
     ) -> AsyncClosureOperation<SubmissionResult> {
         var subscriptionId: UInt16?
 
         return AsyncClosureOperation<SubmissionResult>(operationClosure: { completionClosure in
-            self.submissionService.submitAndWatch(
-                extrinsicBuilderClosure,
-                payingIn: feeAssetId,
-                signer: signer,
-                runningIn: self.processingQueue,
-                subscriptionIdClosure: { identifier in
+            submitAndWatch(
+                { identifier in
                     subscriptionId = identifier
 
                     return true
                 },
-                notificationClosure: { result in
-                    if case let .success(model) = result {
-                        submissionStore.store(statusModel: model)
-                    }
+                { result in
+                    self.processingQueue.async {
+                        if case let .success(model) = result {
+                            submissionStore.store(statusModel: model)
+                        }
 
-                    guard let submissionResult = self.submissionResult(
-                        from: result,
-                        completingOn: completion,
-                        submissionStore: submissionStore
-                    ) else {
-                        return
-                    }
+                        guard let submissionResult = self.submissionResult(
+                            from: result,
+                            completingOn: completion,
+                            submissionStore: submissionStore
+                        ) else {
+                            return
+                        }
 
-                    if let subscriptionId {
-                        self.submissionService.cancelExtrinsicWatch(for: subscriptionId)
-                    }
+                        if let subscriptionId {
+                            self.submissionService.cancelExtrinsicWatch(for: subscriptionId)
+                        }
 
-                    completionClosure(submissionResult)
+                        completionClosure(submissionResult)
+                    }
                 }
             )
         }, cancelationClosure: {

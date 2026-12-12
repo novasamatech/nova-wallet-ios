@@ -312,7 +312,9 @@ extension SwapExecutionPresenter: SwapExecutionInteractorOutputProtocol {
     }
 
     func didFailExecution(with failure: AssetExchangeOperationFailure) {
-        trackAnalytics(.swapFailed(reason: failure.error.analyticsSwapFailureReason))
+        trackAnalytics(
+            .swapFailed(reason: failure.error.analyticsSwapFailureReason, routeKind: quote.analyticsRouteKind)
+        )
 
         updateFailedStateIfNeeded(with: failure)
 

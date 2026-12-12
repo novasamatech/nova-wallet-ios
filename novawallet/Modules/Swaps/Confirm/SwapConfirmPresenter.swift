@@ -476,7 +476,12 @@ extension SwapConfirmPresenter: SwapConfirmInteractorOutProtocol {
 
             logger.error("Swap failed: \(error)")
 
-            trackAnalytics(.swapFailed(reason: error.analyticsSwapFailureReason))
+            trackAnalytics(
+                .swapFailed(
+                    reason: error.analyticsSwapFailureReason,
+                    routeKind: (quote ?? initState.quote).analyticsRouteKind
+                )
+            )
 
             _ = wireframe.handleExtrinsicSigningErrorPresentation(
                 error,

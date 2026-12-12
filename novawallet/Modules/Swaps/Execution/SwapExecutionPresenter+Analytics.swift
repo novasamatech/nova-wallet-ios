@@ -18,7 +18,8 @@ extension SwapExecutionPresenter: AnalyticsTracking {
                 networkOut: receiveContent.network,
                 amount: quote.route.amountIn.decimal(precision: chainAssetIn.asset.precision),
                 price: payAssetPrice?.analyticsRate,
-                duration: Date().timeIntervalSince(executionStartedAt)
+                duration: Date().timeIntervalSince(executionStartedAt),
+                routeKind: quote.analyticsRouteKind
             )
         )
     }
