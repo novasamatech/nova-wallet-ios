@@ -96,6 +96,40 @@ final class AnalyticsEventCatalogTests: XCTestCase {
             #"{"network":"Bittensor","source":"dapp_notice"}"#
         )
     }
+
+    func testSwapCompletedFromPriceMatchesBucketOverload() throws {
+        let assetIn = try XCTUnwrap(AnalyticsContentValue.assetSymbol("DOT"))
+        let assetOut = try XCTUnwrap(AnalyticsContentValue.assetSymbol("ETH"))
+        let networkIn = try XCTUnwrap(AnalyticsContentValue.networkName("Polkadot"))
+        let networkOut = try XCTUnwrap(AnalyticsContentValue.networkName("Ethereum"))
+
+        let fromPrice = AnalyticsEvent.swapCompleted(
+            assetIn: assetIn,
+            assetOut: assetOut,
+            networkIn: networkIn,
+            networkOut: networkOut,
+            amount: 10,
+            price: 5,
+            duration: 20,
+            routeKind: .onChain
+        )
+
+        let fromBucket = AnalyticsEvent.swapCompleted(
+            assetIn: assetIn,
+            assetOut: assetOut,
+            networkIn: networkIn,
+            networkOut: networkOut,
+            amountBucket: .from10To100,
+            duration: 20,
+            routeKind: .onChain
+        )
+
+        XCTAssertEqual(fromPrice, fromBucket)
+        XCTAssertEqual(
+            try wireJson(of: fromBucket),
+            #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","route_kind":"on_chain"}"#
+        )
+    }
 }
 
 private extension AnalyticsEventCatalogTests {

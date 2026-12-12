@@ -35,6 +35,19 @@ public enum SwapFailureReason: String, CaseIterable, AnalyticsPropertyConvertibl
     case unknown
 }
 
+public enum SwapRouteKind: String, CaseIterable, AnalyticsPropertyConvertible {
+    case onChain = "on_chain"
+    case exchanger
+    case mixed
+}
+
+public enum SwapExchangerOrderStatus: String, CaseIterable, AnalyticsPropertyConvertible {
+    case completed
+    case refunded
+    case failed
+    case expired
+}
+
 public enum StakingStage: String, CaseIterable, AnalyticsPropertyConvertible {
     case landing
     case setup
