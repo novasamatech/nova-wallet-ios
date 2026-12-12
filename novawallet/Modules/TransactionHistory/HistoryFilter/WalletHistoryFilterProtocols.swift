@@ -1,3 +1,5 @@
+import Foundation
+
 protocol WalletHistoryFilterViewProtocol: ControllerBackedProtocol {
     func didReceive(viewModel: WalletHistoryFilterViewModel)
     func didConfirm(viewModel: WalletHistoryFilterViewModel)
@@ -5,7 +7,7 @@ protocol WalletHistoryFilterViewProtocol: ControllerBackedProtocol {
 
 protocol WalletHistoryFilterPresenterProtocol: AnyObject {
     func setup()
-    func toggleFilterItem(at index: Int)
+    func toggleFilterItem(at indexPath: IndexPath)
     func apply()
     func reset()
 }

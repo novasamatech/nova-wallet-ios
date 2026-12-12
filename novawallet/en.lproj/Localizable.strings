@@ -2407,7 +2407,12 @@ Do you want to continue?";
 "swaps.setup.action.no.route" = "No route for this pair";
 "swaps.setup.details.min.received" = "Min received";
 
+"swaps.history.empty" = "Your swaps will appear here";
+"swaps.history.filter.failed.refunded" = "Failed and refunded";
+"swaps.history.filter.on.chain" = "On-chain swaps";
+"swaps.history.filter.change.now" = "ChangeNOW swaps";
 "swaps.history.status.unknown" = "Result unknown";
+"swaps.history.message.unknown" = "See the asset history for the result of this swap.";
 "swaps.exchange.step.deposit" = "Waiting for the deposit";
 "swaps.exchange.step.confirmation" = "Waiting for confirmation";
 "swaps.exchange.step.sending" = "Sending to your address";
