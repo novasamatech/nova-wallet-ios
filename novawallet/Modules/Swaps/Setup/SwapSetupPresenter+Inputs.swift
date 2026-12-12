@@ -87,7 +87,7 @@ extension SwapSetupPresenter {
         )
 
         let differenceViewModel: DifferenceViewModel?
-        if let quote, let payAssetDisplayInfo = getPayChainAsset()?.assetDisplayInfo {
+        if let quote, !quote.hasExchangeOperation, let payAssetDisplayInfo = getPayChainAsset()?.assetDisplayInfo {
             let params = RateParams(
                 assetDisplayInfoIn: payAssetDisplayInfo,
                 assetDisplayInfoOut: assetDisplayInfo,

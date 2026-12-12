@@ -16,6 +16,16 @@ final class SwapSetupViewLayout: ScrollableContainerLayoutView {
         $0.imageWithTitleView?.iconImage = R.image.iconSettingsFilled()
     }
 
+    let tabHistoryButton: DotBadgeButton = {
+        let button = DotBadgeButton(icon: R.image.iconSwapHistory())
+        button.roundedBackgroundView?.fillColor = R.color.colorChipsBackground()!
+        button.roundedBackgroundView?.highlightedFillColor = R.color.colorChipsBackground()!
+        button.roundedBackgroundView?.cornerRadius = Constants.tabButtonSize / 2
+        return button
+    }()
+
+    let navigationHistoryButton = DotBadgeButton(icon: R.image.iconSwapHistory())
+
     let chartContainerView: UIView = .create {
         $0.backgroundColor = R.color.colorBlockBackground()
         $0.layer.cornerRadius = Constants.chartCollapsedCornerRadius
@@ -124,10 +134,16 @@ final class SwapSetupViewLayout: ScrollableContainerLayoutView {
             make.size.equalTo(Constants.tabButtonSize)
         }
 
+        tabHeaderView.addSubview(tabHistoryButton)
+        tabHistoryButton.snp.makeConstraints { make in
+            make.trailing.equalTo(tabSettingsButton.snp.leading).offset(-Constants.tabButtonSpacing)
+            make.top.size.equalTo(tabSettingsButton)
+        }
+
         tabHeaderView.addSubview(tabTitleLabel)
         tabTitleLabel.snp.makeConstraints { make in
             make.leading.equalToSuperview().inset(UIConstants.horizontalInset)
-            make.trailing.lessThanOrEqualTo(tabSettingsButton.snp.leading).offset(-UIConstants.horizontalInset)
+            make.trailing.lessThanOrEqualTo(tabHistoryButton.snp.leading).offset(-UIConstants.horizontalInset)
             make.centerY.equalTo(tabSettingsButton)
         }
 
@@ -310,6 +326,7 @@ extension SwapSetupViewLayout {
         static let tabHeaderHeight: CGFloat = 50
         static let tabButtonSize: CGFloat = 44
         static let tabButtonTopInset: CGFloat = 6
+        static let tabButtonSpacing: CGFloat = 8
         static let tabContentTopInset: CGFloat = 10
         static let chartSpacingAfter: CGFloat = 10
         static let chartExpandedCornerRadius: CGFloat = 16

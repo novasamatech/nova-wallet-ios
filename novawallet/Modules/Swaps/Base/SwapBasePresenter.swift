@@ -99,7 +99,7 @@ class SwapBasePresenter {
     }
 
     var netAmountOut: Balance {
-        quote?.commissionNetFlow().netFinalAmountOut ?? 0
+        quote?.netReceiveEstimate ?? 0
     }
 
     var grossAmountOut: Balance {
@@ -278,6 +278,28 @@ class SwapBasePresenter {
 
     func handleNewCollateralLimit(for _: ChainAssetId) {}
 
+    func canAdoptRequote(_: Result<AssetExchangeQuote, Error>) -> Bool {
+        true
+    }
+
+    func handleFailedAsyncValidation() {}
+
+    func getExchangerConfirmValidations(for _: SwapModel, locale _: Locale) -> [DataValidating] {
+        []
+    }
+
+    func handleExchangerRouteChange(
+        _ result: Result<AssetExchangeQuote, Error>,
+        for quoteArgs: AssetConversion.QuoteArgs
+    ) {
+        switch result {
+        case let .success(quote):
+            didReceive(quote: quote, for: quoteArgs)
+        case let .failure(error):
+            didReceive(baseError: .quote(error, quoteArgs))
+        }
+    }
+
     func handleBaseError(
         _ error: SwapBaseError,
         view: ControllerBackedProtocol?,
@@ -289,7 +311,7 @@ class SwapBasePresenter {
 
         switch error {
         case let .quote(error, args):
-            guard shouldHandleRoute(for: args) else {
+            guard shouldHandleRoute(for: args), canAdoptRequote(.failure(error)) else {
                 return
             }
 
@@ -318,13 +340,14 @@ class SwapBasePresenter {
         if let quote = swapModel.quote, quote.metaOperations.count > 1 {
             return dataValidatingFactory.passesIntermediateEDValidation(
                 params: swapModel,
-                remoteValidatingClosure: { closureParams in
+                remoteValidatingClosure: { [weak self] closureParams in
                     interactor.requestValidatingIntermediateED(
                         for: closureParams.operations.dropLast(),
                         netFlow: quote.commissionNetFlow(),
                         slippage: swapModel.slippage,
                         direction: swapModel.quoteArgs.direction,
-                        completion: closureParams.completionClosure
+                        completion: self?.notifyingFailedCheck(closureParams.completionClosure)
+                            ?? closureParams.completionClosure
                     )
                 },
                 locale: locale
@@ -339,17 +362,28 @@ class SwapBasePresenter {
         interactor: SwapBaseInteractorInputProtocol,
         locale: Locale
     ) -> DataValidating {
-        dataValidatingFactory.passesRealtimeQuoteValidation(
+        let scope = AssetExchangeQuoteScope.requoting(swapModel.quote)
+
+        return dataValidatingFactory.passesRealtimeQuoteValidation(
             params: swapModel,
             remoteValidatingClosure: { args, completion in
                 interactor.requestValidatingQuote(
                     for: args,
+                    scope: scope,
                     completion: completion
                 )
             },
             onQuoteUpdate: { [weak self] quote in
                 self?.quoteResult = .success(quote)
                 self?.handleNewQuote(quote, for: swapModel.quoteArgs)
+            },
+            onInvalidQuote: { [weak self] reason in
+                guard case let .routeChanged(result) = reason else {
+                    self?.handleFailedAsyncValidation()
+                    return
+                }
+
+                self?.handleExchangerRouteChange(result, for: swapModel.quoteArgs)
             },
             locale: locale
         )
@@ -366,6 +400,8 @@ class SwapBasePresenter {
                 interactor.requestValidatingPoolTradeLimits(for: route, slippage: swapModel.slippage) { check in
                     if case .withinLimits = check {
                         self?.resetPoolTradeLimitCorrection()
+                    } else {
+                        self?.handleFailedAsyncValidation()
                     }
 
                     completion(check)
@@ -427,6 +463,10 @@ class SwapBasePresenter {
 
         let quoteValidation = getQuoteValidation(for: swapModel, interactor: interactor, locale: locale)
 
+        if swapModel.quote?.hasExchangeOperation == true {
+            return baseValidations + getExchangerConfirmValidations(for: swapModel, locale: locale) + [quoteValidation]
+        }
+
         baseValidations.append(quoteValidation)
 
         // need to use recent quote as quote validation might change the price diff
@@ -445,7 +485,7 @@ class SwapBasePresenter {
 
 extension SwapBasePresenter: SwapBaseInteractorOutputProtocol {
     func didReceive(quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs) {
-        guard shouldHandleRoute(for: quoteArgs) else {
+        guard shouldHandleRoute(for: quoteArgs), canAdoptRequote(.success(quote)) else {
             return
         }
 
@@ -521,5 +561,17 @@ extension SwapBasePresenter: SwapBaseInteractorOutputProtocol {
         collateralLimits[chainAssetId] = collateralLimit
 
         handleNewCollateralLimit(for: chainAssetId)
+    }
+}
+
+private extension SwapBasePresenter {
+    func notifyingFailedCheck(_ completion: @escaping SwapInterEDCheckClosure) -> SwapInterEDCheckClosure {
+        { [weak self] result in
+            if result != nil {
+                self?.handleFailedAsyncValidation()
+            }
+
+            completion(result)
+        }
     }
 }

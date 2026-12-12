@@ -151,6 +151,10 @@ struct SwapSetupViewFactory {
             walletLocalSubscriptionFactory: WalletLocalSubscriptionFactory.shared,
             storageRepository: SubstrateRepositoryFactory().createChainStorageItemRepository(),
             chartSession: SwapPriceChartSession.shared,
+            historyItemsObserver: SwapHistoryItemsObserver(
+                subscriptionFactory: SwapHistorySubscriptionFactory.shared,
+                logger: Logger.shared
+            ),
             currencyManager: currencyManager,
             selectedWallet: selectedWallet,
             operationQueue: operationQueue,

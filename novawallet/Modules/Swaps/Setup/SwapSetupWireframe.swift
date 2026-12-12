@@ -65,12 +65,14 @@ final class SwapSetupWireframe: SwapSetupWireframeProtocol {
 
     func showConfirmation(
         from view: ControllerBackedProtocol?,
-        initState: SwapConfirmInitState
+        initState: SwapConfirmInitState,
+        onReturn: @escaping () -> Void
     ) {
         guard let confimView = SwapConfirmViewFactory.createView(
             initState: initState,
             flowState: state,
-            flowHandler: flowHandler
+            flowHandler: flowHandler,
+            onReturn: onReturn
         ) else {
             return
         }
@@ -83,7 +85,7 @@ final class SwapSetupWireframe: SwapSetupWireframeProtocol {
     func showRouteDetails(
         from view: ControllerBackedProtocol?,
         quote: AssetExchangeQuote,
-        fee: AssetExchangeFee
+        fee: AssetExchangeFee?
     ) {
         guard
             let routeDetailsView = SwapRouteDetailsViewFactory.createView(
@@ -95,6 +97,22 @@ final class SwapSetupWireframe: SwapSetupWireframeProtocol {
         }
 
         let navigationController = NovaNavigationController(rootViewController: routeDetailsView.controller)
+
+        view?.controller.present(navigationController, animated: true)
+    }
+
+    func showExchangerRouteInfo(
+        from view: ControllerBackedProtocol?,
+        payChainAsset: ChainAsset,
+        receiveChainAsset: ChainAsset
+    ) {
+        let routeInfoController = SwapExchangerRouteInfoViewController(
+            payChainAsset: payChainAsset,
+            receiveChainAsset: receiveChainAsset,
+            localizationManager: LocalizationManager.shared
+        )
+
+        let navigationController = NovaNavigationController(rootViewController: routeInfoController)
 
         view?.controller.present(navigationController, animated: true)
     }
@@ -142,5 +160,18 @@ final class SwapSetupWireframe: SwapSetupWireframeProtocol {
 
             CATransaction.commit()
         }
+    }
+}
+
+extension SwapSetupWireframe {
+    func showSwapHistory(from view: ControllerBackedProtocol?) {
+        guard let historyView = SwapHistoryViewFactory.createView(flowState: state) else {
+            return
+        }
+
+        let navigationController = NovaNavigationController(rootViewController: historyView.controller)
+        navigationController.modalPresentationStyle = .fullScreen
+
+        view?.controller.present(navigationController, animated: true)
     }
 }

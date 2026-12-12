@@ -70,6 +70,7 @@ struct SwapModel {
     enum InvalidQuoteReason {
         case rateChange(InvalidQuoteDueRateChange)
         case noLiqudity
+        case routeChanged(Result<AssetExchangeQuote, Error>)
     }
 
     typealias QuoteValidateClosure = (Result<AssetExchangeQuote, Error>) -> Void
@@ -113,17 +114,14 @@ struct SwapModel {
     }
 
     var netAmountOut: Balance {
-        quote?.commissionNetFlow().netFinalAmountOut ?? 0
+        quote?.netReceiveEstimate ?? 0
     }
 
     func comparableAmountsOut(
         oldQuote: AssetExchangeQuote,
         newQuote: AssetExchangeQuote
     ) -> (old: Balance, new: Balance) {
-        (
-            oldQuote.commissionNetFlow().netFinalAmountOut,
-            newQuote.commissionNetFlow().netFinalAmountOut
-        )
+        (oldQuote.netReceiveEstimate, newQuote.netReceiveEstimate)
     }
 
     var worstCaseNetAmountOut: Balance {
@@ -133,11 +131,23 @@ struct SwapModel {
             return netAmount
         }
 
-        return netAmount.subtractOrZero(slippage.mul(value: netAmount))
+        let slippageLoss = slippage.mul(value: netAmount)
+
+        guard isExchangerQuote else {
+            return netAmount.subtractOrZero(slippageLoss)
+        }
+
+        let bandLoss = ExchangerRateBand.standard.tolerance.mul(value: netAmount)
+
+        return netAmount.subtractOrZero(max(slippageLoss, bandLoss))
     }
 
     var deliversExactAmountOut: Bool {
-        quoteArgs.direction == .buy && (quote?.metaOperations.count ?? 1) <= 1
+        !isExchangerQuote && quoteArgs.direction == .buy && (quote?.metaOperations.count ?? 1) <= 1
+    }
+
+    var isExchangerQuote: Bool {
+        quote?.hasExchangeOperation ?? false
     }
 
     var payAssetTotalBalanceAfterSwap: BigUInt {
@@ -437,6 +447,7 @@ struct SwapModel {
 
     func asyncCheckQuoteValidity(
         _ newQuoteClosure: @escaping (AssetConversion.QuoteArgs, @escaping QuoteValidateClosure) -> Void,
+        rateBand: ExchangerRateBand?,
         completion: @escaping (InvalidQuoteReason?) -> Void
     ) {
         guard let currentQuote = quote else {
@@ -445,6 +456,11 @@ struct SwapModel {
         }
 
         newQuoteClosure(quoteArgs) { result in
+            guard !currentQuote.hasExchangeOperation else {
+                completion(Self.exchangerQuoteValidity(of: result, reviewed: currentQuote, rateBand: rateBand))
+                return
+            }
+
             switch result {
             case let .success(newQuote):
                 if !currentQuote.route.matches(
@@ -459,5 +475,30 @@ struct SwapModel {
                 completion(.noLiqudity)
             }
         }
+    }
+}
+
+private extension SwapModel {
+    static func exchangerQuoteValidity(
+        of result: Result<AssetExchangeQuote, Error>,
+        reviewed: AssetExchangeQuote,
+        rateBand: ExchangerRateBand?
+    ) -> InvalidQuoteReason? {
+        guard
+            case let .success(fresh) = result,
+            let pair = fresh.exchangerPair,
+            pair == reviewed.exchangerPair else {
+            return .routeChanged(result)
+        }
+
+        if let rateBand, rateBand.contains(bandAmounts(of: fresh), reviewed: bandAmounts(of: reviewed)) {
+            return nil
+        }
+
+        return .rateChange(.init(oldQuote: reviewed, newQuote: fresh))
+    }
+
+    static func bandAmounts(of quote: AssetExchangeQuote) -> ExchangerRateBand.Amounts {
+        ExchangerRateBand.Amounts(pay: quote.route.amountIn, receive: quote.exchangerReceiveEstimate ?? 0)
     }
 }

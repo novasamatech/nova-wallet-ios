@@ -127,7 +127,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
 
         view?.didReceiveStartLoading()
 
-        interactor.calculateQuote(for: quoteArgs)
+        interactor.calculateQuote(for: quoteArgs, scope: .requoting(quote ?? initState.quote))
     }
 
     override func canApplyPoolTradeLimit() -> Bool {
@@ -154,7 +154,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
 
         view?.didReceiveStartLoading()
 
-        interactor.calculateQuote(for: quoteArgs)
+        interactor.calculateQuote(for: quoteArgs, scope: .requoting(quote ?? initState.quote))
     }
 
     override func handleBaseError(_ error: SwapBaseError) {

@@ -33,7 +33,11 @@ extension SwapSetupPresenter {
 
                 self?.wireframe.showConfirmation(
                     from: self?.view,
-                    initState: confirmInitState
+                    initState: confirmInitState,
+                    onReturn: { [weak self] in
+                        self?.hasPendingPoolRequote = true
+                        self?.view?.notifyWhenFrontmost()
+                    }
                 )
             },
             notifyingOnStop: { [weak self] _ in

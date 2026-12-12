@@ -4,9 +4,11 @@ import BigInt
 import SubstrateSdk
 
 final class SwapSetupInteractor: SwapBaseInteractor {
+    let flowState: SwapTokensFlowStateProtocol
     let storageRepository: AnyDataProviderRepository<ChainStorageItem>
     let chartSession: SwapPriceChartSession
     let assetListObservable: AssetListModelObservable
+    let historyItemsObserver: SwapHistoryItemsObserving
 
     private var canPayFeeInAssetCall = CancellableCallStore()
     private let maxFeeEstimateCall = CancellableCallStore()
@@ -14,6 +16,8 @@ final class SwapSetupInteractor: SwapBaseInteractor {
     private var accountInfoRemoteSubscriptions: [ChainModel.Id: CallbackBatchRawStorageSubscription] = [:]
 
     private var requoteChange = Debouncer(delay: 4)
+
+    private var hadExchangerEdges = false
 
     weak var presenter: SwapSetupInteractorOutputProtocol? {
         basePresenter as? SwapSetupInteractorOutputProtocol
@@ -66,13 +70,16 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryProtocol,
         storageRepository: AnyDataProviderRepository<ChainStorageItem>,
         chartSession: SwapPriceChartSession,
+        historyItemsObserver: SwapHistoryItemsObserving,
         currencyManager: CurrencyManagerProtocol,
         selectedWallet: MetaAccountModel,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
+        flowState = state
         self.storageRepository = storageRepository
         self.chartSession = chartSession
+        self.historyItemsObserver = historyItemsObserver
         assetListObservable = state.assetListObservable
 
         super.init(
@@ -83,7 +90,8 @@ final class SwapSetupInteractor: SwapBaseInteractor {
             currencyManager: currencyManager,
             selectedWallet: selectedWallet,
             operationQueue: operationQueue,
-            logger: logger
+            logger: logger,
+            quoteDebounceDelay: 0.3
         )
     }
 
@@ -93,6 +101,8 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         clearDestRemoteSubscription()
         clearOriginRemoteSubscription()
         requoteChange.cancel()
+        flowState.exchangerAvailability.unsubscribe(self)
+        historyItemsObserver.stop()
     }
 
     private func provideCanPayFee(for asset: ChainAsset) {
@@ -208,6 +218,22 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         if let payChainAsset {
             provideCanPayFee(for: payChainAsset)
         }
+
+        provideExchangerRoutesIfAdded()
+    }
+
+    private func provideExchangerRoutesIfAdded() {
+        let hasExchangerEdges = flowState.hasExchangerEdges
+
+        defer {
+            hadExchangerEdges = hasExchangerEdges
+        }
+
+        guard hasExchangerEdges, !hadExchangerEdges else {
+            return
+        }
+
+        presenter?.didReceiveExchangerRoutes()
     }
 
     private func provideChangedPrices(from oldModel: AssetListModel, to newModel: AssetListModel) {
@@ -239,8 +265,24 @@ final class SwapSetupInteractor: SwapBaseInteractor {
     override func setup() {
         super.setup()
 
+        hadExchangerEdges = flowState.hasExchangerEdges
+        flowState.exchangerAvailability.refresh()
+
         assetListObservable.addObserver(with: self, queue: .main) { [weak self] oldState, newState in
             self?.provideChangedPrices(from: oldState.value, to: newState.value)
+        }
+
+        flowState.exchangerAvailability.subscribe(self, notifyingIn: .main) { [weak self] state in
+            guard let self else {
+                return
+            }
+
+            presenter?.didReceive(exchangerRefusal: ExchangerRegionRefusal(state: state, chainRegistry: chainRegistry))
+        }
+
+        historyItemsObserver.start(for: selectedWallet.metaId) { [weak self] items in
+            let hasRunningExchange = items.contains { $0.isRunningExchange(at: Date()) }
+            self?.presenter?.didReceiveSwapHistory(hasRunningExchange: hasRunningExchange)
         }
     }
 }

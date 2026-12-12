@@ -6,7 +6,8 @@ struct SwapConfirmViewFactory {
     static func createView(
         initState: SwapConfirmInitState,
         flowState: SwapTokensFlowStateProtocol,
-        flowHandler: SwapExecutionFlowHandling
+        flowHandler: SwapExecutionFlowHandling,
+        onReturn: @escaping () -> Void
     ) -> SwapConfirmViewProtocol? {
         guard let currencyManager = CurrencyManager.shared, let wallet = SelectedWalletSettings.shared.value else {
             return nil
@@ -20,7 +21,7 @@ struct SwapConfirmViewFactory {
             return nil
         }
 
-        let wireframe = SwapConfirmWireframe(flowState: flowState, flowHandler: flowHandler)
+        let wireframe = SwapConfirmWireframe(flowState: flowState, flowHandler: flowHandler, onReturn: onReturn)
 
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
         let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(

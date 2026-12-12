@@ -41,6 +41,8 @@ protocol SwapBaseViewModelFactoryProtocol {
         currencyId: Int?,
         locale: Locale
     ) -> NetworkFeeInfoViewModel
+
+    func exchangerLimitText(for error: ExchangerQuoteError, payChainAsset: ChainAsset, locale: Locale) -> String?
 }
 
 class SwapBaseViewModelFactory {
@@ -90,6 +92,14 @@ class SwapBaseViewModelFactory {
 }
 
 extension SwapBaseViewModelFactory: SwapBaseViewModelFactoryProtocol {
+    func exchangerLimitText(for error: ExchangerQuoteError, payChainAsset: ChainAsset, locale: Locale) -> String? {
+        balanceViewModelFactoryFacade.exchangerLimitText(
+            for: error,
+            payChainAssetId: payChainAsset.chainAssetId,
+            locale: locale
+        )
+    }
+
     func rateViewModel(from params: RateParams, locale: Locale) -> String {
         Self.rateViewModel(from: params, facade: balanceViewModelFactoryFacade, locale: locale)
     }

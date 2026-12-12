@@ -167,6 +167,10 @@ extension SwapAmountInputView {
         textInputView.setLoading(loading && !textInputView.isHidden)
     }
 
+    func setApproximate(_ approximate: Bool) {
+        textInputView.setApproximate(approximate)
+    }
+
     func setValueMasked(_ masked: Bool) {
         textInputView.setValueMasked(masked && !isAmountFocused)
     }
