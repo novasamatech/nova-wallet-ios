@@ -30,6 +30,7 @@ struct NPoolsRedeemViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let presenter = NPoolsRedeemPresenter(
             interactor: interactor,

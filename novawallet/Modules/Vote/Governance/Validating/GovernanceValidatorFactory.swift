@@ -64,6 +64,7 @@ protocol GovernanceValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
 
 final class GovernanceValidatorFactory {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let assetBalanceFormatterFactory: AssetBalanceFormatterFactoryProtocol
@@ -185,7 +186,7 @@ extension GovernanceValidatorFactory: GovernanceValidatorFactoryProtocol {
                     from: view,
                     available: amountString,
                     fee: feeString,
-                    maxClosure: nil,
+                    getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
                     locale: locale
                 )
             }

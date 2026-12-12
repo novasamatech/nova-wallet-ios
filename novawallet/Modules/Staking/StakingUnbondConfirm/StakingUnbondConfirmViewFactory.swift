@@ -53,6 +53,7 @@ struct StakingUnbondConfirmViewFactory {
         let confirmationViewModelFactory = StakingUnbondConfirmViewModelFactory()
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         return StakingUnbondConfirmPresenter(
             interactor: interactor,

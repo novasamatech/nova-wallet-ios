@@ -28,6 +28,7 @@ enum SubtensorConfirmViewFactory {
             assetDisplayInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = model.direction == .buy ? nil : chainAsset
 
         let presenter = SubtensorConfirmPresenter(
             interactor: interactor,

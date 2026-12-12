@@ -26,6 +26,7 @@ struct StakingUnbondSetupViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = StakingUnbondSetupPresenter(
             interactor: interactor,

@@ -65,6 +65,7 @@ struct TransferConfirmCrossChainViewFactory {
             destUtilityAssetInfo: destUtilityAssetInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = originChainAsset.chain.utilityChainAsset()
 
         let presenter = TransferCrossChainConfirmPresenter(
             interactor: interactor,

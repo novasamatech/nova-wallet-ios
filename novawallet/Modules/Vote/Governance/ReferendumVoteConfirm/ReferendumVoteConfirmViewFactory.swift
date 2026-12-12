@@ -54,6 +54,7 @@ struct ReferendumVoteConfirmViewFactory {
             quantityFormatter: NumberFormatter.quantity.localizableResource(),
             govBalanceCalculator: GovernanceBalanceCalculator(governanceType: option.type)
         )
+        dataValidatingFactory.feeTokenAsset = option.chain.utilityChainAsset()
 
         let presenter = ReferendumVoteConfirmPresenter(
             initData: initData,

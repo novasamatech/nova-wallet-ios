@@ -28,6 +28,7 @@ struct StakingBondMoreViewFactory {
         )
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
         let presenter = StakingBondMorePresenter(
             interactor: interactor,
             wireframe: wireframe,

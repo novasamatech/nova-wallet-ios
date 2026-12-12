@@ -3,14 +3,28 @@ import Foundation
 protocol BaseErrorPresentable {
     func presentAmountTooHigh(from view: ControllerBackedProtocol, locale: Locale?)
     func presentFeeNotReceived(from view: ControllerBackedProtocol, locale: Locale?)
-    func presentFeeTooHigh(from view: ControllerBackedProtocol, balance: String, fee: String, locale: Locale?)
+    func presentFeeTooHigh(
+        from view: ControllerBackedProtocol,
+        balance: String,
+        fee: String,
+        getToken: FeeTokenOffer?,
+        locale: Locale?
+    )
     func presentExtrinsicFailed(from view: ControllerBackedProtocol, locale: Locale?)
     func presentInvalidAddress(from view: ControllerBackedProtocol, chainName: String, locale: Locale?)
     func presentUpToForFee(
         from view: ControllerBackedProtocol,
         available: String,
         fee: String,
-        maxClosure: (() -> Void)?,
+        maxClosure: @escaping () -> Void,
+        locale: Locale?
+    )
+
+    func presentUpToForFee(
+        from view: ControllerBackedProtocol,
+        available: String,
+        fee: String,
+        getToken: FeeTokenOffer?,
         locale: Locale?
     )
 
@@ -26,11 +40,13 @@ protocol BaseErrorPresentable {
         locale: Locale?
     )
 
+    // swiftlint:disable:next function_parameter_count
     func presentMinBalanceViolated(
         from view: ControllerBackedProtocol,
         minBalanceForOperation: String,
         currentBalance: String,
         needToAddBalance: String,
+        getToken: FeeTokenOffer?,
         locale: Locale?
     )
 
@@ -82,7 +98,13 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
         present(message: message, title: title, closeAction: closeAction, from: view)
     }
 
-    func presentFeeTooHigh(from view: ControllerBackedProtocol, balance: String, fee: String, locale: Locale?) {
+    func presentFeeTooHigh(
+        from view: ControllerBackedProtocol,
+        balance: String,
+        fee: String,
+        getToken: FeeTokenOffer?,
+        locale: Locale?
+    ) {
         let message = R.string(
             preferredLanguages: locale.rLanguages
         ).localizable.commonNotEnoughFeeMessage_v380(
@@ -93,18 +115,15 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
         let title = R.string(
             preferredLanguages: locale.rLanguages
         ).localizable.commonNotEnoughFeeTitle()
-        let closeAction = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonClose()
 
-        present(message: message, title: title, closeAction: closeAction, from: view)
+        presentFeeAlert(title: title, message: message, getToken: getToken, from: view, locale: locale)
     }
 
     func presentUpToForFee(
         from view: ControllerBackedProtocol,
         available: String,
         fee: String,
-        maxClosure: (() -> Void)?,
+        maxClosure: @escaping () -> Void,
         locale: Locale?
     ) {
         let message = R.string(
@@ -118,33 +137,46 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
             preferredLanguages: locale.rLanguages
         ).localizable.commonInsufficientBalance()
 
-        if let maxClosure {
-            let cancelTitle = R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.commonCancel()
+        let cancelTitle = R.string(
+            preferredLanguages: locale.rLanguages
+        ).localizable.commonCancel()
 
-            let maxTitle = R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.swipeGovAmountAlertUseMax()
+        let maxTitle = R.string(
+            preferredLanguages: locale.rLanguages
+        ).localizable.swipeGovAmountAlertUseMax()
 
-            let viewModel = AlertPresentableViewModel(
-                title: title,
-                message: message,
-                actions: [
-                    .init(title: cancelTitle),
-                    .init(title: maxTitle, handler: maxClosure)
-                ],
-                closeAction: nil
-            )
+        let viewModel = AlertPresentableViewModel(
+            title: title,
+            message: message,
+            actions: [
+                .init(title: cancelTitle),
+                .init(title: maxTitle, handler: maxClosure)
+            ],
+            closeAction: nil
+        )
 
-            present(viewModel: viewModel, style: .alert, from: view)
-        } else {
-            let closeAction = R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.commonClose()
+        present(viewModel: viewModel, style: .alert, from: view)
+    }
 
-            present(message: message, title: title, closeAction: closeAction, from: view)
-        }
+    func presentUpToForFee(
+        from view: ControllerBackedProtocol,
+        available: String,
+        fee: String,
+        getToken: FeeTokenOffer?,
+        locale: Locale?
+    ) {
+        let message = R.string(
+            preferredLanguages: locale.rLanguages
+        ).localizable.commonUseMaxDueFeeMessage(
+            available,
+            fee
+        )
+
+        let title = R.string(
+            preferredLanguages: locale.rLanguages
+        ).localizable.commonInsufficientBalance()
+
+        presentFeeAlert(title: title, message: message, getToken: getToken, from: view, locale: locale)
     }
 
     func presentExistentialDepositWarning(
@@ -249,11 +281,13 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
         present(viewModel: viewModel, style: .alert, from: view)
     }
 
+    // swiftlint:disable:next function_parameter_count
     func presentMinBalanceViolated(
         from view: ControllerBackedProtocol,
         minBalanceForOperation: String,
         currentBalance: String,
         needToAddBalance: String,
+        getToken: FeeTokenOffer?,
         locale: Locale?
     ) {
         let title = R.string(
@@ -267,11 +301,7 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
             needToAddBalance
         )
 
-        let closeAction = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonClose()
-
-        present(message: message, title: title, closeAction: closeAction, from: view)
+        presentFeeAlert(title: title, message: message, getToken: getToken, from: view, locale: locale)
     }
 
     func presentNoProfitAfterClaimRewards(
@@ -289,5 +319,40 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
             view: view,
             locale: locale
         )
+    }
+}
+
+private extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
+    func presentFeeAlert(
+        title: String,
+        message: String,
+        getToken: FeeTokenOffer?,
+        from view: ControllerBackedProtocol,
+        locale: Locale?
+    ) {
+        let closeTitle = R.string(
+            preferredLanguages: locale.rLanguages
+        ).localizable.commonClose()
+
+        guard let getToken else {
+            present(message: message, title: title, closeAction: closeTitle, from: view)
+            return
+        }
+
+        let getTitle = R.string(
+            preferredLanguages: locale.rLanguages
+        ).localizable.swapsSetupDepositButtonTitle(getToken.symbol)
+
+        let viewModel = AlertPresentableViewModel(
+            title: title,
+            message: message,
+            actions: [
+                .init(title: closeTitle),
+                .init(title: getTitle, handler: getToken.handler)
+            ],
+            closeAction: nil
+        )
+
+        present(viewModel: viewModel, style: .alert, from: view)
     }
 }

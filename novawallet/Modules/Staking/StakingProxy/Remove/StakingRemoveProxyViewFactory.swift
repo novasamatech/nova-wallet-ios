@@ -30,6 +30,7 @@ struct StakingRemoveProxyViewFactory {
                 priceAssetInfoFactory: priceAssetInfoFactory
             )
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = StakingRemoveProxyPresenter(
             chainAsset: chainAsset,

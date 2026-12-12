@@ -33,6 +33,7 @@ struct NominationPoolBondMoreConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatorFactory.feeTokenAsset = state.chainAsset
 
         let presenter = NominationPoolBondMoreConfirmPresenter(
             interactor: interactor,
