@@ -9,9 +9,19 @@ enum SwapExecutionState {
         let txHash: ExtrinsicHash?
     }
 
+    struct Exchange {
+        let operationIndex: Int
+        let recordId: UUID
+        let handedOffAt: Date
+        var record: SwapHistoryRecord?
+
+        var order: ExchangerOrderRecord? { record?.order }
+    }
+
     case inProgress(Int)
     case completed(date: Date, receivedAmount: Balance)
     case failed(Failure)
+    case exchanging(Exchange)
 }
 
 extension SwapExecutionState.Failure {

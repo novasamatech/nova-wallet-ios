@@ -8,7 +8,7 @@ enum AssetExchangeExecutionManagerError: Error {
 typealias AssetExchangeOperationExecutionStartClosure = (Int) -> Void
 
 final class AssetExchangeExecutionManager {
-    typealias ResultType = Balance
+    typealias ResultType = AssetExchangeExecutionOutcome
 
     let operations: [AssetExchangeAtomicOperationProtocol]
     let fee: AssetExchangeFee
@@ -72,7 +72,7 @@ final class AssetExchangeExecutionManager {
         )
 
         // the next segment spends this one's measured output, so it must come from a block that can't be reverted
-        let wrapper = operations[index].executeWrapper(
+        let wrapper = operations[index].executeStepWrapper(
             for: swapLimit,
             hasNextOperation: index < operations.count - 1
         )
@@ -84,9 +84,8 @@ final class AssetExchangeExecutionManager {
             runningCallbackIn: syncQueue
         ) { [weak self] result in
             switch result {
-            case let .success(amountOut):
-                self?.logger.debug("Executed swap \(index): \(String(amountOut))")
-                self?.correctAmountAndExecuteNext(after: index, amountOut: amountOut)
+            case let .success(stepOutcome):
+                self?.handle(stepOutcome: stepOutcome, of: index)
             case let .failure(error):
                 self?.logger.error("Failed swap exec \(index): \(error)")
                 self?.complete(with: .failure(error))
@@ -94,9 +93,24 @@ final class AssetExchangeExecutionManager {
         }
     }
 
+    private func handle(stepOutcome: AssetExchangeStepOutcome, of index: Int) {
+        switch stepOutcome {
+        case let .amountOut(amountOut):
+            logger.debug("Executed swap \(index): \(String(amountOut))")
+            correctAmountAndExecuteNext(after: index, amountOut: amountOut)
+        case let .handedOff(handoff):
+            logger.debug("Handed off swap \(index)")
+
+            let nextIndex = index + 1
+            let remainingFromOperation = nextIndex < operations.count ? nextIndex : nil
+
+            complete(with: .success(.handedOff(handoff, remainingFromOperation: remainingFromOperation)))
+        }
+    }
+
     private func correctAmountAndExecuteNext(after currentSegment: Int, amountOut: Balance) {
         if currentSegment == operations.count - 1 {
-            complete(with: .success(amountOut))
+            complete(with: .success(.completed(amountOut: amountOut)))
             return
         }
 

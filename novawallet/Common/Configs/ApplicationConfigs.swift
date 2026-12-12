@@ -29,6 +29,7 @@ protocol ApplicationConfigProtocol {
     var xcmTransfersURL: URL { get }
     var globalConfigURL: URL { get }
     var dAppsListURL: URL { get }
+    var changeNowSupportURL: URL { get }
     var preferredValidatorsURL: URL { get }
     var bittensorConfigURL: URL { get }
     var governanceDAppsListURL: URL { get }
@@ -54,6 +55,7 @@ protocol ApplicationConfigProtocol {
     var whiteAppearanceIconsPath: String { get }
     var coloredAppearanceIconsPath: String { get }
     var watchOnlyURL: URL { get }
+    var exchangerTermsURL: URL { get }
 }
 
 extension ApplicationConfigProtocol {
@@ -217,6 +219,10 @@ extension ApplicationConfig: ApplicationConfigProtocol {
         #else
             URL(string: "https://raw.githubusercontent.com/novasamatech/nova-utils/master/global/config_dev.json")!
         #endif
+    }
+
+    var changeNowSupportURL: URL {
+        URL(string: "https://support.changenow.io")!
     }
 
     var dAppsListURL: URL {
@@ -395,6 +401,10 @@ extension ApplicationConfig: ApplicationConfigProtocol {
 
     var watchOnlyURL: URL {
         URL(string: "https://docs.novawallet.io/nova-wallet-wiki/wallet-management/watch-only-wallets/scam-warning")!
+    }
+
+    var exchangerTermsURL: URL {
+        URL(string: "https://changenow.io/terms-of-use")!
     }
 
     // swiftlint:enable line_length

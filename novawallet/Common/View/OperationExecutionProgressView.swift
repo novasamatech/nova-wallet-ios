@@ -45,6 +45,10 @@ final class OperationExecutionProgressView: UIView {
             return
         }
 
+        if case .waiting = viewModel, case .waiting? = currentViewModel {
+            return
+        }
+
         currentViewModel = viewModel
 
         clearCurrentStatusView()
@@ -53,6 +57,10 @@ final class OperationExecutionProgressView: UIView {
         case let .inProgress(viewModel):
             setupLoadingView()
             loadingView?.bind(viewModel: viewModel, animated: false)
+        case .waiting:
+            setupLoadingView()
+            loadingView?.bind(viewModel: .init(duration: 0, units: ""), animated: false)
+            loadingView?.timerView.isHidden = true
         case .completed:
             setupFinalStatusView(isComplete: true)
         case .failed:
@@ -119,13 +127,14 @@ final class OperationExecutionProgressView: UIView {
 extension OperationExecutionProgressView {
     enum ViewModel {
         case inProgress(CountdownLoadingView.ViewModel)
+        case waiting
         case completed
         case failed
 
         var isInProgress: Bool {
             switch self {
             case .inProgress: return true
-            case .completed, .failed: return false
+            case .waiting, .completed, .failed: return false
             }
         }
     }
