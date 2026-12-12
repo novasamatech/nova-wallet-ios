@@ -2233,6 +2233,7 @@ Do you want to continue?";
 "staking.subtensor.ui.picker.hide.thin.format" = "below %@ · price moves more";
 "staking.subtensor.ui.get.tao.title" = "Get TAO first";
 "staking.subtensor.ui.get.tao.message" = "You have %@. Swap another token for TAO or buy it through a partner.";
+"staking.subtensor.ui.get.tao.swap.message" = "You have %@. Swap another token for TAO.";
 "staking.subtensor.ui.get.tao.action" = "Swap for TAO";
 "staking.subtensor.ui.get.tao.root.caption" = "Get TAO first — root staking stays selected";
 "staking.subtensor.ui.fee.reserve.format" = "Keep %1$@ for fees — we hold back %2$@.";

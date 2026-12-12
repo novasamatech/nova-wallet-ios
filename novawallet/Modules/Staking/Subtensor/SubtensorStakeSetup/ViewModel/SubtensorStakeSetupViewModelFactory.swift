@@ -115,7 +115,7 @@ extension SubtensorStakeSetupViewModelFactory {
 
         return SubtensorGetTaoViewModel(
             title: strings.stakingSubtensorUiGetTaoTitle(),
-            message: strings.stakingSubtensorUiGetTaoMessage(balance),
+            message: strings.stakingSubtensorUiGetTaoSwapMessage(balance),
             action: strings.stakingSubtensorUiGetTaoAction()
         )
     }
