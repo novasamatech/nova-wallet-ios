@@ -66,6 +66,8 @@ final class AssetDetailsViewLayout: ScrollableContainerLayoutView {
 
     private var currentBalanceHeight: CGFloat = AssetDetailsBalanceWidget.Constants.collapsedStateHeight
     private var currentAHMAlertHeight: CGFloat = .zero
+    private var swapUnavailableView: InlineAlertView?
+    private var currentSwapUnavailableHeight: CGFloat = .zero
 
     private lazy var buttonsRow = PayButtonsRow(
         frame: .zero,
@@ -129,6 +131,7 @@ final class AssetDetailsViewLayout: ScrollableContainerLayoutView {
             + chartViewHeight
             + Constants.bottomOffset
             + currentAHMAlertHeight
+            + currentSwapUnavailableHeight
     }
 }
 
@@ -275,6 +278,19 @@ extension AssetDetailsViewLayout {
         containerView.stackView.layoutMargins.bottom = inset + Constants.bottomOffset
     }
 
+    func setSwapUnavailableReason(_ reason: String?) {
+        guard reason != swapUnavailableView?.contentView.detailsLabel.text else {
+            return
+        }
+
+        applyInline(on: &swapUnavailableView, style: .info, after: buttonsRow, text: reason)
+        swapUnavailableView?.contentInsets = Constants.swapUnavailableInsets
+        containerView.stackView.layoutIfNeeded()
+
+        currentSwapUnavailableHeight = swapUnavailableView.map { $0.frame.height + Constants.sectionSpace } ?? .zero
+        delegate?.didUpdateHeight(prefferedHeight)
+    }
+
     func setAHMAlert(with model: InlinableAlertView.Model?) {
         if let model {
             guard ahmAlertView.superview == nil else {
@@ -328,5 +344,6 @@ extension AssetDetailsViewLayout {
         static let priceBottomSpace: CGFloat = 8
         static let chartWidgetInset: CGFloat = 16
         static let alertSpacingAfter: CGFloat = 8
+        static let swapUnavailableInsets = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
     }
 }

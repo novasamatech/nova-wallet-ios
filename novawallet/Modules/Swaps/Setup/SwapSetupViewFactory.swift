@@ -47,7 +47,7 @@ struct SwapSetupViewFactory {
 
         guard let interactor = createInteractor(for: state) else { return nil }
 
-        let wireframe = createWireframe(state: state, flowHandler: flowHandler)
+        let wireframe = createWireframe(state: state, flowHandler: flowHandler, source: source)
 
         let priceDiffModelFactory = SwapPriceDifferenceModelFactory(config: .defaultConfig)
         let percentFormatter = NumberFormatter.percentSingle.localizableResource()
@@ -100,11 +100,12 @@ struct SwapSetupViewFactory {
 
     private static func createWireframe(
         state: SwapTokensFlowStateProtocol,
-        flowHandler: SwapExecutionFlowHandling
+        flowHandler: SwapExecutionFlowHandling,
+        source: SwapSource
     ) -> SwapSetupWireframe {
         SwapSetupWireframe(
             state: state,
-            tokenSelectionFlow: SwapTokenSelectFlow(state: state),
+            tokenSelectionFlow: SwapTokenSelectFlow(state: state, formReloader: flowHandler, source: source),
             flowHandler: flowHandler
         )
     }

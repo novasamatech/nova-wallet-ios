@@ -2992,6 +2992,7 @@
 		454D41CC5C7CC2FDAB778026 /* CreateWatchOnlyInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D9C85AB0C9D53B522DCF3C5 /* CreateWatchOnlyInteractor.swift */; };
 		455EB241D10FCB364E805C52 /* SwapLastPairStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9CCB46296C3DC2A7215CB18 /* SwapLastPairStore.swift */; };
 		45E25D160ADE4931BC56D5D0 /* TokensManageNetworkChildCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56552BAC6AD748159820079C /* TokensManageNetworkChildCell.swift */; };
+		4623DEE701ED618CFB10C487 /* SwapTokenSelectPresenter+AddAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB9F93EEA08E3D8F42EDBDB /* SwapTokenSelectPresenter+AddAccount.swift */; };
 		46298240F3528B5C62AEC29E /* GovernanceUnlockSetupWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856BF961EACEB9703B2B37C7 /* GovernanceUnlockSetupWireframe.swift */; };
 		46679777F44AFFCB6092242D /* SwapRouteKind+Analytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4472B311295049B36C5FE7 /* SwapRouteKind+Analytics.swift */; };
 		46A946CF3920537D8C116555 /* MythosStakingConfirmProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F90A8B791F2EFE98C6DFA93 /* MythosStakingConfirmProtocols.swift */; };
@@ -3053,6 +3054,7 @@
 		4CD9B187647A37B4F6343DD7 /* NetworkManageNodeViewFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B845CBF81C61BB7EBFA845EE /* NetworkManageNodeViewFactory.swift */; };
 		4CD9D6B7A3EA4C9390A51673 /* SubtensorValidatorInfoWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4F1F73F9C7B4D40BCCE7DCE /* SubtensorValidatorInfoWireframe.swift */; };
 		4CF8E76A925F4159A455A610 /* RemovedWalletAssetVisibilityCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCA9BF2349C44558B60BEA2 /* RemovedWalletAssetVisibilityCleaner.swift */; };
+		4D1BE9BBBF3E8FD5825D2D15 /* SwapNoAccountSheetViewModelFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 293213A9DC38B7031828931B /* SwapNoAccountSheetViewModelFactory.swift */; };
 		4D31116B94CB85E69432B848 /* TokensManageAddViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E6ED849A247ACCC3FB1AC3 /* TokensManageAddViewController.swift */; };
 		4D44B178F1F57FD8607E8095 /* VotesViewLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8602E65CC4E81A7BE1727CE3 /* VotesViewLayout.swift */; };
 		4DA2B69DD11550E592BBD3C3 /* mev-shield-vector.json in Resources */ = {isa = PBXBuildFile; fileRef = C54172F49ADC43DCC9652C96 /* mev-shield-vector.json */; };
@@ -6271,6 +6273,7 @@
 		8F1A32022E5F000100000002 /* SwapSlippageViewFactory+Subtensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F1A32022E5F000100000001 /* SwapSlippageViewFactory+Subtensor.swift */; };
 		8F1CA930A6D6B851CD2751BA /* AssetHubSwapHistoryFiltersProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE32808D157E7EB3209CB07 /* AssetHubSwapHistoryFiltersProvider.swift */; };
 		8F1FC867E46F9D6BC7366D7C /* GenericLedgerAddEvmViewFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30A8F44DB0223EDCAAF981E7 /* GenericLedgerAddEvmViewFactory.swift */; };
+		8F5A5BDD87ED305A961AA392 /* AssetDetailsSwapAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5C47D057224DFFE115F7069 /* AssetDetailsSwapAvailability.swift */; };
 		8F8842281718604DB9C30256 /* StakingRebagConfirmInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 340D78F99A4FCDC04C012ED3 /* StakingRebagConfirmInteractor.swift */; };
 		8F957783A62E1CB686DE20B6 /* NetworkNodeProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4BD78D364997A8B38FCD5 /* NetworkNodeProtocols.swift */; };
 		8F961B0DC4CE7648D50F81D3 /* DAppFavoritesPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6310BB090B7DE26C8B489EF2 /* DAppFavoritesPresenter.swift */; };
@@ -9131,6 +9134,7 @@
 		28C85A2439D85D703DEDD9FE /* DelegatedSignValidationInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DelegatedSignValidationInteractor.swift; sourceTree = "<group>"; };
 		2915C2DF1B65C5CA6009AC28 /* LedgerNetworkSelectionViewLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LedgerNetworkSelectionViewLayout.swift; sourceTree = "<group>"; };
 		292E6282E9E7C0F332E1E1C9 /* SwapHistoryProtocols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapHistoryProtocols.swift; sourceTree = "<group>"; };
+		293213A9DC38B7031828931B /* SwapNoAccountSheetViewModelFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapNoAccountSheetViewModelFactory.swift; sourceTree = "<group>"; };
 		293D06BBDA4C28526DAA1018 /* BackupMnemonicCardViewFactory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupMnemonicCardViewFactory.swift; sourceTree = "<group>"; };
 		29B33B4F2EA9F59AA29A022A /* CustomNetworkProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CustomNetworkProtocols.swift; sourceTree = "<group>"; };
 		29BDFBD50EDBA5C3E0138ACB /* ExchangerSubstrateDepositHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangerSubstrateDepositHost.swift; sourceTree = "<group>"; };
@@ -14073,6 +14077,7 @@
 		CB6D1D039EA94B0F8C0F6BF1 /* BittensorApi+Metadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BittensorApi+Metadata.swift"; sourceTree = "<group>"; };
 		CB9150FEC66FC503CF1BD1D0 /* WalletHistoryFilterPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WalletHistoryFilterPresenter.swift; sourceTree = "<group>"; };
 		CBA53563FBE76C80902B0A54 /* SubtensorPendingRootClaims.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorPendingRootClaims.swift; sourceTree = "<group>"; };
+		CBB9F93EEA08E3D8F42EDBDB /* SwapTokenSelectPresenter+AddAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SwapTokenSelectPresenter+AddAccount.swift"; sourceTree = "<group>"; };
 		CC17D12DCD0CDAF0BC13D80D /* StakingUnbondSetupViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingUnbondSetupViewController.swift; sourceTree = "<group>"; };
 		CC2FE7131747C08259EB98AC /* StakingMoreOptionsViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingMoreOptionsViewController.swift; sourceTree = "<group>"; };
 		CC5083A5751A1A3CC95F4F6F /* StakingUnbondSetupWireframe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingUnbondSetupWireframe.swift; sourceTree = "<group>"; };
@@ -14167,6 +14172,7 @@
 		D5840ED54B83E2C652442DBC /* PVAddConfirmProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PVAddConfirmProtocols.swift; sourceTree = "<group>"; };
 		D5A5DCA28ABF42D342BBDF9A /* ParitySignerTxQrViewLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParitySignerTxQrViewLayout.swift; sourceTree = "<group>"; };
 		D5AC65A04352405327BFE946 /* ReferendumDetailsInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReferendumDetailsInteractor.swift; sourceTree = "<group>"; };
+		D5C47D057224DFFE115F7069 /* AssetDetailsSwapAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetDetailsSwapAvailability.swift; sourceTree = "<group>"; };
 		D613E20E96E7BA5B8F4B9799 /* StakingRewardDetailsInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingRewardDetailsInteractor.swift; sourceTree = "<group>"; };
 		D625DDD20CD45C0E0473BCB6 /* NetworkDetailsProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkDetailsProtocols.swift; sourceTree = "<group>"; };
 		D6470B066E67834BF97E0A68 /* StakingRewardDetailsPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingRewardDetailsPresenter.swift; sourceTree = "<group>"; };
@@ -30877,6 +30883,7 @@
 				88D02FE72942EB1A00E26390 /* AssetDetailsModel.swift */,
 				2DBEE9902D7A1C9C000B735B /* AssetDetailsBalanceModel.swift */,
 				88D02FED2942F00D00E26390 /* AssetDetailsOperation.swift */,
+				D5C47D057224DFFE115F7069 /* AssetDetailsSwapAvailability.swift */,
 				88D02FF129431FC900E26390 /* AssetDetailsLocksViewModel.swift */,
 				846AF8452525C93A00868F37 /* BalanceContext.swift */,
 				77A4F4002B035027006294BC /* AssetOperationState.swift */,
@@ -31105,6 +31112,7 @@
 		8E27E0D522883C92FD4D9431 /* TokenSelect */ = {
 			isa = PBXGroup;
 			children = (
+				D37AAB648DD1C3CDE21A514B /* AddAccount */,
 				0676537D8928FE4985347610 /* Model */,
 				C3F92430680258055B424E4C /* ViewModel */,
 				0A70AB8582474B2CE5DABFEA /* View */,
@@ -32767,6 +32775,15 @@
 				0C0F6DF82D42A9BD00943A7C /* CollatorStakingSelectViewFactory+MythosStaking.swift */,
 			);
 			path = SelectCollators;
+			sourceTree = "<group>";
+		};
+		D37AAB648DD1C3CDE21A514B /* AddAccount */ = {
+			isa = PBXGroup;
+			children = (
+				CBB9F93EEA08E3D8F42EDBDB /* SwapTokenSelectPresenter+AddAccount.swift */,
+				293213A9DC38B7031828931B /* SwapNoAccountSheetViewModelFactory.swift */,
+			);
+			path = AddAccount;
 			sourceTree = "<group>";
 		};
 		D434282BE5EC80C691C0CAB6 /* TransactionScan */ = {
@@ -34618,6 +34635,8 @@
 				805334D3323F39F310B9FF73 /* ExchangerDepositHosting.swift in Sources */,
 				7AC102815617AC85AC8DD9EB /* ChainAccountCreationService.swift in Sources */,
 				3533946A81269F2F854D8D56 /* ChainAccountAddFlow.swift in Sources */,
+				4623DEE701ED618CFB10C487 /* SwapTokenSelectPresenter+AddAccount.swift in Sources */,
+				4D1BE9BBBF3E8FD5825D2D15 /* SwapNoAccountSheetViewModelFactory.swift in Sources */,
 				08CEA7A927CE4999996BBFD8 /* SwapSetupPresenter+TokenSelection.swift in Sources */,
 				4BC5F8FED77003DC703BEBBB /* SwapSetupViewFactory+Reload.swift in Sources */,
 				5E5FBE734ED4DEB4BF599C7A /* SwapFormReloading.swift in Sources */,
@@ -35420,6 +35439,7 @@
 				84D17ED628053D6D00F7BAFF /* DAppFavorite.swift in Sources */,
 				2D1D66042CD89573009C6C2F /* AssetListStyleSwitcherView.swift in Sources */,
 				88D02FEE2942F00D00E26390 /* AssetDetailsOperation.swift in Sources */,
+				8F5A5BDD87ED305A961AA392 /* AssetDetailsSwapAvailability.swift in Sources */,
 				84EE2FB1289128E400A98816 /* WalletManageProtocols.swift in Sources */,
 				88AC186528CA461F00892A9B /* ModalSheetCollectionViewProtocol.swift in Sources */,
 				0C4394D42BD6661F00578761 /* PasswordInputView.swift in Sources */,

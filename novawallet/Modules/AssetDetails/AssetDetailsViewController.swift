@@ -180,6 +180,10 @@ extension AssetDetailsViewController: AssetDetailsViewProtocol {
     func didReceive(ahmAlert: InlinableAlertView.Model?) {
         rootView.setAHMAlert(with: ahmAlert)
     }
+
+    func didReceive(swapUnavailableReason: String?) {
+        rootView.setSwapUnavailableReason(swapUnavailableReason)
+    }
 }
 
 extension AssetDetailsViewController: AssetDetailsViewLayoutDelegate {

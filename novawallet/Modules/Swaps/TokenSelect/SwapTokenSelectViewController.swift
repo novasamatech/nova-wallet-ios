@@ -202,12 +202,21 @@ extension SwapTokenSelectViewController: UITableViewDelegate {
         }
 
         let headerView: SwapTokenSelectSectionHeaderView = tableView.dequeueReusableHeaderFooterView()
-        headerView.titleLabel.text = title
+        headerView.bind(title: title, subtitle: sections[section].subtitle)
         return headerView
     }
 
-    func tableView(_: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        sections[section].title.isEmpty ? 0 : SwapTokenSelectSectionHeaderView.Constants.height
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        let sectionViewModel = sections[section]
+
+        guard !sectionViewModel.title.isEmpty else {
+            return 0
+        }
+
+        return SwapTokenSelectSectionHeaderView.height(
+            for: sectionViewModel.subtitle,
+            width: tableView.bounds.width
+        )
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
@@ -302,6 +311,7 @@ private extension SwapTokenSelectSectionViewModel {
                     viewModel.chainAssetId.stringValue,
                     viewModel.balance?.amount ?? "",
                     viewModel.balance?.price ?? "",
+                    viewModel.addAccountTitle ?? "",
                     String(viewModel.isCurrent),
                     String(viewModel.isPending)
                 ].joined(with: .slash)

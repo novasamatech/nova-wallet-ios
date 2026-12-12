@@ -49,6 +49,11 @@ final class SwapTokenSelectTokenCell: UITableViewCell {
         view.textAlignment = .right
     }
 
+    let addAccountLabel: UILabel = .create { view in
+        view.apply(style: .semiboldFootnoteAccentText)
+        view.textAlignment = .right
+    }
+
     let activityIndicator: UIActivityIndicatorView = .create { view in
         view.style = .medium
         view.color = R.color.colorIconPrimary()
@@ -101,20 +106,31 @@ final class SwapTokenSelectTokenCell: UITableViewCell {
 
         amountLabel.text = viewModel.balance?.amount
         priceLabel.text = viewModel.balance?.price
+        addAccountLabel.text = viewModel.addAccountTitle
 
         currentBackgroundView.isHidden = !viewModel.isCurrent && !viewModel.isPending
         accentView.isHidden = !viewModel.isCurrent
 
         bind(isPending: viewModel.isPending)
+        bind(isDimmed: viewModel.isDimmed)
     }
 }
 
 // MARK: Private
 
 private extension SwapTokenSelectTokenCell {
+    func bind(isDimmed: Bool) {
+        let alpha = isDimmed ? Constants.dimmedAlpha : 1
+
+        [tokenIconView, networkIconView, symbolLabel, networkLabel, amountLabel, priceLabel, addAccountLabel].forEach {
+            $0.alpha = alpha
+        }
+    }
+
     func bind(isPending: Bool) {
         amountLabel.isHidden = isPending
         priceLabel.isHidden = isPending
+        addAccountLabel.isHidden = isPending
 
         if isPending {
             activityIndicator.startAnimating()
@@ -155,6 +171,12 @@ private extension SwapTokenSelectTokenCell {
     }
 
     func setupLabelsLayout() {
+        contentView.addSubview(addAccountLabel)
+        addAccountLabel.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().inset(UIConstants.horizontalInset)
+            make.centerY.equalToSuperview()
+        }
+
         contentView.addSubview(amountLabel)
         amountLabel.snp.makeConstraints { make in
             make.trailing.equalToSuperview().inset(UIConstants.horizontalInset)
@@ -172,6 +194,7 @@ private extension SwapTokenSelectTokenCell {
             make.leading.equalTo(tokenIconView.snp.trailing).offset(Constants.labelsLeadingOffset)
             make.top.equalToSuperview().inset(Constants.verticalInset)
             make.trailing.lessThanOrEqualTo(amountLabel.snp.leading).offset(-Constants.labelsSpacing)
+            make.trailing.lessThanOrEqualTo(addAccountLabel.snp.leading).offset(-Constants.labelsSpacing)
         }
 
         contentView.addSubview(networkLabel)
@@ -179,10 +202,12 @@ private extension SwapTokenSelectTokenCell {
             make.leading.equalTo(symbolLabel)
             make.top.equalTo(symbolLabel.snp.bottom)
             make.trailing.lessThanOrEqualTo(priceLabel.snp.leading).offset(-Constants.labelsSpacing)
+            make.trailing.lessThanOrEqualTo(addAccountLabel.snp.leading).offset(-Constants.labelsSpacing)
         }
 
         amountLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         priceLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        addAccountLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         contentView.addSubview(activityIndicator)
         activityIndicator.snp.makeConstraints { make in
@@ -211,5 +236,6 @@ extension SwapTokenSelectTokenCell {
         static let accentHeight: CGFloat = 40
         static let accentTopInset: CGFloat = 8
         static let accentCornerRadius: CGFloat = 2
+        static let dimmedAlpha: CGFloat = 0.4
     }
 }

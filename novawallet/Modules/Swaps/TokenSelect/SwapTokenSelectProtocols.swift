@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 protocol SwapTokenSelectViewProtocol: ControllerBackedProtocol {
     func didReceive(title: String)
@@ -24,13 +24,15 @@ protocol SwapTokenSelectInteractorInputProtocol: AnyObject {
 
 protocol SwapTokenSelectInteractorOutputProtocol: AnyObject {
     func didReceive(assetList: AssetListModel)
-    func didReceive(routeUniverse: Set<ChainAssetId>)
+    func didReceive(routeUniverse: Set<ChainAssetId>, chains: [ChainModel.Id: ChainModel])
     func didReceive(swappable: Set<ChainAssetId>)
+    func didReceive(exchangerRefusal: ExchangerRegionRefusal?)
     func didReceive(savedNetworks: [ChainModel.Id])
     func didReceive(error: SwapTokenSelectError)
 }
 
-protocol SwapTokenSelectWireframeProtocol: AlertPresentable, ErrorPresentable, CommonRetryable {
+protocol SwapTokenSelectWireframeProtocol: AlertPresentable, ErrorPresentable, CommonRetryable,
+    MessageSheetPresentable, NoAccountSupportPresentable {
     func close(view: SwapTokenSelectViewProtocol?)
 
     func showNetworkSelection(
@@ -45,6 +47,13 @@ protocol SwapTokenSelectWireframeProtocol: AlertPresentable, ErrorPresentable, C
         retryAction: @escaping () -> Void,
         skipAction: @escaping () -> Void
     ) -> Bool
+
+    func showAddAccountUnavailable(
+        from view: SwapTokenSelectViewProtocol?,
+        viewModel: MessageSheetViewModel<UIImage, MessageSheetNoContentViewModel>
+    )
+
+    func showNotAvailable(from view: SwapTokenSelectViewProtocol?, viewModel: TitleDetailsSheetViewModel)
 }
 
 enum SwapTokenSelectError: Error {

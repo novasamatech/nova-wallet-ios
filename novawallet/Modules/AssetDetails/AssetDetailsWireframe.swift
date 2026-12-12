@@ -96,12 +96,12 @@ extension AssetDetailsWireframe: AssetDetailsWireframeProtocol {
 
     func showSwaps(
         from view: AssetDetailsViewProtocol?,
-        chainAsset: ChainAsset
+        initState: SwapSetupInitState
     ) {
         presentSwapFlow(
             from: view,
             state: swapState,
-            initState: SwapSetupInitState(payChainAsset: chainAsset),
+            initState: initState,
             source: .assetDetails
         )
     }
