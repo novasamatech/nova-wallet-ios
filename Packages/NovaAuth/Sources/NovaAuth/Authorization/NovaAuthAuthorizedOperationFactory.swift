@@ -81,6 +81,7 @@ private final class NovaAuthBusinessExchange {
         var urlRequest = try URLRequest(url: request.makeURL())
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body
+        request.headers.forEach { urlRequest.setValue($0.value, forHTTPHeaderField: $0.key) }
         urlRequest.setValue("Bearer " + record.accessToken, forHTTPHeaderField: HttpHeaderKey.authorization.rawValue)
         if let type = request.contentType {
             urlRequest.setValue(type, forHTTPHeaderField: HttpHeaderKey.contentType.rawValue)
