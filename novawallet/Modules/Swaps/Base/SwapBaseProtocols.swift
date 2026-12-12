@@ -1,14 +1,16 @@
+import Foundation
 import BigInt
 
 protocol SwapBaseInteractorInputProtocol: AnyObject {
     func setup()
-    func calculateQuote(for args: AssetConversion.QuoteArgs)
+    func calculateQuote(for args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope)
     func calculateFee(for route: AssetExchangeRoute, slippage: BigRational, feeAsset: ChainAsset)
     func cancelFeeCalculation()
     func retryAssetBalanceExistenseFetch(for chainAsset: ChainAsset)
 
     func requestValidatingQuote(
         for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope,
         completion: @escaping (Result<AssetExchangeQuote, Error>) -> Void
     )
 
@@ -39,6 +41,29 @@ protocol SwapBaseInteractorOutputProtocol: AnyObject {
 
 protocol SwapBaseWireframeProtocol: AnyObject, SwapErrorPresentable, AlertPresentable,
     CommonRetryable, ErrorPresentable {}
+
+extension SwapBaseWireframeProtocol {
+    func presentExchangerStop(
+        message: String?,
+        from view: ControllerBackedProtocol?,
+        locale: Locale,
+        retryAction: @escaping () -> Void
+    ) {
+        guard let message else {
+            presentRequestStatus(on: view, locale: locale, retryAction: retryAction)
+            return
+        }
+
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+
+        present(
+            message: message,
+            title: strings.commonErrorGeneralTitle(),
+            closeAction: strings.commonClose(),
+            from: view
+        )
+    }
+}
 
 enum SwapBaseError: Error {
     case quote(Error, AssetConversion.QuoteArgs)

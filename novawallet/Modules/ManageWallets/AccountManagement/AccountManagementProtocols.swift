@@ -27,7 +27,7 @@ protocol AccountManagementInteractorInputProtocol: AnyObject {
     func save(name: String, walletId: String)
     func flushPendingName()
     func requestExportOptions(metaAccount: MetaAccountModel, chain: ChainModel)
-    func createAccount(for walletId: MetaAccountModel.Id, chain: ChainModel)
+    func reload(walletId: String)
 }
 
 protocol AccountManagementInteractorOutputProtocol: AnyObject {
@@ -41,7 +41,6 @@ protocol AccountManagementInteractorOutputProtocol: AnyObject {
     )
     func didReceiveDelegateWallet(_ result: Result<MetaAccountModel?, Error>)
     func didReceiveCloudBackup(state: CloudBackupSyncState)
-    func didReceiveAccountCreationResult(_ result: Result<Void, Error>, chain: ChainModel)
 }
 
 protocol AccountManagementWireframeProtocol: AlertPresentable,
@@ -49,26 +48,11 @@ protocol AccountManagementWireframeProtocol: AlertPresentable,
     WebPresentable,
     ModalAlertPresenting,
     ChainAddressDetailsPresentable,
-    ActionsManagePresentable,
     CloudBackupRemindPresentable,
     CopyAddressPresentable,
     UnifiedAddressPopupPresentable,
     AddressOptionsPresentable
 {
-    func showCreateAccount(
-        from view: ControllerBackedProtocol?,
-        wallet: MetaAccountModel,
-        chainId: ChainModel.Id,
-        isEthereumBased: Bool
-    )
-
-    func showImportAccount(
-        from view: ControllerBackedProtocol?,
-        wallet: MetaAccountModel,
-        chainId: ChainModel.Id,
-        isEthereumBased: Bool
-    )
-
     func showChangeWatchOnlyAccount(
         from view: ControllerBackedProtocol?,
         wallet: MetaAccountModel,

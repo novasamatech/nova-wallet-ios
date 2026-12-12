@@ -22,12 +22,14 @@ protocol SwapSetupViewProtocol: ControllerBackedProtocol {
     func didReceiveCommissionDisclosure(viewModel: String?)
     func didReceiveDetailsState(isAvailable: Bool)
     func didReceiveSettingsState(isAvailable: Bool)
+    func didReceiveHistory(hasRunningExchange: Bool)
     func didReceive(issues: [SwapSetupViewIssue])
     func didReceive(focus: TextFieldFocus?)
     func didReceiveChart(viewModel: SwapPriceChartViewModel)
     func didReceive(quoteState: SwapSetupQuoteState)
     func didReceiveSlippage(viewModel: SwapSetupSlippageViewModel)
     func didReceiveMinReceived(viewModel: LoadableViewModelState<String>)
+    func didReceiveExchangerDetails(viewModel: SwapExchangerDetailsViewModel?)
     func didStartLoading()
     func didStopLoading()
     func notifyWhenFrontmost()
@@ -44,7 +46,9 @@ protocol SwapSetupPresenterProtocol: AnyObject {
     func showFeeInfo()
     func showRateInfo()
     func showSettings()
+    func showHistory()
     func showRouteDetails()
+    func showRouteInfo()
     func showPriceDifferenceInfo()
     func selectMaxPayAmount()
     func depositInsufficientToken()
@@ -55,6 +59,7 @@ protocol SwapSetupPresenterProtocol: AnyObject {
 
 protocol SwapSetupModuleInputProtocol: AnyObject {
     var currentPairInitState: SwapSetupInitState { get }
+    var selectedWallet: MetaAccountModel { get }
 }
 
 protocol SwapSetupModuleInputOwnerProtocol: AnyObject {
@@ -74,8 +79,11 @@ protocol SwapSetupInteractorInputProtocol: SwapBaseInteractorInputProtocol {
 protocol SwapSetupInteractorOutputProtocol: SwapBaseInteractorOutputProtocol {
     func didReceiveCanPayFeeInPayAsset(_ value: Bool, chainAssetId: ChainAssetId)
     func didReceiveQuoteDataChanged()
+    func didReceiveExchangerRoutes()
+    func didReceive(exchangerRefusal: ExchangerRegionRefusal?)
     func didReceive(maxFeeEstimate: AssetExchangeFee, for quoteArgs: AssetConversion.QuoteArgs)
     func didReceive(selectedCurrency: Currency)
+    func didReceiveSwapHistory(hasRunningExchange: Bool)
     func didReceive(price: PriceData?, priceId: AssetModel.PriceId)
 }
 
@@ -101,13 +109,20 @@ protocol SwapSetupWireframeProtocol: SwapBaseWireframeProtocol,
     )
     func showConfirmation(
         from view: ControllerBackedProtocol?,
-        initState: SwapConfirmInitState
+        initState: SwapConfirmInitState,
+        onReturn: @escaping () -> Void
     )
 
     func showRouteDetails(
         from view: ControllerBackedProtocol?,
         quote: AssetExchangeQuote,
-        fee: AssetExchangeFee
+        fee: AssetExchangeFee?
+    )
+
+    func showExchangerRouteInfo(
+        from view: ControllerBackedProtocol?,
+        payChainAsset: ChainAsset,
+        receiveChainAsset: ChainAsset
     )
 
     func showFeeDetails(
@@ -115,6 +130,8 @@ protocol SwapSetupWireframeProtocol: SwapBaseWireframeProtocol,
         operations: [AssetExchangeMetaOperationProtocol],
         fee: AssetExchangeFee
     )
+
+    func showSwapHistory(from view: ControllerBackedProtocol?)
 
     func popTopControllers(
         from view: ControllerBackedProtocol?,
@@ -129,4 +146,14 @@ enum SwapSetupViewIssue: Equatable {
     case noLiqudity
     case quoteUnavailable
     case zeroReceiveAmount
+    case exchangerLimit(String)
+    case exchangerRegionRefused
+
+    var isExchangerLimit: Bool {
+        if case .exchangerLimit = self {
+            return true
+        }
+
+        return false
+    }
 }

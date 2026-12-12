@@ -9,6 +9,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
     let interactor: SwapConfirmInteractorInputProtocol
     let initState: SwapConfirmInitState
     let slippageBounds: SlippageBounds
+    let exchangerDependencies: SwapConfirmExchangerDependencies
 
     var accountId: AccountId? {
         selectedWallet.fetch(for: initState.chainAssetOut.chain.accountRequest())?.accountId
@@ -16,7 +17,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
 
     let viewModelFactory: SwapDetailsViewModelFactoryProtocol
 
-    private var quoteArgs: AssetConversion.QuoteArgs
+    var quoteArgs: AssetConversion.QuoteArgs
 
     private var poolLimitCorrectionCounter = MaxCounter.feeCorrection()
 
@@ -27,6 +28,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
     }
 
     var confirmedAt: Date?
+    var exchangerState = SwapConfirmExchangerState()
 
     init(
         interactor: SwapConfirmInteractorInputProtocol,
@@ -37,6 +39,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
         priceDifferenceFactory: SwapPriceDifferenceModelFactoryProtocol,
         priceStore: AssetExchangePriceStoring,
         slippageBounds: SlippageBounds,
+        exchangerDependencies: SwapConfirmExchangerDependencies,
         dataValidatingFactory: SwapDataValidatorFactoryProtocol,
         localizationManager: LocalizationManagerProtocol,
         logger: LoggerProtocol
@@ -45,6 +48,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
         self.wireframe = wireframe
         self.viewModelFactory = viewModelFactory
         self.slippageBounds = slippageBounds
+        self.exchangerDependencies = exchangerDependencies
         self.initState = initState
         quoteArgs = initState.quoteArgs
 
@@ -127,11 +131,19 @@ final class SwapConfirmPresenter: SwapBasePresenter {
 
         view?.didReceiveStartLoading()
 
-        interactor.calculateQuote(for: quoteArgs)
+        interactor.calculateQuote(for: quoteArgs, scope: .requoting(quote ?? initState.quote))
     }
 
     override func canApplyPoolTradeLimit() -> Bool {
         poolLimitCorrectionCounter.hasBudget()
+    }
+
+    override func handleFailedAsyncValidation() {
+        guard quote?.hasExchangeOperation == true else {
+            return
+        }
+
+        view?.didReceiveStopLoading()
     }
 
     override func resetPoolTradeLimitCorrection() {
@@ -154,7 +166,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
 
         view?.didReceiveStartLoading()
 
-        interactor.calculateQuote(for: quoteArgs)
+        interactor.calculateQuote(for: quoteArgs, scope: .requoting(quote ?? initState.quote))
     }
 
     override func handleBaseError(_ error: SwapBaseError) {
@@ -166,7 +178,7 @@ final class SwapConfirmPresenter: SwapBasePresenter {
             locale: selectedLocale
         )
 
-        if case .quote = error {
+        if case .quote = error, quote?.hasExchangeOperation != true {
             view?.didReceiveStopLoading()
         }
     }
@@ -213,6 +225,35 @@ final class SwapConfirmPresenter: SwapBasePresenter {
         waitsForCollateralLimit = false
         view?.didReceiveStopLoading()
     }
+
+    override func canAdoptRequote(_ result: Result<AssetExchangeQuote, Error>) -> Bool {
+        adoptsReviewRequote(result)
+    }
+
+    override func getExchangerConfirmValidations(for _: SwapModel, locale _: Locale) -> [DataValidating] {
+        [canSignExchangerDeposit()]
+    }
+
+    override func handleExchangerRouteChange(
+        _ result: Result<AssetExchangeQuote, Error>,
+        for _: AssetConversion.QuoteArgs
+    ) {
+        guard case let .failure(error as ExchangerQuoteError) = result else {
+            returnToForm()
+            return
+        }
+
+        guard error != .regionRefused else {
+            applyExchangerRegionRefusal()
+            return
+        }
+
+        view?.didReceiveStopLoading()
+
+        presentExchangerStop(error) { [weak self] in
+            self?.confirm()
+        }
+    }
 }
 
 extension SwapConfirmPresenter {
@@ -244,7 +285,18 @@ extension SwapConfirmPresenter {
             locale: selectedLocale
         )
 
-        view?.didReceiveAssetOut(viewModel: .loaded(value: viewModel))
+        view?.didReceiveAssetOut(viewModel: .loaded(value: estimatingExchangerAmount(viewModel)))
+    }
+
+    func reviewRateViewModel(for quote: AssetExchangeQuote, locale: Locale) -> String {
+        let params = RateParams(
+            assetDisplayInfoIn: initState.chainAssetIn.assetDisplayInfo,
+            assetDisplayInfoOut: initState.chainAssetOut.assetDisplayInfo,
+            amountIn: quote.route.amountIn,
+            amountOut: quote.netReceiveEstimate
+        )
+
+        return viewModelFactory.rateViewModel(from: params, locale: locale)
     }
 
     private func provideRateViewModel() {
@@ -253,13 +305,7 @@ extension SwapConfirmPresenter {
             return
         }
 
-        let params = RateParams(
-            assetDisplayInfoIn: initState.chainAssetIn.assetDisplayInfo,
-            assetDisplayInfoOut: initState.chainAssetOut.assetDisplayInfo,
-            amountIn: quote.route.amountIn,
-            amountOut: netAmountOut
-        )
-        let viewModel = viewModelFactory.rateViewModel(from: params, locale: selectedLocale)
+        let viewModel = reviewRateViewModel(for: quote, locale: selectedLocale)
 
         view?.didReceiveRate(viewModel: .loaded(value: viewModel))
     }
@@ -281,10 +327,11 @@ extension SwapConfirmPresenter {
             return
         }
 
-        let viewModel = viewModelFactory.executionTimeViewModel(
-            from: quote.totalExecutionTime(),
-            locale: selectedLocale
-        )
+        let viewModel = if let duration = quote.exchangerDetails?.durationMinutes {
+            viewModelFactory.exchangerExecutionTimeViewModel(from: duration, locale: selectedLocale)
+        } else {
+            viewModelFactory.executionTimeViewModel(from: quote.totalExecutionTime(), locale: selectedLocale)
+        }
 
         view?.didReceiveExecutionTime(viewModel: .loaded(value: viewModel))
     }
@@ -292,7 +339,10 @@ extension SwapConfirmPresenter {
     private func provideSlippageViewModel() {
         let viewModel = viewModelFactory.slippageViewModel(slippage: initState.slippage, locale: selectedLocale)
         view?.didReceiveSlippage(viewModel: viewModel)
-        let warning = slippageBounds.warning(for: initState.slippage.decimalValue, locale: selectedLocale)
+        let enforcesSlippage = quote.map { !$0.hasExchangeOperation || $0.hasOnChainSwapOperation } ?? true
+        let warning = enforcesSlippage
+            ? slippageBounds.warning(for: initState.slippage.decimalValue, locale: selectedLocale)
+            : nil
         view?.didReceiveWarning(viewModel: warning)
     }
 
@@ -315,6 +365,11 @@ extension SwapConfirmPresenter {
     }
 
     private func provideWalletViewModel() {
+        guard quote?.hasExchangeOperation != true else {
+            view?.didReceiveWallet(viewModel: nil)
+            return
+        }
+
         guard let chainAccountResponse = selectedWallet.fetchMetaChainAccount(
             for: initState.chainAssetOut.chain.accountRequest()
         ) else {
@@ -336,6 +391,7 @@ extension SwapConfirmPresenter {
         provideFeeViewModel()
         provideWalletViewModel()
         provideCommissionDisclosureViewModel()
+        provideExchangerViewModels()
     }
 
     private func submit(fee: AssetExchangeFee, quote: AssetExchangeQuote) {
@@ -358,6 +414,10 @@ extension SwapConfirmPresenter {
             return
         }
 
+        guard claimExchangerSubmission(for: quote) else {
+            return
+        }
+
         abandonTracker.markProceeded()
 
         trackSwapConfirmed()
@@ -369,6 +429,8 @@ extension SwapConfirmPresenter {
 extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
     func setup() {
         waitsForCollateralLimit = isPayAssetCollateralLimitPending
+        exchangerState.showsTerms = initState.quote.hasExchangeOperation
+            && !exchangerDependencies.settingsManager.exchangerTermsAccepted
 
         interactor.setup()
         estimateFee()
@@ -380,6 +442,11 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
     }
 
     func showRateInfo() {
+        guard quote?.hasExchangeOperation != true else {
+            wireframe.showExchangerRateInfo(from: view)
+            return
+        }
+
         wireframe.showRateInfo(
             from: view,
             commissionRate: chargesCommission ? AssetExchangeCommissionConstants.rate : nil
@@ -432,7 +499,7 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
     }
 
     func confirm() {
-        guard let swapModel = getSwapModel() else {
+        guard let swapModel = getSwapModel(), !exchangerState.hasSubmitted, !exchangerState.isRegionRefused else {
             return
         }
 
@@ -448,8 +515,8 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
             notifyingOnSuccess: { [weak self] in
                 self?.handleValidatedConfirmation()
             },
-            notifyingOnStop: { [weak self] _ in
-                self?.view?.didReceiveStopLoading()
+            notifyingOnStop: { [weak self] problem in
+                self?.handleConfirmationStop(problem)
             },
             notifyingOnResume: { [weak self] _ in
                 self?.view?.didReceiveStartLoading()
@@ -472,6 +539,7 @@ extension SwapConfirmPresenter: SwapConfirmInteractorOutProtocol {
                 locale: selectedLocale
             )
         case let .failure(error):
+            exchangerState.clearSubmission()
             view?.didReceiveStopLoading()
 
             logger.error("Swap failed: \(error)")

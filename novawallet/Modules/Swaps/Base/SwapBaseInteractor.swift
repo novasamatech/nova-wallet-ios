@@ -20,6 +20,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
 
     private var quoteCallStore = CancellableCallStore()
     private var feeCallStore = CancellableCallStore()
+    private let quoteDebouncer: Debouncer?
 
     private var assetBalanceProviders: [ChainAssetId: StreamableProvider<AssetBalance>] = [:]
     private var accountInfoProviders: [ChainModel.Id: AnyDataProvider<DecodedAccountInfo>] = [:]
@@ -34,9 +35,11 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         currencyManager: CurrencyManagerProtocol,
         selectedWallet: MetaAccountModel,
         operationQueue: OperationQueue,
-        logger: LoggerProtocol
+        logger: LoggerProtocol,
+        quoteDebounceDelay: TimeInterval? = nil
     ) {
         assetsExchangeService = state.setupAssetExchangeService()
+        quoteDebouncer = quoteDebounceDelay.map { Debouncer(delay: $0) }
         self.chainRegistry = chainRegistry
         self.assetStorageFactory = assetStorageFactory
         self.walletLocalSubscriptionFactory = walletLocalSubscriptionFactory
@@ -54,6 +57,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
     }
 
     deinit {
+        quoteDebouncer?.cancel()
         quoteCallStore.cancel()
         feeCallStore.cancel()
         collateralLimitCallStore.cancel()
@@ -66,8 +70,19 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
 
         let wrappers = try chainAssetIdList.map { chainAssetId in
             let chain = try chainRegistry.getChainOrError(for: chainAssetId.chainId)
-            let runtimeService = try chainRegistry.getRuntimeProviderOrError(for: chainAssetId.chainId)
             let chainAsset = try chain.chainAssetOrError(for: chainAssetId.assetId)
+
+            guard !chain.isPureEvm else {
+                let storageInfo = try AssetStorageInfo.extractEvm(from: chainAsset.asset)
+
+                return assetStorageFactory.createAssetBalanceExistenceOperation(
+                    for: storageInfo,
+                    chainId: chain.chainId,
+                    asset: chainAsset.asset
+                )
+            }
+
+            let runtimeService = try chainRegistry.getRuntimeProviderOrError(for: chainAssetId.chainId)
 
             return assetStorageFactory.createAssetBalanceExistenceOperation(
                 chainId: chainAsset.chain.chainId,
@@ -212,10 +227,21 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         )
     }
 
-    func quote(args: AssetConversion.QuoteArgs) {
+    func quote(args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
         quoteCallStore.cancel()
 
-        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args)
+        guard let quoteDebouncer else {
+            fetchQuote(args: args, scope: scope)
+            return
+        }
+
+        quoteDebouncer.debounce { [weak self] in
+            self?.fetchQuote(args: args, scope: scope)
+        }
+    }
+
+    private func fetchQuote(args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
+        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, options: .init(scope: scope))
 
         executeCancellable(
             wrapper: wrapper,
@@ -339,8 +365,8 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         }
     }
 
-    func calculateQuote(for args: AssetConversion.QuoteArgs) {
-        quote(args: args)
+    func calculateQuote(for args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
+        quote(args: args, scope: scope)
     }
 
     func calculateFee(for route: AssetExchangeRoute, slippage: BigRational, feeAsset: ChainAsset) {
@@ -353,9 +379,10 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
 
     func requestValidatingQuote(
         for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope,
         completion: @escaping (Result<AssetExchangeQuote, Error>) -> Void
     ) {
-        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args)
+        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, options: .init(scope: scope))
 
         execute(
             wrapper: wrapper,

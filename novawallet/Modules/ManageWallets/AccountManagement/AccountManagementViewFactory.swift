@@ -42,9 +42,7 @@ final class AccountManagementViewFactory: AccountManagementViewFactoryProtocol {
 
         let interactor = AccountManagementInteractor(
             cloudBackupSyncService: CloudBackupSyncMediatorFacade.sharedMediator.syncService,
-            walletCreationRequestFactory: WalletCreationRequestFactory(),
             walletRepository: AnyDataProviderRepository(walletRepository),
-            accountOperationFactory: MetaAccountOperationFactory(keystore: keystore),
             chainRepository: chainRepository,
             operationQueue: OperationManagerFacade.sharedDefaultQueue,
             settings: SelectedWalletSettings.shared,

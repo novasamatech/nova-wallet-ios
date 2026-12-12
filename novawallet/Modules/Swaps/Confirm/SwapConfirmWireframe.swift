@@ -3,13 +3,16 @@ import Foundation
 final class SwapConfirmWireframe: SwapConfirmWireframeProtocol {
     let flowState: SwapTokensFlowStateProtocol
     let flowHandler: SwapExecutionFlowHandling
+    let onReturn: () -> Void
 
     init(
         flowState: SwapTokensFlowStateProtocol,
-        flowHandler: SwapExecutionFlowHandling
+        flowHandler: SwapExecutionFlowHandling,
+        onReturn: @escaping () -> Void
     ) {
         self.flowState = flowState
         self.flowHandler = flowHandler
+        self.onReturn = onReturn
     }
 
     func showSwapExecution(
@@ -89,5 +92,11 @@ final class SwapConfirmWireframe: SwapConfirmWireframeProtocol {
         let navigationController = NovaNavigationController(rootViewController: routeDetailsView.controller)
 
         view?.controller.present(navigationController, animated: true)
+    }
+
+    func returnToForm(from view: SwapConfirmViewProtocol?) {
+        onReturn()
+
+        view?.controller.navigationController?.presentingViewController?.dismiss(animated: true)
     }
 }

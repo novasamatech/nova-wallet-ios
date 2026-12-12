@@ -18,6 +18,22 @@ final class InlineAlertView: UIView {
 
     var onLinkTap: (() -> Void)?
 
+    var contentInsets = UIEdgeInsets(
+        top: Constants.verticalContentInset,
+        left: Constants.horizontalContentInset,
+        bottom: Constants.verticalContentInset,
+        right: Constants.horizontalContentInset
+    ) {
+        didSet {
+            stackView.snp.updateConstraints { make in
+                make.top.equalToSuperview().inset(contentInsets.top)
+                make.bottom.equalToSuperview().inset(contentInsets.bottom)
+                make.leading.equalToSuperview().inset(contentInsets.left)
+                make.trailing.equalToSuperview().inset(contentInsets.right)
+            }
+        }
+    }
+
     private let stackView: UIStackView = .create {
         $0.axis = .vertical
         $0.alignment = .fill
@@ -54,8 +70,10 @@ final class InlineAlertView: UIView {
 
         addSubview(stackView)
         stackView.snp.makeConstraints { make in
-            make.top.bottom.equalToSuperview().inset(Constants.verticalContentInset)
-            make.leading.trailing.equalToSuperview().inset(Constants.horizontalContentInset)
+            make.top.equalToSuperview().inset(contentInsets.top)
+            make.bottom.equalToSuperview().inset(contentInsets.bottom)
+            make.leading.equalToSuperview().inset(contentInsets.left)
+            make.trailing.equalToSuperview().inset(contentInsets.right)
         }
 
         stackView.addArrangedSubview(contentView)

@@ -6,6 +6,8 @@ import BigInt
 final class SwapConfirmInteractor: SwapBaseInteractor {
     let initState: SwapConfirmInitState
     let delayedExecutionProvider: WalletDelayedExecutionProviding
+    let historyRecorder: SwapHistoryOnChainRecording
+    let priceStore: AssetExchangePriceStoring
 
     var presenter: SwapConfirmInteractorOutProtocol? {
         get {
@@ -25,10 +27,13 @@ final class SwapConfirmInteractor: SwapBaseInteractor {
         walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryProtocol,
         currencyManager: CurrencyManagerProtocol,
         selectedWallet: MetaAccountModel,
+        historyRecorder: SwapHistoryOnChainRecording,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
         self.initState = initState
+        self.historyRecorder = historyRecorder
+        priceStore = state.priceStore
         delayedExecutionProvider = state.setupWalletDelayedCallExecProvider()
 
         super.init(
@@ -62,13 +67,29 @@ extension SwapConfirmInteractor: SwapConfirmInteractorInputProtocol {
             return
         }
 
+        let historyRecord = historyRecorder.recordSubmission(
+            of: model.fee,
+            networkFee: model.totalFeeInFeeAsset(priceStore: priceStore),
+            metaId: selectedWallet.metaId
+        )
         let wrapper = assetsExchangeService.submitSingleOperationWrapper(using: model.fee)
 
         execute(
             wrapper: wrapper,
             inOperationQueue: operationQueue,
             runningCallbackIn: .main
-        ) { [weak self] result in
+        ) { [weak self, historyRecorder] result in
+            switch result {
+            case let .success(submission):
+                historyRecorder.recordDelayedSubmission(of: historyRecord, txHash: submission.txHash)
+            case let .failure(error):
+                historyRecorder.recordFailure(
+                    of: historyRecord,
+                    failure: AssetExchangeOperationFailure(wrapping: error),
+                    afterSubmittedSteps: false
+                )
+            }
+
             self?.presenter?.didCompleteSwapSubmission(with: result)
         }
     }

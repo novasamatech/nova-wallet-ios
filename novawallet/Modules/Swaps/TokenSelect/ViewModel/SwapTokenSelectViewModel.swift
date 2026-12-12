@@ -12,8 +12,10 @@ struct SwapTokenSelectTokenViewModel {
     let tokenIcon: ImageViewModelProtocol?
     let networkIcon: ImageViewModelProtocol?
     let balance: SwapTokenSelectBalanceViewModel?
+    let addAccountTitle: String?
     let isCurrent: Bool
     let isPending: Bool
+    let isDimmed: Bool
 }
 
 enum SwapTokenSelectRowViewModel {
@@ -23,7 +25,14 @@ enum SwapTokenSelectRowViewModel {
 
 struct SwapTokenSelectSectionViewModel {
     let title: String
+    let subtitle: String?
     let rows: [SwapTokenSelectRowViewModel]
+
+    init(title: String, subtitle: String? = nil, rows: [SwapTokenSelectRowViewModel]) {
+        self.title = title
+        self.subtitle = subtitle
+        self.rows = rows
+    }
 }
 
 enum SwapTokenSelectListViewModel {

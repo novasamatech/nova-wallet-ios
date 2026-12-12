@@ -15,6 +15,7 @@ final class TitleDetailsSheetViewLayout: UIView {
 
     private var detailsLineHeight: CGFloat?
     private var actionsBottomInset: CGFloat = 16
+    private var contentTopInset: CGFloat = Constants.contentTopInset
 
     private(set) var mainActionButton: TriangularedButton?
     private(set) var secondaryActionButton: TriangularedButton?
@@ -83,6 +84,11 @@ final class TitleDetailsSheetViewLayout: UIView {
         contentView.spacing = style.spacing
         detailsLineHeight = style.detailsLineHeight
         actionsBottomInset = style.actionsBottomInset
+        contentTopInset = style.topInset
+
+        contentView.snp.updateConstraints { make in
+            make.top.equalToSuperview().inset(contentTopInset)
+        }
 
         buttonsStackView?.snp.updateConstraints { make in
             make.bottom.equalTo(safeAreaLayoutGuide.snp.bottom).offset(-actionsBottomInset)
@@ -101,7 +107,7 @@ final class TitleDetailsSheetViewLayout: UIView {
         addSubview(contentView)
         contentView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview().inset(16.0)
-            make.top.equalToSuperview().inset(10)
+            make.top.equalToSuperview().inset(contentTopInset)
         }
     }
 }
@@ -112,6 +118,11 @@ extension TitleDetailsSheetViewLayout {
         let detailsLineHeight: CGFloat
         let spacing: CGFloat
         let actionsBottomInset: CGFloat
+        var topInset: CGFloat = Constants.contentTopInset
+    }
+
+    enum Constants {
+        static let contentTopInset: CGFloat = 10
     }
 
     func contentHeight(model: TitleDetailsSheetViewModel, locale: Locale) -> CGFloat {
@@ -121,7 +132,7 @@ extension TitleDetailsSheetViewLayout {
             with: model.message.value(for: locale),
             lineHeight: detailsLineHeight
         )
-        let topOffset: CGFloat = 10
+        let topOffset = contentTopInset
         let hasAnyActionButton = model.mainAction != nil || model.secondaryAction != nil
         let buttonHeight: CGFloat = hasAnyActionButton ? UIConstants.actionHeight : 0
         return topOffset + titleHeight + contentView.spacing + messageHeight + buttonHeight + actionsBottomInset

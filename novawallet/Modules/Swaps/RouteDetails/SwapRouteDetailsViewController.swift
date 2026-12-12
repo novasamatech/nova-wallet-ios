@@ -26,21 +26,44 @@ final class SwapRouteDetailsViewController: UIViewController, ViewHolder {
         super.viewDidLoad()
 
         setupLocalization()
+        setupHandlers()
 
         presenter.setup()
     }
 
     private func setupLocalization() {
+        let strings = R.string(preferredLanguages: selectedLocale.rLanguages).localizable
+
         rootView.titleView.bind(
-            topValue: R.string(preferredLanguages: selectedLocale.rLanguages).localizable.swapsDetailsRoute(),
-            bottomValue: R.string(preferredLanguages: selectedLocale.rLanguages).localizable.swapRouteDetailsSubtitle()
+            topValue: strings.swapsDetailsRoute(),
+            bottomValue: strings.swapRouteDetailsSubtitle()
         )
+
+        rootView.exchangerNoteLabel.text = strings.swapsExchangerRouteNote()
+        rootView.exchangerTermsButton.imageWithTitleView?.title = strings.swapsExchangerTermsLink()
+        rootView.exchangerTermsButton.invalidateLayout()
+    }
+
+    private func setupHandlers() {
+        rootView.exchangerTermsButton.addTarget(
+            self,
+            action: #selector(actionExchangerTerms),
+            for: .touchUpInside
+        )
+    }
+
+    @objc private func actionExchangerTerms() {
+        presenter.openExchangerTerms()
     }
 }
 
 extension SwapRouteDetailsViewController: SwapRouteDetailsViewProtocol {
     func didReceive(viewModel: SwapRouteDetailsViewModel) {
         rootView.routeDetailsView.bind(viewModel: viewModel)
+    }
+
+    func didReceiveExchangerNote(isVisible: Bool) {
+        rootView.setExchangerNoteVisible(isVisible)
     }
 }
 

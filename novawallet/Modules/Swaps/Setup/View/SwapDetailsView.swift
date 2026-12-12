@@ -45,6 +45,8 @@ final class SwapDetailsView: UIView {
         $0.isUserInteractionEnabled = false
     }
 
+    let warningRow = SwapWarningRowView(insets: Constants.warningInsets)
+
     let networkFeeCell: SwapNetworkFeeViewCell = .create {
         $0.preferredHeight = Constants.rowHeight
         $0.contentInsets = Constants.cellInsets
@@ -109,6 +111,20 @@ final class SwapDetailsView: UIView {
     func setPriceDifferenceVisible(_ isVisible: Bool) {
         priceDifferenceCell.isHidden = !isVisible
     }
+
+    func bind(exchangerViewModel: SwapExchangerDetailsViewModel?) {
+        let isExchanger = exchangerViewModel != nil
+
+        routeCell.isTitleInteractive = isExchanger
+        routeCell.rowContentView.selectable = isExchanger
+        routeCell.titleButton.invalidateLayout()
+
+        execTimeCell.isHidden = isExchanger && exchangerViewModel?.showsExecutionTime != true
+        slippageCell.isHidden = isExchanger && exchangerViewModel?.showsSlippage != true
+        minReceivedCell.isHidden = isExchanger
+
+        warningRow.bind(text: exchangerViewModel?.warning)
+    }
 }
 
 // MARK: Private
@@ -158,6 +174,7 @@ private extension SwapDetailsView {
             rateCell,
             routeCell,
             execTimeCell,
+            warningRow,
             networkFeeCell,
             priceDifferenceCell,
             slippageCell,
@@ -166,6 +183,10 @@ private extension SwapDetailsView {
 
         rows.forEach { row in
             rowsView.addArrangedSubview(row)
+
+            guard row !== warningRow else {
+                return
+            }
 
             row.snp.makeConstraints { make in
                 make.height.equalTo(Constants.rowHeight)
@@ -205,5 +226,6 @@ extension SwapDetailsView {
         static let titleInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
         static let cellInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
         static let chevronCellInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 44)
+        static let warningInsets = UIEdgeInsets(top: 4, left: 12, bottom: 12, right: 12)
     }
 }

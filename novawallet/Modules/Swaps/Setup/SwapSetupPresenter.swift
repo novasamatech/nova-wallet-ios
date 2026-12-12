@@ -41,6 +41,8 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
             provideQuoteState()
             provideMinReceivedViewModel()
+            provideExchangerDetailsViewModel()
+            trackExchangerQuoteShownIfNeeded()
         }
     }
 
@@ -60,6 +62,8 @@ final class SwapSetupPresenter: SwapBasePresenter {
     private(set) lazy var maxBalanceRequoteScheduler = Scheduler(with: self, callbackQueue: .main)
     let payBalanceWaitDebouncer = Debouncer(delay: SwapMaxBalanceRequote.payBalanceTimeout)
     var hasPendingPoolRequote = false
+    var exchangerRefusal: ExchangerRegionRefusal?
+    var exchangerQuoteShownPairs = Set<ExchangerPair>()
     private(set) var receiveAmountInput: Decimal?
 
     private(set) var payAssetFeeSupport: (chainAssetId: ChainAssetId, canPayFee: Bool)?
@@ -226,6 +230,31 @@ final class SwapSetupPresenter: SwapBasePresenter {
         startQuoteFailureEpisodeIfNeeded(for: error)
     }
 
+    override func handleExchangerRouteChange(
+        _ result: Result<AssetExchangeQuote, Error>,
+        for quoteArgs: AssetConversion.QuoteArgs
+    ) {
+        guard
+            case let .failure(error as ExchangerQuoteError) = result,
+            error != .regionRefused,
+            let payChainAsset else {
+            super.handleExchangerRouteChange(result, for: quoteArgs)
+            return
+        }
+
+        wireframe.presentExchangerStop(
+            message: viewModelFactory.exchangerLimitText(
+                for: error,
+                payChainAsset: payChainAsset,
+                locale: selectedLocale
+            ),
+            from: view,
+            locale: selectedLocale
+        ) { [weak self] in
+            self?.proceed()
+        }
+    }
+
     override func handleNewQuote(_ quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs) {
         logger.debug("New quote: \(quote)")
 
@@ -276,6 +305,8 @@ final class SwapSetupPresenter: SwapBasePresenter {
         guard !discardFeeOfAnotherPair() else {
             return
         }
+
+        provideExchangerDetailsViewModel()
 
         provideFeeViewModel()
         provideCommissionDisclosureViewModel()
@@ -477,7 +508,7 @@ extension SwapSetupPresenter {
                 direction: .buy
             )
             self.quoteArgs = quoteArgs
-            interactor.calculateQuote(for: quoteArgs)
+            interactor.calculateQuote(for: quoteArgs, scope: .automatic)
         } else {
             quoteArgs = nil
 
@@ -504,7 +535,7 @@ extension SwapSetupPresenter {
                 direction: .sell
             )
             self.quoteArgs = quoteArgs
-            interactor.calculateQuote(for: quoteArgs)
+            interactor.calculateQuote(for: quoteArgs, scope: .automatic)
         } else {
             quoteArgs = nil
 
@@ -622,7 +653,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func selectPayToken() {
-        let context = SwapTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
+        let context = createTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
         wireframe.showPayTokenSelection(from: view, context: context) { [weak self] result in
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .pay)
             let chainAsset = result.chainAsset
@@ -658,7 +689,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func selectReceiveToken() {
-        let context = SwapTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
+        let context = createTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
         wireframe.showReceiveTokenSelection(from: view, context: context) { [weak self] result in
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .receive)
             let chainAsset = result.chainAsset
@@ -803,6 +834,33 @@ extension SwapSetupPresenter: SwapSetupInteractorOutputProtocol {
 
     func didReceiveQuoteDataChanged() {
         logger.debug("Requote request received")
+
+        guard quote?.hasExchangeOperation != true else {
+            return
+        }
+
+        guard requireFrontmost() else {
+            hasPendingPoolRequote = true
+            return
+        }
+
+        requoteOnPoolChange()
+    }
+
+    func didReceiveExchangerRoutes() {
+        guard getQuoteArgs() != nil else {
+            if getPayChainAsset() != nil, getReceiveChainAsset() != nil, getMaxFeeEstimate() == nil {
+                restartMaxFeeEstimate()
+            }
+
+            return
+        }
+
+        guard case .noRoute = SwapSetupQuoteState(quoteArgs: getQuoteArgs(), quoteResult: quoteResult) else {
+            return
+        }
+
+        logger.debug("Requote on new Exchanger routes")
 
         guard requireFrontmost() else {
             hasPendingPoolRequote = true

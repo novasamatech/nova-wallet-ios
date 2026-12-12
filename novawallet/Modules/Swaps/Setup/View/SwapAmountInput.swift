@@ -31,9 +31,17 @@ final class SwapAmountInput: BackgroundedContentControl {
         $0.isHidden = true
     }
 
+    let approximationLabel: UILabel = .create {
+        $0.font = .title2
+        $0.textColor = R.color.colorTextPrimary()
+        $0.text = String().approximatelyEqual()
+        $0.isHidden = true
+    }
+
     var skeletonView: SkrullableView?
 
     private(set) var isLoading: Bool = false
+    private(set) var isApproximate: Bool = false
 
     override var intrinsicContentSize: CGSize {
         let contentHeight = Constants.amountHeight + Constants.spacing + Constants.priceHeight
@@ -89,6 +97,16 @@ final class SwapAmountInput: BackgroundedContentControl {
         updateValueVisibility()
     }
 
+    func setApproximate(_ approximate: Bool) {
+        guard approximate != isApproximate else {
+            return
+        }
+
+        isApproximate = approximate
+        updateApproximationVisibility()
+        setNeedsLayout()
+    }
+
     func setLoading(_ loading: Bool) {
         guard loading != isLoading else {
             return
@@ -110,6 +128,28 @@ private extension SwapAmountInput {
 
         textField.alpha = alpha
         priceLabel.alpha = alpha
+        approximationLabel.alpha = alpha
+    }
+
+    func updateApproximationVisibility() {
+        approximationLabel.isHidden = !isApproximate || textField.isEditing || (textField.text ?? "").isEmpty
+    }
+
+    var approximationWidth: CGFloat {
+        approximationLabel.isHidden ? 0 : approximationLabel.intrinsicContentSize.width
+    }
+
+    func layoutApproximation() {
+        let textWidth = (textField.text ?? "").size(withAttributes: [.font: UIFont.title2]).width
+        let visibleTextWidth = min(textWidth, textField.frame.width)
+        let labelWidth = approximationLabel.intrinsicContentSize.width
+
+        approximationLabel.frame = CGRect(
+            x: textField.frame.maxX - visibleTextWidth - labelWidth,
+            y: textField.frame.minY,
+            width: labelWidth,
+            height: Constants.amountHeight
+        )
     }
 
     func layoutContent() {
@@ -119,10 +159,12 @@ private extension SwapAmountInput {
             ? Constants.amountHeight
             : Constants.amountHeight + Constants.spacing + Constants.priceHeight
 
+        let textFieldWidth = max(availableWidth - approximationWidth, 0)
+
         textField.frame = CGRect(
-            x: bounds.maxX - contentInsets.right - availableWidth,
+            x: bounds.maxX - contentInsets.right - textFieldWidth,
             y: bounds.midY - contentHeight / 2,
-            width: availableWidth,
+            width: textFieldWidth,
             height: Constants.amountHeight
         )
 
@@ -134,11 +176,13 @@ private extension SwapAmountInput {
         )
 
         placeholderLabel.frame = CGRect(
-            x: textField.frame.minX,
+            x: bounds.maxX - contentInsets.right - availableWidth,
             y: bounds.midY - Constants.amountHeight / 2,
             width: availableWidth,
             height: Constants.amountHeight
         )
+
+        layoutApproximation()
     }
 
     func configure() {
@@ -150,6 +194,8 @@ private extension SwapAmountInput {
 
     func configureLocalHandlers() {
         addTarget(self, action: #selector(actionTouchUpInside), for: .touchUpInside)
+        textField.addTarget(self, action: #selector(actionEditingStateChanged), for: .editingDidBegin)
+        textField.addTarget(self, action: #selector(actionEditingStateChanged), for: .editingDidEnd)
         textField.delegate = self
     }
 
@@ -164,10 +210,16 @@ private extension SwapAmountInput {
         contentView?.addSubview(priceLabel)
         contentView?.addSubview(textField)
         contentView?.addSubview(placeholderLabel)
+        contentView?.addSubview(approximationLabel)
     }
 
     @objc func actionTouchUpInside() {
         textField.becomeFirstResponder()
+    }
+
+    @objc func actionEditingStateChanged() {
+        updateApproximationVisibility()
+        setNeedsLayout()
     }
 }
 
@@ -232,6 +284,8 @@ extension SwapAmountInput: UITextFieldDelegate {
 extension SwapAmountInput: AmountInputViewModelObserver {
     func amountInputDidChange() {
         textField.text = inputViewModel?.displayAmount
+        updateApproximationVisibility()
+        setNeedsLayout()
 
         if textField.isEditing {
             sendActions(for: .editingChanged)
@@ -246,6 +300,8 @@ extension SwapAmountInput {
 
         self.inputViewModel = inputViewModel
         textField.text = inputViewModel.displayAmount
+        updateApproximationVisibility()
+        setNeedsLayout()
     }
 
     func bind(priceViewModel: String?) {

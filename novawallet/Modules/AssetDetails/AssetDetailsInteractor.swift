@@ -26,6 +26,9 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
     private var swapsCall = CancellableCallStore()
 
     private var assetExchangeService: AssetsExchangeServiceProtocol?
+    private var isExchangerListed = false
+    private var isExchangerRefused = false
+    private var swapAvailability = AssetDetailsSwapAvailability.unavailable
 
     private var accountId: AccountId? {
         selectedMetaAccount.fetch(for: chainAsset.chain.accountRequest())?.accountId
@@ -65,6 +68,7 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
 
     deinit {
         swapsCall.cancel()
+        swapState.exchangerAvailability.unsubscribe(self)
     }
 }
 
@@ -80,45 +84,73 @@ private extension AssetDetailsInteractor {
     }
 
     func fetchSwapsAndProvideOperations(for chainAsset: ChainAsset) {
-        swapsCall.cancel()
-
         guard let assetExchangeService else {
             return
         }
 
-        let wrapper = assetExchangeService.fetchAssetsOutWrapper(given: chainAsset.chainAssetId)
+        let chainAssetId = chainAsset.chainAssetId
 
-        let checkOperation = ClosureOperation<Bool> {
-            let reachability = try wrapper.targetOperation.extractNoCancellableResultData()
+        fetchSwapAssets(assetExchangeService.fetchAssetsOutWrapper(given: chainAssetId)) { [weak self] assetsOut in
+            guard let self, assetsOut.isEmpty, isExchangerListed else {
+                self?.provideSwapAvailability(assetsOut.isEmpty ? .unavailable : .pay)
+                return
+            }
 
-            return !reachability.isEmpty
+            fetchSwapAssets(assetExchangeService.fetchAssetsInWrapper(given: chainAssetId)) { [weak self] assetsIn in
+                self?.provideSwapAvailability(assetsIn.isEmpty ? .unavailable : .receive)
+            }
         }
+    }
 
-        checkOperation.addDependency(wrapper.targetOperation)
-
-        let totalWrapper = wrapper.insertingTail(operation: checkOperation)
+    func fetchSwapAssets(
+        _ wrapper: CompoundOperationWrapper<Set<ChainAssetId>>,
+        completion: @escaping (Set<ChainAssetId>) -> Void
+    ) {
+        swapsCall.cancel()
 
         executeCancellable(
-            wrapper: totalWrapper,
+            wrapper: wrapper,
             inOperationQueue: operationQueue,
             backingCallIn: swapsCall,
             runningCallbackIn: .main
         ) { [weak self] result in
-            guard let self = self else {
+            switch result {
+            case let .success(chainAssetIds):
+                completion(chainAssetIds)
+            case let .failure(error):
+                self?.presenter?.didReceive(error: .swaps(error))
+            }
+        }
+    }
+
+    func provideSwapAvailability(_ swapAvailability: AssetDetailsSwapAvailability) {
+        let isRefused = swapAvailability == .unavailable && isExchangerRefused
+        self.swapAvailability = isRefused ? .regionRefused : swapAvailability
+        setAvailableOperations()
+    }
+
+    func subscribeExchangerAvailability() {
+        swapState.exchangerAvailability.subscribe(self, notifyingIn: .main) { [weak self] state in
+            guard let self else {
                 return
             }
 
-            switch result {
-            case let .success(hasSwaps):
-                self.setAvailableOperations(hasSwaps: hasSwaps)
-            case let .failure(error):
-                self.presenter?.didReceive(error: .swaps(error))
+            let isListed = AssetDetailsSwapAvailability.isExchangerListed(chainAsset, in: state.catalogue)
+            let isRefused = isListed && state.region == .refused
+
+            guard isListed != isExchangerListed || isRefused != isExchangerRefused else {
+                return
             }
+
+            isExchangerListed = isListed
+            isExchangerRefused = isRefused
+            fetchSwapsAndProvideOperations(for: chainAsset)
         }
     }
 
     func setupSwapService() {
         assetExchangeService = swapState.setupAssetExchangeService()
+        swapState.exchangerAvailability.refresh()
 
         assetExchangeService?.subscribeUpdates(
             for: self,
@@ -132,7 +164,7 @@ private extension AssetDetailsInteractor {
         }
     }
 
-    func setAvailableOperations(hasSwaps: Bool) {
+    func setAvailableOperations() {
         guard let accountId = accountId else {
             return
         }
@@ -156,11 +188,12 @@ private extension AssetDetailsInteractor {
 
         operations.insert(.receive)
 
-        if hasSwaps {
+        if swapAvailability.allowsSwap {
             operations.insert(.swap)
         }
 
         presenter?.didReceive(rampActions: rampActions)
+        presenter?.didReceive(swapAvailability: swapAvailability)
         presenter?.didReceive(availableOperations: operations)
     }
 
@@ -241,9 +274,10 @@ extension AssetDetailsInteractor: AssetDetailsInteractorInputProtocol {
             externalBalanceSubscription = nil
         }
 
-        setAvailableOperations(hasSwaps: false)
+        setAvailableOperations()
 
         setupSwapService()
+        subscribeExchangerAvailability()
     }
 
     func closeAHMAlert() {

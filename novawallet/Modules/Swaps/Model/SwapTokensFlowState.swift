@@ -8,6 +8,10 @@ protocol SwapTokensFlowStateProtocol {
 
     var generalLocalSubscriptionFactory: GeneralStorageSubscriptionFactoryProtocol { get }
 
+    var exchangerAvailability: ExchangerAvailabilityProtocol { get }
+
+    var hasExchangerEdges: Bool { get }
+
     func setupAssetExchangeService() -> AssetsExchangeServiceProtocol
     func setupWalletDelayedCallExecProvider() -> WalletDelayedExecutionProviding
 }
@@ -21,6 +25,9 @@ final class SwapTokensFlowState {
 
     private var assetExchangeService: AssetsExchangeServiceProtocol?
     private var delayedCallExecProvider: WalletDelayedExecutionProviding?
+    private lazy var exchangerProvider = createExchangerProvider()
+
+    private(set) var hasExchangerEdges = false
 
     init(
         assetListObservable: AssetListModelObservable,
@@ -50,6 +57,10 @@ final class SwapTokensFlowState {
 }
 
 extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
+    var exchangerAvailability: ExchangerAvailabilityProtocol {
+        ExchangerAvailability.shared
+    }
+
     func setupWalletDelayedCallExecProvider() -> WalletDelayedExecutionProviding {
         if let delayedCallExecProvider {
             return delayedCallExecProvider
@@ -99,11 +110,18 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
 
         let graphProvider = AssetExchangeFacade.createGraphProvider(
             for: assetExchangeParams,
-            feeSupportProvider: feeSupportProvider,
-            exchangesStateMediator: exchangesStateMediator,
-            pathCostEstimator: pathCostEstimator,
-            delayedCallExecProvider: delayedCallExecProvider
+            dependencies: AssetExchangeGraphProvidingDependencies(
+                feeSupportProvider: feeSupportProvider,
+                exchangesStateMediator: exchangesStateMediator,
+                pathCostEstimator: pathCostEstimator,
+                delayedCallExecProvider: delayedCallExecProvider,
+                exchangerProvider: exchangerProvider
+            )
         )
+
+        graphProvider.subscribeGraph(self, notifyingIn: .main) { [weak self] graph in
+            self?.hasExchangerEdges = graph?.hasExchangerEdges ?? false
+        }
 
         let service = AssetsExchangeService(
             graphProvider: graphProvider,
@@ -120,5 +138,52 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
         assetExchangeService = service
 
         return service
+    }
+}
+
+private extension SwapTokensFlowState {
+    func createExchangerProvider() -> ExchangerAssetsExchangeProvider {
+        let params = assetExchangeParams
+        let availability = exchangerAvailability
+        let priceStore = priceStore
+
+        return ExchangerAssetsExchangeProvider(
+            availability: availability,
+            chainRegistry: params.chainRegistry,
+            pathCostEstimator: AssetsExchangePathCostEstimator(
+                priceStore: priceStore,
+                chainRegistry: params.chainRegistry
+            ),
+            operationQueue: params.operationQueue,
+            logger: params.logger
+        ) { graphProxy in
+            ExchangerExecutionContext(
+                wallet: params.wallet,
+                apiClient: ExchangerApiClient.shared,
+                availability: availability,
+                store: SwapHistoryStore(storageFacade: params.userDataStorageFacade),
+                tracker: ExchangerOrderTracker.shared,
+                depositHostFactory: ExchangerDepositHostFactory(
+                    wallet: params.wallet,
+                    chainRegistry: params.chainRegistry,
+                    signingWrapperFactory: params.signingWrapperFactory,
+                    feeEstimatingFactory: AssetExchangeFeeEstimatingFactory(
+                        graphProxy: graphProxy,
+                        operationQueue: params.operationQueue,
+                        feeBufferInPercentage: AssetExchangeFeeConstants.feeBufferInPercentage
+                    ),
+                    userStorageFacade: params.userDataStorageFacade,
+                    substrateStorageFacade: params.substrateStorageFacade,
+                    trackingFacade: TransactionTrackingFacade.shared,
+                    operationQueue: params.operationQueue,
+                    logger: params.logger
+                ),
+                chainRegistry: params.chainRegistry,
+                priceStore: priceStore,
+                operationQueue: params.operationQueue,
+                timeProvider: { Date() },
+                logger: params.logger
+            )
+        }
     }
 }
