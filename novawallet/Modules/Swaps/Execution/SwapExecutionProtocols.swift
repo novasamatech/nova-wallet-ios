@@ -1,3 +1,5 @@
+import Foundation
+
 protocol SwapExecutionViewProtocol: ControllerBackedProtocol {
     func didReceiveExecution(viewModel: SwapExecutionViewModel)
     func didUpdateExecution(remainedTime: UInt)
@@ -6,7 +8,8 @@ protocol SwapExecutionViewProtocol: ControllerBackedProtocol {
     func didReceiveRate(viewModel: LoadableViewModelState<String>)
     func didReceiveRoute(viewModel: LoadableViewModelState<[SwapRouteItemView.ItemViewModel]>)
     func didReceiveTotalFee(viewModel: LoadableViewModelState<NetworkFeeInfoViewModel>)
-    func didReceiveSteps(viewModel: [SwapExecutionStepViewModel])
+    func didReceiveSteps(viewModel: SwapExecutionStepsViewModel)
+    func didReceiveExchangeId(_ exchangeId: String?)
 }
 
 protocol SwapExecutionPresenterProtocol: AnyObject {
@@ -17,20 +20,25 @@ protocol SwapExecutionPresenterProtocol: AnyObject {
     func activateTryAgain()
     func activateClose()
     func showFailedTransaction()
+    func activateContactSupport()
+    func copyExchangeId()
 }
 
 protocol SwapExecutionInteractorInputProtocol: AnyObject {
-    func submit(using estimation: AssetExchangeFee)
+    func submit(using estimation: AssetExchangeFee, networkFee: Balance?)
 }
 
 protocol SwapExecutionInteractorOutputProtocol: AnyObject {
     func didStartExecution(for operationIndex: Int)
     func didCompleteFullExecution(received amount: Balance)
     func didFailExecution(with failure: AssetExchangeOperationFailure)
+    func didHandOff(to recordId: UUID)
+    func didReceive(record: SwapHistoryRecord)
+    func didReceiveStatusConnection(isLost: Bool)
 }
 
 protocol SwapExecutionWireframeProtocol: MessageSheetPresentable, AlertPresentable, ErrorPresentable,
-    ExtrinsicSigningErrorHandling, OperationIdOptionsPresentable {
+    ExtrinsicSigningErrorHandling, OperationIdOptionsPresentable, CopyPresentable, WebPresentable {
     var offersReceivedAssetDetails: Bool { get }
 
     func complete(
@@ -59,4 +67,6 @@ protocol SwapExecutionWireframeProtocol: MessageSheetPresentable, AlertPresentab
         quote: AssetExchangeQuote,
         fee: AssetExchangeFee
     )
+
+    func showExchangerSupport(from view: ControllerBackedProtocol?)
 }

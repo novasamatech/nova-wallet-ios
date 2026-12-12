@@ -17,9 +17,11 @@ protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
 
     func submit(
         using estimation: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
         operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance>
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func submitSingleOperationWrapper(
         using estimation: AssetExchangeFee
@@ -181,12 +183,16 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
     func submit(
         using estimation: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
         operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         prepareWrapper {
             $0.createExecutionWrapper(
                 for: estimation,
+                networkFee: networkFee,
+                runSwapRecordId: runSwapRecordId,
                 notifyingIn: queue,
                 operationStartClosure: operationStartClosure
             )

@@ -269,7 +269,14 @@ final class OperationDetailsViewController: UIViewController, ViewHolder {
     ) {
         let swapView: OperationDetailsSwapView = rootView.setupLocalizableView()
         swapView.locale = selectedLocale
-        swapView.bind(viewModel: viewModel)
+        swapView.bind(viewModel: .init(
+            assetIn: viewModel.assetIn,
+            assetOut: viewModel.assetOut,
+            rate: viewModel.rate,
+            fee: viewModel.fee,
+            wallet: viewModel.wallet,
+            transactionHash: viewModel.transactionHash
+        ))
 
         let repeatOperationButton = rootView.setupActionButton()
         repeatOperationButton.imageWithTitleView?.title = R.string(
@@ -290,7 +297,7 @@ final class OperationDetailsViewController: UIViewController, ViewHolder {
             action: #selector(actionSender),
             for: .touchUpInside
         )
-        swapView.transactionHashView.addTarget(
+        swapView.transactionHashCell.addTarget(
             self,
             action: #selector(actionOperationId),
             for: .touchUpInside

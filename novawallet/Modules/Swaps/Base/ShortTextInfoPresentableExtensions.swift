@@ -42,6 +42,20 @@ extension ShortTextInfoPresentable {
         )
     }
 
+    func showExchangerRateInfo(from view: ControllerBackedProtocol?) {
+        let title = LocalizableResource {
+            R.string(preferredLanguages: $0.rLanguages).localizable.swapsSetupDetailsRate()
+        }
+        let details = LocalizableResource {
+            R.string(preferredLanguages: $0.rLanguages).localizable.swapsExchangerRateDescription()
+        }
+        showInfo(
+            from: view,
+            title: title,
+            details: details
+        )
+    }
+
     func showSlippageInfo(from view: ControllerBackedProtocol?) {
         let title = LocalizableResource {
             R.string(preferredLanguages: $0.rLanguages).localizable.swapsSetupSlippage()

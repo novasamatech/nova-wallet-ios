@@ -19,6 +19,11 @@ final class SwapExecutionDetailsView: UIView {
         $0.isUserInteractionEnabled = false
     }
 
+    let exchangeIdCell: SwapReviewTextCell = .create {
+        $0.showsInfo = false
+        $0.isHidden = true
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
 
@@ -28,6 +33,7 @@ final class SwapExecutionDetailsView: UIView {
         tableView.addArrangedSubview(rateCell)
         tableView.addArrangedSubview(routeCell)
         tableView.addArrangedSubview(totalFeeCell)
+        tableView.addArrangedSubview(exchangeIdCell)
     }
 
     @available(*, unavailable)
@@ -41,5 +47,11 @@ final class SwapExecutionDetailsView: UIView {
         rateCell.titleButton.setTitle(strings.swapsSetupDetailsRate())
         routeCell.titleButton.setTitle(strings.swapsDetailsRoute())
         totalFeeCell.titleButton.setTitle(strings.swapsDetailsTotalFee())
+        exchangeIdCell.titleButton.setTitle(strings.swapsExchangeId())
+    }
+
+    func bind(exchangeId: String?) {
+        exchangeIdCell.isHidden = exchangeId == nil
+        exchangeIdCell.bind(loadableViewModel: .loaded(value: exchangeId ?? ""))
     }
 }

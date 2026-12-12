@@ -1,4 +1,5 @@
 @testable import novawallet
+import Cuckoo
 import Operation_iOS
 import SubstrateSdk
 import XCTest
@@ -65,12 +66,26 @@ final class AssetVisibilityRevealTests: XCTestCase {
             visibilityWriter: writer,
             osMediator: OperatingSystemMediatorStub(),
             eventCenter: MockEventCenterProtocol().applyingDefaultStub(),
+            historyRecorder: SwapHistoryOnChainRecorder(
+                store: SwapHistoryStore(storageFacade: UserDataStorageTestFacade()),
+                operationQueue: operationQueue,
+                logger: Logger.shared
+            ),
+            itemsObserver: SwapHistoryItemsObserver(
+                subscriptionFactory: SwapHistorySubscriptionFactory(
+                    storageFacade: UserDataStorageTestFacade(),
+                    operationQueue: operationQueue,
+                    logger: Logger.shared
+                ),
+                logger: Logger.shared
+            ),
+            orderTracker: createOrderTracker(),
             operationQueue: operationQueue
         )
 
         // when
 
-        interactor.submit(using: createSwapFee())
+        interactor.submit(using: createSwapFee(), networkFee: nil)
         walletSettings.internalValue = newlySelectedWallet
         operationQueue.isSuspended = false
 
@@ -106,13 +121,27 @@ final class AssetVisibilityRevealTests: XCTestCase {
             visibilityWriter: writer,
             osMediator: OperatingSystemMediatorStub(),
             eventCenter: MockEventCenterProtocol().applyingDefaultStub(),
+            historyRecorder: SwapHistoryOnChainRecorder(
+                store: SwapHistoryStore(storageFacade: UserDataStorageTestFacade()),
+                operationQueue: operationQueue,
+                logger: Logger.shared
+            ),
+            itemsObserver: SwapHistoryItemsObserver(
+                subscriptionFactory: SwapHistorySubscriptionFactory(
+                    storageFacade: UserDataStorageTestFacade(),
+                    operationQueue: operationQueue,
+                    logger: Logger.shared
+                ),
+                logger: Logger.shared
+            ),
+            orderTracker: createOrderTracker(),
             operationQueue: operationQueue
         )
         interactor.presenter = output
 
         // when
 
-        interactor.submit(using: createSwapFee())
+        interactor.submit(using: createSwapFee(), networkFee: nil)
         walletSettings.internalValue = AccountGenerator.generateMetaAccount(generatingChainAccounts: 0)
         operationQueue.isSuspended = false
 
@@ -554,14 +583,16 @@ private final class SuccessfulAssetsExchangeServiceStub: AssetsExchangeServicePr
 
     func submit(
         using _: AssetExchangeFee,
+        networkFee _: Balance?,
+        runSwapRecordId _: UUID?,
         notifyingIn queue: DispatchQueue,
         operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         queue.async {
             operationStartClosure(0)
         }
 
-        return CompoundOperationWrapper.createWithResult(1)
+        return CompoundOperationWrapper.createWithResult(.completed(amountOut: 1))
     }
 
     func submitSingleOperationWrapper(
@@ -578,6 +609,17 @@ private final class SuccessfulAssetsExchangeServiceStub: AssetsExchangeServicePr
     ) {}
 
     func throttleRequoteService() {}
+}
+
+private func createOrderTracker() -> ExchangerOrderTracking {
+    let tracker = MockExchangerOrderTracking()
+
+    stub(tracker) { stub in
+        when(stub.lostConnectionOrders.get).thenReturn(Observable(state: []))
+        when(stub.stopObserving(by: any())).thenDoNothing()
+    }
+
+    return tracker
 }
 
 private final class OperatingSystemMediatorStub: OperatingSystemMediating {
@@ -603,6 +645,12 @@ private final class SwapExecutionOutputSpy: SwapExecutionInteractorOutputProtoco
         error = failure.error
         expectation.fulfill()
     }
+
+    func didHandOff(to _: UUID) {}
+
+    func didReceive(record _: SwapHistoryRecord) {}
+
+    func didReceiveStatusConnection(isLost _: Bool) {}
 }
 
 private final class TokensManageAddOutputSpy: TokensManageAddInteractorOutputProtocol {

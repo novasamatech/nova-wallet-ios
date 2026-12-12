@@ -5,27 +5,66 @@ protocol SwapExecutionViewModelFactoryProtocol {
     func createInProgressViewModel(
         from quote: AssetExchangeQuote,
         currentOperationIndex: Int,
+        currentOperation: String,
         remainedTime: TimeInterval,
         locale: Locale
     ) -> SwapExecutionViewModel
 
     func createFailedViewModel(
         failure: SwapExecutionState.Failure,
+        message: String?,
         locale: Locale
     ) -> SwapExecutionViewModel
 
     func createCompletedViewModel(
         for date: Date,
         receivedAmount: String,
+        isEstimate: Bool,
         viewedAssetSymbol: String?,
         locale: Locale
     ) -> SwapExecutionViewModel
 
+    func createOperationTitles(
+        quote: AssetExchangeQuote,
+        amountsIn: [String]?,
+        locale: Locale
+    ) -> [String]
+
     func createStepsViewModel(
         quote: AssetExchangeQuote,
+        titles: [String],
         failure: SwapExecutionState.Failure,
         locale: Locale
     ) -> [SwapExecutionStepViewModel]
+
+    func createRunningStepsViewModel(titles: [String], currentIndex: Int) -> [SwapExecutionStepViewModel]
+
+    func createFoldedStepsViewModel(
+        quote: AssetExchangeQuote,
+        titles: [String],
+        summary: SwapExecutionFoldedSummary,
+        locale: Locale
+    ) -> SwapExecutionFoldedStepsViewModel
+
+    func createExchangeDepositViewModel(
+        operationIndex: Int,
+        remainedTime: TimeInterval,
+        amount: String,
+        operationTitle: String?,
+        locale: Locale
+    ) -> SwapExecutionViewModel
+
+    func createOrderViewModel(from context: SwapExecutionOrderContext, locale: Locale) -> SwapExecutionOrderViewModel
+
+    func createExchangeStepsViewModel(for order: ExchangerOrderRecord?, locale: Locale) -> [SwapExecutionStepViewModel]
+
+    func createFailureMessage(
+        for failure: SwapExecutionState.Failure,
+        heldAmount: String,
+        isMixed: Bool,
+        quote: AssetExchangeQuote,
+        locale: Locale
+    ) -> String?
 }
 
 final class SwapExecutionViewModelFactory {
@@ -64,17 +103,13 @@ extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
     func createInProgressViewModel(
         from quote: AssetExchangeQuote,
         currentOperationIndex: Int,
+        currentOperation: String,
         remainedTime: TimeInterval,
         locale: Locale
     ) -> SwapExecutionViewModel {
         let remainedTimeViewModel = CountdownLoadingView.ViewModel(
             duration: UInt(remainedTime.rounded(.up)),
             units: R.string(preferredLanguages: locale.rLanguages).localizable.secTimeUnits()
-        )
-
-        let currentOperationString = createOperationDetails(
-            quote.metaOperations[currentOperationIndex],
-            locale: locale
         )
 
         let totalOperations = R.string(
@@ -91,7 +126,7 @@ extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
         return .inProgress(
             .init(
                 remainedTimeViewModel: remainedTimeViewModel,
-                currentOperation: currentOperationString,
+                currentOperation: currentOperation,
                 details: details
             )
         )
@@ -99,16 +134,18 @@ extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
 
     func createFailedViewModel(
         failure: SwapExecutionState.Failure,
+        message: String?,
         locale: Locale
     ) -> SwapExecutionViewModel {
         let time = dateFormatter.value(for: locale).string(from: failure.date)
 
-        return .failed(.init(time: time))
+        return .failed(.init(time: time, message: message))
     }
 
     func createCompletedViewModel(
         for date: Date,
         receivedAmount: String,
+        isEstimate: Bool,
         viewedAssetSymbol: String?,
         locale: Locale
     ) -> SwapExecutionViewModel {
@@ -121,7 +158,7 @@ extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
         return .completed(
             .init(
                 time: time,
-                amount: Constants.plusSign + receivedAmount,
+                amount: isEstimate ? receivedAmount.approximatelyEqual() : Constants.plusSign + receivedAmount,
                 viewAssetTitle: viewAssetTitle
             )
         )

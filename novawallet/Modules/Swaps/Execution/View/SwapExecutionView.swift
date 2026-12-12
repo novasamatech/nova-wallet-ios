@@ -36,12 +36,17 @@ final class SwapExecutionView: UIView {
         $0.numberOfLines = 0
     }
 
+    let alertView: InlineAlertView = .create { view in
+        view.apply(style: .warning)
+        view.isHidden = true
+    }
+
     private lazy var progressContainer = UIView.vStack(alignment: .center, [progressView])
     private lazy var resultTileContainer = UIView.vStack(alignment: .center, [resultTileView])
 
     private lazy var stackView = UIView.vStack(
         alignment: .fill,
-        [progressContainer, resultTileContainer, titleLabel, amountLabel, detailsLabel, operationsView]
+        [progressContainer, resultTileContainer, titleLabel, amountLabel, detailsLabel, operationsView, alertView]
     )
 
     override init(frame: CGRect) {
@@ -67,6 +72,7 @@ final class SwapExecutionView: UIView {
             progressView.bind(viewModel: .inProgress(inProgress.remainedTimeViewModel))
 
             applyInProgressLayout()
+            applyAlert(nil)
 
             titleLabel.text = strings.swapsExecutionDontCloseApp()
             detailsLabel.text = inProgress.currentOperation
@@ -79,9 +85,25 @@ final class SwapExecutionView: UIView {
             detailsLabel.text = completed.time
         case let .failed(failed):
             applyFinishedLayout(isSuccess: false)
+            applyMessage(failed.message, isNegative: true)
 
             titleLabel.text = strings.transactionStatusFailed()
             detailsLabel.text = failed.time
+        case let .waiting(waiting):
+            progressView.bind(viewModel: .waiting)
+
+            applyInProgressLayout()
+            applyAlert(waiting.alert)
+
+            if waiting.isStatusUnavailable {
+                detailsLabel.apply(style: .init(textColor: R.color.colorTextWarning(), font: .semiBoldBody))
+            }
+
+            titleLabel.text = strings.swapsExecutionCanCloseScreen()
+            detailsLabel.text = waiting.currentStage
+            operationsLabel.text = waiting.details
+        case let .exchangeOutcome(outcome):
+            bind(outcome: outcome, locale: locale)
         }
     }
 
@@ -95,11 +117,51 @@ final class SwapExecutionView: UIView {
 }
 
 private extension SwapExecutionView {
+    func bind(outcome: SwapExecutionViewModel.ExchangeOutcome, locale: Locale) {
+        applyFinishedLayout(isSuccess: false)
+        resultTileView.bind(outcome: outcome.status)
+        titleLabel.text = SwapOperationStatusViewModel(status: outcome.status, locale: locale).title
+
+        switch outcome.status {
+        case .refunded:
+            titleLabel.apply(style: .boldTitle1Primary)
+        case .onHold:
+            titleLabel.apply(style: .init(textColor: R.color.colorTextWarning()!, font: .boldTitle1))
+        case .failed, .expired, .pending, .completed, .resultUnknown, .statusUnavailable:
+            break
+        }
+
+        detailsLabel.text = outcome.time
+
+        applyMessage(outcome.message, isNegative: outcome.status == .failed)
+    }
+
+    func applyMessage(_ message: String?, isNegative: Bool) {
+        guard let message else {
+            return
+        }
+
+        operationsView.isHidden = false
+        operationsView.backgroundColor = isNegative
+            ? R.color.colorErrorBlockBackground()
+            : R.color.colorBlockBackground()
+        operationsLabel.text = message
+        operationsLabel.apply(style: isNegative ? .regularSubhedlinePrimary : .regularSubhedlineSecondary)
+        stackView.setCustomSpacing(Constants.messageSpacing, after: detailsLabel)
+    }
+
+    func applyAlert(_ alert: String?) {
+        alertView.contentView.detailsLabel.text = alert
+        alertView.isHidden = alert == nil
+    }
+
     func applyInProgressLayout() {
         progressContainer.isHidden = false
         resultTileContainer.isHidden = true
         amountLabel.isHidden = true
         operationsView.isHidden = false
+        operationsView.backgroundColor = R.color.colorBlockBackground()
+        operationsLabel.apply(style: .regularSubhedlineSecondary)
 
         titleLabel.apply(style: .boldTitle1Primary)
         detailsLabel.apply(style: .semiboldBodyButtonAccent)
@@ -107,9 +169,11 @@ private extension SwapExecutionView {
         stackView.setCustomSpacing(Constants.inProgressIconSpacing, after: progressContainer)
         stackView.setCustomSpacing(Constants.inProgressTitleSpacing, after: titleLabel)
         stackView.setCustomSpacing(Constants.inProgressDetailsSpacing, after: detailsLabel)
+        stackView.setCustomSpacing(Constants.alertSpacing, after: operationsView)
     }
 
     func applyFinishedLayout(isSuccess: Bool) {
+        alertView.isHidden = true
         progressContainer.isHidden = true
         resultTileContainer.isHidden = false
         amountLabel.isHidden = !isSuccess
@@ -143,5 +207,7 @@ extension SwapExecutionView {
         static let completedTitleSpacing: CGFloat = 3
         static let failedTitleSpacing: CGFloat = 6
         static let completedAmountSpacing: CGFloat = 2
+        static let messageSpacing: CGFloat = 16
+        static let alertSpacing: CGFloat = 16
     }
 }
