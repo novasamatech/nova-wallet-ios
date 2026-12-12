@@ -304,6 +304,7 @@ enum ChainModelGenerator {
         symbol: String? = nil,
         assetPresicion: UInt16 = (9 ... 18).randomElement()!,
         hasStaking: Bool = false,
+        type: AssetType? = nil,
         buyProviders: JSON? = nil,
         sellProviders: JSON? = nil,
         source: AssetModel.Source = .remote
@@ -318,7 +319,7 @@ enum ChainModelGenerator {
             precision: assetPresicion,
             priceId: nil,
             stakings: hasStaking ? [.relaychain] : nil,
-            type: nil,
+            type: type?.rawValue,
             typeExtras: nil,
             buyProviders: buyProviders,
             sellProviders: sellProviders,

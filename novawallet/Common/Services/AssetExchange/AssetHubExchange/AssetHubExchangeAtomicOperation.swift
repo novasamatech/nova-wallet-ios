@@ -206,7 +206,7 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
         let mappingOperation = ClosureOperation<AssetExchangeOperationFee> {
             let extrinsicFee = try feeWrapper.targetOperation.extractNoCancellableResultData()
 
-            return AssetExchangeOperationFee(extrinsicFee: extrinsicFee, args: self.operationArgs)
+            return AssetExchangeOperationFee(extrinsicFee: extrinsicFee, feeAsset: self.operationArgs.feeAsset)
         }
 
         mappingOperation.addDependency(feeWrapper.targetOperation)

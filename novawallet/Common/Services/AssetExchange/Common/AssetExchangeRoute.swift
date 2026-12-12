@@ -62,6 +62,19 @@ struct AssetExchangeRouteItem {
     let edge: AnyAssetExchangeEdge
     let amount: Balance
     let quote: Balance
+    let details: AssetExchangeQuoteDetails?
+
+    init(
+        edge: AnyAssetExchangeEdge,
+        amount: Balance,
+        quote: Balance,
+        details: AssetExchangeQuoteDetails? = nil
+    ) {
+        self.edge = edge
+        self.amount = amount
+        self.quote = quote
+        self.details = details
+    }
 
     func amountIn(for direction: AssetConversion.Direction) -> Balance {
         switch direction {
@@ -86,6 +99,7 @@ extension AssetExchangeRouteItem: Equatable {
     static func == (lhs: AssetExchangeRouteItem, rhs: AssetExchangeRouteItem) -> Bool {
         lhs.edge.identifier == rhs.edge.identifier &&
             lhs.amount == rhs.amount &&
-            lhs.quote == rhs.quote
+            lhs.quote == rhs.quote &&
+            lhs.details == rhs.details
     }
 }

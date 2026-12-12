@@ -2,11 +2,19 @@ import Foundation
 
 typealias AssetsExchangeGraphModel = GraphModel<ChainAssetId, AnyAssetExchangeEdge>
 
+enum AssetExchangePathScope: Equatable {
+    case onChain
+    case exchanger(max: Int)
+}
+
 protocol AssetsExchangeGraphProtocol: AnyObject {
+    var hasExchangerEdges: Bool { get }
+
     func fetchPaths(
         from assetIn: ChainAssetId,
         to assetOut: ChainAssetId,
-        maxTopPaths: Int
+        maxTopPaths: Int,
+        scope: AssetExchangePathScope
     ) -> [AssetExchangeGraphPath]
 
     func fetchReachability() -> AssetsExchageGraphReachabilityProtocol
@@ -16,23 +24,89 @@ protocol AssetsExchangeGraphProtocol: AnyObject {
 }
 
 final class AssetsExchangeGraph {
+    typealias Filter = AnyGraphEdgeFilter<AnyAssetExchangeEdge>
+
     let model: AssetsExchangeGraphModel
-    let filter: AnyGraphEdgeFilter<AnyAssetExchangeEdge>
+    let onChainFilter: Filter
+    let fullFilter: Filter
+    let hasExchangerEdges: Bool
 
     private var cachedReachability: AssetsExchageGraphReachabilityProtocol?
 
-    init(model: AssetsExchangeGraphModel, filter: AnyGraphEdgeFilter<AnyAssetExchangeEdge>) {
+    init(model: AssetsExchangeGraphModel, onChainFilter: Filter, fullFilter: Filter) {
         self.model = model
-        self.filter = filter
+        self.onChainFilter = onChainFilter
+        self.fullFilter = fullFilter
+
+        hasExchangerEdges = model.connections.values.contains { edges in
+            edges.contains { $0.type == .exchanger }
+        }
+    }
+
+    convenience init(
+        model: AssetsExchangeGraphModel,
+        pathFilter: AssetExchangePathFilter
+    ) {
+        let swapEdgeChainIds = Self.collectSwapEdgeChainIds(in: model)
+
+        self.init(
+            model: model,
+            onChainFilter: Filter(
+                filter: ExchangerPathFilter(
+                    inner: pathFilter,
+                    includesExchanger: false,
+                    swapEdgeChainIds: swapEdgeChainIds
+                )
+            ),
+            fullFilter: Filter(
+                filter: ExchangerPathFilter(
+                    inner: pathFilter,
+                    includesExchanger: true,
+                    swapEdgeChainIds: swapEdgeChainIds
+                )
+            )
+        )
     }
 }
 
 private extension AssetsExchangeGraph {
+    static func collectSwapEdgeChainIds(in model: AssetsExchangeGraphModel) -> Set<ChainModel.Id> {
+        model.connections.values.reduce(into: Set<ChainModel.Id>()) { accum, edges in
+            edges
+                .filter { $0.type == .assetHubSwap || $0.type == .hydraSwap }
+                .forEach { accum.insert($0.origin.chainId) }
+        }
+    }
+
+    func fetchExchangerPaths(
+        from assetIn: ChainAssetId,
+        to assetOut: ChainAssetId,
+        maxTopPaths: Int,
+        maxExchangerPaths: Int
+    ) -> [AssetExchangeGraphPath] {
+        guard hasExchangerEdges else {
+            return []
+        }
+
+        let filter = Filter { [fullFilter] edge, predecessor in
+            (edge.type == .exchanger || edge.destination != assetOut) &&
+                fullFilter.shouldVisit(edge: edge, predecessor: predecessor)
+        }
+
+        let paths = model.calculateShortestPath(from: assetIn, nodeEnd: assetOut, topN: maxTopPaths, filter: filter)
+
+        return Array(
+            paths
+                .filter { path in path.filter { $0.type == .exchanger }.count == 1 }
+                .prefix(maxExchangerPaths)
+        )
+    }
+
     func fetchReachabilityFromGraph() -> AssetsExchageGraphReachabilityProtocol {
         let allNodes = model.connections.keys
 
         let mapping = allNodes.reduce(into: [ChainAssetId: Set<ChainAssetId>]()) { accum, assetIn in
-            accum[assetIn] = model.calculateReachableNodes(for: assetIn, filter: filter)
+            accum[assetIn] = model.calculateReachableNodes(for: assetIn, filter: fullFilter)
         }
 
         return AssetsExchageGraphReachability(mapping: mapping)
@@ -53,9 +127,20 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
     func fetchPaths(
         from assetIn: ChainAssetId,
         to assetOut: ChainAssetId,
-        maxTopPaths: Int
+        maxTopPaths: Int,
+        scope: AssetExchangePathScope
     ) -> [AssetExchangeGraphPath] {
-        model.calculateShortestPath(from: assetIn, nodeEnd: assetOut, topN: maxTopPaths, filter: filter)
+        switch scope {
+        case .onChain:
+            model.calculateShortestPath(from: assetIn, nodeEnd: assetOut, topN: maxTopPaths, filter: onChainFilter)
+        case let .exchanger(maxExchangerPaths):
+            fetchExchangerPaths(
+                from: assetIn,
+                to: assetOut,
+                maxTopPaths: maxTopPaths,
+                maxExchangerPaths: maxExchangerPaths
+            )
+        }
     }
 
     func fetchReachability() -> AssetsExchageGraphReachabilityProtocol {
@@ -76,7 +161,7 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
 
     func fetchAssetsOut(given assetInId: ChainAssetId?) -> Set<ChainAssetId> {
         if let assetInId {
-            return model.calculateReachableNodes(for: assetInId, filter: filter)
+            return model.calculateReachableNodes(for: assetInId, filter: fullFilter)
         } else {
             let allDestinations = model.connections.values.flatMap { edges in
                 edges.map(\.destination)

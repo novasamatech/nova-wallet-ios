@@ -7,6 +7,10 @@ struct AssetExchangeQuote {
     let executionTimes: [TimeInterval]
     let commission: AssetExchangeCommission?
 
+    var hasExchangeOperation: Bool {
+        metaOperations.contains { $0.label == .exchange }
+    }
+
     var chargingMetaOperationIndex: Int? {
         guard
             let commission,

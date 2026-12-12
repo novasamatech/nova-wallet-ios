@@ -17,7 +17,7 @@ struct AssetExchangeCommissionNetFlow {
         for (index, operation) in operations.enumerated() {
             amountsIn.append(operation.amountIn.subtractOrZero(deduction))
 
-            if deduction > 0, operation.amountIn > 0, operation.label == .swap {
+            if deduction > 0, operation.amountIn > 0, operation.label.convertsAsset {
                 deduction = deduction * operation.amountOut / operation.amountIn
             }
 

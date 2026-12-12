@@ -20,6 +20,7 @@ final class AssetsExchangeRouteManager {
     let possiblePaths: [AssetExchangeGraphPath]
     let pathCostEstimator: AssetsExchangePathCostEstimating
     let commissionPolicy: AssetExchangeCommissionPolicyProtocol?
+    let quoteOptions: AssetExchangeQuoteOptions
     let operationQueue: OperationQueue
     let logger: LoggerProtocol
 
@@ -27,12 +28,14 @@ final class AssetsExchangeRouteManager {
         possiblePaths: [AssetExchangeGraphPath],
         pathCostEstimator: AssetsExchangePathCostEstimating,
         commissionPolicy: AssetExchangeCommissionPolicyProtocol?,
+        quoteOptions: AssetExchangeQuoteOptions = AssetExchangeQuoteOptions(),
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
         self.possiblePaths = possiblePaths
         self.pathCostEstimator = pathCostEstimator
         self.commissionPolicy = commissionPolicy
+        self.quoteOptions = quoteOptions
         self.operationQueue = operationQueue
         self.logger = logger
     }
@@ -42,17 +45,20 @@ final class AssetsExchangeRouteManager {
         direction: AssetConversion.Direction,
         amountWrapper: CompoundOperationWrapper<Balance>
     ) -> CompoundOperationWrapper<AssetExchangeRoute> {
+        let context = quoteOptions
+
         let wrappers: [CompoundOperationWrapper<AssetExchangeRouteItem>]
         wrappers = path.quoteIteration(for: direction).reduce([]) { prevWrappers, item in
             let prevWrapper = prevWrappers.last
 
-            let quoteWrapper: CompoundOperationWrapper<Balance> = OperationCombiningService.compoundNonOptionalWrapper(
+            let quoteWrapper: CompoundOperationWrapper<AssetExchangeEdgeQuote>
+            quoteWrapper = OperationCombiningService.compoundNonOptionalWrapper(
                 operationManager: OperationManager(operationQueue: operationQueue)
             ) {
                 let prevRouteItem = try prevWrapper?.targetOperation.extractNoCancellableResultData()
                 let amountIn = try prevRouteItem?.quote ?? amountWrapper.targetOperation.extractNoCancellableResultData()
 
-                return item.quote(amount: amountIn, direction: direction)
+                return item.quoteWithDetails(amount: amountIn, direction: direction, context: context)
             }
 
             if let prevWrapper {
@@ -69,7 +75,8 @@ final class AssetsExchangeRouteManager {
                 return AssetExchangeRouteItem(
                     edge: item,
                     amount: amountIn,
-                    quote: quote
+                    quote: quote.amount,
+                    details: quote.details
                 )
             }
 
@@ -109,6 +116,21 @@ extension AssetsExchangeRouteManager {
         for amount: Balance,
         direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeRoute?> {
+        let outcomeWrapper = fetchRouteOutcome(for: amount, direction: direction)
+
+        let mappingOperation = ClosureOperation<AssetExchangeRoute?> {
+            try outcomeWrapper.targetOperation.extractNoCancellableResultData().route
+        }
+
+        mappingOperation.addDependency(outcomeWrapper.targetOperation)
+
+        return outcomeWrapper.insertingTail(operation: mappingOperation)
+    }
+
+    func fetchRouteOutcome(
+        for amount: Balance,
+        direction: AssetConversion.Direction
+    ) -> CompoundOperationWrapper<AssetExchangeRouteOutcome> {
         let routeWithCostWrappers = possiblePaths.map { path in
             let routeWrapper = createCandidateQuote(
                 for: path,
@@ -120,7 +142,9 @@ extension AssetsExchangeRouteManager {
             return (path: path, route: routeWrapper, cost: costWrapper)
         }
 
-        let winnerCalculator = ClosureOperation<AssetExchangeRoute?> {
+        let winnerCalculator = ClosureOperation<AssetExchangeRouteOutcome> {
+            var candidateErrors: [Error] = []
+
             let exchangeRoutes: [AssetExchangeRouteWithCost] = routeWithCostWrappers.compactMap { pathWrappers in
                 do {
                     let route = try pathWrappers.route.targetOperation.extractNoCancellableResultData()
@@ -139,11 +163,17 @@ extension AssetsExchangeRouteManager {
 
                     self.logger.warning("Route quoting failed for candidate path [\(pathDescription)]: \(error)")
 
+                    candidateErrors.append(error)
+
                     return nil
                 }
             }
 
-            return self.selectWinner(from: exchangeRoutes, direction: direction)?.route
+            guard let winner = self.selectWinner(from: exchangeRoutes, direction: direction) else {
+                return .notFound(candidateErrors: candidateErrors)
+            }
+
+            return .found(winner.route)
         }
 
         let dependencies = routeWithCostWrappers.flatMap { routeWithCostWrapper in
