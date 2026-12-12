@@ -155,21 +155,31 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
     }
 
     func testAlreadyKnownIsNotDefinitive() throws {
-        XCTAssertFalse(try decodeError(message: "already known").isDefinitiveEvmSendRejection)
+        XCTAssertFalse(try decodeError(message: "already known").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
     }
 
     func testReplacementUnderpricedIsNotDefinitive() throws {
-        XCTAssertFalse(try decodeError(message: "replacement transaction underpriced").isDefinitiveEvmSendRejection)
+        XCTAssertFalse(try decodeError(message: "replacement transaction underpriced").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
     }
 
     func testInsufficientFundsIsNotDefinitive() throws {
         let message = "insufficient funds for gas * price + value: balance 0, tx cost 21000"
 
-        XCTAssertFalse(try decodeError(message: message).isDefinitiveEvmSendRejection)
+        XCTAssertFalse(try decodeError(message: message).isDefinitiveEvmSendRejection(trustsNodePolicy: true))
     }
 
     func testUnknownMessageIsNotDefinitive() throws {
-        XCTAssertFalse(try decodeError(message: "request timed out upstream").isDefinitiveEvmSendRejection)
+        XCTAssertFalse(try decodeError(message: "request timed out upstream").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
+    }
+
+    func testUnderpricedAnswerIsDefinitiveWhenTrustingNodePolicy() throws {
+        XCTAssertTrue(try decodeError(message: "transaction underpriced").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
+    }
+
+    func testNodePolicyAnswerIsNotDefinitiveWithoutTrustingNodePolicy() throws {
+        let error = try decodeError(message: "max fee per gas less than block base fee")
+
+        XCTAssertFalse(error.isDefinitiveEvmSendRejection(trustsNodePolicy: false))
     }
 }
 

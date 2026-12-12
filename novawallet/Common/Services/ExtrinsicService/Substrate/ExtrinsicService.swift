@@ -60,6 +60,13 @@ protocol ExtrinsicServiceProtocol {
         notificationClosure: @escaping ExtrinsicSubscriptionStatusClosure
     )
 
+    func submitAndWatch(
+        builtExtrinsic: ExtrinsicBuiltModel,
+        runningIn queue: DispatchQueue,
+        subscriptionIdClosure: @escaping ExtrinsicSubscriptionIdClosure,
+        notificationClosure: @escaping ExtrinsicSubscriptionStatusClosure
+    )
+
     func cancelExtrinsicWatch(for identifier: UInt16)
 
     func buildExtrinsic(
@@ -257,7 +264,7 @@ final class ExtrinsicService {
         self.operationManager = operationManager
     }
 
-    private func submitAndSubscribe(
+    func submitAndWatch(
         builtExtrinsic: ExtrinsicBuiltModel,
         runningIn queue: DispatchQueue,
         subscriptionIdClosure: @escaping ExtrinsicSubscriptionIdClosure,
@@ -537,7 +544,7 @@ extension ExtrinsicService: ExtrinsicServiceProtocol {
             queue.async {
                 do {
                     let model = try extrinsicWrapper.targetOperation.extractNoCancellableResultData()
-                    self?.submitAndSubscribe(
+                    self?.submitAndWatch(
                         builtExtrinsic: model,
                         runningIn: queue,
                         subscriptionIdClosure: subscriptionIdClosure,
