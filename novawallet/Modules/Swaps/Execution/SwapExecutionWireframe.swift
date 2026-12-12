@@ -54,16 +54,8 @@ final class SwapExecutionWireframe: SwapExecutionWireframeProtocol {
         )
     }
 
-    func showSwapSetup(
-        from view: SwapExecutionViewProtocol?,
-        payChainAsset: ChainAsset,
-        receiveChainAsset: ChainAsset
-    ) {
-        flowHandler.retryFlow(
-            from: view,
-            payChainAsset: payChainAsset,
-            receiveChainAsset: receiveChainAsset
-        )
+    func showSwapSetup(from view: SwapExecutionViewProtocol?, initState: SwapSetupInitState) {
+        flowHandler.retryFlow(from: view, initState: initState)
     }
 
     func showRouteDetails(

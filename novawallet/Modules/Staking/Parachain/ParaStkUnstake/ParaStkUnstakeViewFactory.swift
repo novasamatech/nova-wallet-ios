@@ -31,6 +31,7 @@ struct ParaStkUnstakeViewFactory {
             assetDisplayInfo: assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let accountDetailsFactory = CollatorStakingAccountViewModelFactory(chainAsset: chainAsset)
 

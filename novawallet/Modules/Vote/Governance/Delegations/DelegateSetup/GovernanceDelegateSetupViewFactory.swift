@@ -73,8 +73,7 @@ struct GovernanceDelegateSetupViewFactory {
             priceAssetInfoFactory: PriceAssetInfoFactory(currencyManager: currencyManager)
         )
 
-        let networkViewModelFactory = NetworkViewModelFactory()
-        let chainAssetViewModelFactory = ChainAssetViewModelFactory(networkViewModelFactory: networkViewModelFactory)
+        let chainAssetViewModelFactory = ChainAssetViewModelFactory(networkViewModelFactory: NetworkViewModelFactory())
 
         let lockChangeViewModelFactory = ReferendumLockChangeViewModelFactory(
             assetDisplayInfo: assetInfo,
@@ -86,6 +85,7 @@ struct GovernanceDelegateSetupViewFactory {
         let localizationManager = LocalizationManager.shared
 
         let dataValidatingFactory = GovernanceValidatorFactory.createFromPresentable(wireframe, govType: option.type)
+        dataValidatingFactory.feeTokenAsset = option.chain.utilityChainAsset()
 
         let presenter = GovernanceDelegateSetupPresenter(
             interactor: interactor,

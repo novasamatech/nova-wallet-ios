@@ -19,6 +19,7 @@ struct StakingRewardDestConfirmViewFactory {
         let wireframe = StakingRewardDestConfirmWireframe()
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let assetInfo = chainAsset.assetDisplayInfo
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)

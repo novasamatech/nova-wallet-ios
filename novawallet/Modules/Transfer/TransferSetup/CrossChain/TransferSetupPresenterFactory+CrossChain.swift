@@ -62,6 +62,7 @@ extension TransferSetupPresenterFactory {
             destUtilityAssetInfo: destUtilityAssetInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = originChainAsset.chain.utilityChainAsset()
 
         let phishingRepository = SubstrateRepositoryFactory().createPhishingRepository()
         let phishingValidatingFactory = PhishingAddressValidatorFactory(

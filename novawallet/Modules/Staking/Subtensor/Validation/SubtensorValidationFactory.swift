@@ -4,6 +4,7 @@ import Foundation_iOS
 
 final class SubtensorValidationFactory {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
 
     var basePresentable: BaseErrorPresentable {
         presentable

@@ -344,12 +344,7 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
     }
 
     func getTao() {
-        wireframe.showGetTokenOptions(
-            from: view,
-            purchaseHandler: self,
-            destinationChainAsset: chainAsset,
-            locale: selectedLocale
-        )
+        wireframe.pushSwapFlow(from: view, receiving: chainAsset)
     }
 
     func proceed() {

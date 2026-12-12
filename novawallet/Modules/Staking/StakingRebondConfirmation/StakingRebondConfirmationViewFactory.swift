@@ -20,6 +20,7 @@ struct StakingRebondConfirmationViewFactory {
         let wireframe = StakingRebondConfirmationWireframe()
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = createPresenter(
             for: variant,

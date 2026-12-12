@@ -30,6 +30,7 @@ struct ControllerAccountConfirmationViewFactory {
         )
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
         let presenter = ControllerAccountConfirmationPresenter(
             controllerAccountItem: controllerAccountItem,
             assetInfo: assetInfo,

@@ -89,9 +89,4 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         current: BigRational,
         completion: @escaping (BigRational) -> Void
     )
-
-    func popTopControllers(
-        from view: SubtensorStakeSetupViewProtocol?,
-        completion: @escaping () -> Void
-    )
 }

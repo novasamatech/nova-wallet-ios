@@ -2,6 +2,7 @@ import Foundation
 
 public enum AnalyticsPropertyKey: String, CaseIterable {
     case isFirstLaunch = "is_first_launch"
+    case assetListStyle = "asset_list_style"
     case durationBucket = "duration_bucket"
     case source
     case method
@@ -28,11 +29,13 @@ public enum AnalyticsPropertyKey: String, CaseIterable {
     case convictionLevel = "conviction_level"
     case dappHost = "dapp_host"
     case isKnownDapp = "is_known_dapp"
+    case placement
     case provider
     case bannerId = "banner_id"
     case screen
     case nftCountBucket = "nft_count_bucket"
     case chain
+    case chainId = "chain_id"
     case target
     case mode
     case flow

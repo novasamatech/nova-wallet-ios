@@ -11,7 +11,8 @@ extension GetTokenOptionsPresentable {
         purchaseHandler: RampFlowManaging & RampDelegate,
         destinationChainAsset: ChainAsset,
         locale: Locale,
-        offersSwap: Bool = false
+        offersSwap: Bool = false,
+        pushesSwap: Bool = false
     ) {
         let completion: GetTokenOptionsCompletion = { [weak self, weak purchaseHandler] result in
             guard let self else {
@@ -45,12 +46,13 @@ extension GetTokenOptionsPresentable {
                 view?.controller.view.endEditing(true)
                 openBrowser(with: .query(string: url.absoluteString))
             case let .swap(state):
-                presentSwapFlow(
-                    from: view,
-                    state: state,
-                    initState: SwapSetupInitState(payChainAsset: nil, receiveChainAsset: destinationChainAsset),
-                    source: .getToken
-                )
+                let initState = SwapSetupInitState(payChainAsset: nil, receiveChainAsset: destinationChainAsset)
+
+                if pushesSwap {
+                    pushSwapFlow(from: view, state: state, initState: initState, source: .getToken)
+                } else {
+                    presentSwapFlow(from: view, state: state, initState: initState, source: .getToken)
+                }
             }
         }
 
@@ -64,6 +66,24 @@ extension GetTokenOptionsPresentable {
         }
 
         view?.controller.present(bottomSheet.controller, animated: true)
+    }
+
+    func pushSwapFlow(from view: ControllerBackedProtocol?, receiving chainAsset: ChainAsset) {
+        guard let wallet = SelectedWalletSettings.shared.value else {
+            return
+        }
+
+        let state = SwapTokensFlowState(
+            assetListObservable: assetListObservable,
+            assetExchangeParams: AssetExchangeGraphProvidingParams(wallet: wallet)
+        )
+
+        pushSwapFlow(
+            from: view,
+            state: state,
+            initState: SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset),
+            source: .getToken
+        )
     }
 }
 

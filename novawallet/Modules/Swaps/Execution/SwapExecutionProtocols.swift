@@ -45,11 +45,7 @@ protocol SwapExecutionWireframeProtocol: MessageSheetPresentable, AlertPresentab
         receiveChainAsset: ChainAsset
     )
 
-    func showSwapSetup(
-        from view: SwapExecutionViewProtocol?,
-        payChainAsset: ChainAsset,
-        receiveChainAsset: ChainAsset
-    )
+    func showSwapSetup(from view: SwapExecutionViewProtocol?, initState: SwapSetupInitState)
 
     func close(
         on view: ControllerBackedProtocol?,

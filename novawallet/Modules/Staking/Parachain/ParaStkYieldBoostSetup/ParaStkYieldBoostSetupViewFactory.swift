@@ -32,6 +32,7 @@ struct ParaStkYieldBoostSetupViewFactory {
             presentable: wireframe,
             assetBalanceFormatterFactory: AssetBalanceFormatterFactory()
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = ParaStkYieldBoostSetupPresenter(
             interactor: interactor,

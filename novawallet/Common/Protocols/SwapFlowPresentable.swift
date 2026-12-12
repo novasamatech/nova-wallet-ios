@@ -30,4 +30,26 @@ extension SwapFlowPresentable {
 
         view?.controller.presentWithCardLayout(navigationController, animated: true)
     }
+
+    func pushSwapFlow(
+        from view: ControllerBackedProtocol?,
+        state: SwapTokensFlowStateProtocol,
+        initState: SwapSetupInitState,
+        source: SwapSource
+    ) {
+        guard let view, let navigationController = view.controller.navigationController else {
+            presentSwapFlow(from: view, state: state, initState: initState, source: source)
+            return
+        }
+
+        guard let swapView = SwapExecutionPresentedFlowHandler(
+            flowState: state,
+            completionClosure: nil,
+            originView: view
+        ).createForm(initState: initState, source: source) else {
+            return
+        }
+
+        navigationController.pushViewController(swapView.controller, animated: true)
+    }
 }

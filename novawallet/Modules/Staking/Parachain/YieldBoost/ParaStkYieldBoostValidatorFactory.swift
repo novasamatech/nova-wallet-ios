@@ -47,6 +47,7 @@ protocol ParaStkYieldBoostValidatorFactoryProtocol: BaseDataValidatingFactoryPro
 
 final class ParaStkYieldBoostValidatorFactory {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let assetBalanceFormatterFactory: AssetBalanceFormatterFactoryProtocol
