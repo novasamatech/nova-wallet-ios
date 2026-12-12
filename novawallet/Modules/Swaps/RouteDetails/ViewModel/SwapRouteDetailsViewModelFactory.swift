@@ -42,6 +42,8 @@ private extension SwapRouteDetailsViewModelFactory {
             R.string(preferredLanguages: locale.rLanguages).localizable.swapsLabelSwap()
         case .transfer:
             R.string(preferredLanguages: locale.rLanguages).localizable.swapsLabelTransfer()
+        case .exchange:
+            ""
         }
     }
 
@@ -92,6 +94,8 @@ private extension SwapRouteDetailsViewModelFactory {
                     locale: locale
                 )
             ]
+        case .exchange:
+            []
         }
     }
 
@@ -106,6 +110,8 @@ private extension SwapRouteDetailsViewModelFactory {
                 operation.assetIn.chain.name,
                 operation.assetOut.chain.name
             ]
+        case .exchange:
+            []
         }
     }
 

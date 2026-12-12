@@ -87,7 +87,24 @@ final class SettingsViewModelFactory: SettingsViewModelFactoryProtocol {
                 createCommonViewViewModel(row: .terms, locale: locale),
                 createCommonViewViewModel(row: .privacyPolicy, locale: locale)
             ])
-        ]
+        ] + createDeveloperSectionViewModels(parameters: parameters, locale: locale)
+    }
+
+    private func createDeveloperSectionViewModels(
+        parameters: SettingsParameters,
+        locale: Locale
+    ) -> [(SettingsSection, [SettingsCellViewModel])] {
+        #if F_DEV
+            [(.developer, [
+                createValuableViewModel(
+                    row: .exchangerSimulation,
+                    value: SettingsRow.exchangerSimulationValue(for: parameters.exchangerSimulation),
+                    locale: locale
+                )
+            ])]
+        #else
+            []
+        #endif
     }
 
     private func createCommonViewViewModel(

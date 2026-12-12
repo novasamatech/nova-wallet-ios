@@ -161,7 +161,7 @@ final class AssetsExchangeTests: XCTestCase {
         }
 
         measure {
-            let route = graph.fetchPaths(from: kusamaUtilityAsset, to: polkadotUtilityAsset, maxTopPaths: 1)
+            let route = graph.fetchPaths(from: kusamaUtilityAsset, to: polkadotUtilityAsset, maxTopPaths: 1, scope: .onChain)
 
             XCTAssert(route.isEmpty, "Unexpected route found")
         }
@@ -185,7 +185,7 @@ final class AssetsExchangeTests: XCTestCase {
         }
 
         measure {
-            let route = graph.fetchPaths(from: polkadotUtilityAsset, to: ibtcInterlayAsset, maxTopPaths: 1)
+            let route = graph.fetchPaths(from: polkadotUtilityAsset, to: ibtcInterlayAsset, maxTopPaths: 1, scope: .onChain)
             XCTAssert(!route.isEmpty, "No routes founds")
         }
     }
@@ -208,7 +208,7 @@ final class AssetsExchangeTests: XCTestCase {
         }
 
         measure {
-            let route = graph.fetchPaths(from: polkadotUtilityAsset, to: ibtcInterlayAsset, maxTopPaths: 4)
+            let route = graph.fetchPaths(from: polkadotUtilityAsset, to: ibtcInterlayAsset, maxTopPaths: 4, scope: .onChain)
             XCTAssert(!route.isEmpty, "No routes founds")
         }
     }
@@ -227,7 +227,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let route = graph.fetchPaths(from: usdtAH, to: dotPolkadot, maxTopPaths: 10)
+        let route = graph.fetchPaths(from: usdtAH, to: dotPolkadot, maxTopPaths: 10, scope: .onChain)
         for path in route {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
                 edges: path,
@@ -251,7 +251,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let route = graph.fetchPaths(from: usdt, to: dot, maxTopPaths: 10)
+        let route = graph.fetchPaths(from: usdt, to: dot, maxTopPaths: 10, scope: .onChain)
         for path in route {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
                 edges: path,
@@ -275,7 +275,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let paths = graph.fetchPaths(from: usdc, to: dot, maxTopPaths: 10)
+        let paths = graph.fetchPaths(from: usdc, to: dot, maxTopPaths: 10, scope: .onChain)
 
         XCTAssertFalse(paths.isEmpty)
 
@@ -308,7 +308,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let route = graph.fetchPaths(from: usdtAH, to: dotAH, maxTopPaths: 4)
+        let route = graph.fetchPaths(from: usdtAH, to: dotAH, maxTopPaths: 4, scope: .onChain)
         for path in route {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
                 edges: path,
@@ -332,7 +332,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let route = graph.fetchPaths(from: dot, to: usdt, maxTopPaths: 10)
+        let route = graph.fetchPaths(from: dot, to: usdt, maxTopPaths: 10, scope: .onChain)
         for path in route {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
                 edges: path,
@@ -357,7 +357,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let route = graph.fetchPaths(from: gdotHydraion, to: dotPolkadot, maxTopPaths: 4)
+        let route = graph.fetchPaths(from: gdotHydraion, to: dotPolkadot, maxTopPaths: 4, scope: .onChain)
         for path in route {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
                 edges: path,
@@ -382,7 +382,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let route = graph.fetchPaths(from: dotPolkadot, to: hollarHydraion, maxTopPaths: 4)
+        let route = graph.fetchPaths(from: dotPolkadot, to: hollarHydraion, maxTopPaths: 4, scope: .onChain)
         for path in route {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
                 edges: path,
@@ -408,7 +408,7 @@ final class AssetsExchangeTests: XCTestCase {
             return
         }
 
-        let paths = graph.fetchPaths(from: ethAssetHub, to: tracHydration, maxTopPaths: 10)
+        let paths = graph.fetchPaths(from: ethAssetHub, to: tracHydration, maxTopPaths: 10, scope: .onChain)
 
         for path in paths {
             let pathDescription = AssetsExchangeGraphDescription.getDescriptionForPath(
@@ -537,7 +537,7 @@ final class AssetsExchangeTests: XCTestCase {
         )
 
         do {
-            let routeWrapper = chargingFactory.createQuoteWrapper(args: quoteArgs)
+            let routeWrapper = chargingFactory.createQuoteWrapper(args: quoteArgs, options: AssetExchangeQuoteOptions())
             params.operationQueue.addOperations(routeWrapper.allOperations, waitUntilFinished: true)
             let quote = try routeWrapper.targetOperation.extractNoCancellableResultData()
 
@@ -599,7 +599,7 @@ final class AssetsExchangeTests: XCTestCase {
             throw CommonError.undefined
         }
 
-        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs)
+        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs, options: AssetExchangeQuoteOptions())
 
         params.operationQueue.addOperations(routeWrapper.allOperations, waitUntilFinished: true)
 
@@ -626,7 +626,7 @@ final class AssetsExchangeTests: XCTestCase {
             return nil
         }
 
-        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs)
+        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs, options: AssetExchangeQuoteOptions())
 
         params.operationQueue.addOperations(routeWrapper.allOperations, waitUntilFinished: true)
 

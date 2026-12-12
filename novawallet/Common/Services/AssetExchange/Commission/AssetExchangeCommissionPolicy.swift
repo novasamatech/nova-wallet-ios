@@ -46,7 +46,7 @@ private extension AssetExchangeCommissionPolicy {
             return beneficiary
         case .assetHubSwap:
             return assetHubBeneficiaries[edge.destination.chainId]
-        case .crossChain:
+        case .crossChain, .exchanger:
             return nil
         }
     }

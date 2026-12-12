@@ -49,7 +49,9 @@ enum BittensorApiDecimal {
 private extension BittensorApiDecimal {
     static let maxLength = 1024
     static let maxIntegerDigits = 165
+}
 
+extension BittensorApiDecimal {
     struct Shape {
         let isNegative: Bool
         let integerDigitCount: Int

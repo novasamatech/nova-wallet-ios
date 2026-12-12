@@ -9,6 +9,11 @@ protocol AssetExchangeAtomicOperationProtocol {
         hasNextOperation: Bool
     ) -> CompoundOperationWrapper<Balance>
 
+    func executeStepWrapper(
+        for swapLimit: AssetExchangeSwapLimit,
+        hasNextOperation: Bool
+    ) -> CompoundOperationWrapper<AssetExchangeStepOutcome>
+
     func submitWrapper(
         for swapLimit: AssetExchangeSwapLimit
     ) -> CompoundOperationWrapper<ExtrinsicSubmittedModel>
@@ -18,4 +23,21 @@ protocol AssetExchangeAtomicOperationProtocol {
     func requiredAmountToGetAmountOut(
         _ amountOutClosure: @escaping () throws -> Balance
     ) -> CompoundOperationWrapper<Balance>
+}
+
+extension AssetExchangeAtomicOperationProtocol {
+    func executeStepWrapper(
+        for swapLimit: AssetExchangeSwapLimit,
+        hasNextOperation: Bool
+    ) -> CompoundOperationWrapper<AssetExchangeStepOutcome> {
+        let amountOutWrapper = executeWrapper(for: swapLimit, hasNextOperation: hasNextOperation)
+
+        let mappingOperation = ClosureOperation<AssetExchangeStepOutcome> {
+            .amountOut(try amountOutWrapper.targetOperation.extractNoCancellableResultData())
+        }
+
+        mappingOperation.addDependency(amountOutWrapper.targetOperation)
+
+        return amountOutWrapper.insertingTail(operation: mappingOperation)
+    }
 }
