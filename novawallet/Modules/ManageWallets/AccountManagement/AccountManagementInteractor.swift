@@ -11,9 +11,7 @@ final class AccountManagementInteractor {
     weak var presenter: AccountManagementInteractorOutputProtocol?
 
     let cloudBackupSyncService: CloudBackupSyncServiceProtocol
-    let walletCreationRequestFactory: WalletCreationRequestFactoryProtocol
     let walletRepository: AnyDataProviderRepository<ManagedMetaAccountModel>
-    let accountOperationFactory: MetaAccountOperationFactoryProtocol
     let chainRepository: AnyDataProviderRepository<ChainModel>
     let settings: SelectedWalletSettings
     let operationQueue: OperationQueue
@@ -26,13 +24,9 @@ final class AccountManagementInteractor {
     private var pendingName: String?
     private var pendingWalletId: String?
 
-    private var accountReplaceCancellableStore = CancellableCallStore()
-
     init(
         cloudBackupSyncService: CloudBackupSyncServiceProtocol,
-        walletCreationRequestFactory: WalletCreationRequestFactoryProtocol,
         walletRepository: AnyDataProviderRepository<ManagedMetaAccountModel>,
-        accountOperationFactory: MetaAccountOperationFactoryProtocol,
         chainRepository: AnyDataProviderRepository<ChainModel>,
         operationQueue: OperationQueue,
         settings: SelectedWalletSettings,
@@ -42,9 +36,7 @@ final class AccountManagementInteractor {
         saveInterval: TimeInterval = 2.0
     ) {
         self.cloudBackupSyncService = cloudBackupSyncService
-        self.walletCreationRequestFactory = walletCreationRequestFactory
         self.walletRepository = walletRepository
-        self.accountOperationFactory = accountOperationFactory
         self.chainRepository = chainRepository
         self.operationQueue = operationQueue
         self.settings = settings
@@ -164,20 +156,6 @@ final class AccountManagementInteractor {
         case let .failure(error):
             presenter?.didSaveWalletName(.failure(error))
         }
-    }
-
-    private func handleAccountCreation(for walletId: MetaAccountModel.Id, chain: ChainModel) {
-        if let selectedWallet = settings.value, selectedWallet.identifier == walletId {
-            settings.setup()
-
-            eventCenter.notify(with: SelectedWalletSwitched())
-        }
-
-        eventCenter.notify(with: ChainAccountChanged())
-
-        fetchWalletAndChains(with: walletId)
-
-        presenter?.didReceiveAccountCreationResult(.success(()), chain: chain)
     }
 
     // MARK: - Actions
@@ -305,71 +283,8 @@ extension AccountManagementInteractor: AccountManagementInteractorInputProtocol 
         }
     }
 
-    func createAccount(for walletId: MetaAccountModel.Id, chain: ChainModel) {
-        guard !accountReplaceCancellableStore.hasCall else {
-            return
-        }
-
-        do {
-            let request = try walletCreationRequestFactory.createAccountRequest(for: chain)
-
-            let walletFetchOperation = walletRepository.fetchOperation(by: walletId, options: RepositoryFetchOptions())
-
-            let accountReplaceWrapper: CompoundOperationWrapper<MetaAccountModel>
-            accountReplaceWrapper = OperationCombiningService.compoundNonOptionalWrapper(
-                operationManager: OperationManager(operationQueue: operationQueue)
-            ) {
-                guard let wallet = try walletFetchOperation.extractNoCancellableResultData()?.info else {
-                    throw AccountManagementError.missingAccount
-                }
-
-                let accountCreationOperation = self.accountOperationFactory.replaceChainAccountOperation(
-                    for: wallet,
-                    request: request,
-                    chainId: chain.chainId
-                )
-
-                return CompoundOperationWrapper(targetOperation: accountCreationOperation)
-            }
-
-            accountReplaceWrapper.addDependency(operations: [walletFetchOperation])
-
-            let saveOperation = walletRepository.saveOperation({
-                guard let originalManagedWallet = try walletFetchOperation.extractNoCancellableResultData() else {
-                    return []
-                }
-
-                let changedWallet = try accountReplaceWrapper.targetOperation.extractNoCancellableResultData()
-
-                let changedManagedWallet = originalManagedWallet.replacingInfo(changedWallet)
-
-                return [changedManagedWallet]
-            }, {
-                []
-            })
-
-            saveOperation.addDependency(accountReplaceWrapper.targetOperation)
-
-            let wrapper = accountReplaceWrapper
-                .insertingHead(operations: [walletFetchOperation])
-                .insertingTail(operation: saveOperation)
-
-            executeCancellable(
-                wrapper: wrapper,
-                inOperationQueue: operationQueue,
-                backingCallIn: accountReplaceCancellableStore,
-                runningCallbackIn: .main
-            ) { [weak self] result in
-                switch result {
-                case .success:
-                    self?.handleAccountCreation(for: walletId, chain: chain)
-                case let .failure(error):
-                    self?.presenter?.didReceiveAccountCreationResult(.failure(error), chain: chain)
-                }
-            }
-        } catch {
-            presenter?.didReceiveAccountCreationResult(.failure(error), chain: chain)
-        }
+    func reload(walletId: String) {
+        fetchWalletAndChains(with: walletId)
     }
 }
 
