@@ -7,6 +7,9 @@ enum SettingsSection {
     case community
     case support
     case about
+    #if F_DEV
+        case developer
+    #endif
 }
 
 extension SettingsSection {
@@ -24,6 +27,10 @@ extension SettingsSection {
             return R.string(preferredLanguages: locale.rLanguages).localizable.settingsSupport().uppercased()
         case .about:
             return R.string(preferredLanguages: locale.rLanguages).localizable.aboutTitle().uppercased()
+        #if F_DEV
+            case .developer:
+                return "Developer".uppercased()
+        #endif
         }
     }
 }
