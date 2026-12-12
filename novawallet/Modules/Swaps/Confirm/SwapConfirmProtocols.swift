@@ -12,6 +12,9 @@ protocol SwapConfirmViewProtocol: ControllerBackedProtocol {
     func didReceiveWallet(viewModel: WalletAccountViewModel?)
     func didReceiveWarning(viewModel: String?)
     func didReceiveCommissionDisclosure(viewModel: String?)
+    func didReceiveExchanger(viewModel: SwapReviewExchangerViewModel?)
+    func didReceiveExchangerTerms(viewModel: SwapReviewTermsViewModel?)
+    func didReceiveExchangerRefusal(message: String?)
     func didReceiveStartLoading()
     func didReceiveStopLoading()
 }
@@ -23,6 +26,8 @@ protocol SwapConfirmPresenterProtocol: AnyObject {
     func showNetworkFeeInfo()
     func showRouteDetails()
     func showAddressOptions()
+    func toggleExchangerTerms()
+    func showExchangerTerms()
     func confirm()
 }
 
@@ -37,7 +42,7 @@ protocol SwapConfirmInteractorOutProtocol: SwapBaseInteractorOutputProtocol {
 
 protocol SwapConfirmWireframeProtocol: SwapBaseWireframeProtocol, AddressOptionsPresentable,
     ShortTextInfoPresentable, MessageSheetPresentable, ExtrinsicSigningErrorHandling,
-    ModalAlertPresenting, ExtrinsicSubmissionPresenting {
+    ModalAlertPresenting, ExtrinsicSubmissionPresenting, WebPresentable {
     func showSwapExecution(
         from view: SwapConfirmViewProtocol?,
         model: SwapExecutionModel
@@ -62,4 +67,6 @@ protocol SwapConfirmWireframeProtocol: SwapBaseWireframeProtocol, AddressOptions
         operations: [AssetExchangeMetaOperationProtocol],
         fee: AssetExchangeFee
     )
+
+    func returnToForm(from view: SwapConfirmViewProtocol?)
 }

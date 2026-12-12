@@ -45,6 +45,8 @@ final class SwapConfirmViewController: UIViewController, ViewHolder {
         rootView.networkFeeCell.addTarget(self, action: #selector(networkFeeAction), for: .touchUpInside)
         rootView.accountCell.addTarget(self, action: #selector(addressAction), for: .touchUpInside)
         rootView.loadableActionView.actionButton.addTarget(self, action: #selector(confirmAction), for: .touchUpInside)
+
+        setupExchangerHandlers()
     }
 
     @objc private func rateAction() {

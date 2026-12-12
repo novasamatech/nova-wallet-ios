@@ -1,6 +1,7 @@
 import Foundation
 import Foundation_iOS
 import Operation_iOS
+import Keystore_iOS
 
 struct SwapConfirmViewFactory {
     static func createView(
@@ -43,7 +44,8 @@ struct SwapConfirmViewFactory {
         let dataValidatingFactory = SwapDataValidatorFactory(
             presentable: wireframe,
             balanceViewModelFactoryFacade: balanceViewModelFactoryFacade,
-            percentFormatter: percentFormatter
+            percentFormatter: percentFormatter,
+            exchangerRateBand: .standard
         )
 
         let presenter = SwapConfirmPresenter(
@@ -55,6 +57,7 @@ struct SwapConfirmViewFactory {
             priceDifferenceFactory: priceDiffModelFactory,
             priceStore: flowState.priceStore,
             slippageBounds: .init(config: SlippageConfig.defaultConfig),
+            exchangerDependencies: createExchangerDependencies(),
             dataValidatingFactory: dataValidatingFactory,
             localizationManager: LocalizationManager.shared,
             logger: Logger.shared
@@ -70,6 +73,13 @@ struct SwapConfirmViewFactory {
         interactor.presenter = presenter
 
         return view
+    }
+
+    private static func createExchangerDependencies() -> SwapConfirmExchangerDependencies {
+        SwapConfirmExchangerDependencies(
+            settingsManager: SettingsManager.shared,
+            termsURL: ApplicationConfig.shared.exchangerTermsURL
+        )
     }
 
     private static func createInteractor(
@@ -98,6 +108,7 @@ struct SwapConfirmViewFactory {
             walletLocalSubscriptionFactory: WalletLocalSubscriptionFactory.shared,
             currencyManager: currencyManager,
             selectedWallet: wallet,
+            historyRecorder: SwapHistoryOnChainRecorder.shared,
             operationQueue: operationQueue,
             logger: Logger.shared
         )

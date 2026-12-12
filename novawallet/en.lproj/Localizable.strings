@@ -2455,6 +2455,7 @@ Do you want to continue?";
 "swaps.exchange.message.deposit.replaced" = "The transfer of %@ to ChangeNOW was replaced by another transaction from your account and never ran. Nothing reached ChangeNOW.";
 "swaps.execution.can.close.screen" = "You can close this screen";
 "swaps.execution.follow.in.history" = "The swap continues. Follow it in History.";
+"swaps.exchanger.region.unavailable.review" = "Swaps through ChangeNOW are not available in your country. This swap cannot be started.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ are in your account on %2$@. Nothing reached ChangeNOW.";
 "swaps.exchange.message.mixed.transfer.failed" = "The transfer to %1$@ failed. %2$@ are in your account on %3$@. The ChangeNOW step was not started.";
 "swaps.exchange.step.not.started" = "Not started";
