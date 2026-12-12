@@ -159,6 +159,10 @@ sources = [
     "Packages/NovaAuth/Sources/NovaAuth/API/NovaAuthRequest.swift",
     "novawallet/Common/Services/TransactionTracking/TransactionTrackingProtocols.swift",
     "novawallet/Common/Network/Auth/NovaAuthFacade.swift",
+    "novawallet/Common/Network/Exchanger/ExchangerApiClient.swift",
+    "novawallet/Common/Services/ExchangerOrders/ExchangerOrderTrackingProtocols.swift",
+    "novawallet/Common/Services/AssetExchange/Exchanger/Execution/ExchangerDepositHosting.swift",
+    "novawallet/Common/Network/Ethereum/EthereumOperationFactory.swift",
 ]
 
 exclude = [
