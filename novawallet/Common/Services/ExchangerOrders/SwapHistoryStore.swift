@@ -228,7 +228,7 @@ private extension SwapHistoryPatchMapper {
     }
 
     func mergeCompletedStepTxHashes(into entity: CoreDataEntity, from record: SwapHistoryRecord) throws {
-        let stored = try entity.txHashes.map { try JSONDecoder().decode([SwapHistoryTxHash].self, from: $0) } ?? []
+        let stored = SwapHistoryRecordMapper.txHashes(of: entity)
         let missing = record.txHashes.filter { $0.kind == nil && !stored.contains($0) }
 
         guard !missing.isEmpty else {
