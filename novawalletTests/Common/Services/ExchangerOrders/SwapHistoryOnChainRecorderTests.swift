@@ -73,7 +73,14 @@ private extension SwapHistoryOnChainRecorderTests {
             .saveOperation({ [wallet] }, { [] })
         operationQueue.addOperations([walletSave], waitUntilFinished: true)
 
-        var record = try XCTUnwrap(recorder.recordSubmission(of: fee, networkFee: nil, metaId: wallet.info.metaId))
+        var record = try XCTUnwrap(
+            recorder.recordSubmission(
+                of: fee,
+                networkFee: nil,
+                priceStore: AssetExchangePriceStore(assetListObservable: .init(state: .init(value: .init()))),
+                metaId: wallet.info.metaId
+            )
+        )
 
         record.analyticsAmountBucket = "10_to_100"
         record.order = ExchangerOrderRecord(

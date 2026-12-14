@@ -70,6 +70,7 @@ extension SwapConfirmInteractor: SwapConfirmInteractorInputProtocol {
         let historyRecord = historyRecorder.recordSubmission(
             of: model.fee,
             networkFee: model.totalFeeInFeeAsset(priceStore: priceStore),
+            priceStore: priceStore,
             metaId: selectedWallet.metaId
         )
         let wrapper = assetsExchangeService.submitSingleOperationWrapper(using: model.fee)

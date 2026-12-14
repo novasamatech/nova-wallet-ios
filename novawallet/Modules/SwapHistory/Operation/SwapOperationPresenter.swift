@@ -12,7 +12,7 @@ final class SwapOperationPresenter {
 
     private var record: SwapHistoryRecord?
     private var chains: [ChainModel.Id: ChainModel] = [:]
-    private var prices: [AssetModel.PriceId: PriceData] = [:]
+    private var currencyId: Int?
     private var isStatusConnectionLost = false
 
     init(
@@ -52,7 +52,7 @@ private extension SwapOperationPresenter {
             feeAsset: chainAsset(for: record.feeChainAssetId),
             depositAsset: depositAsset,
             chains: chains,
-            prices: prices,
+            currencyId: currencyId,
             wallet: wallet,
             presentation: SwapOrderPresentation(
                 record: record,
@@ -165,8 +165,8 @@ extension SwapOperationPresenter: SwapHistoryInteractorOutputProtocol {
         updateView()
     }
 
-    func didReceive(prices: [AssetModel.PriceId: PriceData]) {
-        self.prices = prices
+    func didReceive(currencyId: Int) {
+        self.currencyId = currencyId
         updateView()
     }
 

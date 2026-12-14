@@ -61,6 +61,7 @@ final class AssetVisibilityRevealTests: XCTestCase {
         )
         let interactor = SwapExecutionInteractor(
             assetsExchangeService: SuccessfulAssetsExchangeServiceStub(),
+            priceStore: AssetExchangePriceStore(assetListObservable: .init(state: .init(value: .init()))),
             chainAssetOut: outputAsset,
             selectedWalletSettings: walletSettings,
             visibilityWriter: writer,
@@ -116,6 +117,7 @@ final class AssetVisibilityRevealTests: XCTestCase {
         )
         let interactor = SwapExecutionInteractor(
             assetsExchangeService: SuccessfulAssetsExchangeServiceStub(),
+            priceStore: AssetExchangePriceStore(assetListObservable: .init(state: .init(value: .init()))),
             chainAssetOut: CommissionTestFixtures.chainAsset(1),
             selectedWalletSettings: walletSettings,
             visibilityWriter: writer,

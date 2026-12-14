@@ -124,6 +124,7 @@
         <attribute name="feeAssetId" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="feeChainId" optional="YES" attributeType="String"/>
         <attribute name="finalHandledAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="fiatPrices" optional="YES" attributeType="Binary"/>
         <attribute name="legs" optional="YES" attributeType="Binary"/>
         <attribute name="localId" optional="YES" attributeType="String"/>
         <attribute name="localPhase" optional="YES" attributeType="String"/>

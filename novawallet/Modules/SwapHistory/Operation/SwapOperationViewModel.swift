@@ -25,7 +25,7 @@ struct SwapOperationContext {
     let feeAsset: ChainAsset?
     let depositAsset: ChainAsset
     let chains: [ChainModel.Id: ChainModel]
-    let prices: [AssetModel.PriceId: PriceData]
+    let currencyId: Int?
     let wallet: MetaAccountModel
     let presentation: SwapOrderPresentation
 
@@ -43,7 +43,7 @@ struct SwapOperationContext {
     }
 
     func price(for chainAsset: ChainAsset) -> PriceData? {
-        chainAsset.asset.priceId.flatMap { prices[$0] }
+        record.fiatPrice(of: chainAsset.chainAssetId, currencyId: currencyId)
     }
 }
 

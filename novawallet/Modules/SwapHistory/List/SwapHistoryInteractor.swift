@@ -6,7 +6,7 @@ struct SwapHistoryModel {
     let chains: [ChainModel.Id: ChainModel]
 }
 
-final class SwapHistoryInteractor: AnyProviderAutoCleaning {
+final class SwapHistoryInteractor {
     weak var presenter: SwapHistoryInteractorOutputProtocol?
 
     let recordId: UUID?
@@ -14,10 +14,7 @@ final class SwapHistoryInteractor: AnyProviderAutoCleaning {
     let orderTracker: ExchangerOrderTracking
     let chainRegistry: ChainRegistryProtocol
     let metaId: MetaAccountModel.Id
-    let priceLocalSubscriptionFactory: PriceProviderFactoryProtocol
 
-    private var priceProvider: StreamableProvider<PriceData>?
-    private var prices: [String: PriceData] = [:]
     private var connectionRecordIds: Set<UUID> = []
     private var lostOrderIds: Set<UUID>?
 
@@ -27,7 +24,6 @@ final class SwapHistoryInteractor: AnyProviderAutoCleaning {
         orderTracker: ExchangerOrderTracking,
         chainRegistry: ChainRegistryProtocol,
         metaId: MetaAccountModel.Id,
-        priceLocalSubscriptionFactory: PriceProviderFactoryProtocol,
         currencyManager: CurrencyManagerProtocol
     ) {
         self.recordId = recordId
@@ -35,7 +31,6 @@ final class SwapHistoryInteractor: AnyProviderAutoCleaning {
         self.orderTracker = orderTracker
         self.chainRegistry = chainRegistry
         self.metaId = metaId
-        self.priceLocalSubscriptionFactory = priceLocalSubscriptionFactory
         self.currencyManager = currencyManager
     }
 
@@ -75,23 +70,12 @@ private extension SwapHistoryInteractor {
         lostOrderIds = lostIds
         presenter?.didReceive(lostOrderIds: lostIds)
     }
-
-    func providePrices() {
-        let suffixLength = "-\(selectedCurrency.id)".count
-
-        presenter?.didReceive(prices: prices.values.reduce(into: [:]) {
-            $0[String($1.identifier.dropLast(suffixLength))] = $1
-        })
-    }
-
-    func subscribePrices() {
-        clear(streamableProvider: &priceProvider)
-        priceProvider = subscribeAllPrices(currency: selectedCurrency)
-    }
 }
 
 extension SwapHistoryInteractor: SwapHistoryInteractorInputProtocol {
     func setup() {
+        presenter?.didReceive(currencyId: selectedCurrency.id)
+
         orderTracker.lostConnectionOrders.addObserver(with: self, queue: .main) { [weak self] _, _ in
             self?.provideLostOrders()
         }
@@ -99,31 +83,11 @@ extension SwapHistoryInteractor: SwapHistoryInteractorInputProtocol {
         itemsObserver.start(for: metaId) { [weak self] records in
             self?.handle(records: records)
         }
-
-        subscribePrices()
-    }
-}
-
-extension SwapHistoryInteractor: PriceLocalStorageSubscriber, PriceLocalSubscriptionHandler {
-    func handleAllPrices(result: Result<[DataProviderChange<PriceData>], Error>) {
-        guard case let .success(changes) = result else {
-            return
-        }
-
-        let currencySuffix = "-\(selectedCurrency.id)"
-        prices = changes.filter { $0.identifier.hasSuffix(currencySuffix) }.mergeToDict(prices)
-        providePrices()
     }
 }
 
 extension SwapHistoryInteractor: SelectedCurrencyDepending {
     func applyCurrency() {
-        guard priceProvider != nil else {
-            return
-        }
-
-        prices = [:]
-        providePrices()
-        subscribePrices()
+        presenter?.didReceive(currencyId: selectedCurrency.id)
     }
 }

@@ -3,7 +3,7 @@ import Foundation_iOS
 
 struct SwapHistoryViewModelParams {
     let model: SwapHistoryModel
-    let prices: [AssetModel.PriceId: PriceData]
+    let currencyId: Int?
     let filter: SwapHistoryFilter
     let date: Date
 }
@@ -69,7 +69,7 @@ private extension SwapHistoryViewModelFactory {
         let balance = balanceViewModelFactoryFacade.balanceFromPrice(
             targetAssetInfo: shownAsset.assetDisplayInfo,
             amount: shownAmount.decimal(assetInfo: shownAsset.assetDisplayInfo),
-            priceData: shownAsset.asset.priceId.flatMap { params.prices[$0] }
+            priceData: record.fiatPrice(of: shownAsset.chainAssetId, currencyId: params.currencyId)
         ).value(for: locale)
 
         let time = timeFormatter.value(for: locale).string(from: record.createdAt)

@@ -5,6 +5,7 @@ protocol SwapHistoryOnChainRecording: AnyObject {
     func recordSubmission(
         of fee: AssetExchangeFee,
         networkFee: Balance?,
+        priceStore: AssetExchangePriceStoring,
         metaId: MetaAccountModel.Id?
     ) -> SwapHistoryRecord?
     func recordCompletion(of record: SwapHistoryRecord?, amountOut: Balance)
@@ -39,9 +40,10 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
     func recordSubmission(
         of fee: AssetExchangeFee,
         networkFee: Balance?,
+        priceStore: AssetExchangePriceStoring,
         metaId: MetaAccountModel.Id?
     ) -> SwapHistoryRecord? {
-        guard let record = SwapHistoryRecord(
+        guard var record = SwapHistoryRecord(
             onChainFee: fee,
             networkFee: networkFee,
             metaId: metaId,
@@ -50,6 +52,7 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
             return nil
         }
 
+        record.keepFiatPrices(from: priceStore)
         save(record)
 
         return record
