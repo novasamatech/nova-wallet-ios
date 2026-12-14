@@ -209,6 +209,7 @@ private extension SwapHistoryPatchMapper {
         using context: NSManagedObjectContext
     ) throws {
         guard entity.orderId == nil else {
+            try mergeCompletedStepTxHashes(into: entity, from: record)
             return
         }
 
@@ -224,6 +225,17 @@ private extension SwapHistoryPatchMapper {
         if let storedStatus, SwapHistoryStatus(rawValue: storedStatus)?.isFinal == true {
             entity.status = storedStatus
         }
+    }
+
+    func mergeCompletedStepTxHashes(into entity: CoreDataEntity, from record: SwapHistoryRecord) throws {
+        let stored = try entity.txHashes.map { try JSONDecoder().decode([SwapHistoryTxHash].self, from: $0) } ?? []
+        let missing = record.txHashes.filter { $0.kind == nil && !stored.contains($0) }
+
+        guard !missing.isEmpty else {
+            return
+        }
+
+        entity.txHashes = try JSONEncoder().encode(stored + missing)
     }
 
     func populateTracked(entity: CoreDataEntity, from tracked: ExchangerOrderTrackedState) throws {
