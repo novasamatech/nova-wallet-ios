@@ -61,7 +61,7 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
                 recipient: order.map { createRecipient(for: $0, context: context) },
                 exchangeId: context.presentation.exchangeId,
                 depositAddress: order?.depositAddress,
-                transactionHash: context.depositTxHash,
+                transactionHash: context.depositTxHash?.hash,
                 payoutHash: order?.tracked.payoutTxHash,
                 refundHash: order?.tracked.refundTxHash
             ),

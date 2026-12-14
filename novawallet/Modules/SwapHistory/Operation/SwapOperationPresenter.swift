@@ -194,7 +194,7 @@ private extension SwapOperationContext {
         case .depositAddress:
             return order.map { ($0.depositAddress, depositAsset.chain) }
         case .depositHash:
-            return depositTxHash.map { ($0, depositAsset.chain) }
+            return depositTxHash.flatMap { txHash in chains[txHash.chainId].map { (txHash.hash, $0) } }
         case .payoutHash:
             return order?.tracked.payoutTxHash.map { ($0, receiveAsset.chain) }
         case .refundHash:

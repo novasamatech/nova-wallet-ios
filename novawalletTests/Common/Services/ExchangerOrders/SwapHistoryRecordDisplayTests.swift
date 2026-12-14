@@ -44,7 +44,7 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
     func testDelayedPendingRecordShowsItsTransactionHash() {
         let delayed = onChainRecord(status: .pending, txHashes: [txHash("0x01", kind: .delayed)])
 
-        XCTAssertEqual(delayed.displayTxHash, "0x01")
+        XCTAssertEqual(delayed.displayTxHash?.hash, "0x01")
     }
 
     func testKeptPriceIsHiddenOnceTheSelectedCurrencyDiffers() {

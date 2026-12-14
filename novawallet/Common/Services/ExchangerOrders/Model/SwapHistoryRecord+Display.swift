@@ -46,12 +46,12 @@ extension SwapHistoryRecord {
         }
     }
 
-    var displayTxHash: String? {
+    var displayTxHash: SwapHistoryTxHash? {
         guard let order else {
-            return txHashes.last { $0.kind != nil }?.hash
+            return txHashes.last { $0.kind != nil }
         }
 
-        return order.depositTxHash
+        return order.depositTxHash.map { SwapHistoryTxHash(chainId: order.payAsset.chainId, hash: $0) }
     }
 
     func receivedAmount(precision: UInt16) -> Balance? {

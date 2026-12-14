@@ -34,7 +34,7 @@ struct SwapOperationContext {
     var receivedAmount: Balance? { presentation.receivedAmount }
     var refundedAmount: Balance? { presentation.refundedAmount }
 
-    var depositTxHash: String? { record.displayTxHash }
+    var depositTxHash: SwapHistoryTxHash? { record.displayTxHash }
 
     func price(for chainAsset: ChainAsset) -> PriceData? {
         record.fiatPrice(of: chainAsset.chainAssetId, currencyId: currencyId)
