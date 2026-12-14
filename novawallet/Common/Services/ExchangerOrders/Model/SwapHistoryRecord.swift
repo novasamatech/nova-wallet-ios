@@ -22,8 +22,14 @@ struct SwapHistoryRecord: Equatable {
 }
 
 struct SwapHistoryTxHash: Codable, Equatable {
+    enum Kind: String, Codable {
+        case failed
+        case delayed
+    }
+
     let chainId: ChainModel.Id
     let hash: ExtrinsicHash
+    var kind: Kind?
 }
 
 struct SwapHistoryFiatPrices: Codable, Equatable {

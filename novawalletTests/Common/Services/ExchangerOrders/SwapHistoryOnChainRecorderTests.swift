@@ -55,7 +55,7 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         let storedRecord = try fetchRecord(record.localId)
 
         XCTAssertEqual(storedRecord?.status, .failed)
-        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), txHash("0x02")])
+        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), txHash("0x02", kind: .failed)])
     }
 
     func testSubmissionKeepsPricesOfTheRouteAssetsOnly() throws {
@@ -123,8 +123,8 @@ private extension SwapHistoryOnChainRecorderTests {
         )
     }
 
-    func txHash(_ hash: ExtrinsicHash) -> SwapHistoryTxHash {
-        SwapHistoryTxHash(chainId: CommissionTestFixtures.chain.chainId, hash: hash)
+    func txHash(_ hash: ExtrinsicHash, kind: SwapHistoryTxHash.Kind? = nil) -> SwapHistoryTxHash {
+        SwapHistoryTxHash(chainId: CommissionTestFixtures.chain.chainId, hash: hash, kind: kind)
     }
 
     func recordSubmission(

@@ -34,13 +34,7 @@ struct SwapOperationContext {
     var receivedAmount: Balance? { presentation.receivedAmount }
     var refundedAmount: Balance? { presentation.refundedAmount }
 
-    var depositTxHash: String? {
-        guard let order else {
-            return record.status == .completed ? nil : record.txHashes.last?.hash
-        }
-
-        return order.depositTxHash
-    }
+    var depositTxHash: String? { record.displayTxHash }
 
     func price(for chainAsset: ChainAsset) -> PriceData? {
         record.fiatPrice(of: chainAsset.chainAssetId, currencyId: currencyId)

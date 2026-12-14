@@ -94,7 +94,9 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
             return
         }
 
-        record.txHashes.append(SwapHistoryTxHash(chainId: record.payChainAssetId.chainId, hash: txHash))
+        record.txHashes.append(
+            SwapHistoryTxHash(chainId: record.payChainAssetId.chainId, hash: txHash, kind: .delayed)
+        )
         save(record)
     }
 
@@ -118,7 +120,7 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
         record.status = .failed
 
         if let txHash {
-            record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex)
+            record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex, kind: .failed)
         }
 
         save(record)
@@ -178,12 +180,17 @@ extension SwapHistoryRecord {
 }
 
 private extension SwapHistoryRecord {
-    mutating func appendTxHash(_ txHash: ExtrinsicHash, fee: AssetExchangeFee, operationIndex: Int) {
+    mutating func appendTxHash(
+        _ txHash: ExtrinsicHash,
+        fee: AssetExchangeFee,
+        operationIndex: Int,
+        kind: SwapHistoryTxHash.Kind? = nil
+    ) {
         guard let chainId = fee.payAsset(ofOperation: operationIndex)?.chainId else {
             return
         }
 
-        txHashes.append(SwapHistoryTxHash(chainId: chainId, hash: txHash))
+        txHashes.append(SwapHistoryTxHash(chainId: chainId, hash: txHash, kind: kind))
     }
 }
 
