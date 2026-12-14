@@ -38,7 +38,7 @@ final class AssetExchangeExecutionManagerTests: XCTestCase {
             operations: operations,
             fee: fee,
             operationQueue: OperationQueue(),
-            operationStartClosure: { _ in },
+            progressClosure: { _ in },
             notificationQueue: .global(),
             logger: Logger.shared
         )

@@ -51,9 +51,10 @@ final class SwapExecutionInteractor {
 }
 
 extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
+    // swiftlint:disable:next function_body_length
     func submit(using estimation: AssetExchangeFee, networkFee: Balance?) {
         let initiatingMetaId = selectedWalletSettings.value?.metaId
-        let historyRecord = historyRecorder.recordSubmission(
+        var historyRecord = historyRecorder.recordSubmission(
             of: estimation,
             networkFee: networkFee,
             priceStore: priceStore,
@@ -68,10 +69,14 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
             networkFee: networkFee,
             runSwapRecordId: historyRecord?.localId,
             notifyingIn: .main
-        ) { [weak self] newOperationIndex in
-            runOperationIndex = newOperationIndex
-            self?.startedOperationIndex = newOperationIndex
-            self?.presenter?.didStartExecution(for: newOperationIndex)
+        ) { [weak self, historyRecorder] progress in
+            historyRecord = historyRecorder.recordProgress(progress, of: historyRecord, fee: estimation)
+
+            if case let .started(newOperationIndex) = progress {
+                runOperationIndex = newOperationIndex
+                self?.startedOperationIndex = newOperationIndex
+                self?.presenter?.didStartExecution(for: newOperationIndex)
+            }
         }
 
         execute(
@@ -93,7 +98,8 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
                 historyRecorder.recordFailure(
                     of: historyRecord,
                     failure: failure,
-                    afterSubmittedSteps: runOperationIndex > 0
+                    fee: estimation,
+                    operationIndex: runOperationIndex
                 )
                 Self.revealFailedOperationPayAsset(
                     of: estimation,

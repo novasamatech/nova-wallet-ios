@@ -36,7 +36,7 @@ struct SwapOperationContext {
 
     var depositTxHash: String? {
         guard let order else {
-            return record.txHashes.first
+            return record.status == .completed ? nil : record.txHashes.last?.hash
         }
 
         return order.depositTxHash

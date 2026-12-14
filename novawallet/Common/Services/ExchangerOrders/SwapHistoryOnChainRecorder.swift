@@ -8,12 +8,18 @@ protocol SwapHistoryOnChainRecording: AnyObject {
         priceStore: AssetExchangePriceStoring,
         metaId: MetaAccountModel.Id?
     ) -> SwapHistoryRecord?
+    func recordProgress(
+        _ progress: AssetExchangeExecutionProgress,
+        of record: SwapHistoryRecord?,
+        fee: AssetExchangeFee
+    ) -> SwapHistoryRecord?
     func recordCompletion(of record: SwapHistoryRecord?, amountOut: Balance)
-    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: String)
+    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: ExtrinsicHash)
     func recordFailure(
         of record: SwapHistoryRecord?,
         failure: AssetExchangeOperationFailure,
-        afterSubmittedSteps: Bool
+        fee: AssetExchangeFee,
+        operationIndex: Int
     )
 }
 
@@ -58,6 +64,21 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
         return record
     }
 
+    func recordProgress(
+        _ progress: AssetExchangeExecutionProgress,
+        of record: SwapHistoryRecord?,
+        fee: AssetExchangeFee
+    ) -> SwapHistoryRecord? {
+        guard var record, case let .executed(operationIndex, txHash) = progress else {
+            return record
+        }
+
+        record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex)
+        save(record)
+
+        return record
+    }
+
     func recordCompletion(of record: SwapHistoryRecord?, amountOut: Balance) {
         guard var record else {
             return
@@ -68,19 +89,20 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
         save(record)
     }
 
-    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: String) {
+    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: ExtrinsicHash) {
         guard var record else {
             return
         }
 
-        record.txHashes = [txHash]
+        record.txHashes.append(SwapHistoryTxHash(chainId: record.payChainAssetId.chainId, hash: txHash))
         save(record)
     }
 
     func recordFailure(
         of record: SwapHistoryRecord?,
         failure: AssetExchangeOperationFailure,
-        afterSubmittedSteps: Bool
+        fee: AssetExchangeFee,
+        operationIndex: Int
     ) {
         guard var record else {
             return
@@ -88,13 +110,17 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
 
         let txHash = failure.submittedTxHash
 
-        if txHash == nil, !afterSubmittedSteps, failure.error.leavesSwapUnsigned {
+        if txHash == nil, operationIndex == 0, failure.error.leavesSwapUnsigned {
             write(store.createRecordDeleteWrapper(for: record.localId), for: record.localId)
             return
         }
 
         record.status = .failed
-        record.txHashes = txHash.map { [$0] } ?? []
+
+        if let txHash {
+            record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex)
+        }
+
         save(record)
     }
 }
@@ -148,6 +174,16 @@ extension SwapHistoryRecord {
             routeKind: edges.contains(where: { $0.type == .exchanger }) ? .mixed : .onChain,
             legs: edges.map { SwapHistoryLeg(assetOut: $0.destination, label: .init(edgeType: $0.type)) }
         )
+    }
+}
+
+private extension SwapHistoryRecord {
+    mutating func appendTxHash(_ txHash: ExtrinsicHash, fee: AssetExchangeFee, operationIndex: Int) {
+        guard let chainId = fee.payAsset(ofOperation: operationIndex)?.chainId else {
+            return
+        }
+
+        txHashes.append(SwapHistoryTxHash(chainId: chainId, hash: txHash))
     }
 }
 

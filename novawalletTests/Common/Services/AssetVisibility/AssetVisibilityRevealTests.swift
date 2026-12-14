@@ -588,10 +588,10 @@ private final class SuccessfulAssetsExchangeServiceStub: AssetsExchangeServicePr
         networkFee _: Balance?,
         runSwapRecordId _: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         queue.async {
-            operationStartClosure(0)
+            progressClosure(.started(operationIndex: 0))
         }
 
         return CompoundOperationWrapper.createWithResult(.completed(amountOut: 1))

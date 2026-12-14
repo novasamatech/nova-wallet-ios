@@ -43,7 +43,7 @@ extension SwapHistoryRecordMapper: CoreDataMapperProtocol {
             routeKind: routeKind,
             status: status,
             legs: try JSONDecoder().decode([SwapHistoryLeg].self, from: legs),
-            txHashes: try JSONDecoder().decode([String].self, from: txHashes),
+            txHashes: try JSONDecoder().decode([SwapHistoryTxHash].self, from: txHashes),
             order: try entity.orderId.map { try Self.order(withId: $0, from: entity) },
             fiatPrices: try entity.fiatPrices.map { try JSONDecoder().decode(SwapHistoryFiatPrices.self, from: $0) }
         )

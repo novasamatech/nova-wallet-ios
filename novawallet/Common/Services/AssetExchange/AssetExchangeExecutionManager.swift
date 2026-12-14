@@ -5,7 +5,7 @@ enum AssetExchangeExecutionManagerError: Error {
     case invalidRouteDetails
 }
 
-typealias AssetExchangeOperationExecutionStartClosure = (Int) -> Void
+typealias AssetExchangeExecutionProgressClosure = (AssetExchangeExecutionProgress) -> Void
 
 final class AssetExchangeExecutionManager {
     typealias ResultType = AssetExchangeExecutionOutcome
@@ -14,7 +14,7 @@ final class AssetExchangeExecutionManager {
     let fee: AssetExchangeFee
     let operationQueue: OperationQueue
     let syncQueue: DispatchQueue
-    let operationStartClosure: AssetExchangeOperationExecutionStartClosure
+    let progressClosure: AssetExchangeExecutionProgressClosure
     let notificationQueue: DispatchQueue
     let logger: LoggerProtocol
 
@@ -26,14 +26,14 @@ final class AssetExchangeExecutionManager {
         operations: [AssetExchangeAtomicOperationProtocol],
         fee: AssetExchangeFee,
         operationQueue: OperationQueue,
-        operationStartClosure: @escaping AssetExchangeOperationExecutionStartClosure,
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure,
         notificationQueue: DispatchQueue,
         logger: LoggerProtocol
     ) {
         self.operations = operations
         self.fee = fee
         self.operationQueue = operationQueue
-        self.operationStartClosure = operationStartClosure
+        self.progressClosure = progressClosure
         self.notificationQueue = notificationQueue
         self.logger = logger
 
@@ -95,9 +95,10 @@ final class AssetExchangeExecutionManager {
 
     private func handle(stepOutcome: AssetExchangeStepOutcome, of index: Int) {
         switch stepOutcome {
-        case let .amountOut(amountOut):
-            logger.debug("Executed swap \(index): \(String(amountOut))")
-            correctAmountAndExecuteNext(after: index, amountOut: amountOut)
+        case let .executed(step):
+            logger.debug("Executed swap \(index): \(String(step.amountOut))")
+            notifyExecution(of: index, txHash: step.txHash)
+            correctAmountAndExecuteNext(after: index, amountOut: step.amountOut)
         case let .handedOff(handoff):
             logger.debug("Handed off swap \(index)")
 
@@ -134,7 +135,19 @@ final class AssetExchangeExecutionManager {
 
     private func notifyStart(of index: Int) {
         notificationQueue.async { [weak self] in
-            self?.operationStartClosure(index)
+            self?.progressClosure(.started(operationIndex: index))
+        }
+    }
+
+    private func notifyExecution(of index: Int, txHash: ExtrinsicHash?) {
+        guard let txHash else {
+            return
+        }
+
+        let closure = progressClosure
+
+        notificationQueue.async {
+            closure(.executed(operationIndex: index, txHash: txHash))
         }
     }
 }

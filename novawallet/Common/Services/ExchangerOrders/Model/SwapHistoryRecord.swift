@@ -16,9 +16,14 @@ struct SwapHistoryRecord: Equatable {
     let routeKind: SwapHistoryRouteKind
     var status: SwapHistoryStatus = .pending
     let legs: [SwapHistoryLeg]
-    var txHashes: [String] = []
+    var txHashes: [SwapHistoryTxHash] = []
     var order: ExchangerOrderRecord?
     var fiatPrices: SwapHistoryFiatPrices?
+}
+
+struct SwapHistoryTxHash: Codable, Equatable {
+    let chainId: ChainModel.Id
+    let hash: ExtrinsicHash
 }
 
 struct SwapHistoryFiatPrices: Codable, Equatable {

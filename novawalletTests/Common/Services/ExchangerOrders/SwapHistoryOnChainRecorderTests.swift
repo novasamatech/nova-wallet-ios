@@ -18,7 +18,8 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         recorder.recordFailure(
             of: record,
             failure: AssetExchangeOperationFailure(wrapping: CommonError.dataCorruption),
-            afterSubmittedSteps: true
+            fee: createFee([.hydraSwap, .exchanger]),
+            operationIndex: 1
         )
 
         XCTAssertEqual(try fetchRecord(record.localId)?.status, .pending)
@@ -57,15 +58,19 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
 }
 
 private extension SwapHistoryOnChainRecorderTests {
-    func recordMixedSubmissionWithOrder() throws -> SwapHistoryRecord {
-        let fee = AssetExchangeFee(
-            route: CommissionTestFixtures.createRoute([.hydraSwap, .exchanger], amount: 1),
+    func createFee(_ edgeTypes: [AssetExchangeEdgeType]) -> AssetExchangeFee {
+        AssetExchangeFee(
+            route: CommissionTestFixtures.createRoute(edgeTypes, amount: 1),
             operationFees: [],
             intermediateFeesInAssetIn: 0,
             slippage: BigRational(numerator: 0, denominator: 100),
             feeAssetId: CommissionTestFixtures.asset(0),
             commission: nil
         )
+    }
+
+    func recordMixedSubmissionWithOrder() throws -> SwapHistoryRecord {
+        let fee = createFee([.hydraSwap, .exchanger])
 
         let wallet = ManagedMetaAccountModel(info: AccountGenerator.generateMetaAccount())
         let walletSave = AccountRepositoryFactory(storageFacade: storageFacade)

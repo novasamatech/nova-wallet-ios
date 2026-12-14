@@ -182,12 +182,12 @@ final class StubAtomicOperation: AssetExchangeAtomicOperationProtocol {
     func executeWrapper(
         for _: AssetExchangeSwapLimit,
         hasNextOperation _: Bool
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         guard let amountOut else {
             return .createWithError(StubAssetExchangeEdgeError.notSupported)
         }
 
-        return .createWithResult(amountOut)
+        return .createWithResult(AssetExchangeExecutedStep(amountOut: amountOut, txHash: nil))
     }
 
     func submitWrapper(

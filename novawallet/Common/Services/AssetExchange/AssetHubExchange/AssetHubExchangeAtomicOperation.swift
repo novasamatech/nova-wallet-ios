@@ -219,10 +219,10 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
     func executeWrapper(
         for swapLimit: AssetExchangeSwapLimit,
         hasNextOperation: Bool
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         let paramsWrapper = createWaivableParamsWrapper(for: swapLimit)
 
-        let executionWrapper: CompoundOperationWrapper<Balance>
+        let executionWrapper: CompoundOperationWrapper<AssetExchangeExecutedStep>
         executionWrapper = OperationCombiningService.compoundNonOptionalWrapper(
             operationQueue: host.operationQueue
         ) {
@@ -237,7 +237,7 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
                 for: params,
                 submissionWrapper: monitor.monitorWrapper
             )
-            .failingWithSubmissionStage { monitor.submissionOperation.submittedTxHash }
+            .executedStep { monitor.submissionOperation.submittedTxHash }
         }
 
         executionWrapper.addDependency(wrapper: paramsWrapper)

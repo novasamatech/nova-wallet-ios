@@ -340,7 +340,7 @@ private extension AssetExchangeOperationFailureTests {
         )
     }
 
-    func performFailingHop(_ wrapper: CompoundOperationWrapper<Balance>) throws -> AssetExchangeOperationFailure {
+    func performFailingHop<T>(_ wrapper: CompoundOperationWrapper<T>) throws -> AssetExchangeOperationFailure {
         OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: true)
 
         var failure: AssetExchangeOperationFailure?

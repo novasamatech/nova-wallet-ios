@@ -87,7 +87,8 @@ extension SwapConfirmInteractor: SwapConfirmInteractorInputProtocol {
                 historyRecorder.recordFailure(
                     of: historyRecord,
                     failure: AssetExchangeOperationFailure(wrapping: error),
-                    afterSubmittedSteps: false
+                    fee: model.fee,
+                    operationIndex: 0
                 )
             }
 
