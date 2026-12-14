@@ -35,6 +35,18 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
         }
     }
 
+    func testFailedRecordWithoutSubmittedFailingStepShowsNoTransactionHash() {
+        let failed = onChainRecord(status: .failed, txHashes: [txHash("0x01"), txHash("0x02")])
+
+        XCTAssertNil(failed.displayTxHash)
+    }
+
+    func testDelayedPendingRecordShowsItsTransactionHash() {
+        let delayed = onChainRecord(status: .pending, txHashes: [txHash("0x01", kind: .delayed)])
+
+        XCTAssertEqual(delayed.displayTxHash, "0x01")
+    }
+
     func testKeptPriceIsHiddenOnceTheSelectedCurrencyDiffers() {
         var priced = record(order: order(localPhase: .handedOff))
         priced.fiatPrices = SwapHistoryFiatPrices(currencyId: 0, prices: [priced.payChainAssetId: "4.2"])
@@ -59,6 +71,27 @@ private extension SwapHistoryRecordDisplayTests {
             legs: [],
             order: order
         )
+    }
+
+    func onChainRecord(status: SwapHistoryStatus, txHashes: [SwapHistoryTxHash]) -> SwapHistoryRecord {
+        SwapHistoryRecord(
+            localId: UUID(),
+            metaId: "wallet",
+            createdAt: now.addingTimeInterval(-600),
+            payChainAssetId: ChainAssetId(chainId: "polkadot", assetId: 0),
+            receiveChainAssetId: ChainAssetId(chainId: "hydration", assetId: 1),
+            feeChainAssetId: ChainAssetId(chainId: "polkadot", assetId: 0),
+            amountIn: 10_000_000_000,
+            amountOutEstimate: 1_000_000,
+            routeKind: .onChain,
+            status: status,
+            legs: [],
+            txHashes: txHashes
+        )
+    }
+
+    func txHash(_ hash: ExtrinsicHash, kind: SwapHistoryTxHash.Kind? = nil) -> SwapHistoryTxHash {
+        SwapHistoryTxHash(chainId: "polkadot", hash: hash, kind: kind)
     }
 
     func order(

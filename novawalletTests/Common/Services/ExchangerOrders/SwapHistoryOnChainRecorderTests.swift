@@ -58,6 +58,20 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), txHash("0x02", kind: .failed)])
     }
 
+    func testStepHashSavedAfterTheOrderIsAttachedIsKeptWithTheOrder() throws {
+        let fee = createFee([.hydraSwap, .exchanger])
+        let runRecord = try recordSubmission(of: fee)
+        let attachedRecord = try attachOrder(to: runRecord)
+
+        _ = recorder.recordProgress(.executed(operationIndex: 0, txHash: "0x01"), of: runRecord, fee: fee)
+
+        let storedRecord = try fetchRecord(runRecord.localId)
+
+        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01")])
+        XCTAssertEqual(storedRecord?.order, attachedRecord.order)
+        XCTAssertEqual(storedRecord?.analyticsAmountBucket, "10_to_100")
+    }
+
     func testSubmissionKeepsPricesOfTheRouteAssetsOnly() throws {
         let prices = [0, 2, 5].reduce(into: [ChainAssetId: PriceData]()) {
             $0[CommissionTestFixtures.asset($1)] = PriceData(
@@ -147,7 +161,11 @@ private extension SwapHistoryOnChainRecorderTests {
     }
 
     func recordMixedSubmissionWithOrder() throws -> SwapHistoryRecord {
-        var record = try recordSubmission(of: createFee([.hydraSwap, .exchanger]))
+        try attachOrder(to: recordSubmission(of: createFee([.hydraSwap, .exchanger])))
+    }
+
+    func attachOrder(to record: SwapHistoryRecord) throws -> SwapHistoryRecord {
+        var record = record
 
         record.analyticsAmountBucket = "10_to_100"
         record.order = ExchangerOrderRecord(
