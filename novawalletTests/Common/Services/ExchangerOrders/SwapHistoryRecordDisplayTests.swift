@@ -47,6 +47,13 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
         XCTAssertEqual(delayed.displayTxHash?.hash, "0x01")
     }
 
+    func testFailedRecordShowsItsFailingStepHashOnTheChainItRanOn() {
+        let failingStep = SwapHistoryTxHash(chainId: "hydration", hash: "0x02", kind: .failed)
+        let failed = onChainRecord(status: .failed, txHashes: [txHash("0x01"), failingStep])
+
+        XCTAssertEqual(failed.displayTxHash, failingStep)
+    }
+
     func testKeptPriceIsHiddenOnceTheSelectedCurrencyDiffers() {
         var priced = record(order: order(localPhase: .handedOff))
         priced.fiatPrices = SwapHistoryFiatPrices(currencyId: 0, prices: [priced.payChainAssetId: "4.2"])

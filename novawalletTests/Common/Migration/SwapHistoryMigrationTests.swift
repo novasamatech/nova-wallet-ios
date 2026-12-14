@@ -29,14 +29,7 @@ final class SwapHistoryMigrationTests: XCTestCase {
             try? context.save()
         }
 
-        let migrator = UserStorageMigrator(
-            targetVersion: UserStorageParams.modelVersion,
-            storeURL: storeURL,
-            modelDirectory: modelDirectory,
-            keystore: InMemoryKeychain(),
-            settings: InMemorySettingsManager(),
-            fileManager: FileManager.default
-        )
+        let migrator = createMigrator()
 
         XCTAssertTrue(migrator.requiresMigration())
 
@@ -69,9 +62,51 @@ final class SwapHistoryMigrationTests: XCTestCase {
         XCTAssertNil(recordSaveError)
         XCTAssertEqual(metaIds, [metaId])
     }
+
+    func testMigrationFromVersion23ReadsFailedRecordWithPlainTransactionHashes() throws {
+        perform(on: .version24) { context in
+            let record = NSEntityDescription.insertNewObject(forEntityName: "CDSwapHistoryRecord", into: context)
+            record.setValue(UUID().uuidString, forKey: "localId")
+            record.setValue("wallet", forKey: "metaId")
+            record.setValue(Date(), forKey: "createdAt")
+            record.setValue("polkadot", forKey: "payChainId")
+            record.setValue("hydration", forKey: "receiveChainId")
+            record.setValue("polkadot", forKey: "feeChainId")
+            record.setValue("10000000000", forKey: "amountIn")
+            record.setValue("1000000", forKey: "amountOutEstimate")
+            record.setValue(SwapHistoryRouteKind.onChain.rawValue, forKey: "routeKind")
+            record.setValue(SwapHistoryStatus.failed.rawValue, forKey: "status")
+            record.setValue(try? JSONEncoder().encode([SwapHistoryLeg]()), forKey: "legs")
+            record.setValue(try? JSONEncoder().encode(["0xfa"]), forKey: "txHashes")
+            try? context.save()
+        }
+
+        createMigrator().performMigration()
+
+        var records: [SwapHistoryRecord] = []
+
+        perform(on: UserStorageParams.modelVersion) { context in
+            let entities = (try? context.fetch(CDSwapHistoryRecord.fetchRequest())) ?? []
+            records = entities.compactMap { try? SwapHistoryRecordMapper().transform(entity: $0) }
+        }
+
+        XCTAssertEqual(records.map(\.txHashes), [[SwapHistoryTxHash(chainId: "polkadot", hash: "0xfa", kind: .failed)]])
+        XCTAssertEqual(records.map(\.fiatPrices), [nil])
+    }
 }
 
 private extension SwapHistoryMigrationTests {
+    func createMigrator() -> UserStorageMigrator {
+        UserStorageMigrator(
+            targetVersion: UserStorageParams.modelVersion,
+            storeURL: storeURL,
+            modelDirectory: modelDirectory,
+            keystore: InMemoryKeychain(),
+            settings: InMemorySettingsManager(),
+            fileManager: FileManager.default
+        )
+    }
+
     func perform(on version: UserStorageVersion, _ body: @escaping (NSManagedObjectContext) -> Void) {
         let modelURL = Bundle.main.url(forResource: version.rawValue, withExtension: "mom", subdirectory: modelDirectory)!
         let settings = CoreDataPersistentSettings(
