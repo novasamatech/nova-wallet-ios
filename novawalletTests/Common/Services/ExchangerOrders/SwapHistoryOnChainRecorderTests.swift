@@ -25,6 +25,60 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         XCTAssertEqual(try fetchRecord(record.localId)?.status, .pending)
     }
 
+    func testExecutedStepHashesStayAfterCompletion() throws {
+        let fee = createFee([.hydraSwap, .crossChain])
+        var record = try recordSubmission(of: fee)
+
+        record = try XCTUnwrap(recorder.recordProgress(.executed(operationIndex: 0, txHash: "0x01"), of: record, fee: fee))
+        record = try XCTUnwrap(recorder.recordProgress(.executed(operationIndex: 1, txHash: "0x02"), of: record, fee: fee))
+        recorder.recordCompletion(of: record, amountOut: 1)
+
+        let storedRecord = try fetchRecord(record.localId)
+
+        XCTAssertEqual(storedRecord?.status, .completed)
+        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), txHash("0x02")])
+    }
+
+    func testFailedStepHashFollowsTheEarlierStepHashes() throws {
+        let fee = createFee([.hydraSwap, .crossChain])
+        var record = try recordSubmission(of: fee)
+
+        record = try XCTUnwrap(recorder.recordProgress(.executed(operationIndex: 0, txHash: "0x01"), of: record, fee: fee))
+
+        recorder.recordFailure(
+            of: record,
+            failure: AssetExchangeOperationFailure(stage: .submitted(txHash: "0x02"), error: CommonError.dataCorruption),
+            fee: fee,
+            operationIndex: 1
+        )
+
+        let storedRecord = try fetchRecord(record.localId)
+
+        XCTAssertEqual(storedRecord?.status, .failed)
+        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), txHash("0x02")])
+    }
+
+    func testSubmissionKeepsPricesOfTheRouteAssetsOnly() throws {
+        let prices = [0, 2, 5].reduce(into: [ChainAssetId: PriceData]()) {
+            $0[CommissionTestFixtures.asset($1)] = PriceData(
+                identifier: "\($1)",
+                price: "\($1).5",
+                dayChange: nil,
+                currencyId: 1
+            )
+        }
+
+        let record = try recordSubmission(of: createFee([.hydraSwap, .crossChain]), prices: prices)
+
+        XCTAssertEqual(
+            try fetchRecord(record.localId)?.fiatPrices,
+            SwapHistoryFiatPrices(
+                currencyId: 1,
+                prices: [CommissionTestFixtures.asset(0): "0.5", CommissionTestFixtures.asset(2): "2.5"]
+            )
+        )
+    }
+
     func testRunAndTrackedWritesLeaveTheDepositPhaseHashAndBucket() throws {
         let record = try recordMixedSubmissionWithOrder()
         let tracked = ExchangerOrderTrackedState(state: .confirming, pollAfterSeconds: 30, nextCheckAt: Date())
@@ -69,23 +123,31 @@ private extension SwapHistoryOnChainRecorderTests {
         )
     }
 
-    func recordMixedSubmissionWithOrder() throws -> SwapHistoryRecord {
-        let fee = createFee([.hydraSwap, .exchanger])
+    func txHash(_ hash: ExtrinsicHash) -> SwapHistoryTxHash {
+        SwapHistoryTxHash(chainId: CommissionTestFixtures.chain.chainId, hash: hash)
+    }
 
+    func recordSubmission(
+        of fee: AssetExchangeFee,
+        prices: [ChainAssetId: PriceData] = [:]
+    ) throws -> SwapHistoryRecord {
         let wallet = ManagedMetaAccountModel(info: AccountGenerator.generateMetaAccount())
         let walletSave = AccountRepositoryFactory(storageFacade: storageFacade)
             .createManagedMetaAccountRepository(for: nil, sortDescriptors: [])
             .saveOperation({ [wallet] }, { [] })
         operationQueue.addOperations([walletSave], waitUntilFinished: true)
 
-        var record = try XCTUnwrap(
-            recorder.recordSubmission(
-                of: fee,
-                networkFee: nil,
-                priceStore: AssetExchangePriceStore(assetListObservable: .init(state: .init(value: .init()))),
-                metaId: wallet.info.metaId
-            )
+        let priceStore = AssetExchangePriceStore(
+            assetListObservable: .init(state: .init(value: AssetListModel(priceResult: .success(prices))))
         )
+
+        return try XCTUnwrap(
+            recorder.recordSubmission(of: fee, networkFee: nil, priceStore: priceStore, metaId: wallet.info.metaId)
+        )
+    }
+
+    func recordMixedSubmissionWithOrder() throws -> SwapHistoryRecord {
+        var record = try recordSubmission(of: createFee([.hydraSwap, .exchanger]))
 
         record.analyticsAmountBucket = "10_to_100"
         record.order = ExchangerOrderRecord(

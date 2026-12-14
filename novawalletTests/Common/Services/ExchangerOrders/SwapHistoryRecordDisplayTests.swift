@@ -34,6 +34,14 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
             XCTAssertEqual(order.isDepositProvenAbsent, expected, "case \(index)")
         }
     }
+
+    func testKeptPriceIsHiddenOnceTheSelectedCurrencyDiffers() {
+        var priced = record(order: order(localPhase: .handedOff))
+        priced.fiatPrices = SwapHistoryFiatPrices(currencyId: 0, prices: [priced.payChainAssetId: "4.2"])
+
+        XCTAssertEqual(priced.fiatPrice(of: priced.payChainAssetId, currencyId: 0)?.price, "4.2")
+        XCTAssertNil(priced.fiatPrice(of: priced.payChainAssetId, currencyId: 1))
+    }
 }
 
 private extension SwapHistoryRecordDisplayTests {
