@@ -51,7 +51,6 @@ final class SwapExecutionInteractor {
 }
 
 extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
-    // swiftlint:disable:next function_body_length
     func submit(using estimation: AssetExchangeFee, networkFee: Balance?) {
         let initiatingMetaId = selectedWalletSettings.value?.metaId
         var historyRecord = historyRecorder.recordSubmission(
@@ -86,30 +85,27 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
         ) { [weak self, historyRecorder, visibilityWriter] result in
             self?.osMediator.enableScreenSleep()
 
-            switch result {
+            switch result.mapError(AssetExchangeOperationFailure.init(wrapping:)) {
             case let .success(outcome):
                 if case let .completed(amountOut) = outcome {
                     historyRecorder.recordCompletion(of: historyRecord, amountOut: amountOut)
                 }
 
                 self?.handle(outcome: outcome, for: estimation, initiatingMetaId: initiatingMetaId)
-            case let .failure(error):
-                let failure = AssetExchangeOperationFailure(wrapping: error)
+            case let .failure(failure):
                 historyRecorder.recordFailure(
                     of: historyRecord,
                     failure: failure,
                     fee: estimation,
                     operationIndex: runOperationIndex
                 )
-                Self.revealFailedOperationPayAsset(
+                visibilityWriter.revealPayAsset(
                     of: estimation,
                     failedAt: runOperationIndex,
                     failure: failure,
-                    for: initiatingMetaId,
-                    using: visibilityWriter
+                    for: initiatingMetaId
                 )
-                self?.notifyFailedExecutionIfSubmitted(for: estimation, failure: failure)
-                self?.presenter?.didFailExecution(with: failure)
+                self?.handle(failure: failure, for: estimation)
             }
         }
     }
@@ -133,6 +129,11 @@ private extension SwapExecutionInteractor {
             presenter?.didHandOff(to: recordId)
             observeOrder(of: recordId, metaId: initiatingMetaId)
         }
+    }
+
+    func handle(failure: AssetExchangeOperationFailure, for estimation: AssetExchangeFee) {
+        notifyFailedExecutionIfSubmitted(for: estimation, failure: failure)
+        presenter?.didFailExecution(with: failure)
     }
 
     func observeOrder(of recordId: UUID, metaId: MetaAccountModel.Id?) {
@@ -185,13 +186,14 @@ private extension SwapExecutionInteractor {
 
         notifyExecutionFinished(for: estimation)
     }
+}
 
-    static func revealFailedOperationPayAsset(
+private extension AssetVisibilityWriting {
+    func revealPayAsset(
         of estimation: AssetExchangeFee,
         failedAt operationIndex: Int,
         failure: AssetExchangeOperationFailure,
-        for metaId: MetaAccountModel.Id?,
-        using visibilityWriter: AssetVisibilityWriting
+        for metaId: MetaAccountModel.Id?
     ) {
         guard
             failure.submittedTxHash != nil || operationIndex > 0,
@@ -200,7 +202,7 @@ private extension SwapExecutionInteractor {
             return
         }
 
-        visibilityWriter.apply(
+        apply(
             event: .userInitiatedReceipt,
             metaId: metaId,
             ids: [payAsset],
