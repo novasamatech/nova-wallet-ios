@@ -8,7 +8,7 @@ final class SwapHistoryPresenter {
     let viewModelFactory: SwapHistoryViewModelFactoryProtocol
 
     private var model: SwapHistoryModel?
-    private var currencyId: Int?
+    private var prices: SwapHistoryPrices?
     private var filter: SwapHistoryFilter = .all
     private var isStatusConnectionLost = false
 
@@ -31,7 +31,7 @@ private extension SwapHistoryPresenter {
             return
         }
 
-        let params = SwapHistoryViewModelParams(model: model, currencyId: currencyId, filter: filter, date: Date())
+        let params = SwapHistoryViewModelParams(model: model, prices: prices, filter: filter, date: Date())
 
         view?.didReceive(sections: viewModelFactory.createSections(from: params, locale: selectedLocale))
     }
@@ -78,8 +78,8 @@ extension SwapHistoryPresenter: SwapHistoryInteractorOutputProtocol {
         updateView()
     }
 
-    func didReceive(currencyId: Int) {
-        self.currencyId = currencyId
+    func didReceive(prices: SwapHistoryPrices) {
+        self.prices = prices
         updateView()
     }
 

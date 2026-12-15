@@ -13557,7 +13557,6 @@
 		9F98F75F1BCA9143356DBF08 /* GovernanceRevokeDelegationConfirmViewFactory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GovernanceRevokeDelegationConfirmViewFactory.swift; sourceTree = "<group>"; };
 		9FA41EBDCF24C9677C3A1BC0 /* SubtensorCallerPopping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorCallerPopping.swift; sourceTree = "<group>"; };
 		9FAB4D96ECD703FF424E8416 /* NetworkNodeViewLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkNodeViewLayout.swift; sourceTree = "<group>"; };
-		9FBC7CE8C08731F5C883A4DF /* MultiassetUserDataModel24.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = MultiassetUserDataModel24.xcdatamodel; sourceTree = "<group>"; };
 		9FC4D96AA80DB65AA8D75C70 /* SwapHistoryViewFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapHistoryViewFactory.swift; sourceTree = "<group>"; };
 		9FDCDDBF77A13891860416BB /* TokensAddSelectNetworkViewLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TokensAddSelectNetworkViewLayout.swift; sourceTree = "<group>"; };
 		9FDF20DCECDEA61E1BDE780B /* CrowdloanYourContributionsViewLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CrowdloanYourContributionsViewLayout.swift; sourceTree = "<group>"; };
@@ -42973,7 +42972,6 @@
 		8467FD4F24EFD11E005D486C /* UserDataModel.xcdatamodeld */ = {
 			isa = XCVersionGroup;
 			children = (
-				9FBC7CE8C08731F5C883A4DF /* MultiassetUserDataModel24.xcdatamodel */,
 				7DE7323766146D71DBA8831A /* MultiassetUserDataModel23.xcdatamodel */,
 				2D0C97042ECA07960034F9F8 /* MultiassetUserDataModel22.xcdatamodel */,
 				366CEF39F7E54158B6187427 /* MultiassetUserDataModel21.xcdatamodel */,
@@ -42999,7 +42997,7 @@
 				848DE75726D595660045CD29 /* MultiassetUserDataModel.xcdatamodel */,
 				8467FD5024EFD11E005D486C /* UserDataModel.xcdatamodel */,
 			);
-			currentVersion = 9FBC7CE8C08731F5C883A4DF /* MultiassetUserDataModel24.xcdatamodel */;
+			currentVersion = 7DE7323766146D71DBA8831A /* MultiassetUserDataModel23.xcdatamodel */;
 			path = UserDataModel.xcdatamodeld;
 			sourceTree = "<group>";
 			versionGroupType = wrapper.xcdatamodel;

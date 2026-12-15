@@ -77,27 +77,6 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         XCTAssertEqual(storedRecord?.analyticsAmountBucket, "10_to_100")
     }
 
-    func testSubmissionKeepsPricesOfTheRouteAssetsOnly() throws {
-        let prices = [0, 2, 5].reduce(into: [ChainAssetId: PriceData]()) {
-            $0[CommissionTestFixtures.asset($1)] = PriceData(
-                identifier: "\($1)",
-                price: "\($1).5",
-                dayChange: nil,
-                currencyId: 1
-            )
-        }
-
-        let record = try recordSubmission(of: createFee([.hydraSwap, .crossChain]), prices: prices)
-
-        XCTAssertEqual(
-            try fetchRecord(record.localId)?.fiatPrices,
-            SwapHistoryFiatPrices(
-                currencyId: 1,
-                prices: [CommissionTestFixtures.asset(0): "0.5", CommissionTestFixtures.asset(2): "2.5"]
-            )
-        )
-    }
-
     func testRunAndTrackedWritesLeaveTheDepositPhaseHashAndBucket() throws {
         let record = try recordMixedSubmissionWithOrder()
         let tracked = ExchangerOrderTrackedState(state: .confirming, pollAfterSeconds: 30, nextCheckAt: Date())
@@ -146,22 +125,15 @@ private extension SwapHistoryOnChainRecorderTests {
         SwapHistoryTxHash(chainId: CommissionTestFixtures.chain.chainId, hash: hash, kind: kind)
     }
 
-    func recordSubmission(
-        of fee: AssetExchangeFee,
-        prices: [ChainAssetId: PriceData] = [:]
-    ) throws -> SwapHistoryRecord {
+    func recordSubmission(of fee: AssetExchangeFee) throws -> SwapHistoryRecord {
         let wallet = ManagedMetaAccountModel(info: AccountGenerator.generateMetaAccount())
         let walletSave = AccountRepositoryFactory(storageFacade: storageFacade)
             .createManagedMetaAccountRepository(for: nil, sortDescriptors: [])
             .saveOperation({ [wallet] }, { [] })
         operationQueue.addOperations([walletSave], waitUntilFinished: true)
 
-        let priceStore = AssetExchangePriceStore(
-            assetListObservable: .init(state: .init(value: AssetListModel(priceResult: .success(prices))))
-        )
-
         return try XCTUnwrap(
-            recorder.recordSubmission(of: fee, networkFee: nil, priceStore: priceStore, metaId: wallet.info.metaId)
+            recorder.recordSubmission(of: fee, networkFee: nil, metaId: wallet.info.metaId)
         )
     }
 

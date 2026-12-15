@@ -89,6 +89,29 @@ extension SwapHistoryDisplayStatus {
     }
 }
 
+struct SwapHistoryPrices {
+    let currencyId: Int
+    let calculators: [AssetModel.PriceId: TokenPriceCalculator]
+
+    func price(for chainAsset: ChainAsset, at date: Date) -> PriceData? {
+        let timestamp = date.timeIntervalSince1970
+
+        guard
+            let priceId = chainAsset.asset.priceId,
+            let calculator = calculators[priceId],
+            calculator.history.currencyId == currencyId,
+            let last = calculator.history.items.last,
+            timestamp >= 0,
+            timestamp - TimeInterval(last.startedAt) < TimeInterval.secondsInDay,
+            let value = calculator.calculatePrice(for: UInt64(timestamp)),
+            value > 0 else {
+            return nil
+        }
+
+        return .amount(value, identifier: priceId, currencyId: currencyId)
+    }
+}
+
 struct SwapHistoryFilter: Equatable {
     var statuses: Set<SwapHistoryStatusGroup>
     var routes: Set<SwapHistoryRouteGroup>

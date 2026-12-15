@@ -37,8 +37,6 @@ extension SwapHistoryRecord {
                 routeKind: .exchanger,
                 legs: [SwapHistoryLeg(assetOut: request.receiveAsset.chainAssetId, label: .exchange)]
             )
-
-            keepFiatPrices(from: context.priceStore)
         }
 
         amountOutEstimate = createdOrder.receiveEstimate

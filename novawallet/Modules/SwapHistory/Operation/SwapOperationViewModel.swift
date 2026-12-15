@@ -25,7 +25,7 @@ struct SwapOperationContext {
     let feeAsset: ChainAsset?
     let depositAsset: ChainAsset
     let chains: [ChainModel.Id: ChainModel]
-    let currencyId: Int?
+    let prices: SwapHistoryPrices?
     let wallet: MetaAccountModel
     let presentation: SwapOrderPresentation
 
@@ -37,7 +37,7 @@ struct SwapOperationContext {
     var depositTxHash: SwapHistoryTxHash? { record.displayTxHash }
 
     func price(for chainAsset: ChainAsset) -> PriceData? {
-        record.fiatPrice(of: chainAsset.chainAssetId, currencyId: currencyId)
+        prices?.price(for: chainAsset, at: record.createdAt)
     }
 }
 

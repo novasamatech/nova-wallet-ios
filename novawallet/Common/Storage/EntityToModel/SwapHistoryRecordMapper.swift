@@ -43,8 +43,7 @@ extension SwapHistoryRecordMapper: CoreDataMapperProtocol {
             status: status,
             legs: try JSONDecoder().decode([SwapHistoryLeg].self, from: legs),
             txHashes: Self.txHashes(of: entity),
-            order: try entity.orderId.map { try Self.order(withId: $0, from: entity) },
-            fiatPrices: try entity.fiatPrices.map { try JSONDecoder().decode(SwapHistoryFiatPrices.self, from: $0) }
+            order: try entity.orderId.map { try Self.order(withId: $0, from: entity) }
         )
     }
 
@@ -71,7 +70,6 @@ extension SwapHistoryRecordMapper: CoreDataMapperProtocol {
         entity.status = model.status.rawValue
         entity.legs = try JSONEncoder().encode(model.legs)
         entity.txHashes = try JSONEncoder().encode(model.txHashes)
-        entity.fiatPrices = try model.fiatPrices.map { try JSONEncoder().encode($0) }
 
         if let order = model.order {
             try Self.apply(order, to: entity)

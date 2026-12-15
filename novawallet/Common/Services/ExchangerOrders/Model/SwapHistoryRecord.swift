@@ -18,7 +18,6 @@ struct SwapHistoryRecord: Equatable {
     let legs: [SwapHistoryLeg]
     var txHashes: [SwapHistoryTxHash] = []
     var order: ExchangerOrderRecord?
-    var fiatPrices: SwapHistoryFiatPrices?
 }
 
 struct SwapHistoryTxHash: Codable, Equatable {
@@ -30,11 +29,6 @@ struct SwapHistoryTxHash: Codable, Equatable {
     let chainId: ChainModel.Id
     let hash: ExtrinsicHash
     var kind: Kind?
-}
-
-struct SwapHistoryFiatPrices: Codable, Equatable {
-    let currencyId: Int
-    let prices: [ChainAssetId: String]
 }
 
 enum SwapHistoryRouteKind: String {
@@ -119,36 +113,6 @@ extension SwapHistoryRecord: Identifiable {
         let endpoints = [payChainAssetId, receiveChainAssetId, feeChainAssetId]
 
         return Set((endpoints + legs.map(\.assetOut)).map(\.chainId))
-    }
-}
-
-extension SwapHistoryRecord {
-    mutating func keepFiatPrices(from priceStore: AssetExchangePriceStoring) {
-        guard let currencyId = priceStore.getCurrencyId() else {
-            return
-        }
-
-        let assets = [payChainAssetId, receiveChainAssetId, feeChainAssetId] + legs.map(\.assetOut)
-
-        fiatPrices = SwapHistoryFiatPrices(
-            currencyId: currencyId,
-            prices: assets.reduce(into: [:]) { prices, asset in
-                if let price = priceStore.fetchPrice(for: asset), price.currencyId == currencyId {
-                    prices[asset] = price.price
-                }
-            }
-        )
-    }
-
-    func fiatPrice(of chainAssetId: ChainAssetId, currencyId: Int?) -> PriceData? {
-        guard
-            let fiatPrices,
-            fiatPrices.currencyId == currencyId,
-            let price = fiatPrices.prices[chainAssetId] else {
-            return nil
-        }
-
-        return PriceData(identifier: chainAssetId.stringValue, price: price, dayChange: nil, currencyId: currencyId)
     }
 }
 

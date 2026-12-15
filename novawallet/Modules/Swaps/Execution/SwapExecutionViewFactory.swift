@@ -11,7 +11,6 @@ struct SwapExecutionViewFactory {
 
         let interactor = SwapExecutionInteractor(
             assetsExchangeService: flowState.setupAssetExchangeService(),
-            priceStore: flowState.priceStore,
             chainAssetOut: model.chainAssetOut,
             selectedWalletSettings: SelectedWalletSettings.shared,
             visibilityWriter: AssetVisibilityWriter.shared,

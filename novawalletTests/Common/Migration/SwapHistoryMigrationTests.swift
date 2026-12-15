@@ -63,7 +63,7 @@ final class SwapHistoryMigrationTests: XCTestCase {
         XCTAssertEqual(metaIds, [metaId])
     }
 
-    func testMigrationFromVersion23ReadsFailedRecordWithPlainTransactionHashes() throws {
+    func testVersion23DecodesLegacyHashesAndRoundTripsStructuredHashes() throws {
         perform(on: .version24) { context in
             let record = NSEntityDescription.insertNewObject(forEntityName: "CDSwapHistoryRecord", into: context)
             record.setValue(UUID().uuidString, forKey: "localId")
@@ -81,7 +81,23 @@ final class SwapHistoryMigrationTests: XCTestCase {
             try? context.save()
         }
 
-        createMigrator().performMigration()
+        let expected = [SwapHistoryTxHash(chainId: "polkadot", hash: "0xfa", kind: .failed)]
+
+        perform(on: .version24) { context in
+            do {
+                let entity = try XCTUnwrap(context.fetch(CDSwapHistoryRecord.fetchRequest()).first)
+                let mapper = SwapHistoryRecordMapper()
+                let record = try mapper.transform(entity: entity)
+                XCTAssertEqual(record.txHashes, expected)
+
+                try mapper.populate(entity: entity, from: record, using: context)
+                let data = try XCTUnwrap(entity.txHashes)
+                XCTAssertEqual(try JSONDecoder().decode([SwapHistoryTxHash].self, from: data), expected)
+                try context.save()
+            } catch {
+                XCTFail("Failed to rewrite legacy hashes: \(error)")
+            }
+        }
 
         var records: [SwapHistoryRecord] = []
 
@@ -90,8 +106,7 @@ final class SwapHistoryMigrationTests: XCTestCase {
             records = entities.compactMap { try? SwapHistoryRecordMapper().transform(entity: $0) }
         }
 
-        XCTAssertEqual(records.map(\.txHashes), [[SwapHistoryTxHash(chainId: "polkadot", hash: "0xfa", kind: .failed)]])
-        XCTAssertEqual(records.map(\.fiatPrices), [nil])
+        XCTAssertEqual(records.map(\.txHashes), [expected])
     }
 }
 

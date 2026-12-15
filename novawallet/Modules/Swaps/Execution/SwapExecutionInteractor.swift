@@ -4,7 +4,6 @@ final class SwapExecutionInteractor {
     weak var presenter: SwapExecutionInteractorOutputProtocol?
 
     let assetsExchangeService: AssetsExchangeServiceProtocol
-    let priceStore: AssetExchangePriceStoring
     let chainAssetOut: ChainAsset
     let selectedWalletSettings: SelectedWalletSettings
     let visibilityWriter: AssetVisibilityWriting
@@ -19,7 +18,6 @@ final class SwapExecutionInteractor {
 
     init(
         assetsExchangeService: AssetsExchangeServiceProtocol,
-        priceStore: AssetExchangePriceStoring,
         chainAssetOut: ChainAsset,
         selectedWalletSettings: SelectedWalletSettings,
         visibilityWriter: AssetVisibilityWriting,
@@ -31,7 +29,6 @@ final class SwapExecutionInteractor {
         operationQueue: OperationQueue
     ) {
         self.assetsExchangeService = assetsExchangeService
-        self.priceStore = priceStore
         self.chainAssetOut = chainAssetOut
         self.selectedWalletSettings = selectedWalletSettings
         self.visibilityWriter = visibilityWriter
@@ -56,7 +53,6 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
         var historyRecord = historyRecorder.recordSubmission(
             of: estimation,
             networkFee: networkFee,
-            priceStore: priceStore,
             metaId: initiatingMetaId
         )
         var runOperationIndex = 0

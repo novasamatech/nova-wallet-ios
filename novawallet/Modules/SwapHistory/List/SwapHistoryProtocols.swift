@@ -19,7 +19,7 @@ protocol SwapHistoryInteractorInputProtocol: AnyObject {
 
 protocol SwapHistoryInteractorOutputProtocol: AnyObject {
     func didReceive(model: SwapHistoryModel)
-    func didReceive(currencyId: Int)
+    func didReceive(prices: SwapHistoryPrices)
     func didReceive(lostOrderIds: Set<UUID>)
 }
 

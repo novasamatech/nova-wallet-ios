@@ -54,16 +54,62 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
         XCTAssertEqual(failed.displayTxHash, failingStep)
     }
 
-    func testKeptPriceIsHiddenOnceTheSelectedCurrencyDiffers() {
-        var priced = record(order: order(localPhase: .handedOff))
-        priced.fiatPrices = SwapHistoryFiatPrices(currencyId: 0, prices: [priced.payChainAssetId: "4.2"])
+    func testHistoricalPriceUsesCreationTimeAndSelectedCurrency() {
+        let swap = onChainRecord(status: .completed, txHashes: [])
+        let history = PriceHistory(currencyId: 1, items: [
+            PriceHistoryItem(startedAt: 1_799_999_400, value: 4.2),
+            PriceHistoryItem(startedAt: 1_799_999_401, value: 0)
+        ])
+        let prices = SwapHistoryPrices(currencyId: 1, calculators: ["polkadot": TokenPriceCalculator(history: history)])
 
-        XCTAssertEqual(priced.fiatPrice(of: priced.payChainAssetId, currencyId: 0)?.price, "4.2")
-        XCTAssertNil(priced.fiatPrice(of: priced.payChainAssetId, currencyId: 1))
+        let price = prices.price(for: chainAsset, at: swap.createdAt)
+
+        XCTAssertEqual(price?.price, "4.2")
+        XCTAssertEqual(price?.currencyId, 1)
+        XCTAssertNil(prices.price(for: chainAsset, at: swap.createdAt.addingTimeInterval(-1)))
+        XCTAssertNil(prices.price(for: chainAsset, at: swap.createdAt.addingTimeInterval(1)))
+
+        let switchedCurrency = SwapHistoryPrices(currencyId: 2, calculators: prices.calculators)
+        XCTAssertNil(switchedCurrency.price(for: chainAsset, at: swap.createdAt))
+    }
+
+    func testLastPriceExpiresOneDayAfterItsTimestamp() {
+        let history = PriceHistory(currencyId: 1, items: [
+            PriceHistoryItem(startedAt: UInt64(now.timeIntervalSince1970), value: 5)
+        ])
+        let prices = SwapHistoryPrices(currencyId: 1, calculators: ["polkadot": TokenPriceCalculator(history: history)])
+
+        XCTAssertEqual(prices.price(for: chainAsset, at: now.addingTimeInterval(1))?.price, "5")
+        XCTAssertNil(prices.price(for: chainAsset, at: now.addingTimeInterval(.secondsInDay)))
+    }
+
+    func testMissingCalculatorReturnsNoPrice() {
+        let prices = SwapHistoryPrices(currencyId: 1, calculators: [:])
+
+        XCTAssertNil(prices.price(for: chainAsset, at: now))
     }
 }
 
 private extension SwapHistoryRecordDisplayTests {
+    var chainAsset: ChainAsset {
+        let asset = AssetModel(
+            assetId: 0,
+            icon: nil,
+            name: "Polkadot",
+            symbol: "DOT",
+            precision: 10,
+            priceId: "polkadot",
+            stakings: nil,
+            type: nil,
+            typeExtras: nil,
+            buyProviders: nil,
+            sellProviders: nil,
+            source: .remote
+        )
+        let chain = ChainModelGenerator.generateChain(assets: [asset], defaultChainId: "polkadot", addressPrefix: 0)
+        return ChainAsset(chain: chain, asset: asset)
+    }
+
     func record(order: ExchangerOrderRecord) -> SwapHistoryRecord {
         SwapHistoryRecord(
             localId: UUID(),
