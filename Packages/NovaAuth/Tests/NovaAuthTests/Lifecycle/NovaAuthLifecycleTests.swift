@@ -12,7 +12,7 @@ final class NovaAuthLifecycleTests: XCTestCase {
         XCTAssertEqual(harness.apple.attestations, 1)
         XCTAssertEqual(harness.server.count("/tokens"), 1)
         XCTAssertEqual(
-            harness.server.businessRequests.map { $0.value(forHTTPHeaderField: "Authorization") },
+            harness.server.authorizedRequests.map { $0.value(forHTTPHeaderField: "Authorization") },
             ["Bearer bearer-1", "Bearer bearer-1"]
         )
     }
