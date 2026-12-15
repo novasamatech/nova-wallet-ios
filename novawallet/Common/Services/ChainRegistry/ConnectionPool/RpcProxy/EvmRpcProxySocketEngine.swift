@@ -13,9 +13,8 @@ final class EvmRpcProxySocketEngine {
         static let connectTimeout: TimeInterval = 10
     }
 
-    private let context: NovaAuthContext
+    private let socketRequest: NovaAuthRequest
     private let client: NovaAuthSocketClientProtocol
-    private let path: String
     private let operationQueue: OperationQueue
 
     private let mutex = NSLock()
@@ -27,14 +26,12 @@ final class EvmRpcProxySocketEngine {
     private var socket: NovaAuthSocketProtocol?
 
     init(
-        context: NovaAuthContext,
+        request: NovaAuthRequest,
         client: NovaAuthSocketClientProtocol,
-        path: String,
         operationQueue: OperationQueue
     ) {
-        self.context = context
+        socketRequest = request
         self.client = client
-        self.path = path
         self.operationQueue = operationQueue
     }
 
@@ -63,24 +60,6 @@ private extension EvmRpcProxySocketEngine {
         previousCall?.cancel()
         previousSocket?.close(code: closeCode)
         return nextGeneration
-    }
-
-    func createOpenWrapper() -> CompoundOperationWrapper<NovaAuthSocketOpening> {
-        do {
-            let request = try NovaAuthRequest(
-                context: context,
-                method: .get,
-                path: path,
-                queryItems: [],
-                body: nil,
-                contentType: nil,
-                intent: .background
-            )
-
-            return client.createSocketWrapper(for: request)
-        } catch {
-            return .createWithError(error)
-        }
     }
 
     func didTimeout(generation attempt: UInt64) {
@@ -195,7 +174,7 @@ extension EvmRpcProxySocketEngine: Engine {
 
     func start(request: URLRequest) {
         let attempt = invalidate(closeCode: Constants.goingAway)
-        let wrapper = createOpenWrapper()
+        let wrapper = client.createSocketWrapper(for: socketRequest)
         let timeout = request.timeoutInterval
         let interval = timeout > 0 && timeout.isFinite ? timeout : Constants.connectTimeout
         let timeoutWork = DispatchWorkItem { [weak self] in

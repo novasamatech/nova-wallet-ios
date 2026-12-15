@@ -89,11 +89,13 @@ private extension NetworkDetailsNodes {
         for node in configured {
             guard let url = node.getUrl(for: chain.chainId) else { continue }
 
-            let candidate = supportsNova ? url.absoluteString.lowercased() : url.absoluteString
-            guard websocket.evaluate(with: candidate) else { continue }
-
             let restricted = supportsNova && node.source == .user && url.scheme == "ws"
-            guard !supportsNova || url.scheme == "wss" || restricted else { continue }
+            if supportsNova, !restricted {
+                guard url.isEligibleEthereumSocket else { continue }
+            } else {
+                let candidate = restricted ? url.absoluteString.lowercased() : url.absoluteString
+                guard websocket.evaluate(with: candidate) else { continue }
+            }
 
             if !restricted, case let .manual(pin) = chain.connectionMode, pin.url == node.url {
                 rows.pin = (node, url)

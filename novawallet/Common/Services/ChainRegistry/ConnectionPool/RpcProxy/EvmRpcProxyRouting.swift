@@ -8,11 +8,40 @@ extension Notification.Name {
 }
 
 struct EvmRpcProxyRoute {
-    let context: NovaAuthContext
+    let socketRequest: NovaAuthRequest
     let socketClient: NovaAuthSocketClientProtocol
-    let path: String
     let httpsUrl: URL
     let wssUrl: URL
+
+    init(
+        context: NovaAuthContext,
+        socketClient: NovaAuthSocketClientProtocol,
+        path: String
+    ) throws {
+        guard var components = URLComponents(string: context.origin.value + path),
+              let httpsUrl = components.url else {
+            throw NovaAuthError.invalidConfiguration
+        }
+
+        components.scheme = "wss"
+
+        guard let wssUrl = components.url else {
+            throw NovaAuthError.invalidConfiguration
+        }
+
+        self.socketClient = socketClient
+        self.httpsUrl = httpsUrl
+        self.wssUrl = wssUrl
+        socketRequest = try NovaAuthRequest(
+            context: context,
+            method: .get,
+            path: path,
+            queryItems: [],
+            body: nil,
+            contentType: nil,
+            intent: .background
+        )
+    }
 
     var node: ChainNodeModel {
         ChainNodeModel(
@@ -105,7 +134,7 @@ private extension EvmRpcProxyRouting {
             }
 
             let resolvedRoutes = try EvmRpcProxyChains.pathByChainId.mapValues { path in
-                try makeRoute(context: endpoint.context, socketClient: socketClient, path: path)
+                try EvmRpcProxyRoute(context: endpoint.context, socketClient: socketClient, path: path)
             }
 
             EvmRpcProxyURLProtocol.install(endpoint: endpoint, operationQueue: operationQueue)
@@ -119,30 +148,5 @@ private extension EvmRpcProxyRouting {
         } catch {
             logger.warning("EVM RPC proxy route resolution failed: \(error)")
         }
-    }
-
-    func makeRoute(
-        context: NovaAuthContext,
-        socketClient: NovaAuthSocketClientProtocol,
-        path: String
-    ) throws -> EvmRpcProxyRoute {
-        guard var components = URLComponents(string: context.origin.value + path),
-              let httpsUrl = components.url else {
-            throw NovaAuthError.invalidConfiguration
-        }
-
-        components.scheme = "wss"
-
-        guard let wssUrl = components.url else {
-            throw NovaAuthError.invalidConfiguration
-        }
-
-        return EvmRpcProxyRoute(
-            context: context,
-            socketClient: socketClient,
-            path: path,
-            httpsUrl: httpsUrl,
-            wssUrl: wssUrl
-        )
     }
 }

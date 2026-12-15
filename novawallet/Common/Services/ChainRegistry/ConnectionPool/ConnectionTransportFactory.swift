@@ -24,9 +24,8 @@ final class ConnectionTransportFactory: WebSocketConnectionFactoryProtocol {
 
         if let route = proxyRouting?.route(for: chainId), url == route.wssUrl {
             engine = EvmRpcProxySocketEngine(
-                context: route.context,
+                request: route.socketRequest,
                 client: route.socketClient,
-                path: route.path,
                 operationQueue: operationQueue
             )
         } else {

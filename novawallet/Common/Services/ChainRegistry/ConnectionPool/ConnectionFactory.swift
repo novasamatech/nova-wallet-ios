@@ -17,7 +17,7 @@ protocol ConnectionFactoryProtocol {
     func updateConnection(
         _ connection: ChainConnection,
         chain: ChainNodeConnectable
-    )
+    ) -> Bool
 
     func updateOneShotConnection(
         _ connection: OneShotConnection,
@@ -85,7 +85,8 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         chain: ChainNodeConnectable,
         delegate: WebSocketEngineDelegate?
     ) throws -> ChainConnection {
-        guard let url = resolvedUrl(for: node, chain: chain) else {
+        guard let url = node.getUrl(for: chain.chainId),
+              EvmRpcProxyChains.pathByChainId[chain.chainId] == nil || url.isEligibleEthereumSocket else {
             throw ConnectionFactoryError.invalidNode
         }
 
@@ -96,12 +97,19 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         )
     }
 
-    func updateConnection(_ connection: ChainConnection, chain: ChainNodeConnectable) {
+    func updateConnection(_ connection: ChainConnection, chain: ChainNodeConnectable) -> Bool {
         let newUrls = nodeUrls(for: chain, webSocket: true)
+
+        if newUrls.isEmpty, EvmRpcProxyChains.pathByChainId[chain.chainId] != nil {
+            connection.disconnect(true)
+            return false
+        }
 
         if Set(connection.urls) != Set(newUrls) {
             connection.changeUrls(newUrls)
         }
+
+        return true
     }
 
     func createOneShotConnection(for chain: ChainNodeConnectable) throws -> OneShotConnection {
@@ -168,16 +176,13 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
     private func resolvedUrl(for node: ChainNodeModel, chain: ChainNodeConnectable) -> URL? {
         guard let url = node.getUrl(for: chain.chainId) else { return nil }
 
-        if EvmRpcProxyChains.pathByChainId[chain.chainId] != nil, node.source == .user {
-            switch url.scheme {
-            case "wss", "https":
-                return url
-            default:
-                return nil
-            }
+        guard EvmRpcProxyChains.pathByChainId[chain.chainId] != nil else { return url }
+
+        if url.scheme == "https" || (node.source == .remote && url.scheme == "http") {
+            return url
         }
 
-        return url
+        return url.isEligibleEthereumSocket ? url : nil
     }
 
     private func extractNodeUrls(
@@ -221,5 +226,11 @@ extension ChainNodeModel {
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.scheme = scheme.lowercased()
         return components?.url
+    }
+}
+
+extension URL {
+    var isEligibleEthereumSocket: Bool {
+        scheme == "wss" && NSPredicate.ws.evaluate(with: absoluteString.lowercased())
     }
 }

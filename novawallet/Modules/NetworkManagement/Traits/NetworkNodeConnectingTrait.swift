@@ -23,7 +23,7 @@ extension NetworkNodeConnectingTrait {
         let isEthereum = chain.chainId == KnowChainId.ethereum
         let candidate = isEthereum ? node.url.lowercased() : node.url
         guard urlPredicate.evaluate(with: candidate),
-              !isEthereum || node.source != .user || candidate.hasPrefix("wss://") else {
+              !isEthereum || node.getUrl(for: chain.chainId)?.isEligibleEthereumSocket == true else {
             throw NetworkNodeConnectingError.wrongFormat
         }
 
