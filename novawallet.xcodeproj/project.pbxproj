@@ -7421,6 +7421,9 @@
 		FFE1C7A226D5422D15E63669 /* SubtensorPositionProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66488FC0220BEEB63E9478CF /* SubtensorPositionProtocols.swift */; };
 		FFF7CC228C1EB14B8677BD17 /* WalletConnectSessionDetailsViewLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA4D4C049E3B32A529DDFEB5 /* WalletConnectSessionDetailsViewLayout.swift */; };
 		FFFA51179A4E22E457BF6F78 /* AddDelegationWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = D779CD7E426E469760290DBC /* AddDelegationWireframe.swift */; };
+		0C8926D7E4CD47E2993A9CD7 /* EvmRpcProxyURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37171919DFA44AD7B1ADF765 /* EvmRpcProxyURLProtocol.swift */; };
+		4C4615C9AAEE4E43A663C7A6 /* EvmRpcProxySocketEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F567D667CF0244C2A092C296 /* EvmRpcProxySocketEngine.swift */; };
+		1D0C4FC88E244CFFBE3A42DD /* EvmRpcProxyRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7266B1B61C14CEB9D08EA04 /* EvmRpcProxyRouting.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -14584,6 +14587,9 @@
 		FF755EE09598254BB5E59CC2 /* ReferendumVoteSetupViewFactory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReferendumVoteSetupViewFactory.swift; sourceTree = "<group>"; };
 		FFB4A14C99D151B41F61F474 /* DAppTxDetailsInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DAppTxDetailsInteractor.swift; sourceTree = "<group>"; };
 		FFEBC03AB1841681427D38AF /* StakingRewardPayoutsViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingRewardPayoutsViewController.swift; sourceTree = "<group>"; };
+		37171919DFA44AD7B1ADF765 /* EvmRpcProxyURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxyURLProtocol.swift; sourceTree = "<group>"; };
+		F567D667CF0244C2A092C296 /* EvmRpcProxySocketEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxySocketEngine.swift; sourceTree = "<group>"; };
+		E7266B1B61C14CEB9D08EA04 /* EvmRpcProxyRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxyRouting.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -24006,6 +24012,7 @@
 		84243B2926B9676500581AB7 /* ConnectionPool */ = {
 			isa = PBXGroup;
 			children = (
+				5FCDBCC1B12B456B9FFFE00A /* RpcProxy */,
 				84D1110B26B922D50016D962 /* ConnectionPool.swift */,
 				84CA68DC26BEA60A003B9453 /* ConnectionFactory.swift */,
 				84C2802026F541DE006E8014 /* WebSocketEngine+Connection.swift */,
@@ -33781,6 +33788,16 @@
 			path = GlobalConfig;
 			sourceTree = "<group>";
 		};
+		5FCDBCC1B12B456B9FFFE00A /* RpcProxy */ = {
+			isa = PBXGroup;
+			children = (
+				37171919DFA44AD7B1ADF765 /* EvmRpcProxyURLProtocol.swift */,
+				F567D667CF0244C2A092C296 /* EvmRpcProxySocketEngine.swift */,
+				E7266B1B61C14CEB9D08EA04 /* EvmRpcProxyRouting.swift */,
+			);
+			path = RpcProxy;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -35866,6 +35883,9 @@
 				849D3223291CC43D00D25839 /* MarkupAttributedText.swift in Sources */,
 				0C77B5632A83747200B5AE08 /* StaticValidatorListViewLayout.swift in Sources */,
 				84FFE45B2862076F002432BB /* XcmUnweightedTransferRequest.swift in Sources */,
+				0C8926D7E4CD47E2993A9CD7 /* EvmRpcProxyURLProtocol.swift in Sources */,
+				4C4615C9AAEE4E43A663C7A6 /* EvmRpcProxySocketEngine.swift in Sources */,
+				1D0C4FC88E244CFFBE3A42DD /* EvmRpcProxyRouting.swift in Sources */,
 				84D1110C26B922D50016D962 /* ConnectionPool.swift in Sources */,
 				0C71D3F12DF0DF310042134B /* EvmBlockToSubstrateHashMapper.swift in Sources */,
 				2D3A3A832EC467AE0069FD31 /* StakingLinkFactory.swift in Sources */,
