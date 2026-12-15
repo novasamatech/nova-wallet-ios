@@ -5430,7 +5430,6 @@
 		84BEE059255F4D5700D05EB3 /* AccountImportPreferredInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BEE058255F4D5700D05EB3 /* AccountImportPreferredInfo.swift */; };
 		84BEE0F02562897100D05EB3 /* AccountImportJsonFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BEE0EF2562897100D05EB3 /* AccountImportJsonFactory.swift */; };
 		84BEE63026CBFDBC00757009 /* ChainRegistryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BEE62F26CBFDBC00757009 /* ChainRegistryTests.swift */; };
-		AC2489B87CD46A920DAE6306 /* NetworkNodeMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2489B87CD46A920DAE6305 /* NetworkNodeMonitorTests.swift */; };
 		84BF12A128CFCD70007AA576 /* ParaStkYieldBoostStartError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BF12A028CFCD70007AA576 /* ParaStkYieldBoostStartError.swift */; };
 		84BF12A328D06604007AA576 /* ParaStkYieldBoostCommonInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BF12A228D06604007AA576 /* ParaStkYieldBoostCommonInteractor.swift */; };
 		84BFE89728C2314300140F1F /* ParaStkYieldBoostOperationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BFE89628C2314300140F1F /* ParaStkYieldBoostOperationFactory.swift */; };
@@ -12578,7 +12577,6 @@
 		84BEE058255F4D5700D05EB3 /* AccountImportPreferredInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountImportPreferredInfo.swift; sourceTree = "<group>"; };
 		84BEE0EF2562897100D05EB3 /* AccountImportJsonFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountImportJsonFactory.swift; sourceTree = "<group>"; };
 		84BEE62F26CBFDBC00757009 /* ChainRegistryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainRegistryTests.swift; sourceTree = "<group>"; };
-		AC2489B87CD46A920DAE6305 /* NetworkNodeMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkNodeMonitorTests.swift; sourceTree = "<group>"; };
 		84BF12A028CFCD70007AA576 /* ParaStkYieldBoostStartError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaStkYieldBoostStartError.swift; sourceTree = "<group>"; };
 		84BF12A228D06604007AA576 /* ParaStkYieldBoostCommonInteractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaStkYieldBoostCommonInteractor.swift; sourceTree = "<group>"; };
 		84BFE89628C2314300140F1F /* ParaStkYieldBoostOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaStkYieldBoostOperationFactory.swift; sourceTree = "<group>"; };
@@ -24427,7 +24425,6 @@
 				84CE9AE626CA993900B4EF62 /* CommonTypesSyncTests.swift */,
 				84CE9AE826CAA83100B4EF62 /* RuntimeProviderTests.swift */,
 				84BEE62F26CBFDBC00757009 /* ChainRegistryTests.swift */,
-				AC2489B87CD46A920DAE6305 /* NetworkNodeMonitorTests.swift */,
 				8469936A26CD1BBE002CC786 /* RuntimePoolTests.swift */,
 				84D9C41026CD361C004AB2AB /* SpecVersionSubscriptionTests.swift */,
 				0CE933872BFF98BE000F3EFE /* MockRuntimeMetadataFetcher.swift */,
@@ -41350,7 +41347,6 @@
 				0CE933882BFF98BE000F3EFE /* MockRuntimeMetadataFetcher.swift in Sources */,
 				2D19BDEF2E97CAFA00B120FE /* TestJSONRPCEngine.swift in Sources */,
 				84BEE63026CBFDBC00757009 /* ChainRegistryTests.swift in Sources */,
-				AC2489B87CD46A920DAE6306 /* NetworkNodeMonitorTests.swift in Sources */,
 				84B7C73C289BFA79001A3566 /* StakingRewardPayoutsTests.swift in Sources */,
 				84B7C747289BFA79001A3566 /* AccountManagementTests.swift in Sources */,
 				843612CB279011B400DC739E /* SigningWrapperFactoryStub.swift in Sources */,

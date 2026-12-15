@@ -7,7 +7,6 @@ final class AuthHarness {
     let clock = TestClock()
     let apple = TestApple()
     let server = FakeAuthServer()
-    let socket = FakeSocketTransport()
     let tokens = TestTokenStore()
     let settings = InMemorySettingsManager()
     let random = TestRandom()
@@ -25,7 +24,7 @@ final class AuthHarness {
         NovaAuth(dependencies: NovaAuthDependencies(
             appAttest: apple, identityStore: NovaAuthSettingsIdentityStore(settingsManager: settings),
             tokenStore: tokens, clock: clock, random: random,
-            http: http ?? server, socket: socket,
+            http: http ?? server, socket: server,
             ownerQueue: ownerQueue, bootstrapQueue: OperationQueue(), requestQueue: OperationQueue(),
             appIdentity: appIdentity, logger: nil
         ))
@@ -182,7 +181,7 @@ final class FakeAuthServer: NovaAuthHTTPProtocol {
     private let lock = NSLock()
     private var sent: [URLRequest] = []
     var registration: Result<Reply, Error> = .success(Reply(status: 204))
-    var authorized: (URLRequest) -> Reply = { _ in Reply(body: Data("{}".utf8)) }
+    var business: (URLRequest) -> Reply = { _ in Reply(body: Data("{}".utf8)) }
     var token: Reply?
     var beforeToken: (() -> Void)?
 
@@ -190,7 +189,7 @@ final class FakeAuthServer: NovaAuthHTTPProtocol {
         lock.novaAuthLocked { sent }
     }
 
-    var authorizedRequests: [URLRequest] {
+    var businessRequests: [URLRequest] {
         requests.filter { $0.url?.path.contains("/attestation/") == false }
     }
 
@@ -236,32 +235,25 @@ private extension FakeAuthServer {
             let token = #"{"access_token":"bearer-\#(count("/tokens"))","token_type":"Bearer","issued_at":1000,"expires_at":1600}"#
             return Reply(body: Data(token.utf8))
         default:
-            return authorized(request)
+            return business(request)
         }
     }
 }
 
-final class FakeSocketTransport: NovaAuthSocketTransportProtocol {
-    private let lock = NSLock()
-    private var sent: [URLRequest] = []
-    var refusals: [NovaAuthResponse] = []
-
-    var requests: [URLRequest] {
-        lock.novaAuthLocked { sent }
-    }
-
+extension FakeAuthServer: NovaAuthSocketTransportProtocol {
     func createOpenWrapper(
         for request: URLRequest,
         beforeSend: @escaping () throws -> Void
     ) -> CompoundOperationWrapper<NovaAuthSocketOpening> {
-        CompoundOperationWrapper(targetOperation: ClosureOperation { [self] in
-            try beforeSend()
-            return try lock.novaAuthLocked {
-                let index = sent.count
-                sent.append(request)
-                guard refusals.indices.contains(index) else { throw NovaAuthError.invalidResponse }
-                return .refused(refusals[index])
-            }
-        })
+        createResponseWrapper(for: request, kind: .authorized, beforeSend: beforeSend) { reply in
+            let url = try XCTUnwrap(reply.response.url)
+            var components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            components.scheme = "wss"
+            let upgrade = try XCTUnwrap(HTTPURLResponse(
+                url: XCTUnwrap(components.url), statusCode: reply.response.statusCode,
+                httpVersion: nil, headerFields: reply.response.allHeaderFields as? [String: String]
+            ))
+            return .refused(try XCTUnwrap(NovaAuthSocketTransport.refusedResponse(upgrade, httpsURL: url)))
+        }
     }
 }

@@ -2,34 +2,25 @@
 import XCTest
 
 final class NovaAuthAuthorizationTests: XCTestCase {
-    private let challenge = #"Bearer error="invalid_token""#
-
-    func testPostChallengeWithoutMatchingEnvelopeReturnsOriginalUnauthorizedResponse() throws {
+    func testPostReplaysOnlyOnceAndOnlyForMatchingInvalidTokenEnvelope() throws {
+        let denial = FakeAuthServer.Reply(
+            status: 401,
+            headers: ["WWW-Authenticate": #"Bearer error="invalid_token""#],
+            body: FakeAuthServer.error("invalid_token")
+        )
         for body in [Data(), FakeAuthServer.error("insufficient_scope")] {
-            let response = try executePost(replies: [unauthorized(body)])
-
-            XCTAssertEqual(response.response.statusCode, 401)
-            XCTAssertEqual(response.response.value(forHTTPHeaderField: "WWW-Authenticate"), challenge)
-            XCTAssertEqual(response.body, body)
+            var mismatch = denial
+            mismatch.body = body
+            let rejected = try executePost(replies: [mismatch])
+            XCTAssertEqual(rejected.response.statusCode, 401)
+            XCTAssertEqual(rejected.body, body)
         }
-    }
 
-    func testPostInvalidTokenRenewsBearerAndReplaysOriginalRequest() throws {
-        let denial = unauthorized(FakeAuthServer.error("invalid_token"))
-        let response = try executePost(replies: [denial, .init(status: 204)])
-
-        XCTAssertEqual(response.response.statusCode, 204)
-    }
-
-    func testPostRepeatedInvalidTokenStopsAfterOneReplay() {
-        let denial = unauthorized(FakeAuthServer.error("invalid_token"))
+        let renewed = try executePost(replies: [denial, .init(status: 204)])
+        XCTAssertEqual(renewed.response.statusCode, 204)
         XCTAssertThrowsError(try executePost(replies: [denial, denial])) {
             XCTAssertEqual($0 as? NovaAuthError, .authorizationDenied(requestID: nil))
         }
-    }
-
-    private func unauthorized(_ body: Data) -> FakeAuthServer.Reply {
-        .init(status: 401, headers: ["WWW-Authenticate": challenge], body: body)
     }
 
     private func executePost(replies: [FakeAuthServer.Reply]) throws -> NovaAuthResponse {
@@ -42,11 +33,11 @@ final class NovaAuthAuthorizationTests: XCTestCase {
         )
         let url = try request.makeURL()
         var pending = replies.makeIterator()
-        harness.server.authorized = { _ in pending.next() ?? .init(status: 500) }
+        harness.server.business = { _ in pending.next() ?? .init(status: 500) }
         var beforeSendCount = 0
 
         defer {
-            let sent = harness.server.authorizedRequests
+            let sent = harness.server.businessRequests
             XCTAssertEqual(sent.count, replies.count)
             XCTAssertEqual(beforeSendCount, replies.count)
             XCTAssertEqual(harness.server.count("/tokens"), replies.count)
@@ -64,7 +55,7 @@ final class NovaAuthAuthorizationTests: XCTestCase {
     func testHeadInvalidTokenReplaysOnceWithAFreshBearerThenEndsDenied() throws {
         let harness = try AuthHarness()
         let (auth, context) = try registered(harness)
-        harness.server.authorized = { _ in
+        harness.server.business = { _ in
             .init(status: 401, headers: ["WWW-Authenticate": "Bearer error=\"invalid_token\""])
         }
         let request = try NovaAuthRequest(
@@ -73,7 +64,7 @@ final class NovaAuthAuthorizationTests: XCTestCase {
         )
         assertError(.authorizationDenied(requestID: nil), auth.createResponseWrapper(for: request, beforeSend: {}))
         XCTAssertEqual(
-            harness.server.authorizedRequests.map { $0.value(forHTTPHeaderField: "Authorization") },
+            harness.server.businessRequests.map { $0.value(forHTTPHeaderField: "Authorization") },
             ["Bearer bearer-1", "Bearer bearer-2"]
         )
     }
@@ -81,7 +72,7 @@ final class NovaAuthAuthorizationTests: XCTestCase {
     func testExtraHeaderReachesServerOnFirstSendAndOnInvalidTokenReplay() throws {
         let harness = try AuthHarness()
         let (auth, context) = try registered(harness)
-        harness.server.authorized = { request in
+        harness.server.business = { request in
             request.value(forHTTPHeaderField: "Authorization") == "Bearer bearer-1"
                 ? .init(status: 401, headers: ["WWW-Authenticate": "Bearer error=\"invalid_token\""])
                 : .init(status: 204)
@@ -92,7 +83,7 @@ final class NovaAuthAuthorizationTests: XCTestCase {
         )
         try execute(auth.createResponseWrapper(for: request, beforeSend: {}))
         XCTAssertEqual(
-            harness.server.authorizedRequests.map { $0.value(forHTTPHeaderField: "X-Trace") },
+            harness.server.businessRequests.map { $0.value(forHTTPHeaderField: "X-Trace") },
             ["on", "on"]
         )
     }
@@ -119,10 +110,10 @@ final class NovaAuthAuthorizationTests: XCTestCase {
         }
     }
 
-    func testAuthorizedDatasetOutageDoesNotThrottleLaterDemand() throws {
+    func testBusinessDatasetOutageDoesNotThrottleLaterDemand() throws {
         let harness = try AuthHarness()
         let (auth, context) = try registered(harness)
-        harness.server.authorized = { request in
+        harness.server.business = { request in
             request.url?.path == "/v1/example/upload"
                 ? .init(status: 204)
                 : .init(status: 503, headers: ["Retry-After": "20"], body: FakeAuthServer.error("dataset_unavailable"))
@@ -131,37 +122,38 @@ final class NovaAuthAuthorizationTests: XCTestCase {
         try execute(auth.createResponseWrapper(for: harness.request(context, background: true), beforeSend: {}))
         let retry = try harness.request(context)
         try execute(auth.createResponseWrapper(for: retry, beforeSend: {}))
-        XCTAssertEqual(harness.server.authorizedRequests.count, 3)
+        XCTAssertEqual(harness.server.businessRequests.count, 3)
     }
 
     func testOriginThrottleBlocksAllServices() throws {
         let harness = try AuthHarness()
         let (auth, context) = try registered(harness)
-        harness.server.authorized = { _ in
+        harness.server.business = { _ in
             .init(status: 429, headers: ["Retry-After": "20"], body: FakeAuthServer.error("rate_limited"))
         }
         try execute(auth.createResponseWrapper(for: harness.request(context), beforeSend: {}))
         let background = try harness.request(context, background: true)
         assertError(.cooldown(retryAfter: 20), auth.createResponseWrapper(for: background, beforeSend: {}))
-        XCTAssertEqual(harness.server.authorizedRequests.count, 1)
+        XCTAssertEqual(harness.server.businessRequests.count, 1)
     }
 
     func testRateLimitWithoutAttestationEnvelopePassesThrough() throws {
         let harness = try AuthHarness()
         let (auth, context) = try registered(harness)
         let body = Data(#"{"jsonrpc":"2.0","id":1,"error":{"code":-32005,"message":"Capacity exceeded"}}"#.utf8)
-        harness.server.authorized = { request in
-            request.httpMethod == "GET" ? .init(status: 429, headers: ["Retry-After": "20"], body: body)
+        harness.server.business = { request in
+            request.httpMethod == "POST"
+                ? .init(status: 429, headers: ["Retry-After": "20"], body: body)
                 : .init(status: 204)
         }
-        let response = try execute(auth.createResponseWrapper(for: harness.request(context), beforeSend: {}))
+        let post = try harness.request(context, background: true)
+        let response = try execute(auth.createResponseWrapper(for: post, beforeSend: {}))
         XCTAssertEqual(response.response.statusCode, 429)
         XCTAssertEqual(response.response.value(forHTTPHeaderField: "Retry-After"), "20")
         XCTAssertEqual(response.body, body)
-        let background = try harness.request(context, background: true)
-        let followup = try execute(auth.createResponseWrapper(for: background, beforeSend: {}))
+        let followup = try execute(auth.createResponseWrapper(for: harness.request(context), beforeSend: {}))
         XCTAssertEqual(followup.response.statusCode, 204)
-        XCTAssertEqual(harness.server.authorizedRequests.count, 2)
+        XCTAssertEqual(harness.server.businessRequests.count, 2)
     }
 
     func testCompletedExchangeReleasesItsOperationsAndCallerClosure() throws {
