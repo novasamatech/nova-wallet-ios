@@ -198,7 +198,6 @@ private extension EvmRpcProxyURLProtocol {
 
         let accepted = stateLock.withLock {
             guard state == .loading else { return false }
-            // Cancelling a NovaAuth waiter can finish it synchronously, before Foundation accepts it.
             callStore.store(call: wrapper)
             queue.addOperations(wrapper.allOperations, waitUntilFinished: false)
             return true
@@ -283,7 +282,6 @@ private extension EvmRpcProxyURLProtocol {
             code = (error as? URLError)?.code
         }
 
-        // Operation-iOS never completes a NetworkOperation on a cancelled URL error.
         guard let code, code != .cancelled else { return URLError(.cannotConnectToHost) }
         return URLError(code)
     }

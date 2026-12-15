@@ -60,7 +60,6 @@ final class NetworkNodeMonitor {
 
         self.chain = chain
 
-        // A late Nova route can replace a direct socket at the same URL.
         probes = probes.filter { url, probe in
             nodes[url] != nil && probe.isNova == (url == novaURL)
         }

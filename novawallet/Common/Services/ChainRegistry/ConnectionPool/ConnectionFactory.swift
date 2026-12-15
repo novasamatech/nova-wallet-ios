@@ -218,7 +218,6 @@ extension ChainNodeModel {
             return resolved
         }
 
-        // Starscream checks the scheme case-sensitively when selecting TLS.
         var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         components?.scheme = scheme.lowercased()
         return components?.url

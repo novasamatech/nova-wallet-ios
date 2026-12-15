@@ -2,7 +2,6 @@
 
 imports = ["Foundation", "Foundation_iOS", "Keystore_iOS", "SubstrateSdk", "NovaAuth", "NovaAnalytics",]
 
-# Keep unqualified BlockNumber bound to the app alias alongside Web3Core.BlockNumber.
 testableImports = ["novawallet", "typealias novawallet.BlockNumber"]
 
 sources = [

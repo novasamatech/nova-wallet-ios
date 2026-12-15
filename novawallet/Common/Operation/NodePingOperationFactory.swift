@@ -26,7 +26,6 @@ final class NodePingOperationFactory: NodePingOperationFactoryProtocol {
 }
 
 final class NodePingOperation: BaseOperation<Int> {
-    // All probes use the same serial owner so replacement cannot overtake cancellation.
     static let queue = DispatchQueue(label: "io.novawallet.node-ping")
 
     private let chain: ChainModel
@@ -78,7 +77,6 @@ final class NodePingOperation: BaseOperation<Int> {
     }
 
     private func cancelOnQueue() {
-        // BaseOperation.cancel() marks even a not-yet-started operation finished.
         cancellationRequested = true
         guard completion != nil else { return }
         completion = nil
@@ -93,7 +91,6 @@ final class NodePingOperation: BaseOperation<Int> {
         response _: T.Type
     ) throws {
         let start = CFAbsoluteTimeGetCurrent()
-        // The SDK can discard a completion and reuse its ID without notifying us.
         let token = NSObject()
         pendingCallback = token
         requestId = try engine.callMethod(

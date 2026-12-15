@@ -149,7 +149,6 @@ extension NetworkDetailsPresenter: NetworkDetailsInteractorOutputProtocol {
 
 private extension NetworkDetailsPresenter {
     func selectionAvailabilityChanged(from previous: NetworkDetailsNodes, to updated: NetworkDetailsNodes) -> Bool {
-        // With the same chain and rows, a pool change can only affect selection globally.
         guard let node = previous.selectedNode ?? updated.selectedNode else { return false }
 
         return previous.canSelect(node) != updated.canSelect(node)

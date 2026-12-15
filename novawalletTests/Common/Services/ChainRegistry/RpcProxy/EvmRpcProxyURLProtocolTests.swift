@@ -118,7 +118,6 @@ private extension EvmRpcProxyURLProtocolTests {
             wait(for: [stopping], timeout: 2)
         }
 
-        // Keep Foundation admission gated across the stop attempt or the full request budget.
         let premature = XCTKVOExpectation(keyPath: "isFinished", object: target, expectedValue: true)
         premature.isInverted = true
         wait(for: [premature], timeout: stop ? 0.1 : budget * 2)

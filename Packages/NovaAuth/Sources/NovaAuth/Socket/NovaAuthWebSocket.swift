@@ -9,7 +9,6 @@ protocol NovaAuthSocketTransportProtocol: AnyObject {
 }
 
 final class NovaAuthSocketTransport: NovaAuthSocketTransportProtocol {
-    // Leave room for the engine's 30 s pings and keep the default resource timeout for long-lived sockets.
     private static let idleTimeout: TimeInterval = 90
 
     func createOpenWrapper(
