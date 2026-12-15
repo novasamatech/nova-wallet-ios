@@ -59,22 +59,53 @@ class NetworkDetailsViewModelFactory {
         )
     }
 
-    func createNodeUpdate(
+    func createNodeViewModel(
         for node: ChainNodeModel,
-        nodes snapshot: NetworkDetailsNodes,
-        nodesIds: [String: UUID],
+        snapshot: NetworkDetailsNodes,
+        ids: [String: UUID],
         connectionStates: [String: NetworkNodeConnectionState],
-        actions: NodeActions
-    ) -> Section {
-        Section(
-            title: nil,
-            rows: createNodeViewModels(
-                for: [node],
-                snapshot: snapshot,
-                ids: nodesIds,
-                connectionStates: connectionStates,
-                actions: node.source == .user ? actions : nil
+        actions: NodeActions?
+    ) -> Node {
+        let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
+        let managementOnly = snapshot.isManagementOnly(node)
+        let state: NetworkNodeConnectionState = snapshot.enabled && !managementOnly
+            ? connectionStates[node.url] ?? .connecting
+            : .disconnected
+        let connectionState: Node.ConnectionState = switch state {
+        case .connecting:
+            .connecting(strings.networkStatusConnecting().uppercased())
+        case .disconnected:
+            .disconnected
+        case let .pinged(ping):
+            createConnectionState(for: ping)
+        case .unknown:
+            .unknown(strings.commonUnknown().uppercased())
+        }
+
+        let accessory: Node.Accessory = if node.source == .user, !snapshot.allowsDeletion {
+            .edit(R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable.commonEdit()
             )
+        } else if node.source == .user {
+            .more
+        } else {
+            .none
+        }
+
+        let dimmed = !snapshot.canSelect(node) ||
+            (connectionState == .disconnected && snapshot.novaNode == nil)
+
+        return Node(
+            id: ids[node.url]!,
+            name: node.name,
+            url: trimUrlPath(urlString: node.url),
+            connectionState: connectionState,
+            selected: node == snapshot.selectedNode,
+            dimmed: dimmed,
+            managementOnly: managementOnly,
+            custom: node.source == .user,
+            accessory: accessory,
+            onTapMore: actions?.more,
+            onTapEdit: actions?.edit
         )
     }
 
@@ -186,56 +217,6 @@ private extension NetworkDetailsViewModelFactory {
                 )
             )
         }
-    }
-
-    func createNodeViewModel(
-        for node: ChainNodeModel,
-        snapshot: NetworkDetailsNodes,
-        ids: [String: UUID],
-        connectionStates: [String: NetworkNodeConnectionState],
-        actions: NodeActions?
-    ) -> Node {
-        let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
-        let managementOnly = snapshot.isManagementOnly(node)
-        let state: NetworkNodeConnectionState = snapshot.enabled && !managementOnly
-            ? connectionStates[node.url] ?? .connecting
-            : .disconnected
-        let connectionState: Node.ConnectionState = switch state {
-        case .connecting:
-            .connecting(strings.networkStatusConnecting().uppercased())
-        case .disconnected:
-            .disconnected
-        case let .pinged(ping):
-            createConnectionState(for: ping)
-        case .unknown:
-            .unknown(strings.commonUnknown().uppercased())
-        }
-
-        let accessory: Node.Accessory = if node.source == .user, !snapshot.allowsDeletion {
-            .edit(R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable.commonEdit()
-            )
-        } else if node.source == .user {
-            .more
-        } else {
-            .none
-        }
-
-        let dimmed = !snapshot.canSelect(node) ||
-            (connectionState == .disconnected && snapshot.novaNode == nil)
-
-        return Node(
-            id: ids[node.url]!,
-            name: node.name,
-            url: trimUrlPath(urlString: node.url),
-            connectionState: connectionState,
-            selected: node == snapshot.selectedNode,
-            dimmed: dimmed,
-            managementOnly: managementOnly,
-            custom: node.source == .user,
-            accessory: accessory,
-            onTapMore: actions?.more,
-            onTapEdit: actions?.edit
-        )
     }
 
     func createConnectionState(for ping: Int) -> Node.ConnectionState {

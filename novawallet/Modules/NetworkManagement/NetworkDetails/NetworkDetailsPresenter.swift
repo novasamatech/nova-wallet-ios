@@ -171,15 +171,15 @@ private extension NetworkDetailsPresenter {
     func provideNodeViewModel(for node: ChainNodeModel) {
         guard let snapshot else { return }
 
-        let section = viewModelFactory.createNodeUpdate(
+        let viewModel = viewModelFactory.createNodeViewModel(
             for: node,
-            nodes: snapshot,
-            nodesIds: nodesIds,
+            snapshot: snapshot,
+            ids: nodesIds,
             connectionStates: connectionStates,
-            actions: (edit: editNode(with:), more: manageNode(with:))
+            actions: node.source == .user ? (edit: editNode(with:), more: manageNode(with:)) : nil
         )
 
-        view?.updateNodes(with: section)
+        view?.updateNode(with: viewModel)
     }
 
     func indexNodes(_ sortedNodes: [ChainNodeModel]) {

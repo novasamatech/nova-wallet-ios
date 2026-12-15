@@ -2,7 +2,7 @@ import Foundation
 
 protocol NetworkDetailsViewProtocol: ControllerBackedProtocol {
     func update(with viewModel: NetworkDetailsViewLayout.Model)
-    func updateNodes(with viewModel: NetworkDetailsViewLayout.Section)
+    func updateNode(with viewModel: NetworkDetailsViewLayout.NodeModel)
 }
 
 protocol NetworkDetailsPresenterProtocol: AnyObject {
