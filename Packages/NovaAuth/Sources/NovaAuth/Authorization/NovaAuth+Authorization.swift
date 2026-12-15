@@ -5,6 +5,10 @@ extension NovaAuth: NovaAuthCredentialAuthority {
         dependencies.http
     }
 
+    var socket: NovaAuthSocketTransportProtocol {
+        dependencies.socket
+    }
+
     var requestQueue: OperationQueue {
         dependencies.requestQueue
     }
@@ -34,7 +38,7 @@ extension NovaAuth: NovaAuthCredentialAuthority {
             guard case let .success(response) = result else { return }
             let status = response.response.statusCode
             let code = NovaAuthWire.errorCode(from: response.body)
-            if status == 429 || (status == 503 && code == "attestation_unavailable") {
+            if (status == 429 && code == "rate_limited") || (status == 503 && code == "attestation_unavailable") {
                 originCooldown.fail(
                     now: now, random: dependencies.random.unitInterval(),
                     retryAfter: NovaAuthWire.retryAfter(response.response) ?? (status == 429 ? 30 : nil)
