@@ -3,7 +3,12 @@ import Operation_iOS
 @testable import novawallet
 
 final class SwapHistoryOnChainRecorderTests: XCTestCase {
-    private let operationQueue = OperationQueue()
+    private let operationQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        return queue
+    }()
+
     private let storageFacade = UserDataStorageTestFacade()
     private lazy var store = SwapHistoryStore(storageFacade: storageFacade)
     private lazy var recorder = SwapHistoryOnChainRecorder(
