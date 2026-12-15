@@ -5430,6 +5430,7 @@
 		84BEE059255F4D5700D05EB3 /* AccountImportPreferredInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BEE058255F4D5700D05EB3 /* AccountImportPreferredInfo.swift */; };
 		84BEE0F02562897100D05EB3 /* AccountImportJsonFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BEE0EF2562897100D05EB3 /* AccountImportJsonFactory.swift */; };
 		84BEE63026CBFDBC00757009 /* ChainRegistryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BEE62F26CBFDBC00757009 /* ChainRegistryTests.swift */; };
+		AC2489B87CD46A920DAE6306 /* NetworkNodeMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2489B87CD46A920DAE6305 /* NetworkNodeMonitorTests.swift */; };
 		84BF12A128CFCD70007AA576 /* ParaStkYieldBoostStartError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BF12A028CFCD70007AA576 /* ParaStkYieldBoostStartError.swift */; };
 		84BF12A328D06604007AA576 /* ParaStkYieldBoostCommonInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BF12A228D06604007AA576 /* ParaStkYieldBoostCommonInteractor.swift */; };
 		84BFE89728C2314300140F1F /* ParaStkYieldBoostOperationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84BFE89628C2314300140F1F /* ParaStkYieldBoostOperationFactory.swift */; };
@@ -7425,6 +7426,10 @@
 		0C8926D7E4CD47E2993A9CD7 /* EvmRpcProxyURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37171919DFA44AD7B1ADF765 /* EvmRpcProxyURLProtocol.swift */; };
 		4C4615C9AAEE4E43A663C7A6 /* EvmRpcProxySocketEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F567D667CF0244C2A092C296 /* EvmRpcProxySocketEngine.swift */; };
 		1D0C4FC88E244CFFBE3A42DD /* EvmRpcProxyRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7266B1B61C14CEB9D08EA04 /* EvmRpcProxyRouting.swift */; };
+		06730590DDE949AEAB30ABD3 /* EvmRpcProxyURLProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 464A1F6F983A43688DC1718A /* EvmRpcProxyURLProtocolTests.swift */; };
+		19C50C7FF3B84ED78BB08D79 /* EvmRpcProxySocketEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17FA6351600489BB8F002BF /* EvmRpcProxySocketEngineTests.swift */; };
+		CAC1ED60FAF04D57AA7642FC /* ConnectionFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6921A2F67B44F2BA849DB44 /* ConnectionFactoryTests.swift */; };
+		F5467E84D0444C5F8C6D9410 /* EvmNativeSubscriptionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -12573,6 +12578,7 @@
 		84BEE058255F4D5700D05EB3 /* AccountImportPreferredInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountImportPreferredInfo.swift; sourceTree = "<group>"; };
 		84BEE0EF2562897100D05EB3 /* AccountImportJsonFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountImportJsonFactory.swift; sourceTree = "<group>"; };
 		84BEE62F26CBFDBC00757009 /* ChainRegistryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainRegistryTests.swift; sourceTree = "<group>"; };
+		AC2489B87CD46A920DAE6305 /* NetworkNodeMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkNodeMonitorTests.swift; sourceTree = "<group>"; };
 		84BF12A028CFCD70007AA576 /* ParaStkYieldBoostStartError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaStkYieldBoostStartError.swift; sourceTree = "<group>"; };
 		84BF12A228D06604007AA576 /* ParaStkYieldBoostCommonInteractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaStkYieldBoostCommonInteractor.swift; sourceTree = "<group>"; };
 		84BFE89628C2314300140F1F /* ParaStkYieldBoostOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParaStkYieldBoostOperationFactory.swift; sourceTree = "<group>"; };
@@ -14592,6 +14598,10 @@
 		37171919DFA44AD7B1ADF765 /* EvmRpcProxyURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxyURLProtocol.swift; sourceTree = "<group>"; };
 		F567D667CF0244C2A092C296 /* EvmRpcProxySocketEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxySocketEngine.swift; sourceTree = "<group>"; };
 		E7266B1B61C14CEB9D08EA04 /* EvmRpcProxyRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxyRouting.swift; sourceTree = "<group>"; };
+		464A1F6F983A43688DC1718A /* EvmRpcProxyURLProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxyURLProtocolTests.swift; sourceTree = "<group>"; };
+		F17FA6351600489BB8F002BF /* EvmRpcProxySocketEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxySocketEngineTests.swift; sourceTree = "<group>"; };
+		B6921A2F67B44F2BA849DB44 /* ConnectionFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionFactoryTests.swift; sourceTree = "<group>"; };
+		6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmNativeSubscriptionManagerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -24408,6 +24418,8 @@
 		84300B2D26C110C400D64514 /* ChainRegistry */ = {
 			isa = PBXGroup;
 			children = (
+				ACB194AC4F6A46A79436FF44 /* RpcProxy */,
+				B6921A2F67B44F2BA849DB44 /* ConnectionFactoryTests.swift */,
 				84300B2E26C1112300D64514 /* ConnectionPoolTests.swift */,
 				84443B9F26C121BA00C33B5D /* MockConnection.swift */,
 				840BF22426C2653100E3A955 /* ChainSyncServiceTests.swift */,
@@ -24415,6 +24427,7 @@
 				84CE9AE626CA993900B4EF62 /* CommonTypesSyncTests.swift */,
 				84CE9AE826CAA83100B4EF62 /* RuntimeProviderTests.swift */,
 				84BEE62F26CBFDBC00757009 /* ChainRegistryTests.swift */,
+				AC2489B87CD46A920DAE6305 /* NetworkNodeMonitorTests.swift */,
 				8469936A26CD1BBE002CC786 /* RuntimePoolTests.swift */,
 				84D9C41026CD361C004AB2AB /* SpecVersionSubscriptionTests.swift */,
 				0CE933872BFF98BE000F3EFE /* MockRuntimeMetadataFetcher.swift */,
@@ -24999,6 +25012,7 @@
 				0C8FC2292E623F7000034ED3 /* DelegatedAccounts */,
 				0C41D20C2BF77F57000950EE /* CloudBackup */,
 				84300B2D26C110C400D64514 /* ChainRegistry */,
+				1DB07C81D9E84AD3A8B16A04 /* RemoteSubscription */,
 				8454C2822632FC2500657DAD /* ExtrinsicProcessingTests.swift */,
 				7FA56F28217A2F3FAC1A80F8 /* ChainAccountCreationServiceTests.swift */,
 				881BA30629DBCD6300EB8C48 /* Web3NameIntegrityVerifierTests.swift */,
@@ -33801,6 +33815,39 @@
 			path = RpcProxy;
 			sourceTree = "<group>";
 		};
+		ACB194AC4F6A46A79436FF44 /* RpcProxy */ = {
+			isa = PBXGroup;
+			children = (
+				464A1F6F983A43688DC1718A /* EvmRpcProxyURLProtocolTests.swift */,
+				F17FA6351600489BB8F002BF /* EvmRpcProxySocketEngineTests.swift */,
+			);
+			path = RpcProxy;
+			sourceTree = "<group>";
+		};
+		1DB07C81D9E84AD3A8B16A04 /* RemoteSubscription */ = {
+			isa = PBXGroup;
+			children = (
+				ACCD7DE09C1E46BA9AB8E748 /* Evm */,
+			);
+			path = RemoteSubscription;
+			sourceTree = "<group>";
+		};
+		ACCD7DE09C1E46BA9AB8E748 /* Evm */ = {
+			isa = PBXGroup;
+			children = (
+				1571CFAA93D0437C9340F6C8 /* Native */,
+			);
+			path = Evm;
+			sourceTree = "<group>";
+		};
+		1571CFAA93D0437C9340F6C8 /* Native */ = {
+			isa = PBXGroup;
+			children = (
+				6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */,
+			);
+			path = Native;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -41303,10 +41350,15 @@
 				0CE933882BFF98BE000F3EFE /* MockRuntimeMetadataFetcher.swift in Sources */,
 				2D19BDEF2E97CAFA00B120FE /* TestJSONRPCEngine.swift in Sources */,
 				84BEE63026CBFDBC00757009 /* ChainRegistryTests.swift in Sources */,
+				AC2489B87CD46A920DAE6306 /* NetworkNodeMonitorTests.swift in Sources */,
 				84B7C73C289BFA79001A3566 /* StakingRewardPayoutsTests.swift in Sources */,
 				84B7C747289BFA79001A3566 /* AccountManagementTests.swift in Sources */,
 				843612CB279011B400DC739E /* SigningWrapperFactoryStub.swift in Sources */,
 				8846F73829D6F57700B8B776 /* MultibaseTests.swift in Sources */,
+				06730590DDE949AEAB30ABD3 /* EvmRpcProxyURLProtocolTests.swift in Sources */,
+				19C50C7FF3B84ED78BB08D79 /* EvmRpcProxySocketEngineTests.swift in Sources */,
+				CAC1ED60FAF04D57AA7642FC /* ConnectionFactoryTests.swift in Sources */,
+				F5467E84D0444C5F8C6D9410 /* EvmNativeSubscriptionManagerTests.swift in Sources */,
 				84300B2F26C1112300D64514 /* ConnectionPoolTests.swift in Sources */,
 				0C90C6C42B503D990084B5C2 /* WalletUpdateMediatorTests.swift in Sources */,
 				84B7C72A289BFA79001A3566 /* RecommendationsComposerTests.swift in Sources */,

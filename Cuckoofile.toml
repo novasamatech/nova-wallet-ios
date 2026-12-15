@@ -2,7 +2,8 @@
 
 imports = ["Foundation", "Foundation_iOS", "Keystore_iOS", "SubstrateSdk", "NovaAuth", "NovaAnalytics",]
 
-testableImports = ["novawallet"]
+# Keep unqualified BlockNumber bound to the app alias alongside Web3Core.BlockNumber.
+testableImports = ["novawallet", "typealias novawallet.BlockNumber"]
 
 sources = [
     "novawalletTests/Mocks/TestSecretStoreManager.swift",
@@ -26,9 +27,12 @@ sources = [
     "novawallet/Common/Services/ChainRegistry/RuntimeProviderPool/CommonTypesSyncService.swift",
     "novawallet/Common/Services/ChainRegistry/RuntimeProviderPool/RuntimeProvider.swift",
     "novawallet/Common/Services/ChainRegistry/ConnectionPool/ConnectionPool.swift",
+    "novawallet/Common/Services/ChainRegistry/ConnectionPool/RpcProxy/EvmRpcProxyRouting.swift",
     "novawallet/Common/Services/ChainRegistry/SpecVersionSubscriptionFactory.swift",
     "novawallet/Common/Services/ChainRegistry/SpecVersionSubscription.swift",
     "novawallet/Common/Services/ChainRegistry/ChainRegistry.swift",
+    "novawallet/Common/Services/RemoteSubscription/Evm/EvmBalanceUpdateHandling.swift",
+    "novawallet/Common/Services/RemoteSubscription/Evm/EvmBalanceUpdateServiceFactory.swift",
     "novawallet/Common/Services/RemoteSubscription/Substrate/CrowdloanRemoteSubscriptionService.swift",
     "novawallet/Common/Services/RemoteSubscription/Substrate/StakingRemoteSubscriptionService.swift",
     "novawallet/Common/Services/RemoteSubscription/Substrate/StakingAccountUpdatingService.swift",
@@ -157,6 +161,7 @@ sources = [
     "novawallet/Common/Services/ExtrinsicService/Substrate/Xcm/XcmTransferResolutionService.swift",
     "novawallet/Common/Services/AssetExchange/CrosschainExchange/CrosschainExchangeHost.swift",
     "Packages/NovaAuth/Sources/NovaAuth/API/NovaAuthRequest.swift",
+    "Packages/NovaAuth/Sources/NovaAuth/API/NovaAuthSocket.swift",
     "novawallet/Common/Services/TransactionTracking/TransactionTrackingProtocols.swift",
     "novawallet/Common/Network/Auth/NovaAuthFacade.swift",
     "novawallet/Common/Network/Exchanger/ExchangerApiClient.swift",
