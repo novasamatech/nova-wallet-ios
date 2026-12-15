@@ -1,5 +1,4 @@
 import Foundation
-import Web3Core
 import SubstrateSdk
 import Operation_iOS
 

@@ -5,7 +5,7 @@ import Web3Core
 import SubstrateSdk
 import BigInt
 
-typealias EvmNativeUpdateServiceCompletionClosure = (Bool) -> Void
+typealias EvmNativeUpdateServiceCompletionClosure = (Bool?) -> Void
 
 final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     let chainAssetId: ChainAssetId
@@ -17,6 +17,23 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     let block: EvmBalanceUpdateBlock
     let completion: EvmNativeUpdateServiceCompletionClosure?
 
+    private final class HeadCompletionGuard {
+        private var onDrop: (() -> Void)?
+
+        init(onDrop: @escaping () -> Void) {
+            self.onDrop = onDrop
+        }
+
+        func disarm() {
+            onDrop = nil
+        }
+
+        deinit {
+            onDrop?()
+        }
+    }
+
+    private weak var pendingHead: HeadCompletionGuard?
     private var queryId: UInt16?
     private let callStore = CancellableCallStore()
 
@@ -43,6 +60,31 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
         super.init(logger: logger)
     }
 
+    private var isCoalescedHeadUpdate: Bool {
+        chainAssetId.chainId == KnowChainId.ethereum && block.updateDetectedAt != nil
+    }
+
+    private func completeHeadUpdate(hasChanges: Bool?) {
+        completeImmediate(nil)
+
+        workQueue.async { [weak self] in
+            guard let self, getIsActive() else {
+                return
+            }
+
+            completion?(hasChanges)
+        }
+    }
+
+    private func didFail(_ error: Error) {
+        if isCoalescedHeadUpdate {
+            logger.error("Native balance update failed: \(error)")
+            completeHeadUpdate(hasChanges: nil)
+        } else {
+            completeImmediate(error)
+        }
+    }
+
     private func handleAndComplete(balance: Balance, holder: AccountAddress) {
         callStore.cancel()
 
@@ -59,12 +101,20 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
             runningCallbackIn: workQueue,
             mutex: mutex
         ) { [weak self] result in
+            guard let self else {
+                return
+            }
+
             switch result {
             case let .success(hasChanges):
-                self?.completeImmediate(nil)
-                self?.completion?(hasChanges)
+                if isCoalescedHeadUpdate {
+                    completeHeadUpdate(hasChanges: hasChanges)
+                } else {
+                    completeImmediate(nil)
+                    completion?(hasChanges)
+                }
             case let .failure(error):
-                self?.completeImmediate(error)
+                didFail(error)
             }
         }
     }
@@ -85,14 +135,35 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
         }
     }
 
+    private func makeHeadGuard() -> HeadCompletionGuard? {
+        guard isCoalescedHeadUpdate else {
+            return nil
+        }
+
+        return HeadCompletionGuard { [weak self, workQueue, mutex] in
+            dispatchInQueueWhenPossible(workQueue, locking: mutex) { [weak self] in
+                guard let self, isActive, isSyncing, queryId != nil, pendingHead == nil else {
+                    return
+                }
+
+                queryId = nil
+                didFail(JSONRPCEngineError.emptyResult)
+            }
+        }
+    }
+
     private func fetchBalance(for holder: AccountAddress) {
         do {
             let params = EvmBalanceMessage.Params(holder: holder, block: block.fetchRequestedAt)
+            let headGuard = makeHeadGuard()
+            pendingHead = headGuard
             queryId = try connection.callMethod(
                 EvmBalanceMessage.method,
                 params: params,
                 options: .init(resendOnReconnect: true)
-            ) { [weak self] (result: Result<String, Error>) in
+            ) { [weak self, headGuard] (result: Result<String, Error>) in
+                headGuard?.disarm()
+
                 guard let self else {
                     return
                 }
@@ -102,7 +173,18 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
                         return
                     }
 
+                    if chainAssetId.chainId == KnowChainId.ethereum {
+                        guard isActive, isSyncing, queryId != nil else {
+                            return
+                        }
+
+                        queryId = nil
+                    }
+
                     guard let balance = extractBalance(from: result) else {
+                        if isCoalescedHeadUpdate {
+                            completeHeadUpdate(hasChanges: nil)
+                        }
                         return
                     }
 
@@ -110,7 +192,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
                 }
             }
         } catch {
-            complete(error)
+            didFail(error)
         }
     }
 
@@ -119,8 +201,11 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     }
 
     override func stopSyncUp() {
-        if let queryId = queryId {
-            connection.cancelForIdentifier(queryId)
+        if let queryId {
+            self.queryId = nil
+            if !isCoalescedHeadUpdate || pendingHead != nil {
+                connection.cancelForIdentifier(queryId)
+            }
         }
 
         callStore.cancel()
