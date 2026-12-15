@@ -5,6 +5,7 @@ class NetworkDetailsViewModelFactory {
     typealias Details = NetworkDetailsViewLayout.Model
     typealias Section = NetworkDetailsViewLayout.Section
     typealias Node = NetworkDetailsViewLayout.NodeModel
+    typealias NodeActions = (edit: (UUID) -> Void, more: (UUID) -> Void)
 
     private let localizationManager: LocalizationManagerProtocol
 
@@ -20,35 +21,30 @@ class NetworkDetailsViewModelFactory {
 
     func createViewModel(
         for chain: ChainModel,
-        nodes: [ChainNodeModel],
-        selectedNode: ChainNodeModel?,
+        nodes snapshot: NetworkDetailsNodes,
         nodesIds: [String: UUID],
-        connectionStates: [String: NetworkDetailsPresenter.ConnectionState],
+        connectionStates: [String: NetworkNodeConnectionState],
         onTapEdit: @escaping (UUID) -> Void,
         onTapMore: @escaping (UUID) -> Void
     ) -> Details {
-        let customNodes = nodes.filter { $0.source == .user }
-        let remoteNodes = nodes.filter { $0.source == .remote }
+        let customNodes = snapshot.nodes.filter { $0.source == .user }
+        let remoteNodes = snapshot.nodes.filter { $0.source == .remote }
 
         var sections: [Section] = [
             createSwitchesSection(for: chain),
             createAddNodeSection(
                 with: customNodes,
-                selectedNode: selectedNode,
-                chain: chain,
+                snapshot: snapshot,
                 nodesIds: nodesIds,
                 connectionStates: connectionStates,
-                deletionAllowed: customNodes.count > 1 || !remoteNodes.isEmpty,
-                onTapEdit: onTapEdit,
-                onTapMore: onTapMore
+                actions: (edit: onTapEdit, more: onTapMore)
             )
         ]
 
         if !remoteNodes.isEmpty {
             let defaultNodesSection = createNodesSection(
                 with: remoteNodes,
-                selectedNode: selectedNode,
-                chain: chain,
+                snapshot: snapshot,
                 nodesIds: nodesIds,
                 connectionStates: connectionStates
             )
@@ -63,38 +59,50 @@ class NetworkDetailsViewModelFactory {
         )
     }
 
-    func createNodesSection(
-        with nodes: [ChainNodeModel],
-        selectedNode: ChainNodeModel?,
-        chain: ChainModel,
+    func createNodeUpdate(
+        for node: ChainNodeModel,
+        nodes snapshot: NetworkDetailsNodes,
         nodesIds: [String: UUID],
-        connectionStates: [String: NetworkDetailsPresenter.ConnectionState]
+        connectionStates: [String: NetworkNodeConnectionState],
+        actions: NodeActions
+    ) -> Section {
+        Section(
+            title: nil,
+            rows: createNodeViewModels(
+                for: [node],
+                snapshot: snapshot,
+                ids: nodesIds,
+                connectionStates: connectionStates,
+                actions: node.source == .user ? actions : nil
+            )
+        )
+    }
+
+    private func createNodesSection(
+        with nodes: [ChainNodeModel],
+        snapshot: NetworkDetailsNodes,
+        nodesIds: [String: UUID],
+        connectionStates: [String: NetworkNodeConnectionState]
     ) -> Section {
         Section(
             title: R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages
             ).localizable.networkDetailsDefaultNodesSectionTitle().uppercased(),
             rows: createNodeViewModels(
                 for: nodes,
-                chain: chain,
-                selectedNode: selectedNode,
+                snapshot: snapshot,
                 ids: nodesIds,
                 connectionStates: connectionStates,
-                deletionAllowed: false,
-                onTapEdit: nil,
-                onTapMore: nil
+                actions: nil
             )
         )
     }
 
-    func createAddNodeSection(
+    private func createAddNodeSection(
         with nodes: [ChainNodeModel],
-        selectedNode: ChainNodeModel?,
-        chain: ChainModel,
+        snapshot: NetworkDetailsNodes,
         nodesIds: [String: UUID],
-        connectionStates: [String: NetworkDetailsPresenter.ConnectionState],
-        deletionAllowed: Bool,
-        onTapEdit: @escaping (UUID) -> Void,
-        onTapMore: @escaping (UUID) -> Void
+        connectionStates: [String: NetworkNodeConnectionState],
+        actions: NodeActions
     ) -> Section {
         var rows: [NetworkDetailsViewLayout.Row] = [
             .addCustomNode(
@@ -109,13 +117,10 @@ class NetworkDetailsViewModelFactory {
 
         let nodeRows = createNodeViewModels(
             for: nodes,
-            chain: chain,
-            selectedNode: selectedNode,
+            snapshot: snapshot,
             ids: nodesIds,
             connectionStates: connectionStates,
-            deletionAllowed: deletionAllowed,
-            onTapEdit: onTapEdit,
-            onTapMore: onTapMore
+            actions: actions
         )
 
         rows.append(contentsOf: nodeRows)
@@ -165,27 +170,19 @@ private extension NetworkDetailsViewModelFactory {
 
     func createNodeViewModels(
         for nodes: [ChainNodeModel],
-        chain: ChainModel,
-        selectedNode: ChainNodeModel?,
+        snapshot: NetworkDetailsNodes,
         ids: [String: UUID],
-        connectionStates: [String: NetworkDetailsPresenter.ConnectionState],
-        deletionAllowed: Bool,
-        onTapEdit: ((UUID) -> Void)?,
-        onTapMore: ((UUID) -> Void)?
+        connectionStates: [String: NetworkNodeConnectionState],
+        actions: NodeActions?
     ) -> [NetworkDetailsViewLayout.Row] {
         nodes.map {
-            let selected = $0.url == selectedNode?.url
-
-            return .node(
+            .node(
                 createNodeViewModel(
                     for: $0,
-                    selected: chain.syncMode.enabled() ? selected : false,
-                    chain: chain,
+                    snapshot: snapshot,
                     ids: ids,
                     connectionStates: connectionStates,
-                    deletionAllowed: deletionAllowed,
-                    onTapEdit: onTapEdit,
-                    onTapMore: onTapMore
+                    actions: actions
                 )
             )
         }
@@ -193,63 +190,51 @@ private extension NetworkDetailsViewModelFactory {
 
     func createNodeViewModel(
         for node: ChainNodeModel,
-        selected: Bool,
-        chain: ChainModel,
+        snapshot: NetworkDetailsNodes,
         ids: [String: UUID],
-        connectionStates: [String: NetworkDetailsPresenter.ConnectionState],
-        deletionAllowed: Bool,
-        onTapEdit: ((UUID) -> Void)?,
-        onTapMore: ((UUID) -> Void)?
+        connectionStates: [String: NetworkNodeConnectionState],
+        actions: NodeActions?
     ) -> Node {
-        var connectionState: Node.ConnectionState = chain.syncMode.enabled()
-            ? .connecting(
-                R.string(
-                    preferredLanguages: localizationManager.selectedLocale.rLanguages
-                ).localizable.networkStatusConnecting().uppercased()
-            )
+        let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
+        let managementOnly = snapshot.isManagementOnly(node)
+        let state: NetworkNodeConnectionState = snapshot.enabled && !managementOnly
+            ? connectionStates[node.url] ?? .connecting
             : .disconnected
-
-        if let nodeConnectionState = connectionStates[node.url] {
-            connectionState = switch nodeConnectionState {
-            case .connecting:
-                .connecting(
-                    R.string(
-                        preferredLanguages: localizationManager.selectedLocale.rLanguages
-                    ).localizable.networkStatusConnecting().uppercased()
-                )
-            case .disconnected:
-                .disconnected
-            case let .pinged(ping):
-                createConnectionState(for: ping)
-            default:
-                .unknown(
-                    R.string(
-                        preferredLanguages: localizationManager.selectedLocale.rLanguages
-                    ).localizable.commonUnknown().uppercased()
-                )
-            }
+        let connectionState: Node.ConnectionState = switch state {
+        case .connecting:
+            .connecting(strings.networkStatusConnecting().uppercased())
+        case .disconnected:
+            .disconnected
+        case let .pinged(ping):
+            createConnectionState(for: ping)
+        case .unknown:
+            .unknown(strings.commonUnknown().uppercased())
         }
 
-        let accessory: Node.Accessory = if node.source == .user, !deletionAllowed {
+        let accessory: Node.Accessory = if node.source == .user, !snapshot.allowsDeletion {
             .edit(R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable.commonEdit()
             )
-        } else if node.source == .user, deletionAllowed {
+        } else if node.source == .user {
             .more
         } else {
             .none
         }
+
+        let dimmed = !snapshot.canSelect(node) ||
+            (connectionState == .disconnected && snapshot.novaNode == nil)
 
         return Node(
             id: ids[node.url]!,
             name: node.name,
             url: trimUrlPath(urlString: node.url),
             connectionState: connectionState,
-            selected: selected,
-            dimmed: chain.connectionMode == .autoBalanced,
+            selected: node == snapshot.selectedNode,
+            dimmed: dimmed,
+            managementOnly: managementOnly,
             custom: node.source == .user,
             accessory: accessory,
-            onTapMore: onTapMore,
-            onTapEdit: onTapEdit
+            onTapMore: actions?.more,
+            onTapEdit: actions?.edit
         )
     }
 

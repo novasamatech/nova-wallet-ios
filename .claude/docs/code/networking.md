@@ -105,6 +105,16 @@ Conventions:
 `Common/Services/ExtrinsicService/Evm/`. Gas estimation, nonce, and price handling live there — a
 module should call `EvmTransactionService`, not the RPC layer.
 
+On any route-enabled chain, Nova RPC appears first under Default Nodes and is selected by default
+once `EvmRpcProxyRouting` publishes the route to `ConnectionPool`. In `.autoBalanced` mode,
+`ConnectionFactory` puts Nova RPC first for both HTTPS and WSS, and the SDK can rotate through
+configured nodes. Explicitly selecting Nova RPC pins both transports to Nova and persists only
+the `.novaRpc` mode. The proxy URL is never stored or added to `ChainModel.nodes`.
+`EvmRpcProxyURLProtocol` handles HTTPS, and `ConnectionTransportFactory` selects
+`EvmRpcProxySocketEngine` for WSS. If NovaAuth is unsupported or the route is unavailable, both
+modes fall back to usable configured nodes. Routing retries transient resolution failures on the
+next app activation.
+
 ## Error Handling
 
 - JSON-RPC failures surface as `JSONRPCError`; `JSONRPCError+Presentable` maps them to user-facing
@@ -146,10 +156,11 @@ observes config or context changes. Chain data is never cached client-side. Host
 activation authorizes later demand-driven bootstrap; Bittensor requests use the default
 user-driven intent.
 
-Main-owner admission returns a usable bearer before issuance cooldown checks. Every actual
-business send checks shared-origin protection before network access. Only business
-429 and explicit 503 `attestation_unavailable` constrain that origin; ordinary business 5xx and
-transport failures pass to domain retry handling. Success does not clear an active shared deadline.
+Main-owner admission returns a usable bearer before issuance cooldown checks. NovaAuth checks
+the shared origin cooldown before sending each authorized request. Only `429 rate_limited`
+and `503 attestation_unavailable` responses to authorized requests start that cooldown.
+Consumers handle other 429s, other 5xx responses and transport failures.
+Success does not clear an active shared deadline.
 Issuance Retry-After is memory-only; pending-probe cooldown persists. Failed authentication fails
 the operation. A later independently created operation can retry after short auth backoff; proof
 or policy denial preserves an existing binding rather than rotating its key. A refused registration
@@ -170,16 +181,17 @@ Alpha yield rows carry `rateReliability` (ADR-0045 of nova-infrastructure); an `
 is treated as absent everywhere (not shown, not ranked, excluded from the max APY), an absent
 verdict is trusted and logged, and any other value fails the page as a contract violation.
 
-One origin/API-major bearer serves ordinary protected GET/HEAD and POST routes. Auth has no
-business allowlist or flow/scope. Consumers own method/path/body validation and ordinary business retry policy. Bittensor uses `/v1/bittensor/...`.
+One origin/API-major bearer serves ordinary protected GET/HEAD and POST routes. NovaAuth has no
+route allowlist or per-flow scope. Consumers validate the method, path and body and set the
+retry policy for authorized requests. Bittensor uses `/v1/bittensor/...`.
 Root yields come from `GET /root/validators` (per-hotkey `stakeYield.d30.apy`, served by the
 yield service as netuid 0) and `GET /root/overview` (`stakeIndex.stakeYield.d30.apy`); alpha
 netuid 0 is rejected locally.
 
 Only conclusive `invalid_token` permits one replay preserving method/path/query/body: same
 expected HTTPS origin, 401 and the exact Bearer error header, plus a valid envelope for GET/POST.
-HEAD uses status/header without a body. Ingress rejects before business execution; arbitrary
-POST transport/5xx failures never replay. The NovaAuth session has no URL cache; any response
+HEAD uses status/header without a body. Ingress rejects invalid tokens before route handlers run.
+NovaAuth never replays a POST after a transport failure or 5xx response. The NovaAuth session has no URL cache; any response
 reuse belongs to the consumer and never extends credential lifetime. No refresh token
 exists; renewal obtains a fresh token challenge and App Attest assertion. See
 [NovaAuth](../../../Packages/NovaAuth/README.md) and the

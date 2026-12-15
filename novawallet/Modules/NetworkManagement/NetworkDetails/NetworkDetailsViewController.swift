@@ -145,6 +145,8 @@ extension NetworkDetailsViewController: UITableViewDelegate {
 
         switch row {
         case let .node(model):
+            guard !model.managementOnly else { return }
+
             presenter.selectNode(with: model.id)
         case .addCustomNode:
             presenter.addNode()

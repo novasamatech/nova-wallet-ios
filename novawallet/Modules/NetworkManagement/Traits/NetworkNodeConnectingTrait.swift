@@ -13,14 +13,17 @@ extension NetworkNodeConnectingTrait {
         chain: ChainNodeConnectable,
         urlPredicate: NSPredicate
     ) throws -> ChainConnection {
-        if let existingNode = findExistingNode(with: node.url, ignoring: existingNode) {
+        if let existingNode = findExistingNode(with: node.url, for: chain.chainId, ignoring: existingNode) {
             throw NetworkNodeConnectingError.alreadyExists(
                 node: existingNode.node,
                 chain: existingNode.chain
             )
         }
 
-        guard urlPredicate.evaluate(with: node.url) else {
+        let isEthereum = chain.chainId == KnowChainId.ethereum
+        let candidate = isEthereum ? node.url.lowercased() : node.url
+        guard urlPredicate.evaluate(with: candidate),
+              !isEthereum || node.source != .user || candidate.hasPrefix("wss://") else {
             throw NetworkNodeConnectingError.wrongFormat
         }
 
@@ -31,28 +34,54 @@ extension NetworkNodeConnectingTrait {
         )
     }
 
-    func findExistingNode(
+    private func findExistingNode(
         with url: String,
-        ignoring replacedNode: ChainNodeModel? = nil
+        for chainId: ChainModel.Id,
+        ignoring replacedNode: ChainNodeModel?
     ) -> (node: ChainNodeModel, chain: ChainModel)? {
-        guard let chainIds = chainRegistry.availableChainIds else {
+        guard let chainIds = chainRegistry.availableChainIds else { return nil }
+
+        for id in chainIds {
+            guard let chain = chainRegistry.getChain(for: id) else { continue }
+
+            let match: ChainNodeModel?
+            if id == chainId {
+                let current = replacedNode.flatMap { original in
+                    chain.nodes.first { $0.url == original.url }
+                }
+                match = chain.conflictingNode(with: url, ignoring: current)
+            } else {
+                match = chain.nodes.first { $0.url == url }
+            }
+
+            if let match { return (match, chain) }
+        }
+
+        return nil
+    }
+}
+
+extension ChainModel {
+    func replacingUserNode(_ original: ChainNodeModel, with edited: ChainNodeModel) -> ChainModel? {
+        guard
+            original.source == .user,
+            let current = nodes.first(where: { $0.url == original.url && $0.source == .user }),
+            conflictingNode(with: edited.url, ignoring: current) == nil
+        else {
             return nil
         }
 
-        let predicate: (ChainNodeModel) -> Bool = replacedNode == nil
-            ? { $0.url == url }
-            : { $0.url == url && $0.url != replacedNode?.url }
+        return replacing(current, with: current.updating(edited.url, edited.name))
+    }
 
-        return chainIds
-            .compactMap { chainId -> (node: ChainNodeModel, chain: ChainModel)? in
-                guard
-                    let chain = chainRegistry.getChain(for: chainId),
-                    let existingNode = chain.nodes.first(where: predicate)
-                else { return nil }
+    fileprivate func conflictingNode(with url: String, ignoring original: ChainNodeModel?) -> ChainNodeModel? {
+        let candidate = nodeComparisonKey(url)
+        return nodes.first { $0 != original && nodeComparisonKey($0.url) == candidate }
+    }
 
-                return (node: existingNode, chain: chain)
-            }
-            .first
+    private func nodeComparisonKey(_ url: String) -> String {
+        guard chainId == KnowChainId.ethereum, let separator = url.range(of: "://") else { return url }
+        return url[..<separator.lowerBound].lowercased() + url[separator.lowerBound...]
     }
 }
 

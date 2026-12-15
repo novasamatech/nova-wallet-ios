@@ -25,8 +25,6 @@ final class ChainRegistryFactory {
         return createDefaultRegistry(from: repositoryFacade)
     }
 
-    // swiftlint:disable function_body_length
-
     /**
      *  Creates chain registry with provided database manager. This function must be used when
      *  there is a need to override `createDefaultRegistry()` behavior that stores database on disk.
@@ -40,6 +38,13 @@ final class ChainRegistryFactory {
     static func createDefaultRegistry(
         from repositoryFacade: StorageFacadeProtocol
     ) -> ChainRegistryProtocol {
+        createRegistryWithRouting(from: repositoryFacade).registry
+    }
+
+    // swiftlint:disable:next function_body_length
+    static func createRegistryWithRouting(
+        from repositoryFacade: StorageFacadeProtocol
+    ) -> (registry: ChainRegistryProtocol, routing: EvmRpcProxyRouting) {
         let runtimeMetadataRepository: CoreDataRepository<RuntimeMetadataItem, CDRuntimeMetadataItem> =
             repositoryFacade.createRepository()
 
@@ -69,13 +74,25 @@ final class ChainRegistryFactory {
 
         let runtimeProviderPool = RuntimeProviderPool(runtimeProviderFactory: runtimeProviderFactory)
 
+        let applicationHandlingProxy = SecurityLayerService.shared.applicationHandlingProxy
+        let routing = EvmRpcProxyRouting(
+            authProvider: NovaAuthFacade.shared,
+            applicationHandler: applicationHandlingProxy.addApplicationHandler(),
+            operationQueue: OperationManagerFacade.sharedDefaultQueue,
+            logger: Logger.shared
+        )
+
         let connectionPool = ConnectionPool(
             connectionFactory: ConnectionFactory(
                 logger: Logger.shared,
-                operationQueue: OperationManagerFacade.assetsSyncQueue
+                operationQueue: OperationManagerFacade.assetsSyncQueue,
+                proxyRouting: routing
             ),
-            applicationHandler: SecurityLayerService.shared.applicationHandlingProxy.addApplicationHandler()
+            applicationHandler: applicationHandlingProxy.addApplicationHandler()
         )
+
+        routing.delegate = connectionPool
+        routing.setup()
 
         let mapper = ChainModelMapper()
         let chainRepository: CoreDataRepository<ChainModel, CDChain> =
@@ -107,7 +124,7 @@ final class ChainRegistryFactory {
             operationQueue: OperationManagerFacade.runtimeSyncQueue
         )
 
-        return ChainRegistry(
+        let registry = ChainRegistry(
             runtimeProviderPool: runtimeProviderPool,
             connectionPool: connectionPool,
             chainSyncService: chainSyncService,
@@ -117,9 +134,9 @@ final class ChainRegistryFactory {
             specVersionSubscriptionFactory: specVersionSubscriptionFactory,
             logger: Logger.shared
         )
-    }
 
-    // swiftlint:enable function_body_length
+        return (registry, routing)
+    }
 
     private static func createFilesOperationFactory() -> RuntimeFilesOperationFactoryProtocol {
         let topDirectory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ??

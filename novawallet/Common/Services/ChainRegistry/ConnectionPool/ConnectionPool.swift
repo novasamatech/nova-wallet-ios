@@ -32,13 +32,27 @@ extension ConnectionStateSubscription {
 }
 
 class ConnectionPool {
+    private struct CachedOneShot {
+        let connection: OneShotConnection
+        let proxyChain: ChainNodeConnectable?
+
+        init(connection: OneShotConnection, chain: ChainModel) {
+            self.connection = connection
+            proxyChain = EvmRpcProxyChains.pathByChainId[chain.chainId] != nil ? chain : nil
+        }
+    }
+
     let connectionFactory: ConnectionFactoryProtocol
     let applicationHandler: ApplicationHandlerProtocol
 
     private var mutex = NSLock()
+    private var isInBackground = false
+    private var proxyChains: [ChainModel.Id: ChainModel] = [:]
+    private var disconnectedProxyChains: Set<ChainModel.Id> = []
+    private var deferredProxyUpdates: Set<ChainModel.Id> = []
 
     private(set) var connections: [ChainModel.Id: WeakWrapper] = [:]
-    private(set) var oneShotConnections: [ChainModel.Id: OneShotConnection] = [:]
+    private var oneShotConnections: [ChainModel.Id: CachedOneShot] = [:]
 
     private(set) var stateSubscriptions: [ChainModel.Id: [WeakWrapper]] = [:]
 
@@ -97,18 +111,30 @@ extension ConnectionPool: ConnectionPoolProtocol {
 
         clearUnusedConnections()
 
-        if let connection = connections[chain.chainId]?.target as? ChainConnection {
+        if let previous = oneShotConnections[chain.chainId]?.proxyChain,
+           previous.connectionMode != chain.connectionMode {
+            _ = refreshCachedOneShot(for: chain)
+        }
+
+        let connection: ChainConnection
+
+        if let existingConnection = connections[chain.chainId]?.target as? ChainConnection {
+            connection = existingConnection
             connectionFactory.updateConnection(connection, chain: chain)
 
             if case .notConnected = connection.state {
                 connection.connect()
             }
-
-            return connection
+        } else {
+            connection = try connectionFactory.createConnection(for: chain, delegate: self)
+            connections[chain.chainId] = WeakWrapper(target: connection)
+            disconnectedProxyChains.remove(chain.chainId)
         }
 
-        let connection = try connectionFactory.createConnection(for: chain, delegate: self)
-        connections[chain.chainId] = WeakWrapper(target: connection)
+        if EvmRpcProxyChains.pathByChainId[chain.chainId] != nil {
+            proxyChains[chain.chainId] = chain
+            deferredProxyUpdates.remove(chain.chainId)
+        }
 
         return connection
     }
@@ -122,6 +148,9 @@ extension ConnectionPool: ConnectionPoolProtocol {
 
         let optConnection = connections[chainId]?.target
         oneShotConnections[chainId] = nil
+        proxyChains[chainId] = nil
+        disconnectedProxyChains.remove(chainId)
+        deferredProxyUpdates.remove(chainId)
 
         clearUnusedConnections()
 
@@ -147,18 +176,73 @@ extension ConnectionPool: ConnectionPoolProtocol {
             mutex.unlock()
         }
 
-        if let existingConnection = oneShotConnections[chain.chainId] {
-            connectionFactory.updateOneShotConnection(existingConnection, chain: chain)
-
-            return existingConnection
+        if let connection = refreshCachedOneShot(for: chain) {
+            return connection
         }
 
         if let connection = try? connectionFactory.createOneShotConnection(for: chain) {
-            oneShotConnections[chain.chainId] = connection
+            oneShotConnections[chain.chainId] = CachedOneShot(connection: connection, chain: chain)
 
             return connection
         } else {
             return connections[chain.chainId]?.target as? JSONRPCEngine
+        }
+    }
+}
+
+private extension ConnectionPool {
+    func applyDeferredProxyUpdate(for chainId: ChainModel.Id, connection: ChainConnection) {
+        guard !isInBackground, deferredProxyUpdates.remove(chainId) != nil,
+              let chain = proxyChains[chainId] else {
+            return
+        }
+
+        connectionFactory.updateConnection(connection, chain: chain)
+    }
+
+    func refreshCachedOneShot(for chain: ChainModel) -> OneShotConnection? {
+        guard let cached = oneShotConnections[chain.chainId] else {
+            return nil
+        }
+
+        if let previous = cached.proxyChain,
+           previous.connectionMode != chain.connectionMode,
+           case let .manual(node) = chain.connectionMode,
+           let scheme = node.getUrl()?.scheme?.lowercased(),
+           scheme == "wss" || scheme == "ws" {
+            oneShotConnections[chain.chainId] = nil
+            return nil
+        }
+
+        connectionFactory.updateOneShotConnection(cached.connection, chain: chain)
+        oneShotConnections[chain.chainId] = CachedOneShot(connection: cached.connection, chain: chain)
+        return cached.connection
+    }
+}
+
+extension ConnectionPool: EvmRpcProxyRoutingDelegate {
+    func evmRpcProxyRoutesDidChange() {
+        mutex.lock()
+
+        defer {
+            mutex.unlock()
+        }
+
+        for cached in oneShotConnections.values {
+            if let chain = cached.proxyChain, chain.connectionMode == .novaRpc {
+                connectionFactory.updateOneShotConnection(cached.connection, chain: chain)
+            }
+        }
+
+        for (chainId, chain) in proxyChains {
+            guard !isInBackground,
+                  !disconnectedProxyChains.contains(chainId),
+                  let connection = connections[chainId]?.target as? ChainConnection else {
+                deferredProxyUpdates.insert(chainId)
+                continue
+            }
+
+            connectionFactory.updateConnection(connection, chain: chain)
         }
     }
 }
@@ -208,6 +292,15 @@ extension ConnectionPool: WebSocketEngineDelegate {
             return
         }
 
+        if let newState, proxyChains[chainId] != nil {
+            if case .notConnected = newState {
+                disconnectedProxyChains.insert(chainId)
+            } else {
+                disconnectedProxyChains.remove(chainId)
+                applyDeferredProxyUpdate(for: chainId, connection: chainConnection)
+            }
+        }
+
         let maybeSubscriptions = stateSubscriptions[chainId]?.compactMap { $0.target as? ConnectionStateSubscription }
 
         guard let subscriptions = maybeSubscriptions, !subscriptions.isEmpty else {
@@ -243,11 +336,14 @@ extension ConnectionPool: ApplicationHandlerDelegate {
             mutex.unlock()
         }
 
-        connections.values.forEach { wrapper in
+        isInBackground = false
+
+        connections.forEach { chainId, wrapper in
             guard let connection = wrapper.target as? ChainConnection else {
                 return
             }
 
+            applyDeferredProxyUpdate(for: chainId, connection: connection)
             connection.connect()
         }
     }
@@ -258,6 +354,8 @@ extension ConnectionPool: ApplicationHandlerDelegate {
         defer {
             mutex.unlock()
         }
+
+        isInBackground = true
 
         connections.values.forEach { wrapper in
             guard let connection = wrapper.target as? ChainConnection else {

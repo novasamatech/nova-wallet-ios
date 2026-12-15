@@ -12,11 +12,11 @@ final class NetworkDetailsPresenter {
     let interactor: NetworkDetailsInteractorInputProtocol
 
     private var chain: ChainModel
-    private var sortedNodes: [ChainNodeModel] = []
-    private var connectionStates: [String: ConnectionState] = [:]
+    private var needsSwitchRefresh = false
+    private var snapshot: NetworkDetailsNodes?
+    private var connectionStates: [String: NetworkNodeConnectionState] = [:]
     private var nodesIds: [String: UUID] = [:]
     private var nodes: [UUID: ChainNodeModel] = [:]
-    private var selectedNode: ChainNodeModel?
 
     private let viewModelFactory: NetworkDetailsViewModelFactory
 
@@ -43,10 +43,12 @@ extension NetworkDetailsPresenter: NetworkDetailsPresenterProtocol {
     }
 
     func setNetwork(enabled: Bool) {
-        interactor.setSetNetworkConnection(enabled: enabled)
+        needsSwitchRefresh = true
+        interactor.setNetworkConnection(enabled: enabled)
     }
 
     func setAutoBalance(enabled: Bool) {
+        needsSwitchRefresh = true
         interactor.setAutoBalance(enabled: enabled)
     }
 
@@ -58,7 +60,7 @@ extension NetworkDetailsPresenter: NetworkDetailsPresenterProtocol {
     }
 
     func selectNode(with id: UUID) {
-        guard let node = nodes[id] else {
+        guard let node = nodes[id], snapshot?.canSelect(node) == true else {
             return
         }
 
@@ -73,55 +75,56 @@ extension NetworkDetailsPresenter: NetworkDetailsPresenterProtocol {
 // MARK: NetworkDetailsInteractorOutputProtocol
 
 extension NetworkDetailsPresenter: NetworkDetailsInteractorOutputProtocol {
-    func didReceive(
-        _ chain: ChainModel,
-        filteredNodes: Set<ChainNodeModel>
-    ) {
+    func didReceive(_ chain: ChainModel, nodes updated: NetworkDetailsNodes) {
+        let previous = snapshot
+        let chainChanged = self.chain != chain
         self.chain = chain
+        snapshot = updated
 
-        sortedNodes = filteredNodes.sorted { $0.order < $1.order }
-
-        if sortedNodes.count == 1, let selectedNode = sortedNodes.first {
-            self.selectedNode = selectedNode
-        } else if case let .manual(selectedNode) = chain.connectionMode {
-            self.selectedNode = selectedNode
+        guard
+            let previous,
+            !chainChanged,
+            previous.nodes == updated.nodes,
+            previous.novaNode == updated.novaNode,
+            previous.allowsDeletion == updated.allowsDeletion,
+            !needsSwitchRefresh,
+            !selectionAvailabilityChanged(from: previous, to: updated)
+        else {
+            needsSwitchRefresh = false
+            let monitored = Set(updated.monitorableNodes.values.map(\.url))
+            let previousNova = previous?.novaNode?.url
+            let currentNova = updated.novaNode?.url
+            connectionStates = connectionStates.filter { url, _ in
+                let roleChanged = previousNova != currentNova && (url == previousNova || url == currentNova)
+                return monitored.contains(url) && !roleChanged
+            }
+            indexNodes(updated.nodes)
+            provideViewModel()
+            return
         }
 
-        indexNodes(sortedNodes)
-        provideViewModel()
+        guard previous.selectedNode != updated.selectedNode else { return }
+
+        if let node = previous.selectedNode {
+            provideNodeViewModel(for: node)
+        }
+
+        if let node = updated.selectedNode {
+            provideNodeViewModel(for: node)
+        }
     }
 
-    func didReceive(
-        _ connectionState: ConnectionState,
-        for nodeURL: String,
-        selected: Bool
-    ) {
+    func didReceive(_ state: NetworkNodeConnectionState, for node: ChainNodeModel) {
         guard
-            let nodeId = nodesIds[nodeURL],
-            let node = nodes[nodeId]
+            let url = node.getUrl(for: chain.chainId),
+            snapshot?.monitorableNodes[url] == node,
+            connectionStates[node.url] != state
         else {
             return
         }
 
-        if selected {
-            let oldSelectedNode = selectedNode
-            selectedNode = node
-
-            if let oldSelectedNode {
-                provideNodeViewModel(for: oldSelectedNode)
-            }
-        } else if selectedNode?.url == nodeURL {
-            selectedNode = nil
-        }
-
-        connectionStates[nodeURL] = connectionState
-
-        switch connectionState {
-        case .connecting, .disconnected, .pinged, .unknown:
-            provideNodeViewModel(for: node)
-        case .connected:
-            break
-        }
+        connectionStates[node.url] = state
+        provideNodeViewModel(for: node)
     }
 
     func didDeleteNetwork() {
@@ -129,6 +132,11 @@ extension NetworkDetailsPresenter: NetworkDetailsInteractorOutputProtocol {
     }
 
     func didReceive(_ error: any Error) {
+        if needsSwitchRefresh {
+            needsSwitchRefresh = false
+            provideViewModel()
+        }
+
         wireframe.present(
             error: error,
             from: view,
@@ -140,11 +148,19 @@ extension NetworkDetailsPresenter: NetworkDetailsInteractorOutputProtocol {
 // MARK: Private
 
 private extension NetworkDetailsPresenter {
+    func selectionAvailabilityChanged(from previous: NetworkDetailsNodes, to updated: NetworkDetailsNodes) -> Bool {
+        // With the same chain and rows, a pool change can only affect selection globally.
+        guard let node = previous.selectedNode ?? updated.selectedNode else { return false }
+
+        return previous.canSelect(node) != updated.canSelect(node)
+    }
+
     func provideViewModel() {
+        guard let snapshot else { return }
+
         let viewModel = viewModelFactory.createViewModel(
             for: chain,
-            nodes: sortedNodes,
-            selectedNode: selectedNode,
+            nodes: snapshot,
             nodesIds: nodesIds,
             connectionStates: connectionStates,
             onTapEdit: editNode(with:),
@@ -154,56 +170,31 @@ private extension NetworkDetailsPresenter {
     }
 
     func provideNodeViewModel(for node: ChainNodeModel) {
-        let notSingleUserNode = chain.nodes
-            .filter { $0.source == .user }
-            .count > 1
-        let notEmptyRemoteModes = !chain.nodes
-            .filter { $0.source == .remote }
-            .isEmpty
+        guard let snapshot else { return }
 
-        let deletionAllowed = notSingleUserNode || notEmptyRemoteModes
+        let section = viewModelFactory.createNodeUpdate(
+            for: node,
+            nodes: snapshot,
+            nodesIds: nodesIds,
+            connectionStates: connectionStates,
+            actions: (edit: editNode(with:), more: manageNode(with:))
+        )
 
-        let viewModel = switch node.source {
-        case .user:
-            viewModelFactory.createAddNodeSection(
-                with: [node],
-                selectedNode: selectedNode,
-                chain: chain,
-                nodesIds: nodesIds,
-                connectionStates: connectionStates,
-                deletionAllowed: deletionAllowed,
-                onTapEdit: editNode(with:),
-                onTapMore: manageNode(with:)
-            )
-        case .remote:
-            viewModelFactory.createNodesSection(
-                with: [node],
-                selectedNode: selectedNode,
-                chain: chain,
-                nodesIds: nodesIds,
-                connectionStates: connectionStates
-            )
-        }
-
-        view?.updateNodes(with: viewModel)
+        view?.updateNodes(with: section)
     }
 
     func indexNodes(_ sortedNodes: [ChainNodeModel]) {
         nodes = [:]
 
-        sortedNodes.forEach { node in
-            if nodesIds[node.url] == nil {
-                nodesIds[node.url] = UUID()
-            }
-
-            let id = nodesIds[node.url]!
-
+        for node in sortedNodes {
+            let id = nodesIds[node.url] ?? UUID()
+            nodesIds[node.url] = id
             nodes[id] = node
         }
     }
 
     func manageNode(with id: UUID) {
-        guard let node = nodes[id] else { return }
+        guard let node = nodes[id], node.source == .user else { return }
 
         wireframe.showManageNode(
             from: view,
@@ -224,7 +215,7 @@ private extension NetworkDetailsPresenter {
     }
 
     func editNode(with id: UUID) {
-        guard let node = nodes[id] else { return }
+        guard let node = nodes[id], node.source == .user else { return }
 
         wireframe.showEditNode(
             from: view,
@@ -265,8 +256,8 @@ private extension NetworkDetailsPresenter {
                 .init(
                     title: R.string(preferredLanguages: selectedLocale.rLanguages).localizable.commonDelete(),
                     style: .destructive,
-                    handler: {
-                        [weak self] in self?.interactor.deleteNode(node)
+                    handler: { [weak self] in
+                        self?.interactor.deleteNode(node)
                     }
                 )
             ],
@@ -293,8 +284,8 @@ private extension NetworkDetailsPresenter {
                 .init(
                     title: R.string(preferredLanguages: selectedLocale.rLanguages).localizable.commonDelete(),
                     style: .destructive,
-                    handler: {
-                        [weak self] in self?.interactor.deleteNetwork()
+                    handler: { [weak self] in
+                        self?.interactor.deleteNetwork()
                     }
                 )
             ],
@@ -334,12 +325,12 @@ private extension NetworkDetailsPresenter {
 
             switch manageAction {
             case .edit:
-                guard let selectedNode else { return }
+                guard let editNode = snapshot?.editNode else { return }
 
                 wireframe.showEditNetwork(
                     from: view,
                     network: chain,
-                    selectedNode: selectedNode
+                    selectedNode: editNode
                 )
             case .delete:
                 openDeleteNetworkAlert()
@@ -369,16 +360,6 @@ extension NetworkDetailsPresenter: Localizable {
             return
         }
         provideViewModel()
-    }
-}
-
-extension NetworkDetailsPresenter {
-    enum ConnectionState: Equatable {
-        case connecting
-        case connected
-        case disconnected
-        case pinged(Int)
-        case unknown
     }
 }
 

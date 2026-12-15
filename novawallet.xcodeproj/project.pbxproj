@@ -977,7 +977,6 @@
 		0CA5BDEB2C4171D9000A4CDD /* BalanceRemoteSubscriptionHandlingProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5BDEA2C4171D9000A4CDD /* BalanceRemoteSubscriptionHandlingProxy.swift */; };
 		0CA5BDED2C41792A000A4CDD /* SubstrateAssetsUpdatingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5BDEC2C41792A000A4CDD /* SubstrateAssetsUpdatingService.swift */; };
 		0CA5BDF12C438A45000A4CDD /* TransactionSubscriptionFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5BDF02C438A45000A4CDD /* TransactionSubscriptionFactory.swift */; };
-		0CA5BDF32C4476A3000A4CDD /* ConnectionCreationParams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5BDF22C4476A3000A4CDD /* ConnectionCreationParams.swift */; };
 		0CA5BDFB2C455790000A4CDD /* NominationPoolStakingMigrating.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5BDFA2C455790000A4CDD /* NominationPoolStakingMigrating.swift */; };
 		0CA5BDFD2C455A73000A4CDD /* NominationPoolsMigrateCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5BDFC2C455A73000A4CDD /* NominationPoolsMigrateCall.swift */; };
 		0CA647E62E6F1383000FDD31 /* CIKeys.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA647E52E6F1383000FDD31 /* CIKeys.generated.swift */; };
@@ -6410,6 +6409,8 @@
 		9E40464B7687006B1EE75C72 /* LocksProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4F9944B0577EFF25A0643FE /* LocksProtocols.swift */; };
 		9E4E458C92D12B24D5EAD893 /* ControllerAccountInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 748E0AF1A286016CB220155C /* ControllerAccountInteractor.swift */; };
 		9E757C72D330AE8ECC00B3F0 /* NetworkDetailsInteractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DCD5C5B0CCF665B18B0E13A /* NetworkDetailsInteractor.swift */; };
+		AC2489B87CD46A920DAE6302 /* NetworkDetailsNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2489B87CD46A920DAE6301 /* NetworkDetailsNodes.swift */; };
+		AC2489B87CD46A920DAE6304 /* NetworkNodeMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2489B87CD46A920DAE6303 /* NetworkNodeMonitor.swift */; };
 		9E7A0B1FD06370579F682FF3 /* SwipeGovSetupWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80105CECB120A716A0A3CE1D /* SwipeGovSetupWireframe.swift */; };
 		9E7B2AE0B2FB44279856BCF9 /* SubtensorCostBasisService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4EDA26DAEE94841A959B939 /* SubtensorCostBasisService.swift */; };
 		9E9F61EA4C716C3768469845 /* StakingProxyManagementViewFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DDEB59CB3BDF9BDAAC4E3C5 /* StakingProxyManagementViewFactory.swift */; };
@@ -8429,7 +8430,6 @@
 		0CA5BDEA2C4171D9000A4CDD /* BalanceRemoteSubscriptionHandlingProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BalanceRemoteSubscriptionHandlingProxy.swift; sourceTree = "<group>"; };
 		0CA5BDEC2C41792A000A4CDD /* SubstrateAssetsUpdatingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubstrateAssetsUpdatingService.swift; sourceTree = "<group>"; };
 		0CA5BDF02C438A45000A4CDD /* TransactionSubscriptionFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionSubscriptionFactory.swift; sourceTree = "<group>"; };
-		0CA5BDF22C4476A3000A4CDD /* ConnectionCreationParams.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionCreationParams.swift; sourceTree = "<group>"; };
 		0CA5BDFA2C455790000A4CDD /* NominationPoolStakingMigrating.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NominationPoolStakingMigrating.swift; sourceTree = "<group>"; };
 		0CA5BDFC2C455A73000A4CDD /* NominationPoolsMigrateCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NominationPoolsMigrateCall.swift; sourceTree = "<group>"; };
 		0CA647E52E6F1383000FDD31 /* CIKeys.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CIKeys.generated.swift; sourceTree = "<group>"; };
@@ -8917,6 +8917,8 @@
 		0D8EB5C57DA2340B534BC7D9 /* AssetExchangePathFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetExchangePathFilterTests.swift; sourceTree = "<group>"; };
 		0D9C85AB0C9D53B522DCF3C5 /* CreateWatchOnlyInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CreateWatchOnlyInteractor.swift; sourceTree = "<group>"; };
 		0DCD5C5B0CCF665B18B0E13A /* NetworkDetailsInteractor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkDetailsInteractor.swift; sourceTree = "<group>"; };
+		AC2489B87CD46A920DAE6301 /* NetworkDetailsNodes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkDetailsNodes.swift; sourceTree = "<group>"; };
+		AC2489B87CD46A920DAE6303 /* NetworkNodeMonitor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworkNodeMonitor.swift; sourceTree = "<group>"; };
 		0DEB1DA9BCDA46CF8B6BE2A8 /* SubtensorValidatorInfoProtocols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorValidatorInfoProtocols.swift; sourceTree = "<group>"; };
 		0DF194A9ECB8334A54EDF4F2 /* NPoolsUnstakeBasePresenter+Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NPoolsUnstakeBasePresenter+Analytics.swift"; sourceTree = "<group>"; };
 		0E1AB5FA9D24E5E53E703005 /* ManualBackupKeyListViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ManualBackupKeyListViewController.swift; sourceTree = "<group>"; };
@@ -22373,6 +22375,8 @@
 				F35A1A031FD0131CB7F1B701 /* NetworkDetailsPresenter.swift */,
 				2DAF53942C16E3D40076B4B6 /* NetworkDetailsViewModelFactory.swift */,
 				0DCD5C5B0CCF665B18B0E13A /* NetworkDetailsInteractor.swift */,
+				AC2489B87CD46A920DAE6301 /* NetworkDetailsNodes.swift */,
+				AC2489B87CD46A920DAE6303 /* NetworkNodeMonitor.swift */,
 				5D02002370AEE6699D07F2CC /* NetworkDetailsViewController.swift */,
 				8DFA76F5EE586D52B3A9E7CE /* NetworkDetailsViewFactory.swift */,
 			);
@@ -24020,7 +24024,6 @@
 				840D627429CB46E900D5E894 /* ConnectionApiKeys.swift */,
 				84DBEA7629DAF5EC00A504A7 /* ConnectionNodeSwitchCode.swift */,
 				0C63909C2BF34A970015D467 /* ConnectionTransportFactory.swift */,
-				0CA5BDF22C4476A3000A4CDD /* ConnectionCreationParams.swift */,
 			);
 			path = ConnectionPool;
 			sourceTree = "<group>";
@@ -38360,7 +38363,6 @@
 				88E5E2A5295D8F8E001B1D41 /* DAppGlobalSettingsViewModel.swift in Sources */,
 				841E553C282D44BA00C8438F /* ParachainStakingAccountSubscriptionService.swift in Sources */,
 				84C479C129309E58003DF82B /* BasePolkassemblyOperationFactory.swift in Sources */,
-				0CA5BDF32C4476A3000A4CDD /* ConnectionCreationParams.swift in Sources */,
 				0C03877F2D0A1043000A2F24 /* SwapRouteDetailsItemView.swift in Sources */,
 				0C521C102E17291300ABAC97 /* CallFormattingOperationFactory.swift in Sources */,
 				770ABB8C2B85587200132465 /* PushNotificationTopicSettings.swift in Sources */,
@@ -40573,6 +40575,8 @@
 				F8617BB83CE091445E5087AD /* NetworkDetailsWireframe.swift in Sources */,
 				5A606743183D76BF10DDFACB /* NetworkDetailsPresenter.swift in Sources */,
 				9E757C72D330AE8ECC00B3F0 /* NetworkDetailsInteractor.swift in Sources */,
+				AC2489B87CD46A920DAE6302 /* NetworkDetailsNodes.swift in Sources */,
+				AC2489B87CD46A920DAE6304 /* NetworkNodeMonitor.swift in Sources */,
 				4F48295F292382AE63370901 /* NetworkDetailsViewController.swift in Sources */,
 				6D0B75F91BF98EE23D0C1E2A /* NetworkDetailsViewLayout.swift in Sources */,
 				E791B0678B22A6D8F0623C86 /* NetworkDetailsViewFactory.swift in Sources */,
