@@ -107,8 +107,13 @@ final class EvmGiftSafetyTests: XCTestCase {
 
     func testPendingReclaimBlocksSharingAndOtherRecipientsAndRejoinsWatch() throws {
         let tracking = MockTransactionTrackingFacadeProtocol()
-        let key = EvmGiftSpendKey(makeGift())
-        let coordinator = makeCoordinator(tracking)
+        let gift = makeGift()
+        let key = EvmGiftSpendKey(gift)
+        let saved = expectation(description: "Late inclusion reached the status writer")
+        let repository = FailingGiftRepository(gift: gift) { saved.fulfill() }
+        let coordinator = EvmGiftSpendCoordinator(
+            tracking: tracking, operationQueue: queue, repository: AnyDataProviderRepository(repository)
+        )
         let hash = "0x01"
         let pending = EvmTransactionMonitorError.stillPending(transactionHash: hash)
         let error = GiftClaimError.giftClaimFailed(claimingAccountId: recipient, underlyingError: pending)
@@ -148,12 +153,9 @@ final class EvmGiftSafetyTests: XCTestCase {
         ))
         XCTAssertThrowsError(try run(retry))
         let inclusion = TransactionInclusion(blockHash: "0x02", blockNumber: 1, actualFee: 1)
-        resolve?(.success(.resolved(.included(inclusion))))
-        let done = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in coordinator.confirmedSpend(for: key) != nil },
-            object: coordinator
-        )
-        wait(for: [done], timeout: Constants.defaultExpectationDuration)
+        let resolveLate = try XCTUnwrap(resolve)
+        resolveLate(.success(.resolved(.included(inclusion))))
+        wait(for: [saved], timeout: Constants.defaultExpectationDuration)
         XCTAssertEqual(coordinator.confirmedSpend(for: key), .reclaim(recipient))
         XCTAssertThrowsError(try coordinator.validateSharing(for: key))
     }

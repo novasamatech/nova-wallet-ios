@@ -9,6 +9,7 @@ final class EvmGiftReclaimTests: XCTestCase {
     private let queue = OperationQueue()
     private let recipient = Data(repeating: 2, count: 20)
     private let fee = EvmFeeModel(gasLimit: 10, gasPrice: 3)
+    private let queryTimeout = 1
     private let connection = ReclaimConnection()
     private let registry = MockChainRegistryProtocol()
     private let contract = Data(repeating: 3, count: 20).toHex(includePrefix: true)
@@ -100,7 +101,13 @@ final class EvmGiftReclaimTests: XCTestCase {
         }
 
         connection.native = nil
-        XCTAssertThrowsError(try run(reserved()))
+        let deadline = TimeInterval(queryTimeout) + Constants.defaultExpectationDuration
+        XCTAssertThrowsError(try run(reserved(), timeout: deadline)) { error in
+            guard case let GiftClaimError.giftClaimFailed(_, underlying) = error,
+                  let rpcError = underlying as? JSONRPCOperationError, case .timeout = rpcError else {
+                return XCTFail("Expected a bounded balance request to time out, got \(error)")
+            }
+        }
         XCTAssertEqual(connection.methods, [EvmBalanceMessage.method])
         XCTAssertEqual(spy.submissions, 0)
         XCTAssertNotNil(coordinator.revision(for: key))
@@ -163,7 +170,7 @@ private extension EvmGiftReclaimTests {
     }
 
     func makeFactory(spy: FundingSpy) -> EvmGiftClaimFactory {
-        let query = EvmGiftBalanceQueryFactory(chainRegistry: registry, timeout: 1)
+        let query = EvmGiftBalanceQueryFactory(chainRegistry: registry, timeout: queryTimeout)
         let availability = GiftClaimAvailabilityCheckFactory(
             chainRegistry: registry,
             giftSecretsManager: GiftSecretsManager(keystore: MockKeychain()),
@@ -202,11 +209,14 @@ private extension EvmGiftReclaimTests {
         )
     }
 
-    func run(_ wrapper: CompoundOperationWrapper<Void>) throws {
+    func run(
+        _ wrapper: CompoundOperationWrapper<Void>,
+        timeout: TimeInterval = Constants.defaultExpectationDuration
+    ) throws {
         let done = expectation(description: "Operation finished")
         wrapper.targetOperation.completionBlock = { done.fulfill() }
         queue.addOperations(wrapper.allOperations, waitUntilFinished: false)
-        wait(for: [done], timeout: Constants.defaultExpectationDuration)
+        wait(for: [done], timeout: timeout)
         try wrapper.targetOperation.extractNoCancellableResultData()
     }
 }
@@ -237,7 +247,7 @@ private final class ReclaimConnection: TestJSONRPCEngine, ChainConnection {
     }
 }
 
-private final class FailingGiftRepository: DataProviderRepositoryProtocol {
+final class FailingGiftRepository: DataProviderRepositoryProtocol {
     typealias Model = GiftModel
 
     let gift: GiftModel
