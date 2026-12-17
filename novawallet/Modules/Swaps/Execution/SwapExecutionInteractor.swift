@@ -89,7 +89,7 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
                     failure: failure,
                     afterSubmittedSteps: runOperationIndex > 0
                 )
-                Self.revealFailedOperationPayAsset(
+                Self.revealFailedOperationAssets(
                     of: estimation,
                     failedAt: runOperationIndex,
                     failure: failure,
@@ -174,24 +174,23 @@ private extension SwapExecutionInteractor {
         notifyExecutionFinished(for: estimation)
     }
 
-    static func revealFailedOperationPayAsset(
+    static func revealFailedOperationAssets(
         of estimation: AssetExchangeFee,
         failedAt operationIndex: Int,
         failure: AssetExchangeOperationFailure,
         for metaId: MetaAccountModel.Id?,
         using visibilityWriter: AssetVisibilityWriting
     ) {
-        guard
-            failure.submittedTxHash != nil || operationIndex > 0,
-            let metaId,
-            let payAsset = estimation.payAsset(ofOperation: operationIndex) else {
+        let assetIds = estimation.assetsToReveal(after: failure, at: operationIndex)
+
+        guard let metaId, !assetIds.isEmpty else {
             return
         }
 
         visibilityWriter.apply(
             event: .userInitiatedReceipt,
             metaId: metaId,
-            ids: [payAsset],
+            ids: assetIds,
             runningCallbackIn: nil,
             completion: nil
         )

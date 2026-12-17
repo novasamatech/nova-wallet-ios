@@ -171,10 +171,24 @@ extension SwapHistoryRecord {
 }
 
 extension AssetExchangeFee {
-    func payAsset(ofOperation operationIndex: Int) -> ChainAssetId? {
-        let indexByEdge = try? AssetExchangeMetaOperationFactory().createMetaOperations(for: route).indexByEdge
+    func assetsToReveal(after failure: AssetExchangeOperationFailure, at operationIndex: Int) -> Set<ChainAssetId> {
+        guard
+            failure.submittedTxHash != nil || operationIndex > 0,
+            let result = try? AssetExchangeMetaOperationFactory().createMetaOperations(for: route),
+            let edgeIndex = result.indexByEdge.firstIndex(of: operationIndex) else {
+            return []
+        }
 
-        return indexByEdge?.firstIndex(of: operationIndex).map { route.items[$0].edge.origin }
+        let edge = route.items[edgeIndex].edge
+
+        if
+            edge.type == .crossChain,
+            failure.submittedTxHash != nil,
+            case XcmDepositMonitoringServiceError.timeout = failure.error {
+            return [edge.origin, edge.destination]
+        }
+
+        return [edge.origin]
     }
 }
 
