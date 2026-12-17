@@ -149,13 +149,9 @@ extension EvmGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
         let reclaim = OperationCombiningService<Void>.compoundNonOptionalWrapper(operationQueue: operationQueue) {
             let refreshed = try quote.targetOperation.extractNoCancellableResultData()
 
-            guard let fee = refreshed.fee, refreshed.reclaimAmount > 0 else {
-                throw GiftSpendError.insufficientFee
-            }
+            try refreshed.validateReclaim(confirmedAmount: confirmedAmount)
 
-            guard refreshed.reclaimAmount == confirmedAmount else {
-                throw GiftSpendError.amountChanged(refreshed.reclaimAmount)
-            }
+            guard let fee = refreshed.fee else { throw GiftSpendError.insufficientFee }
 
             let chain = try self.chainRegistry.getChainOrError(for: gift.chainAssetId.chainId)
             let recipient = try self.walletChecker.findGiftRecipientAccount(for: chain, in: selectedWallet)

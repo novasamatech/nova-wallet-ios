@@ -75,6 +75,8 @@ private extension EvmGiftClaimFactory {
                         underlyingError: nil
                     )
                 }
+            case let .failure(error as GiftSpendError):
+                throw error
             case let .failure(error):
                 throw GiftClaimError.giftClaimFailed(
                     claimingAccountId: claimingAccountId,
@@ -168,6 +170,15 @@ extension EvmGiftClaimFactory: EvmGiftClaimFactoryProtocol {
 
         return claimFactory.reclaimGift(
             gift,
+            validateBalance: { balance in
+                let quote = GiftSpendQuote(
+                    amount: gift.amount,
+                    balance: balance,
+                    fee: evmFee,
+                    isNative: transferType.transactionSource == .evmNative
+                )
+                try quote.validateReclaim(confirmedAmount: amount)
+            },
             claimWrapperProvider: claimWrapperProvider
         )
     }

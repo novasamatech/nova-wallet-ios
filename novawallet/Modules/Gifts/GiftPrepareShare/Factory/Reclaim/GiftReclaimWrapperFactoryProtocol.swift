@@ -45,4 +45,9 @@ struct GiftSpendQuote {
         reclaimAmount = balance > legacyFee ? min(amount, balance - legacyFee) : 0
         self.fee = fee
     }
+
+    func validateReclaim(confirmedAmount: BigUInt) throws {
+        guard reclaimAmount > 0 else { throw GiftSpendError.insufficientFee }
+        guard reclaimAmount == confirmedAmount else { throw GiftSpendError.amountChanged(reclaimAmount) }
+    }
 }
