@@ -42,11 +42,13 @@ extension SwapFlowPresentable {
             return
         }
 
-        guard let swapView = SwapExecutionPresentedFlowHandler(
-            flowState: state,
-            completionClosure: nil,
-            originView: view
-        ).createForm(initState: initState, source: source) else {
+        guard let swapView = SwapSetupViewFactory.createView(
+            state: state,
+            initState: initState,
+            source: source,
+            swapCompletionClosure: nil,
+            pushedFrom: view
+        ) else {
             return
         }
 
