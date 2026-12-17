@@ -273,7 +273,7 @@ private extension EvmGiftSpendCoordinator {
     }
 
     func persistReclaim(for key: EvmGiftSpendKey) {
-        let fetch = repository.fetchOperation(by: key.accountId.toHex())
+        let fetch = repository.fetchOperation(by: key.accountId.toHex(), options: .init())
         let save = repository.saveOperation({
             guard let gift = try fetch.extractNoCancellableResultData(), EvmGiftSpendKey(gift) == key else { return [] }
 
