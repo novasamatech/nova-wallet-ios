@@ -65,8 +65,12 @@ private extension ChainAccountAddFlow {
             nil
         case .modal:
             {
-                self.onAccountAdded()
-                self.modalNavigation?.dismiss(animated: true)
+                guard let navigation = self.modalNavigation, navigation.presentingViewController != nil else {
+                    self.onAccountAdded()
+                    return
+                }
+
+                navigation.dismiss(animated: true, completion: self.onAccountAdded)
             }
         }
     }
