@@ -16,8 +16,8 @@ struct SwapHistoryViewFactory {
             ),
             orderTracker: ExchangerOrderTracker.shared,
             chainRegistry: ChainRegistryFacade.sharedRegistry,
-            metaId: metaId,
             priceLocalSubscriptionFactory: PriceProviderFactory.shared,
+            metaId: metaId,
             currencyManager: currencyManager
         )
 

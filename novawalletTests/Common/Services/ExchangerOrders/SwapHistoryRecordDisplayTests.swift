@@ -55,9 +55,82 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
             XCTAssertEqual(order.isDepositProvenAbsent, expected, "case \(index)")
         }
     }
+
+    func testFailedRecordWithoutSubmittedFailingStepShowsNoTransactionHash() {
+        let failed = onChainRecord(status: .failed, txHashes: [txHash("0x01"), txHash("0x02")])
+
+        XCTAssertNil(failed.displayTxHash)
+    }
+
+    func testDelayedPendingRecordShowsItsTransactionHash() {
+        let delayed = onChainRecord(status: .pending, txHashes: [txHash("0x01", kind: .delayed)])
+
+        XCTAssertEqual(delayed.displayTxHash?.hash, "0x01")
+    }
+
+    func testFailedRecordShowsItsFailingStepHashOnTheChainItRanOn() {
+        let failingStep = SwapHistoryTxHash(chainId: "hydration", hash: "0x02", kind: .failed)
+        let failed = onChainRecord(status: .failed, txHashes: [txHash("0x01"), failingStep])
+
+        XCTAssertEqual(failed.displayTxHash, failingStep)
+    }
+
+    func testHistoricalPriceUsesCreationTimeAndSelectedCurrency() {
+        let swap = onChainRecord(status: .completed, txHashes: [])
+        let history = PriceHistory(currencyId: 1, items: [
+            PriceHistoryItem(startedAt: 1_799_999_400, value: 4.2),
+            PriceHistoryItem(startedAt: 1_799_999_401, value: 0)
+        ])
+        let prices = SwapHistoryPrices(currencyId: 1, calculators: ["polkadot": TokenPriceCalculator(history: history)])
+
+        let price = prices.price(for: chainAsset, at: swap.createdAt)
+
+        XCTAssertEqual(price?.price, "4.2")
+        XCTAssertEqual(price?.currencyId, 1)
+        XCTAssertNil(prices.price(for: chainAsset, at: swap.createdAt.addingTimeInterval(-1)))
+        XCTAssertNil(prices.price(for: chainAsset, at: swap.createdAt.addingTimeInterval(1)))
+
+        let switchedCurrency = SwapHistoryPrices(currencyId: 2, calculators: prices.calculators)
+        XCTAssertNil(switchedCurrency.price(for: chainAsset, at: swap.createdAt))
+    }
+
+    func testLastPriceExpiresOneDayAfterItsTimestamp() {
+        let history = PriceHistory(currencyId: 1, items: [
+            PriceHistoryItem(startedAt: UInt64(now.timeIntervalSince1970), value: 5)
+        ])
+        let prices = SwapHistoryPrices(currencyId: 1, calculators: ["polkadot": TokenPriceCalculator(history: history)])
+
+        XCTAssertEqual(prices.price(for: chainAsset, at: now.addingTimeInterval(1))?.price, "5")
+        XCTAssertNil(prices.price(for: chainAsset, at: now.addingTimeInterval(.secondsInDay)))
+    }
+
+    func testMissingCalculatorReturnsNoPrice() {
+        let prices = SwapHistoryPrices(currencyId: 1, calculators: [:])
+
+        XCTAssertNil(prices.price(for: chainAsset, at: now))
+    }
 }
 
 private extension SwapHistoryRecordDisplayTests {
+    var chainAsset: ChainAsset {
+        let asset = AssetModel(
+            assetId: 0,
+            icon: nil,
+            name: "Polkadot",
+            symbol: "DOT",
+            precision: 10,
+            priceId: "polkadot",
+            stakings: nil,
+            type: nil,
+            typeExtras: nil,
+            buyProviders: nil,
+            sellProviders: nil,
+            source: .remote
+        )
+        let chain = ChainModelGenerator.generateChain(assets: [asset], defaultChainId: "polkadot", addressPrefix: 0)
+        return ChainAsset(chain: chain, asset: asset)
+    }
+
     func record(order: ExchangerOrderRecord) -> SwapHistoryRecord {
         SwapHistoryRecord(
             localId: UUID(),
@@ -72,6 +145,27 @@ private extension SwapHistoryRecordDisplayTests {
             legs: [],
             order: order
         )
+    }
+
+    func onChainRecord(status: SwapHistoryStatus, txHashes: [SwapHistoryTxHash]) -> SwapHistoryRecord {
+        SwapHistoryRecord(
+            localId: UUID(),
+            metaId: "wallet",
+            createdAt: now.addingTimeInterval(-600),
+            payChainAssetId: ChainAssetId(chainId: "polkadot", assetId: 0),
+            receiveChainAssetId: ChainAssetId(chainId: "hydration", assetId: 1),
+            feeChainAssetId: ChainAssetId(chainId: "polkadot", assetId: 0),
+            amountIn: 10_000_000_000,
+            amountOutEstimate: 1_000_000,
+            routeKind: .onChain,
+            status: status,
+            legs: [],
+            txHashes: txHashes
+        )
+    }
+
+    func txHash(_ hash: ExtrinsicHash, kind: SwapHistoryTxHash.Kind? = nil) -> SwapHistoryTxHash {
+        SwapHistoryTxHash(chainId: "polkadot", hash: hash, kind: kind)
     }
 
     func order(

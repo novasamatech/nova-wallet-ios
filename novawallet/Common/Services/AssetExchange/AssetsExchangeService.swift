@@ -20,7 +20,7 @@ protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
         networkFee: Balance?,
         runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func submitSingleOperationWrapper(
@@ -186,7 +186,7 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
         networkFee: Balance?,
         runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         prepareWrapper {
             $0.createExecutionWrapper(
@@ -194,7 +194,7 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
                 networkFee: networkFee,
                 runSwapRecordId: runSwapRecordId,
                 notifyingIn: queue,
-                operationStartClosure: operationStartClosure
+                progressClosure: progressClosure
             )
         }
     }

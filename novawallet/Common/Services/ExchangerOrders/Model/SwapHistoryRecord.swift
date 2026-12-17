@@ -16,8 +16,19 @@ struct SwapHistoryRecord: Equatable {
     let routeKind: SwapHistoryRouteKind
     var status: SwapHistoryStatus = .pending
     let legs: [SwapHistoryLeg]
-    var txHashes: [String] = []
+    var txHashes: [SwapHistoryTxHash] = []
     var order: ExchangerOrderRecord?
+}
+
+struct SwapHistoryTxHash: Codable, Equatable {
+    enum Kind: String, Codable {
+        case failed
+        case delayed
+    }
+
+    let chainId: ChainModel.Id
+    let hash: ExtrinsicHash
+    var kind: Kind?
 }
 
 enum SwapHistoryRouteKind: String {

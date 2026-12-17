@@ -50,7 +50,7 @@ final class SwapExecutionInteractor {
 extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
     func submit(using estimation: AssetExchangeFee, networkFee: Balance?) {
         let initiatingMetaId = selectedWalletSettings.value?.metaId
-        let historyRecord = historyRecorder.recordSubmission(
+        var historyRecord = historyRecorder.recordSubmission(
             of: estimation,
             networkFee: networkFee,
             metaId: initiatingMetaId
@@ -64,10 +64,14 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
             networkFee: networkFee,
             runSwapRecordId: historyRecord?.localId,
             notifyingIn: .main
-        ) { [weak self] newOperationIndex in
-            runOperationIndex = newOperationIndex
-            self?.startedOperationIndex = newOperationIndex
-            self?.presenter?.didStartExecution(for: newOperationIndex)
+        ) { [weak self, historyRecorder] progress in
+            historyRecord = historyRecorder.recordProgress(progress, of: historyRecord, fee: estimation)
+
+            if case let .started(newOperationIndex) = progress {
+                runOperationIndex = newOperationIndex
+                self?.startedOperationIndex = newOperationIndex
+                self?.presenter?.didStartExecution(for: newOperationIndex)
+            }
         }
 
         execute(
@@ -77,27 +81,25 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
         ) { [weak self, historyRecorder, visibilityWriter] result in
             self?.osMediator.enableScreenSleep()
 
-            switch result {
+            switch result.mapError(AssetExchangeOperationFailure.init(wrapping:)) {
             case let .success(outcome):
                 historyRecorder.recordOutcome(outcome, of: historyRecord)
 
                 self?.handle(outcome: outcome, for: estimation, initiatingMetaId: initiatingMetaId)
-            case let .failure(error):
-                let failure = AssetExchangeOperationFailure(wrapping: error)
+            case let .failure(failure):
                 historyRecorder.recordFailure(
                     of: historyRecord,
                     failure: failure,
-                    afterSubmittedSteps: runOperationIndex > 0
+                    fee: estimation,
+                    operationIndex: runOperationIndex
                 )
-                Self.revealFailedOperationAssets(
+                visibilityWriter.revealFailedOperationAssets(
                     of: estimation,
                     failedAt: runOperationIndex,
                     failure: failure,
-                    for: initiatingMetaId,
-                    using: visibilityWriter
+                    for: initiatingMetaId
                 )
-                self?.notifyFailedExecutionIfSubmitted(for: estimation, failure: failure)
-                self?.presenter?.didFailExecution(with: failure)
+                self?.handle(failure: failure, for: estimation)
             }
         }
     }
@@ -121,6 +123,11 @@ private extension SwapExecutionInteractor {
             presenter?.didHandOff(to: recordId)
             observeOrder(of: recordId, metaId: initiatingMetaId)
         }
+    }
+
+    func handle(failure: AssetExchangeOperationFailure, for estimation: AssetExchangeFee) {
+        notifyFailedExecutionIfSubmitted(for: estimation, failure: failure)
+        presenter?.didFailExecution(with: failure)
     }
 
     func observeOrder(of recordId: UUID, metaId: MetaAccountModel.Id?) {
@@ -173,13 +180,14 @@ private extension SwapExecutionInteractor {
 
         notifyExecutionFinished(for: estimation)
     }
+}
 
-    static func revealFailedOperationAssets(
+private extension AssetVisibilityWriting {
+    func revealFailedOperationAssets(
         of estimation: AssetExchangeFee,
         failedAt operationIndex: Int,
         failure: AssetExchangeOperationFailure,
-        for metaId: MetaAccountModel.Id?,
-        using visibilityWriter: AssetVisibilityWriting
+        for metaId: MetaAccountModel.Id?
     ) {
         let assetIds = estimation.assetsToReveal(after: failure, at: operationIndex)
 
@@ -187,7 +195,7 @@ private extension SwapExecutionInteractor {
             return
         }
 
-        visibilityWriter.apply(
+        apply(
             event: .userInitiatedReceipt,
             metaId: metaId,
             ids: assetIds,

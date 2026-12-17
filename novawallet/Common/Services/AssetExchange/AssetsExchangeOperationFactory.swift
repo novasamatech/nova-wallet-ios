@@ -13,7 +13,7 @@ protocol AssetsExchangeOperationFactoryProtocol {
         networkFee: Balance?,
         runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func createSingleOperationSubmitWrapper(
@@ -274,7 +274,7 @@ extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol
         networkFee: Balance?,
         runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         do {
             let atomicOperations = try prepareAtomicOperations(
@@ -291,7 +291,7 @@ extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol
                 operations: atomicOperations,
                 fee: fee,
                 operationQueue: operationQueue,
-                operationStartClosure: operationStartClosure,
+                progressClosure: progressClosure,
                 notificationQueue: queue,
                 logger: logger
             )

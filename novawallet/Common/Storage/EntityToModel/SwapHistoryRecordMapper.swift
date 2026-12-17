@@ -23,8 +23,7 @@ extension SwapHistoryRecordMapper: CoreDataMapperProtocol {
             let amountOutEstimate = entity.amountOutEstimate.flatMap({ BigUInt($0) }),
             let routeKind = entity.routeKind.flatMap(SwapHistoryRouteKind.init(rawValue:)),
             let status = entity.status.flatMap(SwapHistoryStatus.init(rawValue:)),
-            let legs = entity.legs,
-            let txHashes = entity.txHashes else {
+            let legs = entity.legs else {
             throw CommonError.dataCorruption
         }
 
@@ -43,7 +42,7 @@ extension SwapHistoryRecordMapper: CoreDataMapperProtocol {
             routeKind: routeKind,
             status: status,
             legs: try JSONDecoder().decode([SwapHistoryLeg].self, from: legs),
-            txHashes: try JSONDecoder().decode([String].self, from: txHashes),
+            txHashes: Self.txHashes(of: entity),
             order: try entity.orderId.map { try Self.order(withId: $0, from: entity) }
         )
     }
@@ -79,6 +78,24 @@ extension SwapHistoryRecordMapper: CoreDataMapperProtocol {
 }
 
 extension SwapHistoryRecordMapper {
+    static func txHashes(of entity: CoreDataEntity) -> [SwapHistoryTxHash] {
+        guard let data = entity.txHashes else {
+            return []
+        }
+
+        if let txHashes = try? JSONDecoder().decode([SwapHistoryTxHash].self, from: data) {
+            return txHashes
+        }
+
+        guard let chainId = entity.payChainId, let hashes = try? JSONDecoder().decode([String].self, from: data) else {
+            return []
+        }
+
+        let kind: SwapHistoryTxHash.Kind = entity.status == SwapHistoryStatus.failed.rawValue ? .failed : .delayed
+
+        return hashes.map { SwapHistoryTxHash(chainId: chainId, hash: $0, kind: kind) }
+    }
+
     static func apply(_ order: ExchangerOrderRecord, to entity: CoreDataEntity) throws {
         entity.orderId = order.orderId
         entity.orderPayChainId = order.payAsset.chainId

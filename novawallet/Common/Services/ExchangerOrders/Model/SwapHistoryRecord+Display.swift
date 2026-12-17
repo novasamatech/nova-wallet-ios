@@ -46,6 +46,14 @@ extension SwapHistoryRecord {
         }
     }
 
+    var displayTxHash: SwapHistoryTxHash? {
+        guard let order else {
+            return txHashes.last { $0.kind != nil }
+        }
+
+        return order.depositTxHash.map { SwapHistoryTxHash(chainId: order.payAsset.chainId, hash: $0) }
+    }
+
     func receivedAmount(precision: UInt16) -> Balance? {
         guard let order else {
             return amountOutActual
@@ -78,6 +86,29 @@ extension SwapHistoryDisplayStatus {
         case .failed, .refunded, .expired:
             return .failedAndRefunded
         }
+    }
+}
+
+struct SwapHistoryPrices {
+    let currencyId: Int
+    let calculators: [AssetModel.PriceId: TokenPriceCalculator]
+
+    func price(for chainAsset: ChainAsset, at date: Date) -> PriceData? {
+        let timestamp = date.timeIntervalSince1970
+
+        guard
+            let priceId = chainAsset.asset.priceId,
+            let calculator = calculators[priceId],
+            calculator.history.currencyId == currencyId,
+            let last = calculator.history.items.last,
+            timestamp >= 0,
+            timestamp - TimeInterval(last.startedAt) < TimeInterval.secondsInDay,
+            let value = calculator.calculatePrice(for: UInt64(timestamp)),
+            value > 0 else {
+            return nil
+        }
+
+        return .amount(value, identifier: priceId, currencyId: currencyId)
     }
 }
 

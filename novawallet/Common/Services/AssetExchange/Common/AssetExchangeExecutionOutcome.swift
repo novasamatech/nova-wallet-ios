@@ -20,6 +20,11 @@ enum AssetExchangeStepOutcome: Equatable {
     case handedOff(UUID)
 }
 
+enum AssetExchangeExecutionProgress: Equatable {
+    case started(operationIndex: Int)
+    case executed(operationIndex: Int, txHash: ExtrinsicHash, amountIn: Balance? = nil)
+}
+
 enum AssetExchangeExecutionOutcome: Equatable {
     case completed(amountOut: Balance?, amountIn: Balance? = nil)
     case handedOff(UUID, remainingFromOperation: Int?, amountIn: Balance? = nil)
