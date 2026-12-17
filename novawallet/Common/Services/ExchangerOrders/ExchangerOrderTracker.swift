@@ -19,6 +19,7 @@ final class ExchangerOrderTracker {
     private var isActivated = false
     private var isAppActive = false
     private var orders: [UUID: ExchangerOrderRecord] = [:]
+    private var pendingDeposits: [UUID: String] = [:]
     private var checkingIds: Set<UUID> = []
     private var settledIds: Set<UUID> = []
     private var failureStreaks: [UUID: Int] = [:]
@@ -80,6 +81,13 @@ extension ExchangerOrderTracker: ExchangerOrderTracking {
         intake([record])
     }
 
+    func isAwaitingDeposit(for recordId: UUID, orderId: String) -> Bool {
+        mutex.lock()
+        defer { mutex.unlock() }
+
+        return pendingDeposits[recordId] == orderId
+    }
+
     func observe(_ recordId: UUID, by owner: AnyObject) {
         let now = timeProvider()
         let key = ObjectIdentifier(owner)
@@ -130,6 +138,12 @@ private extension ExchangerOrderTracker {
                 continue
             }
 
+            if order.state != .awaitingDeposit || order.localPhase != .depositSigning {
+                pendingDeposits[record.localId] = nil
+            } else if orders[record.localId] == nil {
+                pendingDeposits[record.localId] = order.orderId
+            }
+
             if order.state.isFinal {
                 if order.finalHandledAt == nil {
                     settledIds.insert(record.localId)
@@ -166,7 +180,7 @@ private extension ExchangerOrderTracker {
 
             let saveWrapper = OperationCombiningService<ExchangerOrderCheckOutcome>.compoundNonOptionalWrapper(
                 operationQueue: operationQueue
-            ) { [store, timeProvider] in
+            ) { [weak self, store, timeProvider] in
                 let outcome = check.order.tracked.resolving(
                     statusWrapper.targetOperation.result,
                     orderId: check.order.orderId,
@@ -175,6 +189,11 @@ private extension ExchangerOrderTracker {
 
                 guard case let .updated(tracked) = outcome else {
                     return .createWithResult(outcome)
+                }
+
+                // A failed or delayed database write must never keep a closed order eligible for funding.
+                if tracked.state != .awaitingDeposit {
+                    self?.revokeDeposit(for: check.recordId)
                 }
 
                 return store.createTrackedStateSaveWrapper(for: check.recordId, tracked: tracked)
@@ -195,6 +214,12 @@ private extension ExchangerOrderTracker {
                 waitUntilFinished: false
             )
         }
+    }
+
+    func revokeDeposit(for recordId: UUID) {
+        mutex.lock()
+        pendingDeposits[recordId] = nil
+        mutex.unlock()
     }
 
     func complete(_ check: Check, result: Result<ExchangerOrderCheckOutcome, Error>) {
@@ -220,6 +245,7 @@ private extension ExchangerOrderTracker {
                 isSettling = settledIds.insert(recordId).inserted
             }
         case .success(.removed):
+            pendingDeposits[recordId] = nil
             failureStreaks[recordId] = nil
             orders[recordId] = nil
         case let .failure(error):

@@ -6,6 +6,7 @@ protocol ExchangerOrderTracking: AnyObject {
 
     func activate()
     func register(_ record: SwapHistoryRecord)
+    func isAwaitingDeposit(for recordId: UUID, orderId: String) -> Bool
     func observe(_ recordId: UUID, by owner: AnyObject)
     func stopObserving(by owner: AnyObject)
 }
@@ -20,6 +21,8 @@ protocol SwapHistoryStoreProtocol {
     func createAttachOrderWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
 
     func createRunSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
+
+    func createSpentAmountSaveWrapper(for recordId: UUID, amountIn: Balance) -> CompoundOperationWrapper<Void>
 
     func createDepositSaveWrapper(
         for recordId: UUID,

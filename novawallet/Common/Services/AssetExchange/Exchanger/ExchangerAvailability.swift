@@ -17,7 +17,7 @@ struct ExchangerAvailabilityState: Equatable {
 protocol ExchangerAvailabilityProtocol: AnyObject {
     func refresh()
     func refreshCatalogueIfStale()
-    func refuseRegion()
+    func refuseRegion(for sendMark: ExchangerSendMark)
 
     func subscribe(
         _ target: AnyObject,
@@ -47,7 +47,6 @@ final class ExchangerAvailability {
     private let state = Observable(state: ExchangerAvailabilityState(region: .none, catalogue: nil))
     private var isStarted = false
     private var isCatalogueLoading = false
-    private var sentChecks: UInt64 = 0
     private var appliedCheck: UInt64 = 0
 
     init(
@@ -70,57 +69,19 @@ final class ExchangerAvailability {
 // MARK: Private
 
 private extension ExchangerAvailability {
-    func nextCheckNumber() -> UInt64 {
-        mutex.lock()
-        defer { mutex.unlock() }
-
-        sentChecks += 1
-        return sentChecks
-    }
-
     func sendCheck(intent: NovaAuthDemandIntent) {
-        let checkNumber = nextCheckNumber()
-        let checkWrapper = client.createRegionCheckWrapper(intent: intent)
+        let sendMark = ExchangerSendMark()
+        let checkWrapper = client.createRegionCheckWrapper(intent: intent, sendMark: sendMark)
 
         let applyOperation = ClosureOperation<Void> { [weak self] in
             let answer = try checkWrapper.targetOperation.extractNoCancellableResultData()
-            self?.apply(answer: answer, checkNumber: checkNumber)
+            self?.apply(answer: answer, for: sendMark)
         }
 
         applyOperation.addDependency(checkWrapper.targetOperation)
 
         let wrapper = checkWrapper.insertingTail(operation: applyOperation)
         operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
-    }
-
-    func apply(answer: ExchangerRegionAnswer, checkNumber: UInt64) {
-        mutex.lock()
-        defer { mutex.unlock() }
-
-        guard checkNumber > appliedCheck else {
-            return
-        }
-
-        if answer != .inconclusive {
-            appliedCheck = checkNumber
-        }
-
-        let current = state.state
-
-        let region: ExchangerRegionState = switch answer {
-        case .available:
-            .available
-        case .refused:
-            .refused
-        case .inconclusive:
-            current.region == .available ? .none : current.region
-        }
-
-        if region != current.region {
-            logger.debug("Exchanger region: \(region)")
-        }
-
-        state.state = ExchangerAvailabilityState(region: region, catalogue: current.catalogue)
     }
 
     func apply(catalogueResult result: Result<ExchangerAssetList, Error>) {
@@ -174,6 +135,38 @@ private extension ExchangerAvailability {
 // MARK: ExchangerAvailabilityProtocol
 
 extension ExchangerAvailability: ExchangerAvailabilityProtocol {
+    func apply(answer: ExchangerRegionAnswer, for sendMark: ExchangerSendMark) {
+        mutex.lock()
+        defer { mutex.unlock() }
+
+        let checkNumber = sendMark.requestNumber
+
+        guard checkNumber > appliedCheck else {
+            return
+        }
+
+        if answer != .inconclusive {
+            appliedCheck = checkNumber
+        }
+
+        let current = state.state
+
+        let region: ExchangerRegionState = switch answer {
+        case .available:
+            .available
+        case .refused:
+            .refused
+        case .inconclusive:
+            current.region == .available ? .none : current.region
+        }
+
+        if region != current.region {
+            logger.debug("Exchanger region: \(region)")
+        }
+
+        state.state = ExchangerAvailabilityState(region: region, catalogue: current.catalogue)
+    }
+
     func refresh() {
         mutex.lock()
         isStarted = true
@@ -187,8 +180,8 @@ extension ExchangerAvailability: ExchangerAvailabilityProtocol {
         loadCatalogue(intent: .userDriven, refetchingStaleCopy: true)
     }
 
-    func refuseRegion() {
-        apply(answer: .refused, checkNumber: nextCheckNumber())
+    func refuseRegion(for sendMark: ExchangerSendMark) {
+        apply(answer: .refused, for: sendMark)
     }
 
     func subscribe(

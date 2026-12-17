@@ -1,10 +1,75 @@
 import XCTest
 import NovaAuth
+import Foundation_iOS
 @testable import novawallet
 
 final class ExchangerApiClientTests: XCTestCase {
     private let usdt = ExchangerApiExamples.usdt
     private let eth = ExchangerApiExamples.eth
+
+    func testRegionalRefusalsFollowDispatchOrderAcrossQuotesAndOrders() throws {
+        let context = try ExchangerApiTestContext()
+        let refused = ExchangerApiReply.envelope(451, "region_unavailable")
+        context.replies = [refused, refused, .success(#"{"available":true}"#), refused]
+        let client = context.createClient()
+        let availability = ExchangerAvailability(
+            client: client,
+            applicationHandler: ApplicationHandler(),
+            operationQueue: OperationQueue(),
+            timeProvider: { 0 },
+            logger: Logger.shared
+        )
+        let queue = DispatchQueue(label: "io.novawallet.tests.exchanger.region")
+        var regions: [ExchangerRegionState] = []
+        availability.subscribe(self, notifyingIn: queue) { regions.append($0.region) }
+
+        let laterMark = ExchangerSendMark()
+        let laterOrder = client.createOrderWrapper(for: ExchangerApiExamples.orderRequest, sendMark: laterMark)
+        let checkMark = ExchangerSendMark()
+        let check = client.createRegionCheckWrapper(intent: .userDriven, sendMark: checkMark)
+        let quoteMark = ExchangerSendMark()
+        let orderMark = ExchangerSendMark()
+
+        XCTAssertEqual(
+            context.runError(client.createQuoteWrapper(for: ExchangerApiExamples.quoteRequest, sendMark: quoteMark)),
+            .regionRefused
+        )
+        XCTAssertEqual(
+            context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest, sendMark: orderMark)),
+            .regionRefused
+        )
+        let answer = try context.run(check)
+        availability.apply(answer: answer, for: checkMark)
+        availability.refuseRegion(for: quoteMark)
+        availability.refuseRegion(for: orderMark)
+        XCTAssertEqual(queue.sync { regions }, [.none, .available])
+
+        XCTAssertEqual(context.runError(laterOrder), .regionRefused)
+        availability.refuseRegion(for: laterMark)
+        availability.apply(answer: answer, for: checkMark)
+        XCTAssertEqual(queue.sync { regions }, [.none, .available, .refused])
+    }
+
+    func testInconclusiveCheckDoesNotSupersedePendingRefusal() throws {
+        let context = try ExchangerApiTestContext()
+        let availability = ExchangerAvailability(
+            client: context.createClient(),
+            applicationHandler: ApplicationHandler(),
+            operationQueue: OperationQueue(),
+            timeProvider: { 0 },
+            logger: Logger.shared
+        )
+        let queue = DispatchQueue(label: "io.novawallet.tests.exchanger.inconclusive")
+        var regions: [ExchangerRegionState] = []
+        availability.subscribe(self, notifyingIn: queue) { regions.append($0.region) }
+
+        let quoteMark = ExchangerSendMark()
+        quoteMark.markSent()
+        availability.apply(answer: .inconclusive, for: ExchangerSendMark())
+        availability.refuseRegion(for: quoteMark)
+
+        XCTAssertEqual(queue.sync { regions }, [.none, .refused])
+    }
 
     func testRegionCheckAndAssetsExamplesDecode() throws {
         let context = try ExchangerApiTestContext()

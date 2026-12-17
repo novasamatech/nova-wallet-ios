@@ -8,6 +8,7 @@ protocol EvmTrackedSubmissionFactoryProtocol {
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
         signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard?,
         historyDraft: @escaping EvmHistoryDraftClosure
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction>
 }
@@ -44,13 +45,19 @@ extension EvmTrackedSubmissionFactory: EvmTrackedSubmissionFactoryProtocol {
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
         signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard?,
         historyDraft: @escaping EvmHistoryDraftClosure
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         // Built on execution: the builder closure may read operations the caller makes this wrapper depend on.
         let submissionWrapper = OperationCombiningService<EvmSubmittedTransaction>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
         ) { [submissionService] in
-            submissionService.createSubmissionWrapper(closure, price: price, signer: signer)
+            submissionService.createSubmissionWrapper(
+                closure,
+                price: price,
+                signer: signer,
+                submissionGuard: submissionGuard
+            )
         }
 
         let draftOperation = historyRepository.saveOperation({

@@ -36,6 +36,39 @@ final class SwapExecutionPresenter {
         quote.netReceiveEstimate
     }
 
+    private var isCompleted: Bool {
+        switch state {
+        case .completed:
+            true
+        case let .exchanging(exchange):
+            exchange.order?.state == .completed
+        case .inProgress, .failed, nil:
+            false
+        }
+    }
+
+    private var displayedAmountIn: Balance {
+        switch state {
+        case let .completed(_, spentAmount, _):
+            spentAmount ?? quote.route.amountIn
+        case let .exchanging(exchange) where exchange.order?.state == .completed:
+            exchange.record?.amountIn ?? quote.route.amountIn
+        default:
+            quote.route.amountIn
+        }
+    }
+
+    private var receivedAmount: Balance? {
+        switch state {
+        case let .completed(_, _, amount):
+            amount
+        case let .exchanging(exchange):
+            orderPresentation(for: exchange).receivedAmount
+        default:
+            nil
+        }
+    }
+
     var feeAssetPrice: PriceData? {
         priceStore.fetchPrice(for: model.feeAsset.chainAssetId)
     }
@@ -84,16 +117,16 @@ final class SwapExecutionPresenter {
                 remainedTime: execTimer?.remainedInterval ?? 0,
                 locale: selectedLocale
             )
-        case let .completed(date, receivedAmount):
+        case let .completed(date, _, receivedAmount):
             executionViewModelFactory.createCompletedViewModel(
                 for: date,
                 receivedAmount: detailsViewModelFactory.assetViewModel(
                     chainAsset: chainAssetOut,
-                    amount: receivedAmount,
+                    amount: receivedAmount ?? netAmountOut,
                     priceData: nil,
                     locale: selectedLocale
                 ).amount,
-                isEstimate: false,
+                isEstimate: receivedAmount == nil,
                 viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil,
                 locale: selectedLocale
             )
@@ -125,7 +158,7 @@ final class SwapExecutionPresenter {
     private func provideAssetInViewModel() {
         let viewModel = detailsViewModelFactory.assetViewModel(
             chainAsset: chainAssetIn,
-            amount: model.quote.route.amountIn,
+            amount: displayedAmountIn,
             priceData: payAssetPrice,
             locale: selectedLocale
         )
@@ -136,12 +169,12 @@ final class SwapExecutionPresenter {
     private func provideAssetOutViewModel() {
         let viewModel = detailsViewModelFactory.assetViewModel(
             chainAsset: chainAssetOut,
-            amount: exchangeReceivedAmount ?? netAmountOut,
+            amount: receivedAmount ?? netAmountOut,
             priceData: receiveAssetPrice,
             locale: selectedLocale
         )
 
-        let isEstimate = quote.hasExchangeOperation && exchangeReceivedAmount == nil
+        let isEstimate = (quote.hasExchangeOperation || isCompleted) && receivedAmount == nil
 
         view?.didReceiveAssetOut(viewModel: viewModel.approximated(isEstimate))
     }
@@ -150,8 +183,8 @@ final class SwapExecutionPresenter {
         let params = RateParams(
             assetDisplayInfoIn: chainAssetIn.assetDisplayInfo,
             assetDisplayInfoOut: chainAssetOut.assetDisplayInfo,
-            amountIn: model.quote.route.amountIn,
-            amountOut: netAmountOut
+            amountIn: displayedAmountIn,
+            amountOut: receivedAmount ?? netAmountOut
         )
 
         let viewModel = detailsViewModelFactory.rateViewModel(from: params, locale: selectedLocale)
@@ -182,7 +215,6 @@ final class SwapExecutionPresenter {
     }
 
     private func updateSwapDetails() {
-        provideRateViewModel()
         provideRouteViewModel()
         provideFeeViewModel()
     }
@@ -190,6 +222,7 @@ final class SwapExecutionPresenter {
     func updateSwapAssets() {
         provideAssetInViewModel()
         provideAssetOutViewModel()
+        provideRateViewModel()
     }
 
     func clearTimer() {
@@ -231,12 +264,13 @@ final class SwapExecutionPresenter {
         provideStepsViewModel()
     }
 
-    private func updateCompletedStateIfNeeded(receivedAmount: Balance) {
+    private func updateCompletedStateIfNeeded(spentAmount: Balance?, receivedAmount: Balance?) {
         clearTimer()
 
-        state = .completed(date: Date(), receivedAmount: receivedAmount)
+        state = .completed(date: Date(), spentAmount: spentAmount, receivedAmount: receivedAmount)
 
         provideExecutionViewModel()
+        updateSwapAssets()
     }
 
     private func updateFailedStateIfNeeded(with failure: AssetExchangeOperationFailure) {
@@ -304,20 +338,11 @@ extension SwapExecutionPresenter: SwapExecutionPresenterProtocol {
     }
 
     func activateClose() {
-        let isSwapCompleted = switch state {
-        case .completed:
-            true
-        case let .exchanging(exchange):
-            exchange.order?.state == .completed
-        case .inProgress, .failed, nil:
-            false
-        }
-
         wireframe.close(
             on: view,
             payChainAsset: chainAssetIn,
             receiveChainAsset: chainAssetOut,
-            isSwapCompleted: isSwapCompleted
+            isSwapCompleted: isCompleted
         )
     }
 
@@ -335,8 +360,8 @@ extension SwapExecutionPresenter: SwapExecutionInteractorOutputProtocol {
         updateInProgressStateIfNeeded(for: operationIndex)
     }
 
-    func didCompleteFullExecution(received amount: Balance) {
-        updateCompletedStateIfNeeded(receivedAmount: amount)
+    func didCompleteFullExecution(spent amountIn: Balance?, received amountOut: Balance?) {
+        updateCompletedStateIfNeeded(spentAmount: amountIn, receivedAmount: amountOut)
 
         trackSwapCompleted()
     }
