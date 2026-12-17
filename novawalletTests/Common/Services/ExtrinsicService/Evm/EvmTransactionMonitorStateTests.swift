@@ -168,6 +168,30 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
         XCTAssertEqual(timing.minHeadCheckSpacing, 2)
     }
 
+    func testUnknownNonceOnlyEndsOnAnAvailableNullAtRecoveryDeadline() {
+        var state = makeState(nonce: nil, deadline: 86400)
+        XCTAssertEqual(state.decide(on: .noReceipt(latestNonce: nil), at: time(86399)), .wait)
+        XCTAssertEqual(state.decide(on: .unavailable, at: time(86400)), .wait)
+        XCTAssertEqual(state.decide(on: .receipt(makeReceipt(status: nil)), at: time(86401)), .wait)
+        XCTAssertEqual(state.decide(on: .noReceipt(latestNonce: nil), at: time(86402)), .stillPending)
+    }
+
+    func testNodePolicyRefusalsCannotExcludeEarlierAcceptance() throws {
+        for message in [
+            "transaction underpriced",
+            "exceeds block gas limit",
+            "max fee per gas less than block base fee",
+            "exceeds the configured cap",
+            "oversized data"
+        ] {
+            XCTAssertFalse(try decodeError(message: message).isDefinitiveEvmSendRejection)
+        }
+
+        for message in ["invalid signature", "max priority fee per gas higher than max fee per gas"] {
+            XCTAssertTrue(try decodeError(message: message).isDefinitiveEvmSendRejection)
+        }
+    }
+
     func testAlreadyKnownIsNotDefinitive() throws {
         XCTAssertFalse(try decodeError(message: "already known").isDefinitiveEvmSendRejection)
     }

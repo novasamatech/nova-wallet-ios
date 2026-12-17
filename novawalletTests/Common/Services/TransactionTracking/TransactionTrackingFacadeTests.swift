@@ -7,11 +7,39 @@ import XCTest
 
 final class TransactionTrackingFacadeTests: XCTestCase {
     private let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 0, isEthereumBased: true)
+    private let chainRegistry = MockChainRegistryProtocol()
     private let tracker = MockChainTransactionTracking()
     private let watch = MockTransactionWatching()
     private let resolver = MockTransactionHistoryResolving()
     private let eventCenter = MockEventCenterProtocol()
     private var resultClosures: [(TransactionWatchResult) -> Void] = []
+
+    func testDeletionReleasesWaiterAndRejectsLateOutcomeAfterReaddingChain() throws {
+        let facade = makeFacade()
+        let request = makeRequest(nonce: 7, mode: .fresh)
+        var update: (([DataProviderChange<ChainModel>]) -> Void)?
+        stub(chainRegistry) { stub in
+            stub.chainsSubscribe(any(), runningInQueue: any(), filterStrategy: any(), updateClosure: any())
+                .then { _, _, _, closure in update = closure }
+        }
+
+        facade.activate()
+        facade.track(request)
+        let waiter = facade.createResultWrapper(for: request.key, budget: 60).targetOperation
+        waiter.start()
+        XCTAssertTrue(waiter.isExecuting)
+
+        update?([.delete(deletedIdentifier: chain.chainId)])
+        guard case .stillPending = try waiter.extractNoCancellableResultData() else {
+            return XCTFail("Removed watch delivered an outcome")
+        }
+        verify(watch, times(1)).stop()
+
+        facade.track(request)
+        resultClosures.first?(.decided(.dropped(.nonceConsumed)))
+        verify(resolver, never()).createResolutionWrapper(for: any(), outcome: any())
+        verify(tracker, times(2)).startWatch(for: any(), chain: any(), onResult: any())
+    }
 
     func testFreshTrackUpgradesRecoveredWatchOnce() {
         let facade = makeFacade()
@@ -80,7 +108,6 @@ final class TransactionTrackingFacadeTests: XCTestCase {
 
 private extension TransactionTrackingFacadeTests {
     func makeFacade() -> TransactionTrackingFacade {
-        let chainRegistry = MockChainRegistryProtocol()
         stub(chainRegistry) { [chain] stub in
             stub.getChain(for: any()).thenReturn(chain)
         }
