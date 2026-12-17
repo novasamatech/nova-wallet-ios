@@ -128,28 +128,41 @@ private extension CDTransactionItem {
         let incomingNonce = try container.decodeIfPresent(String.self, forKey: .nonce)
 
         if isERC20Transfer {
-            let payer = try container.decode(String.self, forKey: .sender).lowercased()
-
-            if incoming == .pending, incomingNonce == nil {
+            guard
+                try container.decode(CallCodingPath.self, forKey: .callPath).isERC20Transfer,
+                incoming != .pending || incomingNonce != nil else {
                 return false
             }
 
-            // Only observed logs have a transaction index. Legacy drafts can also lack a nonce.
-            if let txIndex, nonce == nil, payer == receiver?.lowercased(), payer != sender?.lowercased() {
-                if incoming == .pending {
-                    return true
-                }
+            let payer = try container.decode(String.self, forKey: .sender)
+            let payee = try container.decode(String.self, forKey: .receiver)
+            let asset = try container.decode(UInt32.self, forKey: .assetId)
 
-                if stored == .pending, incoming == .success,
-                   try container.decodeIfPresent(UInt16.self, forKey: .txIndex) == txIndex.uint16Value {
-                    return true
-                }
-            }
-
+            // Credited amounts may differ from the request. Compare only the transfer identity.
             guard
-                payer == sender?.lowercased(),
-                try container.decodeIfPresent(String.self, forKey: .receiver)?.lowercased() == receiver?.lowercased(),
-                try container.decode(UInt32.self, forKey: .assetId) == UInt32(bitPattern: assetId) else {
+                payer.lowercased() == sender?.lowercased(),
+                payee.lowercased() == receiver?.lowercased(),
+                asset == UInt32(bitPattern: assetId) else {
+                // A nonce identifies a local draft. Legacy drafts lack both nonce and transaction index.
+                guard nonce == nil, let txIndex else { return false }
+
+                guard incoming == .pending else {
+                    return try stored == .pending && incoming == .success &&
+                        payer.lowercased() == receiver?.lowercased() && payer.lowercased() != sender?.lowercased() &&
+                        container.decodeIfPresent(UInt16.self, forKey: .txIndex) == txIndex.uint16Value
+                }
+
+                // Correct the payment identity while retaining any execution evidence or failure.
+                guard blockNumber != nil || stored == .failed else { return true }
+                sender = payer
+                receiver = payee
+                assetId = Int32(bitPattern: asset)
+                amountInPlank = try container.decodeIfPresent(String.self, forKey: .amountInPlank)
+                nonce = incomingNonce
+                if stored == .success {
+                    status = incoming.rawValue
+                }
+
                 return false
             }
         }
