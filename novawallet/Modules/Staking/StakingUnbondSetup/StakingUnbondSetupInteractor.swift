@@ -21,7 +21,8 @@ final class StakingUnbondSetupInteractor: RuntimeConstantFetching, AccountFetchi
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
-    private(set) var controllerId: AccountId?
+    private(set) var controllerFee = StakingControllerFeeState()
+    var controllerId: AccountId? { controllerFee.controllerId }
 
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var ledgerProvider: AnyDataProvider<DecodedLedgerInfo>?
@@ -155,7 +156,7 @@ extension StakingUnbondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
             clear(dataProvider: &ledgerProvider)
 
             let maybeStashItem = try result.get()
-            controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
+            controllerFee.controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
@@ -204,7 +205,7 @@ extension StakingUnbondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
             }
 
         } catch {
-            controllerId = nil
+            controllerFee.controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveAccountBalance(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))
@@ -233,7 +234,7 @@ extension StakingUnbondSetupInteractor: WalletLocalStorageSubscriber, WalletLoca
         chainId _: ChainModel.Id,
         assetId _: AssetModel.Id
     ) {
-        guard accountId == controllerId else {
+        guard controllerFee.receiveBalance(result, for: accountId) else {
             return
         }
 
@@ -247,6 +248,7 @@ extension StakingUnbondSetupInteractor: ExtrinsicFeeProxyDelegate {
             return
         }
 
+        controllerFee.feeOrigin = (try? result.get())?.originAccountId
         presenter?.didReceiveFee(result: result)
     }
 }

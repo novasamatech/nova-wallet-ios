@@ -933,6 +933,7 @@
 		0C93FB2A2B85E26A009EE2DD /* NFTClearService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C93FB292B85E26A009EE2DD /* NFTClearService.swift */; };
 		0C93FCA32B885979009EE2DD /* DeviceOrientationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C93FCA22B885979009EE2DD /* DeviceOrientationManager.swift */; };
 		0C9525E32A7AAB2A00BD724D /* StakingTimeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C9525E22A7AAB2A00BD724D /* StakingTimeModel.swift */; };
+		62B67C0B72524115AC3F7A66 /* StakingControllerFeeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14EA03737DF94D1B89C52E42 /* StakingControllerFeeState.swift */; };
 		0C9525E52A7AF82B00BD724D /* DirectStakingMinStakeBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C9525E42A7AF82B00BD724D /* DirectStakingMinStakeBuilder.swift */; };
 		0C9525E72A7AFA2C00BD724D /* ValueResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C9525E62A7AFA2C00BD724D /* ValueResolver.swift */; };
 		0C9525EB2A7B7F5000BD724D /* ChainModel+Additional.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C9525EA2A7B7F5000BD724D /* ChainModel+Additional.swift */; };
@@ -8387,6 +8388,7 @@
 		0C93FB292B85E26A009EE2DD /* NFTClearService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFTClearService.swift; sourceTree = "<group>"; };
 		0C93FCA22B885979009EE2DD /* DeviceOrientationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceOrientationManager.swift; sourceTree = "<group>"; };
 		0C9525E22A7AAB2A00BD724D /* StakingTimeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StakingTimeModel.swift; sourceTree = "<group>"; };
+		14EA03737DF94D1B89C52E42 /* StakingControllerFeeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StakingControllerFeeState.swift; sourceTree = "<group>"; };
 		0C9525E42A7AF82B00BD724D /* DirectStakingMinStakeBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectStakingMinStakeBuilder.swift; sourceTree = "<group>"; };
 		0C9525E62A7AFA2C00BD724D /* ValueResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValueResolver.swift; sourceTree = "<group>"; };
 		0C9525EA2A7B7F5000BD724D /* ChainModel+Additional.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChainModel+Additional.swift"; sourceTree = "<group>"; };
@@ -24899,6 +24901,7 @@
 				847ABE3028532E1B00851218 /* RelayStakingConsensusType.swift */,
 				F4A12BF6260B61E900392C33 /* StakingManageOption.swift */,
 				0C9525E22A7AAB2A00BD724D /* StakingTimeModel.swift */,
+				14EA03737DF94D1B89C52E42 /* StakingControllerFeeState.swift */,
 				0C9525E42A7AF82B00BD724D /* DirectStakingMinStakeBuilder.swift */,
 				0CE629DF2AA9B70200E250BD /* CalculatedReward.swift */,
 				D03EB73B177017CDD68E8FFA /* StakingType+Analytics.swift */,
@@ -39131,6 +39134,7 @@
 				06FD6F5999D57B27B29C8738 /* ParaStkStakeConfirmViewFactory.swift in Sources */,
 				2DEDEF442E4BE208008F07B2 /* MultisigNotificationsViewFactory.swift in Sources */,
 				0C9525E32A7AAB2A00BD724D /* StakingTimeModel.swift in Sources */,
+				62B67C0B72524115AC3F7A66 /* StakingControllerFeeState.swift in Sources */,
 				0CFA16192B0CE709007AF885 /* UtilityPallet.swift in Sources */,
 				8846F73129D6BE5000B8B776 /* Data+base58.swift in Sources */,
 				2BBA744323AA0BF6FE53C212 /* CollatorStakingSelectProtocols.swift in Sources */,

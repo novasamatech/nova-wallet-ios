@@ -146,11 +146,12 @@ extension StakingRebondSetupPresenter: StakingRebondSetupInteractorOutputProtoco
         switch result {
         case let .success(feeInfo):
             fee = feeInfo
-
-            provideFeeViewModel()
         case let .failure(error):
+            fee = nil
             logger?.error("Did receive fee error: \(error)")
         }
+
+        provideFeeViewModel()
     }
 
     func didReceiveStakingLedger(result: Result<Staking.Ledger?, Error>) {
@@ -185,10 +186,22 @@ extension StakingRebondSetupPresenter: StakingRebondSetupInteractorOutputProtoco
     }
 
     func didReceiveStashItem(result: Result<StashItem?, Error>) {
-        switch result {
-        case let .success(stashItem):
-            self.stashItem = stashItem
-        case let .failure(error):
+        let item = try? result.get()
+        if stashItem?.controller != item?.controller {
+            controller = nil
+            if fee != nil {
+                fee = nil
+                provideFeeViewModel()
+            }
+            if balance != nil {
+                balance = nil
+                provideTransferableViewModel()
+            }
+        }
+
+        stashItem = item
+
+        if case let .failure(error) = result {
             logger?.error("Received stash item error: \(error)")
         }
     }
@@ -204,10 +217,11 @@ extension StakingRebondSetupPresenter: StakingRebondSetupInteractorOutputProtoco
             } else {
                 balance = nil
             }
-
-            provideTransferableViewModel()
         case let .failure(error):
+            balance = nil
             logger?.error("Account Info subscription error: \(error)")
         }
+
+        provideTransferableViewModel()
     }
 }
