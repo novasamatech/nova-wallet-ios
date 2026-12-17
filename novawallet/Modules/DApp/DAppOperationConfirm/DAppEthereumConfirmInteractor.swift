@@ -68,7 +68,7 @@ private extension DAppEthereumConfirmInteractor {
         ethereumService = EvmTransactionService(
             accountId: chainAccountId,
             operationFactory: ethereumOperationFactory,
-            maxPriorityGasPriceProvider: transaction.requiresLegacy ? nil :
+            maxPriorityGasPriceProvider: forcesLegacyTransactions ? nil :
                 EvmMaxPriorityGasPriceProvider(operationFactory: ethereumOperationFactory),
             defaultGasPriceProvider: EvmLegacyGasPriceProvider(operationFactory: ethereumOperationFactory),
             gasLimitProvider: EvmDefaultGasLimitProvider(operationFactory: ethereumOperationFactory),

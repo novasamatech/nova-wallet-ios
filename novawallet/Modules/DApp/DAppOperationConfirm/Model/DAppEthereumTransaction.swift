@@ -11,7 +11,7 @@ struct DAppEthereumTransaction {
     let data: Data?
     let gasLimit: BigUInt?
     let pricing: EvmTransactionPricing?
-    let requiresLegacy: Bool
+    private let requiresLegacy: Bool
     private let requiresDynamic: Bool
 
     init(json: JSON, chainId: String, forcesLegacy: Bool) throws {
@@ -102,7 +102,7 @@ struct DAppEthereumTransaction {
                 throw TransactionError.extrinsicBadField(name: "type")
             }
 
-            if let dynamic = automatic.eip1559 {
+            if !requiresLegacy, let dynamic = automatic.eip1559 {
                 return EvmFeeModel(gasLimit: limit, eip1559: dynamic)
             }
 
