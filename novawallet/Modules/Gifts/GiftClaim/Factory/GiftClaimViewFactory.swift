@@ -195,6 +195,8 @@ private extension GiftClaimViewFactory {
         ).createEvmFactory(transactionMonitorFactory: transactionMonitorFactory)
 
         return EvmGiftClaimInteractor(
+            coordinator: .shared,
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             claimDescriptionFactory: claimDescriptionFactory,
             claimOperationFactory: claimOperationFactory,
             chainRegistry: chainRegistry,

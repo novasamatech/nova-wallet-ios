@@ -1283,6 +1283,9 @@
 "send.system.account.title" = "Tokens will be lost";
 "common.refresh.fee" = "Refresh fee";
 "evm.transaction.fee.too.high.message" = "The estimated network fee %@ is much higher than the default network fee (%@). This might be due to temporary network congestion. You can refresh to wait for a lower network fee.";
+"evm.insufficient.reserve.message" = "You need to leave %@ for the maximum network fee. Go back to review the updated amount.";
+"evm.transaction.maximum.fee" = "Maximum network fee";
+"evm.dapp.high.fee.message" = "This dApp requests a network fee of up to %@. Nova estimates %@ with automatic pricing.";
 "evm.transaction.fee.too.high.title" = "Network fee is too high";
 "update.token.completion.message" = "%@ token updated";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -2029,6 +2032,10 @@
 "gift.prepared.title" = "Gift Has Been Prepared.\nShare It Now!";
 "gift.prepared.share.action.title" = "Share Gift Link";
 "gift.share.message" = "Hello! You’ve got a %@ gift waiting for you!\n\nInstall Nova Wallet app, set up your wallet, and claim it via this special link:\n%@";
+"gift.error.claim.fee.message" = "The gift balance can’t cover the current network fee. Reopen the link later to try again.";
+"gift.error.share.balance.message" = "The gift balance can’t cover the original amount and the current network fee.";
+"gift.error.reclaim.fee.message" = "The gift balance can’t cover the current network fee.";
+"gift.error.transaction.pending.message" = "A transaction for this gift is still pending. Please wait for it to finish.";
 "gift.error.already.claimed.title" = "The gift cannot be received";
 "gift.error.already.claimed.message" = "Oops, the gift has already been claimed";
 "gift.claim.title" = "You’ve got a crypto gift!";

@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "Los tokens se perderán";
 "common.refresh.fee" = "Actualizar comisión";
 "evm.transaction.fee.too.high.message" = "La tarifa de red estimada %@ es mucho mayor que la tarifa de red predeterminada (%@). Esto podría deberse a la congestión temporal de la red. Puedes actualizar para esperar una tarifa de red más baja.";
+"evm.insufficient.reserve.message" = "Debes reservar %@ para la comisión máxima de red. Vuelve atrás para revisar el importe actualizado.";
+"evm.transaction.maximum.fee" = "Comisión máxima de red";
+"evm.dapp.high.fee.message" = "Esta dApp solicita una comisión de red de hasta %@. Con el cálculo automático, Nova estima una comisión de %@.";
 "evm.transaction.fee.too.high.title" = "La tarifa de red es demasiado alta";
 "update.token.completion.message" = "token %@ actualizado";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Crea una nueva billetera o importa una existente para reclamar el regalo";
 "gift.claim.warning.wallet.manage.action" = "Administrar Billeteras";
 "gift.claim.success.status" = "Has reclamado exitosamente un regalo. Los tokens aparecerán en tu balance en breve.";
+"gift.error.claim.fee.message" = "El saldo del regalo no cubre la comisión de red actual. Vuelve a abrir el enlace más tarde para intentarlo de nuevo.";
+"gift.error.share.balance.message" = "El saldo del regalo no cubre el importe original y la comisión de red actual.";
+"gift.error.reclaim.fee.message" = "El saldo del regalo no cubre la comisión de red actual.";
+"gift.error.transaction.pending.message" = "Hay una transacción pendiente para este regalo. Espera a que se complete.";
 "gift.error.already.claimed.title" = "El regalo no puede ser recibido";
 "gift.error.already.claimed.message" = "Vaya, el regalo ya ha sido reclamado";
 "gift.claim.action.title" = "Reclama el regalo";

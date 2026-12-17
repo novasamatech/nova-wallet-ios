@@ -124,6 +124,8 @@ extension TransferEvmOnChainConfirmInteractor: TransferConfirmOnChainInteractorI
                 case .success:
                     eventCenter.notify(with: WalletTransactionListUpdated())
                     completeSubmission(recepient: recepient)
+                case let .failure(EvmTrackedSubmissionError.beforeBroadcast(error)):
+                    presenter?.didReceiveError(error)
                 case let .failure(error):
                     presenter?.didReceiveError(error)
                 }

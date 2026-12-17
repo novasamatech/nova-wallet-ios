@@ -25,8 +25,13 @@ final class PendingTransactionPickup {
 
 extension PendingTransactionPickup: PendingTransactionPickupProtocol {
     func createRequestsWrapper() -> CompoundOperationWrapper<[TransactionTrackingRequest]> {
+        let pureEvmChainIds = (chainRegistry.availableChainIds ?? []).filter {
+            chainRegistry.getChain(for: $0)?.isPureEvm == true
+        }
+
+        let filter = NSPredicate.pendingEvmTransactions(pureEvmChainIds: Array(pureEvmChainIds))
         let repository: CoreDataRepository<TransactionHistoryItem, CDTransactionItem> =
-            storageFacade.createRepository(filter: .filterTransactionsBy(status: .pending), sortDescriptors: [])
+            storageFacade.createRepository(filter: filter, sortDescriptors: [])
 
         let fetchOperation = repository.fetchAllOperation(with: RepositoryFetchOptions())
 

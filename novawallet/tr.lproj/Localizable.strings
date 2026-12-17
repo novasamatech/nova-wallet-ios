@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "Token'lar kaybolacak";
 "common.refresh.fee" = "Ücreti yenile";
 "evm.transaction.fee.too.high.message" = "Tahmini ağ ücreti %@, varsayılan ağ ücretinden (%@) çok daha yüksek. Bu, geçici bir ağ yoğunluğundan kaynaklanıyor olabilir. Daha düşük bir ağ ücreti için yenileyebilirsiniz.";
+"evm.insufficient.reserve.message" = "Maksimum ağ ücreti için %@ ayırmanız gerekiyor. Güncellenen tutarı kontrol etmek için geri dönün.";
+"evm.transaction.maximum.fee" = "Maksimum ağ ücreti";
+"evm.dapp.high.fee.message" = "Bu dApp en fazla %@ ağ ücreti istiyor. Nova’nın otomatik fiyatlandırmayla tahmin ettiği ücret %@.";
 "evm.transaction.fee.too.high.title" = "Ağ ücreti çok yüksek";
 "update.token.completion.message" = "%@ token güncellendi";
 "staking.reward.filters.period.custom.month.short" = "%@G";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Hediyeyi talep etmek için yeni bir cüzdan oluşturun veya mevcut bir cüzdanı içe aktarın";
 "gift.claim.warning.wallet.manage.action" = "Cüzdanları Yönet";
 "gift.claim.success.status" = "Hediye başarıyla talep edildi. Token'ler kısa sürede bakiyenizde görünecek.";
+"gift.error.claim.fee.message" = "Hediye bakiyesi güncel ağ ücretini karşılamaya yetmiyor. Tekrar denemek için bağlantıyı daha sonra yeniden açın.";
+"gift.error.share.balance.message" = "Hediye bakiyesi, ilk tutarı ve güncel ağ ücretini karşılamaya yetmiyor.";
+"gift.error.reclaim.fee.message" = "Hediye bakiyesi güncel ağ ücretini karşılamaya yetmiyor.";
+"gift.error.transaction.pending.message" = "Bu hediyeyle ilgili bir işlem hâlâ beklemede. Lütfen işlemin tamamlanmasını bekleyin.";
 "gift.error.already.claimed.title" = "Hediye alınamaz";
 "gift.error.already.claimed.message" = "Oops, hediye zaten talep edilmiş";
 "gift.claim.action.title" = "Hediyeyi talep et";

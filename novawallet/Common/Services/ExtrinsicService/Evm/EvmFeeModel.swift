@@ -3,15 +3,19 @@ import BigInt
 
 struct EvmFeeModel {
     let gasLimit: BigUInt
-    let defaultGasPrice: BigUInt
+    let gasPrice: BigUInt
     let eip1559: EvmEip1559Fee?
 
-    var maxPriorityGasPrice: BigUInt? {
-        eip1559?.expectedGasPrice
+    init(gasLimit: BigUInt, gasPrice: BigUInt) {
+        self.gasLimit = gasLimit
+        self.gasPrice = gasPrice
+        eip1559 = nil
     }
 
-    var gasPrice: BigUInt {
-        maxPriorityGasPrice ?? defaultGasPrice
+    init(gasLimit: BigUInt, eip1559: EvmEip1559Fee) {
+        self.gasLimit = gasLimit
+        self.eip1559 = eip1559
+        gasPrice = eip1559.expectedGasPrice
     }
 
     var fee: BigUInt {
@@ -19,17 +23,17 @@ struct EvmFeeModel {
     }
 
     var reserve: BigUInt {
-        (eip1559?.fees.maxFeePerGas ?? defaultGasPrice) * gasLimit
+        (eip1559?.fees.maxFeePerGas ?? gasPrice) * gasLimit
     }
 
     var transactionPrice: EvmTransactionPrice {
-        let pricing: EvmTransactionPricing = eip1559.map { .eip1559($0.fees) } ?? .legacy(defaultGasPrice)
+        let pricing: EvmTransactionPricing = eip1559.map { .eip1559($0.fees) } ?? .legacy(gasPrice)
 
         return EvmTransactionPrice(gasLimit: gasLimit, pricing: pricing)
     }
 
     func forcingLegacy() -> EvmFeeModel {
-        EvmFeeModel(gasLimit: gasLimit, defaultGasPrice: gasPrice, eip1559: nil)
+        EvmFeeModel(gasLimit: gasLimit, gasPrice: gasPrice)
     }
 }
 

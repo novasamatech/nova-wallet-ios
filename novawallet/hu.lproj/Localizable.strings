@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "A tokenek el fognak veszni";
 "common.refresh.fee" = "Frissítési díj";
 "evm.transaction.fee.too.high.message" = "A becsült hálózati díj %@, ami jóval magasabb, mint az alapértelmezett hálózati díj (%@). Ennek oka lehet az ideiglenes hálózati túlterheltség. Frissítheted, hogy egy alacsonyabb hálózati díjat kaphass.";
+"evm.insufficient.reserve.message" = "A maximális hálózati díjra ennyit kell félretenned: %@. Lépj vissza a frissített összeg ellenőrzéséhez.";
+"evm.transaction.maximum.fee" = "Maximális hálózati díj";
+"evm.dapp.high.fee.message" = "Ez a dApp legfeljebb %@ hálózati díjat kér. A Nova automatikus díjbecslése %@.";
 "evm.transaction.fee.too.high.title" = "A hálózati díj túl magas";
 "update.token.completion.message" = "%@ token frissítve";
 "staking.reward.filters.period.custom.month.short" = "%@N";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Hozz létre egy új pénztárcát, vagy importálj egy meglévőt az ajándék igényléséhez";
 "gift.claim.warning.wallet.manage.action" = "Pénztárcák kezelése";
 "gift.claim.success.status" = "Sikeresen igényeltél egy ajándékot. A tokenek hamarosan megjelennek az egyenlegeden.";
+"gift.error.claim.fee.message" = "Az ajándék egyenlege nem fedezi az aktuális hálózati díjat. A későbbi újrapróbálkozáshoz nyisd meg újra a hivatkozást.";
+"gift.error.share.balance.message" = "Az ajándék egyenlege nem fedezi az eredeti összeget és az aktuális hálózati díjat.";
+"gift.error.reclaim.fee.message" = "Az ajándék egyenlege nem fedezi az aktuális hálózati díjat.";
+"gift.error.transaction.pending.message" = "Az ajándékhoz tartozó tranzakció még függőben van. Várd meg, amíg befejeződik.";
 "gift.error.already.claimed.title" = "Az ajándék nem fogadható el";
 "gift.error.already.claimed.message" = "Hoppá, az ajándék már be lett igényelve";
 "gift.claim.action.title" = "Igényeld az ajándékot";

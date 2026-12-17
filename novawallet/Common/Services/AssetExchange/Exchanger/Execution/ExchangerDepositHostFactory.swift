@@ -80,7 +80,6 @@ private extension ExchangerDepositHostFactory {
             nonceProvider: EvmDefaultNonceProvider(operationFactory: operationFactory),
             chain: chain,
             operationQueue: operationQueue,
-            trustsNodeAnswers: false,
             logger: logger
         )
 

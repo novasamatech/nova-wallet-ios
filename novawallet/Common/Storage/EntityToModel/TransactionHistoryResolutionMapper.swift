@@ -8,6 +8,12 @@ final class TransactionHistoryResolutionMapper {
         let outcome: TransactionTrackingOutcome
     }
 
+    let chain: ChainModel?
+
+    init(chain: ChainModel?) {
+        self.chain = chain
+    }
+
     var entityIdentifierFieldName: String { #keyPath(CDTransactionItem.identifier) }
 
     typealias DataProviderModel = Model
@@ -26,14 +32,30 @@ extension TransactionHistoryResolutionMapper: CoreDataMapperProtocol {
             return
         }
 
-        let resolution = Self.resolution(for: model.outcome)
         let storedStatus = TransactionHistoryItem.Status(rawValue: entity.status) ?? .pending
 
-        guard !TransactionHistoryStatusRank.isDowngrade(from: storedStatus, to: resolution.status) else {
+        if case .dropped = model.outcome, storedStatus != .pending || entity.blockNumber != nil {
             return
         }
 
-        entity.status = resolution.status.rawValue
+        let resolution = Self.resolution(for: model.outcome)
+        var status = resolution.status
+
+        if case let .included(inclusion) = model.outcome, entity.isERC20Transfer {
+            if let amount = creditedAmount(for: entity, inclusion: inclusion) {
+                entity.amountInPlank = amount
+            } else {
+                status = .pending
+            }
+        }
+
+        let repairsDrop = storedStatus == .failed && entity.blockNumber == nil && entity.fee == "0"
+
+        guard repairsDrop || !TransactionHistoryStatusRank.isDowngrade(from: storedStatus, to: status) else {
+            return
+        }
+
+        entity.status = status.rawValue
 
         if let fee = resolution.fee {
             entity.fee = fee
@@ -50,6 +72,21 @@ extension TransactionHistoryResolutionMapper: CoreDataMapperProtocol {
 }
 
 private extension TransactionHistoryResolutionMapper {
+    func creditedAmount(for entity: CDTransactionItem, inclusion: TransactionInclusion) -> String? {
+        guard
+            let contract = chain?.asset(for: UInt32(bitPattern: entity.assetId))?.evmContractAddress,
+            let sender = entity.sender,
+            let receiver = entity.receiver else {
+            return nil
+        }
+
+        return inclusion.transfers?.creditedAmount(
+            contract: contract,
+            sender: sender,
+            receiver: receiver
+        ).map { String($0) }
+    }
+
     static func resolution(
         for outcome: TransactionTrackingOutcome
     ) -> (status: TransactionHistoryItem.Status, fee: String?, blockNumber: UInt64?) {

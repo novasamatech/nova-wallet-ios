@@ -10,6 +10,7 @@ final class GiftClaimPresenter {
 
     var giftDescription: ClaimableGiftDescription?
     var giftedWallet: GiftedWalletType?
+    private var retrySetup: (() -> Void)?
 
     init(
         interactor: GiftClaimInteractorInputProtocol,
@@ -27,6 +28,26 @@ final class GiftClaimPresenter {
 // MARK: - Private
 
 private extension GiftClaimPresenter {
+    func presentFeeError() {
+        let localizedStrings = R.string(
+            preferredLanguages: localizationManager.selectedLocale.rLanguages
+        ).localizable
+        giftDescription = nil
+        giftedWallet = nil
+        retrySetup = nil
+        let close = AlertPresentableAction(title: localizedStrings.commonGotIt(), style: .cancel) { [weak self] in
+            guard let self else { return }
+            wireframe.dismissClaim(from: view)
+        }
+        let model = AlertPresentableViewModel(
+            title: localizedStrings.commonNotEnoughFeeTitle(),
+            message: localizedStrings.giftErrorClaimFeeMessage(),
+            actions: [close],
+            closeAction: nil
+        )
+        wireframe.showClaimFeeError(model, from: view)
+    }
+
     func provideViewModel() {
         guard
             let giftDescription,
@@ -94,12 +115,20 @@ extension GiftClaimPresenter: GiftClaimPresenterProtocol {
 // MARK: - GiftClaimInteractorOutputProtocol
 
 extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
+    func didInvalidateClaim(retry: @escaping () -> Void) {
+        retrySetup = retry
+        giftDescription = nil
+        giftedWallet = nil
+    }
+
     func didClaimSuccessfully() {
         view?.didStopLoading()
         provideUnpackingViewModel()
     }
 
     func didReceive(_ claimSetupResult: GiftClaimInteractor.ClaimSetupResult) {
+        retrySetup = nil
+        view?.didStopLoading()
         giftDescription = claimSetupResult.giftDescription
         giftedWallet = claimSetupResult.giftedWallet
 
@@ -108,6 +137,17 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
 
     func didReceive(_ error: any Error) {
         view?.didStopLoading()
+
+        if case EvmGiftSpendError.pending = error {
+            let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
+            wireframe.showError(
+                from: view,
+                title: strings.commonTransactionTakingLongerTitle(),
+                message: strings.giftErrorTransactionPendingMessage(),
+                actionTitle: strings.commonGotIt()
+            )
+            return
+        }
 
         guard let giftClaimError = error as? GiftClaimError else {
             presentRetryableError()
@@ -134,16 +174,7 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
                 actionTitle: localizedStrings.commonGotIt()
             )
         case .feeExceedsGift:
-            let localizedStrings = R.string(
-                preferredLanguages: localizationManager.selectedLocale.rLanguages
-            ).localizable
-
-            wireframe.showError(
-                from: view,
-                title: localizedStrings.commonNotEnoughFeeTitle(),
-                message: localizedStrings.commonNotEnoughFeeMessage(),
-                actionTitle: localizedStrings.commonGotIt()
-            )
+            presentFeeError()
         case let .giftClaimFailed(_, monitorError as EvmTransactionMonitorError) where monitorError.mayStillLand:
             wireframe.present(
                 error: monitorError,
@@ -160,7 +191,11 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
             from: view,
             locale: localizationManager.selectedLocale,
             retryAction: { [weak self] in
-                self?.actionClaim()
+                if let retrySetup = self?.retrySetup {
+                    retrySetup()
+                } else {
+                    self?.actionClaim()
+                }
             }
         )
     }

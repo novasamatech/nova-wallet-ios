@@ -75,6 +75,10 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
         super.didReceiveSendingAssetSenderBalance(balance)
 
         updateTransferableBalance()
+
+        if chainAsset.asset.isAnyEvm {
+            updateAmountAfterFee()
+        }
     }
 
     override func didReceiveFee(result: Result<FeeOutputModel, Error>) {
@@ -83,7 +87,12 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
         switch result {
         case .success:
             updateFeeView()
-            updateAmountPriceView()
+
+            if chainAsset.asset.isAnyEvm {
+                updateAmountAfterFee()
+            } else {
+                updateAmountPriceView()
+            }
         case let .failure(error):
             logger?.error("Did receive fee error: \(error)")
         }
@@ -115,6 +124,15 @@ private extension GiftTransferSetupPresenter {
     func updateChainAssetViewModel() {
         let viewModel = chainAssetViewModelFactory.createViewModel(from: chainAsset)
         view?.didReceiveInputChainAsset(viewModel: viewModel)
+    }
+
+    func updateAmountAfterFee() {
+        if case .rate = inputResult {
+            provideAmountInputViewModel()
+        }
+
+        updateAmountPriceView()
+        provideIssues()
     }
 
     func provideAmountInputViewModel() {
@@ -301,7 +319,10 @@ extension GiftTransferSetupPresenter: GiftTransferSetupPresenterProtocol {
                 from: view,
                 chainAsset: chainAsset,
                 sendingAmount: amount
-            )
+            ) { [weak self] in
+                self?.interactor.invalidateFee()
+                self?.refreshFee()
+            }
         }
     }
 

@@ -73,16 +73,8 @@ private extension GiftSubmissionFactory {
                     amount: gift.amount,
                     lastFee: lastFee
                 )
-            } catch {
-                guard
-                    case let GiftTransferConfirmError.giftSubmissionFailed(
-                        _,
-                        underlyingError
-                    ) = error,
-                    let underlyingError
-                else { throw error }
-
-                throw underlyingError
+            } catch let failure as GiftTransferConfirmError {
+                throw failure.underlyingError ?? failure
             }
         }
     }
@@ -97,23 +89,13 @@ private extension GiftSubmissionFactory {
             do {
                 _ = try submitWrapper.targetOperation.extractNoCancellableResultData()
                 return .createWithResult(())
-            } catch {
-                guard
-                    case let GiftTransferConfirmError.giftSubmissionFailed(
-                        giftAccountId,
-                        underlyingError
-                    ) = error
-                else { throw error }
-
-                let transferMayStillLand = underlyingError is FinalExtrinsicStatusError ||
-                    (underlyingError as? EvmTransactionMonitorError)?.mayStillLand == true
-
-                guard !transferMayStillLand else {
+            } catch let failure as GiftTransferConfirmError {
+                guard failure.canRollback else {
                     return .createWithResult(())
                 }
 
                 return self.createCleanGiftWrapper(
-                    for: giftAccountId,
+                    for: failure.giftAccountId,
                     chainAsset: chainAsset
                 )
             }

@@ -6,7 +6,8 @@ protocol TransactionSubmitMonitorFactoryProtocol {
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
         signer: SigningWrapperProtocol,
-        historyDraft: @escaping EvmHistoryDraftClosure
+        historyDraft: @escaping EvmHistoryDraftClosure,
+        onTracked: @escaping (EvmSubmittedTransaction) -> Void
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission>
 }
 
@@ -17,7 +18,8 @@ extension EvmTrackedSubmissionFactory: TransactionSubmitMonitorFactoryProtocol {
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
         signer: SigningWrapperProtocol,
-        historyDraft: @escaping EvmHistoryDraftClosure
+        historyDraft: @escaping EvmHistoryDraftClosure,
+        onTracked: @escaping (EvmSubmittedTransaction) -> Void
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
         let trackWrapper = submitAndTrackWrapper(
             closure,
@@ -32,6 +34,7 @@ extension EvmTrackedSubmissionFactory: TransactionSubmitMonitorFactoryProtocol {
             operationQueue: operationQueue
         ) { [chain, trackingFacade] in
             let transaction = try trackWrapper.targetOperation.extractNoCancellableResultData()
+            onTracked(transaction)
             let key = TransactionTrackingKey(chainId: chain.chainId, transactionHash: transaction.transactionHash)
 
             return trackingFacade.createResultWrapper(for: key, budget: budget)

@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "Tokeny zostaną utracone";
 "common.refresh.fee" = "Odśwież opłatę";
 "evm.transaction.fee.too.high.message" = "Szacowana opłata sieciowa %@ jest znacznie wyższa niż domyślna opłata sieciowa (%@). Może to być spowodowane przejściowym przeciążeniem sieci. Możesz odświeżyć stronę, aby poczekać na niższą opłatę.";
+"evm.insufficient.reserve.message" = "Musisz zostawić %@ na maksymalną opłatę sieciową. Wróć, aby sprawdzić zaktualizowaną kwotę.";
+"evm.transaction.maximum.fee" = "Maksymalna opłata sieciowa";
+"evm.dapp.high.fee.message" = "Ta aplikacja dApp żąda opłaty sieciowej w wysokości do %@. Przy automatycznym ustalaniu opłat Nova szacuje ją na %@.";
 "evm.transaction.fee.too.high.title" = "Opłata sieciowa jest zbyt wysoka";
 "update.token.completion.message" = "%@ token zaktualizowany";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Stwórz nowy portfel lub zaimportuj istniejący, aby odebrać prezent";
 "gift.claim.warning.wallet.manage.action" = "Zarządzaj portfelami";
 "gift.claim.success.status" = "Pomyślnie odebrano prezent. Tokeny pojawią się wkrótce na twoim saldzie.";
+"gift.error.claim.fee.message" = "Saldo prezentu nie wystarcza na pokrycie bieżącej opłaty sieciowej. Otwórz link ponownie później, aby spróbować jeszcze raz.";
+"gift.error.share.balance.message" = "Saldo prezentu nie wystarcza na pokrycie pierwotnej kwoty i bieżącej opłaty sieciowej.";
+"gift.error.reclaim.fee.message" = "Saldo prezentu nie wystarcza na pokrycie bieżącej opłaty sieciowej.";
+"gift.error.transaction.pending.message" = "Transakcja dotycząca tego prezentu nadal oczekuje na realizację. Poczekaj na jej zakończenie.";
 "gift.error.already.claimed.title" = "Prezent nie może zostać odebrany";
 "gift.error.already.claimed.message" = "Ups, ten prezent został już odebrany";
 "gift.claim.action.title" = "Odbierz prezent";

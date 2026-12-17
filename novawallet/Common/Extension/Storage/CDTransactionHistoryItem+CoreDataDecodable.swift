@@ -6,32 +6,29 @@ extension CDTransactionItem: CoreDataCodable {
     public func populate(from decoder: Decoder, using context: NSManagedObjectContext) throws {
         let container = try decoder.container(keyedBy: TransactionHistoryItem.CodingKeys.self)
 
-        let identifier = try container.decode(String.self, forKey: .identifier)
         let sourceValue = try container.decode(TransactionHistoryItemSource.self, forKey: .source)
+        let incomingStatus = try container.decode(Int16.self, forKey: .status)
+        let incoming = TransactionHistoryItem.Status(rawValue: incomingStatus) ?? .pending
+
+        if sourceValue != .substrate, !isInserted, try !applyEvmUpdate(incoming, from: container) {
+            return
+        }
+
+        identifier = try container.decode(String.self, forKey: .identifier)
         source = sourceValue.rawValue
         chainId = try container.decode(String.self, forKey: .chainId)
 
         let assetId = try container.decode(UInt32.self, forKey: .assetId)
         self.assetId = Int32(bitPattern: assetId)
 
-        let hash = try container.decode(String.self, forKey: .txHash)
-        txHash = hash
-        self.identifier = identifier
+        txHash = try container.decode(String.self, forKey: .txHash)
 
         sender = try container.decode(String.self, forKey: .sender)
         receiver = try container.decodeIfPresent(String.self, forKey: .receiver)
         amountInPlank = try container.decodeIfPresent(String.self, forKey: .amountInPlank)
 
-        let incomingStatus = try container.decode(Int16.self, forKey: .status)
-        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
-        let incoming = TransactionHistoryItem.Status(rawValue: incomingStatus) ?? .pending
-        let keepsStoredResult = sourceValue != .substrate &&
-            TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming)
-
-        if !keepsStoredResult {
-            status = incomingStatus
-            try populateResult(from: container)
-        }
+        status = incomingStatus
+        try populateResult(from: container)
 
         if let feeAssetId = try container.decodeIfPresent(UInt32.self, forKey: .feeAssetId) {
             self.feeAssetId = NSNumber(value: feeAssetId)
@@ -110,11 +107,88 @@ extension CDTransactionItem: CoreDataCodable {
     }
 }
 
+extension CDTransactionItem {
+    var isERC20Transfer: Bool {
+        moduleName == ERC20TransferEvent.tokenType && callName == ERC20TransferEvent.name
+    }
+}
+
 private extension CDTransactionItem {
+    func applyEvmUpdate(
+        _ incoming: TransactionHistoryItem.Status,
+        from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>
+    ) throws -> Bool {
+        guard
+            try container.decode(String.self, forKey: .chainId) == chainId,
+            try container.decode(String.self, forKey: .txHash).lowercased() == txHash?.lowercased() else {
+            return false
+        }
+
+        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
+        let incomingNonce = try container.decodeIfPresent(String.self, forKey: .nonce)
+
+        if isERC20Transfer {
+            guard
+                try container.decode(CallCodingPath.self, forKey: .callPath).isERC20Transfer,
+                incoming != .pending || incomingNonce != nil else {
+                return false
+            }
+
+            let payer = try container.decode(String.self, forKey: .sender)
+            let payee = try container.decode(String.self, forKey: .receiver)
+            let asset = try container.decode(UInt32.self, forKey: .assetId)
+
+            // Credited amounts may differ from the request. Compare only the transfer identity.
+            guard
+                payer.lowercased() == sender?.lowercased(),
+                payee.lowercased() == receiver?.lowercased(),
+                asset == UInt32(bitPattern: assetId) else {
+                // A nonce identifies a local draft. Legacy drafts lack both nonce and transaction index.
+                guard nonce == nil, let txIndex else { return false }
+
+                guard incoming == .pending else {
+                    return try stored == .pending && incoming == .success &&
+                        payer.lowercased() == receiver?.lowercased() && payer.lowercased() != sender?.lowercased() &&
+                        container.decodeIfPresent(UInt16.self, forKey: .txIndex) == txIndex.uint16Value
+                }
+
+                // Correct the payment identity while retaining any execution evidence or failure.
+                guard blockNumber != nil || stored == .failed else { return true }
+                sender = payer
+                receiver = payee
+                assetId = Int32(bitPattern: asset)
+                amountInPlank = try container.decodeIfPresent(String.self, forKey: .amountInPlank)
+                nonce = incomingNonce
+                if stored == .success {
+                    status = incoming.rawValue
+                }
+
+                return false
+            }
+        }
+
+        let incomingBlock = try container.decodeIfPresent(UInt64.self, forKey: .blockNumber)
+
+        if TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming) ||
+            (incoming == .pending && blockNumber != nil && incomingBlock == nil) {
+            if nonce == nil {
+                nonce = incomingNonce
+            }
+
+            return false
+        }
+
+        return true
+    }
+
     func populateResult(from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>) throws {
         timestamp = try container.decode(Int64.self, forKey: .timestamp)
 
-        if let fee = try container.decodeIfPresent(String.self, forKey: .fee) {
+        // A receipt can establish the fee without a block number or confirmed token delivery.
+        let isTokenDraft = source == TransactionHistoryItemSource.evmAsset.rawValue &&
+            status == TransactionHistoryItem.Status.pending.rawValue && isERC20Transfer
+
+        if let fee = try container.decodeIfPresent(String.self, forKey: .fee), !isTokenDraft || self.fee == nil {
             self.fee = fee
         }
 

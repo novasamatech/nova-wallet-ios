@@ -6,8 +6,9 @@ import XCTest
 @testable import novawallet
 
 final class ExchangerEvmDepositHostTests: XCTestCase {
-    func testStillPendingDepositIsHandedOffWithItsHash() {
+    func testStillPendingDepositIsHandedOffWithItsHash() throws {
         let outcome = ExchangerEvmDepositHost.outcome(
+            for: try EvmDepositHostTestSetup().request(),
             submission: .success(EvmSubmittedTransaction(transactionHash: "0x01", sender: Data(), nonce: 7)),
             tracking: .success(.stillPending)
         )
@@ -19,8 +20,9 @@ final class ExchangerEvmDepositHostTests: XCTestCase {
         XCTAssertEqual(txHash, "0x01")
     }
 
-    func testDepositDroppedForAConsumedNonceFails() {
+    func testDepositDroppedForAConsumedNonceFails() throws {
         let outcome = ExchangerEvmDepositHost.outcome(
+            for: try EvmDepositHostTestSetup().request(),
             submission: .success(EvmSubmittedTransaction(transactionHash: "0x01", sender: Data(), nonce: 7)),
             tracking: .success(.resolved(.dropped(.nonceConsumed)))
         )
@@ -118,12 +120,11 @@ private final class EvmDepositHostTestSetup {
             accountId: accountId,
             operationFactory: operationFactory,
             maxPriorityGasPriceProvider: nil,
-            defaultGasPriceProvider: EvmConstantGasPriceProvider(value: 1),
+            defaultGasPriceProvider: EvmLegacyGasPriceProvider(operationFactory: operationFactory),
             gasLimitProvider: EvmDefaultGasLimitProvider(operationFactory: operationFactory),
             nonceProvider: EvmConstantNonceProvider(value: 7),
             chain: chain,
-            operationQueue: queue,
-            trustsNodeAnswers: false
+            operationQueue: queue
         )
 
         host = ExchangerEvmDepositHost(
@@ -163,24 +164,27 @@ private final class EvmDepositHostTestSetup {
             isValid: { true }
         )
     ) throws -> ExchangerDepositOutcome {
-        let chainAsset = ChainAsset(chain: chain, asset: chain.utilityAsset()!)
-        let request = ExchangerDepositRequest(
-            chainAsset: chainAsset,
-            amount: 1_000_000,
-            recipient: recipient,
-            feeAsset: chainAsset.chainAssetId,
-            preservesAccount: false
-        )
-
-        let wrapper = host.createDepositWrapper(for: request, submissionGuard: submissionGuard)
+        let wrapper = try host.createDepositWrapper(for: request(), submissionGuard: submissionGuard)
 
         queue.addOperations(wrapper.allOperations, waitUntilFinished: true)
 
         return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 
+    func request() throws -> ExchangerDepositRequest {
+        let chainAsset = try XCTUnwrap(chain.utilityChainAsset())
+        return ExchangerDepositRequest(
+            chainAsset: chainAsset,
+            amount: 1_000_000,
+            recipient: recipient,
+            feeAsset: chainAsset.chainAssetId,
+            preservesAccount: false
+        )
+    }
+
     private func stubCollaborators(nodeAnsweredHash: String?, gasReverts: Bool) {
         stub(operationFactory) { stub in
+            when(stub.createGasPriceOperation()).thenReturn(.createWithResult(HexCodable(wrappedValue: 1)))
             when(stub.createGasLimitOperation(for: any())).then { [unowned self] transaction in
                 record { gasTransactions.append(transaction) }
 
@@ -202,7 +206,6 @@ private final class EvmDepositHostTestSetup {
         stub(trackingFacade) { stub in
             when(stub.track(any())).then { [unowned self] request in
                 record { trackedHashes.append(request.key.transactionHash) }
-                return TransactionTrackingHandle(key: request.key)
             }
             when(stub.createResultWrapper(for: any(), budget: any())).then { [unowned self] key, _ in
                 record { watchedHash = key.transactionHash }

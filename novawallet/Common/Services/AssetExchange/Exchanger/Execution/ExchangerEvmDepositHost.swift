@@ -1,9 +1,11 @@
 import Foundation
 import Operation_iOS
+import SubstrateSdk
 
 enum ExchangerEvmDepositError: Error {
     case nonNativeFeeAsset
     case unsupportedAsset
+    case unconfirmedTokenDeposit
     case reverted(transactionHash: String)
 }
 
@@ -136,22 +138,31 @@ private extension ExchangerEvmDepositHost {
 
 extension ExchangerEvmDepositHost {
     static func outcome(
+        for request: ExchangerDepositRequest,
         submission: Result<EvmSubmittedTransaction, Error>?,
         tracking: Result<TransactionTrackingResult, Error>?
     ) -> ExchangerDepositOutcome {
-        let transactionHash: String
+        let transaction: EvmSubmittedTransaction
 
         switch submission {
-        case let .success(transaction):
-            transactionHash = transaction.transactionHash
+        case let .success(submitted):
+            transaction = submitted
+        case let .failure(EvmTrackedSubmissionError.beforeBroadcast(error)):
+            return .failed(txHash: nil, error: error)
         case let .failure(error):
             return .failed(txHash: nil, error: error)
         case .none:
             return .failed(txHash: nil, error: BaseOperationError.parentOperationCancelled)
         }
 
+        let transactionHash = transaction.transactionHash
+
         switch tracking {
-        case .success(.resolved(.included)):
+        case let .success(.resolved(.included(inclusion))):
+            guard request.isConfirmed(by: inclusion, sender: transaction.sender) else {
+                return .unconfirmed(txHash: transactionHash, reason: ExchangerEvmDepositError.unconfirmedTokenDeposit)
+            }
+
             return .sent(txHash: transactionHash)
         case .success(.resolved(.includedFailed)):
             return .failed(
@@ -237,6 +248,7 @@ extension ExchangerEvmDepositHost: ExchangerDepositHosting {
 
         let outcomeOperation = ClosureOperation<ExchangerDepositOutcome> {
             Self.outcome(
+                for: request,
                 submission: submissionWrapper.targetOperation.result,
                 tracking: trackingWrapper.targetOperation.result
             )
@@ -247,5 +259,23 @@ extension ExchangerEvmDepositHost: ExchangerDepositHosting {
         return trackingWrapper
             .insertingHead(operations: feeModelWrapper.allOperations + submissionWrapper.allOperations)
             .insertingTail(operation: outcomeOperation)
+    }
+}
+
+private extension ExchangerDepositRequest {
+    func isConfirmed(by inclusion: TransactionInclusion, sender: AccountId) -> Bool {
+        if chainAsset.asset.isEvmNative {
+            return true
+        }
+
+        guard let contract = chainAsset.asset.evmContractAddress else {
+            return false
+        }
+
+        return inclusion.transfers?.creditedAmount(
+            contract: contract,
+            sender: sender.toHex(includePrefix: true),
+            receiver: recipient
+        ) == amount
     }
 }

@@ -2,6 +2,7 @@ import BigInt
 import Foundation
 
 protocol OnChainTransferSetupInteractorInputProtocol: AnyObject {
+    func invalidateFee()
     func setup()
     func estimateFee(for amount: OnChainTransferAmount<BigUInt>, recepient: AccountId?)
     func requestFeePaymentAvailability(for chainAsset: ChainAsset)
@@ -11,6 +12,7 @@ protocol OnChainTransferSetupInteractorInputProtocol: AnyObject {
 
 extension OnChainTransferSetupInteractorInputProtocol {
     func change(feeAsset _: ChainAsset?) {}
+    func invalidateFee() {}
 }
 
 protocol OnChainTransferSetupInteractorOutputProtocol: AnyObject {
@@ -32,9 +34,14 @@ protocol OnChainTransferSetupWireframeProtocol: AlertPresentable, ErrorPresentab
     TransferErrorPresentable, PhishingErrorPresentable, FeeRetryable {
     func showConfirmation(
         from view: TransferSetupChildViewProtocol?,
-        chainAsset: ChainAsset,
-        feeAsset: ChainAsset,
-        sendingAmount: OnChainTransferAmount<Decimal>,
-        recepient: AccountAddress
+        request: OnChainTransferConfirmation
     )
+}
+
+struct OnChainTransferConfirmation {
+    let chainAsset: ChainAsset
+    let feeAsset: ChainAsset
+    let amount: OnChainTransferAmount<Decimal>
+    let recipient: AccountAddress
+    let refreshAfterReserveFailure: () -> Void
 }

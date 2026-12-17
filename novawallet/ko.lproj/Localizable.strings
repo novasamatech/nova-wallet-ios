@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "토큰이 소실됩니다";
 "common.refresh.fee" = "갱신 수수료";
 "evm.transaction.fee.too.high.message" = "예상 네트워크 수수료 %@가 기본 네트워크 수수료(%@)보다 훨씬 높습니다. 이는 일시적인 네트워크 혼잡으로 인해 발생할 수 있습니다. 더 낮은 네트워크 수수료를 기다리기 위해 새로 고칠 수 있습니다.";
+"evm.insufficient.reserve.message" = "최대 네트워크 수수료로 %@을(를) 남겨 두어야 합니다. 이전 화면으로 돌아가 변경된 금액을 확인하세요.";
+"evm.transaction.maximum.fee" = "최대 네트워크 수수료";
+"evm.dapp.high.fee.message" = "이 dApp은 최대 %@의 네트워크 수수료를 요청합니다. Nova의 자동 설정에 따른 예상 수수료는 %@입니다.";
 "evm.transaction.fee.too.high.title" = "네트워크 수수료가 너무 높습니다";
 "update.token.completion.message" = "%@ 토큰 업데이트됨";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "새 지갑을 만들거나 기존 지갑을 가져와 선물을 받으세요";
 "gift.claim.warning.wallet.manage.action" = "지갑 관리";
 "gift.claim.success.status" = "성공적으로 선물을 수령했습니다. 곧 잔액에 반영될 것입니다.";
+"gift.error.claim.fee.message" = "선물 잔액이 현재 네트워크 수수료보다 적습니다. 나중에 링크를 다시 열어 시도해 주세요.";
+"gift.error.share.balance.message" = "선물 잔액이 원래 금액과 현재 네트워크 수수료를 합한 금액보다 적습니다.";
+"gift.error.reclaim.fee.message" = "선물 잔액이 현재 네트워크 수수료보다 적습니다.";
+"gift.error.transaction.pending.message" = "이 선물에 대한 거래가 아직 대기 중입니다. 완료될 때까지 기다려 주세요.";
 "gift.error.already.claimed.title" = "선물을 받을 수 없습니다";
 "gift.error.already.claimed.message" = "이미 선물이 수령되었습니다";
 "gift.claim.action.title" = "선물 받기";

@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "Les tokens seront perdus";
 "common.refresh.fee" = "Actualiser le coût";
 "evm.transaction.fee.too.high.message" = "Le coût estimé du réseau %@ est beaucoup plus élevé que le coût par défaut (%@). Cela pourrait être dû à une congestion temporaire du réseau. Vous pouvez actualiser pour attendre un coût réseau plus bas.";
+"evm.insufficient.reserve.message" = "Vous devez réserver %@ pour les frais de réseau maximums. Revenez en arrière pour vérifier le montant actualisé.";
+"evm.transaction.maximum.fee" = "Frais de réseau maximums";
+"evm.dapp.high.fee.message" = "Cette dApp demande des frais de réseau pouvant atteindre %@. Avec la tarification automatique, Nova estime ces frais à %@.";
 "evm.transaction.fee.too.high.title" = "Le coût du réseau est trop élevé";
 "update.token.completion.message" = "Token %@ mis à jour";
 "staking.reward.filters.period.custom.month.short" = "%@J";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Créez un nouveau portefeuille ou importez-en un existant pour réclamer le cadeau";
 "gift.claim.warning.wallet.manage.action" = "Gérer les portefeuilles";
 "gift.claim.success.status" = "Vous avez bien réclamé un cadeau. Les tokens apparaîtront dans votre solde sous peu.";
+"gift.error.claim.fee.message" = "Le solde du cadeau ne suffit pas à couvrir les frais de réseau actuels. Rouvrez le lien plus tard pour réessayer.";
+"gift.error.share.balance.message" = "Le solde du cadeau ne suffit pas à couvrir le montant initial et les frais de réseau actuels.";
+"gift.error.reclaim.fee.message" = "Le solde du cadeau ne suffit pas à couvrir les frais de réseau actuels.";
+"gift.error.transaction.pending.message" = "Une transaction liée à ce cadeau est en attente. Veuillez attendre qu’elle soit terminée.";
 "gift.error.already.claimed.title" = "Le cadeau ne peut pas être reçu";
 "gift.error.already.claimed.message" = "Oups, le cadeau a déjà été réclamé";
 "gift.claim.action.title" = "Réclamer le cadeau";

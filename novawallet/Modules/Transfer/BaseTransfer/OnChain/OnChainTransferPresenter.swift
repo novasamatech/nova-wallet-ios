@@ -134,7 +134,7 @@ class OnChainTransferPresenter {
                 locale: selectedLocale
             ),
 
-            dataValidatingFactory.canPayFeeSpendingAmountInPlank(
+            dataValidatingFactory.canPayTransferFee(
                 balance: senderFeeAssetTransferable,
                 fee: fee?.value,
                 spendingAmount: sendingAssetFeeSelected ? sendingAmount : nil,

@@ -4,18 +4,14 @@ import SubstrateSdk
 extension JSONRPCError {
     var isEvmContractReverted: Bool { code == -32603 }
 
-    func isDefinitiveEvmSendRejection(trustsNodePolicy: Bool) -> Bool {
+    var isDefinitiveEvmSendRejection: Bool {
         let normalizedMessage = message.lowercased().replacingOccurrences(of: "_", with: " ")
 
         guard !EvmSendRejectionMarkers.uncertain.contains(where: { normalizedMessage.contains($0) }) else {
             return false
         }
 
-        let definitiveMarkers = trustsNodePolicy
-            ? EvmSendRejectionMarkers.byteLevel + EvmSendRejectionMarkers.nodePolicy
-            : EvmSendRejectionMarkers.byteLevel
-
-        return definitiveMarkers.contains(where: { normalizedMessage.contains($0) })
+        return EvmSendRejectionMarkers.definitive.contains(where: { normalizedMessage.contains($0) })
     }
 }
 
@@ -28,23 +24,21 @@ private enum EvmSendRejectionMarkers {
         "nonce too low",
         "oldnonce",
         "replacement transaction underpriced",
-        "gas price too low to replace"
-    ]
-
-    static let byteLevel: [String] = [
-        "intrinsic gas too low",
+        "gas price too low to replace",
+        "underpriced",
+        "less than block base fee",
         "exceeds block gas limit",
-        "higher than max fee per gas",
-        "invalid sender",
-        "invalid signature",
-        "invalid chain id",
+        "exceeds the configured cap",
+        "only replay-protected",
         "oversized data"
     ]
 
-    static let nodePolicy: [String] = [
-        "underpriced",
-        "less than block base fee",
-        "exceeds the configured cap",
-        "only replay-protected"
+    static let definitive: [String] = [
+        "intrinsic gas too low",
+        "priority fee per gas higher than max fee per gas",
+        "priority fee higher than max fee per gas",
+        "invalid sender",
+        "invalid signature",
+        "invalid chain id"
     ]
 }

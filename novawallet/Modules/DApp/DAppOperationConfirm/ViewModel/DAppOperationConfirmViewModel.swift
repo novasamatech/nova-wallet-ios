@@ -19,7 +19,7 @@ extension DAppOperationConfirmViewModel {
 }
 
 enum DAppOperationFeeViewModel {
-    case loading
+    case loading(blocksConfirmation: Bool)
     case empty
-    case loaded(value: BalanceViewModelProtocol?)
+    case loaded(value: BalanceViewModelProtocol, maximum: String?)
 }

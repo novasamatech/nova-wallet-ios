@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "代币将会丢失";
 "common.refresh.fee" = "刷新费用";
 "evm.transaction.fee.too.high.message" = "预估的网络费用%@远高于默认的网络费用(%@)。这可能是由于临时网络拥堵。您可以刷新以等待更低的网络费用。";
+"evm.insufficient.reserve.message" = "您需要预留 %@ 以支付最高网络费用。请返回查看更新后的金额。";
+"evm.transaction.maximum.fee" = "最高网络费用";
+"evm.dapp.high.fee.message" = "此 dApp 请求的网络费用最高为 %@。使用自动定价时，Nova 估算的费用为 %@。";
 "evm.transaction.fee.too.high.title" = "网络费用过高";
 "update.token.completion.message" = "%@ 代币已更新";
 "staking.reward.filters.period.custom.month.short" = "%@天";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "创建一个新钱包或导入现有钱包以领取礼物";
 "gift.claim.warning.wallet.manage.action" = "管理钱包";
 "gift.claim.success.status" = "您已成功领取礼物。代币很快会出现在您的余额中。";
+"gift.error.claim.fee.message" = "礼物余额不足以支付当前网络手续费。请稍后重新打开链接再试。";
+"gift.error.share.balance.message" = "礼物余额不足以支付原始金额和当前网络手续费。";
+"gift.error.reclaim.fee.message" = "礼物余额不足以支付当前网络手续费。";
+"gift.error.transaction.pending.message" = "此礼物有一笔交易仍在处理中，请等待交易完成。";
 "gift.error.already.claimed.title" = "礼物无法领取";
 "gift.error.already.claimed.message" = "哦哦，礼物已经被领取了";
 "gift.claim.action.title" = "领取礼物";
