@@ -69,8 +69,7 @@ extension TransactionTrackingFacade: TransactionTrackingFacadeProtocol {
         }
     }
 
-    @discardableResult
-    func track(_ request: TransactionTrackingRequest) -> TransactionTrackingHandleProtocol {
+    func track(_ request: TransactionTrackingRequest) {
         mutex.lock()
         let replacedWatch = register(request)
         let backgroundUntil = entries[request.key]?.backgroundUntil
@@ -81,8 +80,6 @@ extension TransactionTrackingFacade: TransactionTrackingFacadeProtocol {
         if let backgroundUntil {
             backgroundTimeKeeper?.keepAwakeIfInBackground(until: backgroundUntil)
         }
-
-        return TransactionTrackingHandle(key: request.key)
     }
 
     func createResultWrapper(
