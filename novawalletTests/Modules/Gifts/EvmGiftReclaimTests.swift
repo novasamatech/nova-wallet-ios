@@ -166,7 +166,7 @@ private extension EvmGiftReclaimTests {
         let query = EvmGiftBalanceQueryFactory(chainRegistry: registry, timeout: 1)
         let availability = GiftClaimAvailabilityCheckFactory(
             chainRegistry: registry,
-            giftSecretsManager: GiftSecretsManager(keystore: MockKeystoreProtocol()),
+            giftSecretsManager: GiftSecretsManager(keystore: MockKeychain()),
             balanceQueryFactory: spy,
             evmBalanceQueryFactory: query,
             assetInfoFactory: AssetStorageInfoOperationFactory(chainRegistry: registry, operationQueue: queue),
