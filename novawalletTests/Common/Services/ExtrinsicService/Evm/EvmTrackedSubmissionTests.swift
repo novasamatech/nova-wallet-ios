@@ -8,13 +8,13 @@ final class EvmTrackedSubmissionTests: XCTestCase {
     private let queue = OperationQueue()
     private let processingQueue = DispatchQueue(label: "tracking.tests")
     private let sender = Data(repeating: 1, count: 20)
-    private let hash = Data(repeating: 2, count: 32).toHex(includePrefix: true)
+    private let transactionHash = Data(repeating: 2, count: 32).toHex(includePrefix: true)
     private let engine = SubmissionEngine()
     private let logger = SubmissionLogger()
 
     func testForeignAndMalformedAcknowledgmentsKeepHashOfExactSignedBytes() throws {
         for pricing in [EvmTransactionPricing.legacy(1), .eip1559(.init(maxFeePerGas: 3, maxPriorityFeePerGas: 1))] {
-            for response in [hash, "malformed"] {
+            for response in [transactionHash, "malformed"] {
                 engine.response = .success(Data("\"\(response)\"".utf8))
                 let sent = try submit(pricing: pricing)
                 let bytes = try XCTUnwrap(engine.payload)
@@ -143,7 +143,7 @@ private extension EvmTrackedSubmissionTests {
 
         processingQueue.sync {
             watcher.start(
-                watching: EvmSubmittedTransaction(transactionHash: hash, sender: sender, nonce: nil),
+                watching: EvmSubmittedTransaction(transactionHash: transactionHash, sender: sender, nonce: nil),
                 submittedAt: Date().addingTimeInterval(-86500),
                 deadline: 86400,
                 completion: completion

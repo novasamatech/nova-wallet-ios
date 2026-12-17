@@ -12,7 +12,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
     private let contract = Data(repeating: 1, count: 20).toHex(includePrefix: true)
     private let sender = Data(repeating: 2, count: 20).toHex(includePrefix: true)
     private let receiver = Data(repeating: 3, count: 20).toHex(includePrefix: true)
-    private let hash = Data(repeating: 4, count: 32).toHex(includePrefix: true)
+    private let transactionHash = Data(repeating: 4, count: 32).toHex(includePrefix: true)
     private let block = Data(repeating: 5, count: 32).toHex(includePrefix: true)
 
     func testNativeExecutionDoesNotProveDeliveryAndCannotBeDropped() throws {
@@ -73,12 +73,12 @@ final class EvmHistoryResolutionTests: XCTestCase {
 
     func testMalformedLogsDoNotSuppressExecutionEvidence() throws {
         let data = Data("""
-        {"blockHash":"\(block)","transactionHash":"\(hash)","status":"0x1",
+        {"blockHash":"\(block)","transactionHash":"\(transactionHash)","status":"0x1",
         "gasUsed":"0x15","effectiveGasPrice":"0x2","logs":[{"topics":false}]}
         """.utf8)
         let receipt = try JSONDecoder().decode(EthereumTransactionReceipt.self, from: data)
         XCTAssertNil(receipt.logs)
-        XCTAssertEqual(receipt.validated(for: hash)?.fee, 42)
+        XCTAssertEqual(receipt.validated(for: transactionHash)?.fee, 42)
     }
 
     func testDropAndRevertInEitherOrderPreserveActualFee() throws {
@@ -122,7 +122,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
         _ = registry.applyDefault(for: [chain, hybrid])
         let recovered = try run(pickup.createRequestsWrapper())
         XCTAssertEqual(recovered.count, 2)
-        XCTAssertEqual(Set(recovered.map(\.key.transactionHash)), [block, hash])
+        XCTAssertEqual(Set(recovered.map(\.key.transactionHash)), [block, transactionHash])
     }
 }
 
@@ -158,7 +158,7 @@ private extension EvmHistoryResolutionTests {
         chainId: String = "chain",
         txHash: String? = nil
     ) -> TransactionHistoryItem {
-        let txHash = txHash ?? hash
+        let txHash = txHash ?? transactionHash
         return TransactionHistoryItem(
             identifier: TransactionHistoryItem.createIdentifier(from: txHash, source: source),
             source: source,
@@ -198,7 +198,7 @@ private extension EvmHistoryResolutionTests {
             ],
             data: "0x" + String(repeating: "0", count: 62) + "5a",
             removed: false,
-            transactionHash: hash,
+            transactionHash: transactionHash,
             blockHash: block
         )
     }
@@ -206,7 +206,7 @@ private extension EvmHistoryResolutionTests {
     func inclusion(logs: [EthereumTransactionReceipt.Log]? = nil) -> TransactionInclusion {
         let receipt = EthereumTransactionReceipt(
             blockHash: block,
-            transactionHash: hash,
+            transactionHash: transactionHash,
             effectiveGasPrice: "0x2",
             gasUsed: "0x15",
             status: "0x1",
@@ -225,7 +225,7 @@ private extension EvmHistoryResolutionTests {
     func resolve(_ outcome: TransactionTrackingOutcome) throws {
         let registry = MockChainRegistryProtocol().applyDefault(for: [makeChain()])
         let resolver = TransactionHistoryResolver(storageFacade: storage, chainRegistry: registry)
-        let key = TransactionTrackingKey(chainId: "chain", transactionHash: hash)
+        let key = TransactionTrackingKey(chainId: "chain", transactionHash: transactionHash)
         try run(resolver.createResolutionWrapper(for: key, outcome: outcome))
     }
 
