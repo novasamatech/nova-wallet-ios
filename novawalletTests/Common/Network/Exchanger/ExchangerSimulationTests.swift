@@ -1,5 +1,6 @@
 import XCTest
 import Keystore_iOS
+import NovaAuth
 @testable import novawallet
 
 final class ExchangerSimulationTests: XCTestCase {
@@ -23,6 +24,27 @@ final class ExchangerSimulationTests: XCTestCase {
         let client = context.createClient(simulation: makeSimulation(scenario: .onHold))
 
         XCTAssertEqual(context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest)), .orderMayExist)
+    }
+
+    func testDisablingSimulationAfterDispatchStillRejectsRealOrderId() throws {
+        let context = try ExchangerApiTestContext()
+        let simulation = makeSimulation(scenario: .onHold)
+        context.replies = [.success(ExchangerApiExamples.createdOrder)]
+        context.onSend = { simulation.scenario = nil }
+        let client = context.createClient(simulation: simulation)
+
+        XCTAssertEqual(context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest)), .orderMayExist)
+        XCTAssertEqual(context.sentRequests.first?.headers, ["X-Nova-Simulation": "on_hold"])
+        XCTAssertNil(simulation.scenario)
+    }
+
+    func testSimulationPreservesTransportFailureAfterOrderDispatch() throws {
+        let context = try ExchangerApiTestContext()
+        context.replies = [.failure(NovaAuthError.transport(.timedOut))]
+        let client = context.createClient(simulation: makeSimulation(scenario: .onHold))
+
+        XCTAssertEqual(context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest)), .orderMayExist)
+        XCTAssertEqual(context.sentPaths, ["/v1/exchanger-a/orders"])
     }
 
     func testSimulatedOrderWithSimulatedIdIsAccepted() throws {
