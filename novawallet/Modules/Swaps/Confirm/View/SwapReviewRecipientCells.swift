@@ -15,7 +15,6 @@ final class SwapReviewRecipientHeaderCell: RowView<LoadableIconDetailsView>, Sta
 
         rowContentView.iconWidth = SwapReviewDetailsConstants.accountIconSize
         rowContentView.spacing = SwapReviewDetailsConstants.accountIconSpacing
-        rowContentView.imageView.snp.makeConstraints { $0.height.equalTo(rowContentView.iconWidth) }
         rowContentView.detailsLabel.apply(style: .semiboldCaps1Accent)
         rowContentView.detailsLabel.numberOfLines = 1
     }
