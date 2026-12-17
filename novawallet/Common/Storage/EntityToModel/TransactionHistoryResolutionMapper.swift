@@ -26,8 +26,13 @@ extension TransactionHistoryResolutionMapper: CoreDataMapperProtocol {
             return
         }
 
-        let resolution = Self.resolution(for: model.outcome)
         let storedStatus = TransactionHistoryItem.Status(rawValue: entity.status) ?? .pending
+
+        if case .dropped = model.outcome, storedStatus != .pending || entity.blockNumber != nil {
+            return
+        }
+
+        let resolution = Self.resolution(for: model.outcome)
 
         guard !TransactionHistoryStatusRank.isDowngrade(from: storedStatus, to: resolution.status) else {
             return
