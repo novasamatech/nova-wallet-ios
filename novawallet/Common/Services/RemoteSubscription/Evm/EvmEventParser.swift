@@ -38,7 +38,11 @@ final class EvmEventParser {
         }
     }
 
-    func confirms(_ transfer: ERC20TransferEvent, in receipt: EthereumTransactionReceipt, for account: AccountId) -> Bool {
+    func confirms(
+        _ transfer: ERC20TransferEvent,
+        in receipt: EthereumTransactionReceipt,
+        for account: AccountId
+    ) -> Bool {
         guard receipt.isSuccess == true, let transfers = transfers(in: receipt) else {
             return false
         }
