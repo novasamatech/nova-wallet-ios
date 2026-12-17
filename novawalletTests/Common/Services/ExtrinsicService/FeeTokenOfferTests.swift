@@ -1,0 +1,158 @@
+import XCTest
+import BigInt
+@testable import novawallet
+
+final class FeeTokenOfferTests: XCTestCase {
+    private let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 42, hasStaking: true)
+    private let stash = AccountGenerator.generateMetaAccount()
+    private let controller = AccountGenerator.generateMetaAccount()
+    private let dispatchInfo = RuntimeDispatchInfo(fee: "15", weight: .one)
+
+    func testGetRequiresTheControllerWhoseFeeWasEstimated() throws {
+        // given
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let account = try controller.fetchOrError(for: chain.accountRequest())
+        let fee = try XCTUnwrap(ExtrinsicFee(dispatchInfo: dispatchInfo, sender: .current(account)))
+        var openings = 0
+
+        // when
+        let offer = FeeTokenOffer(
+            chainAsset: asset,
+            payerAccountId: fee.payerAccountId,
+            selectedWallet: { self.controller },
+            handler: { openings += 1 }
+        )
+        offer?.handler()
+
+        // then
+        XCTAssertNil(fee.payer)
+        XCTAssertEqual(fee.amountForCurrentAccount, 15)
+        XCTAssertEqual(offer?.symbol, asset.asset.symbol)
+        XCTAssertEqual(openings, 1)
+        XCTAssertNil(makeOffer(asset: asset, payer: fee.payerAccountId, wallet: stash))
+    }
+
+    func testWalletChangeBeforeTapDoesNotOpenFunding() throws {
+        // given
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        var selectedWallet: MetaAccountModel? = controller
+        let offer = try XCTUnwrap(FeeTokenOffer(
+            chainAsset: asset,
+            payerAccountId: controller.substrateAccountId,
+            selectedWallet: { selectedWallet },
+            handler: { XCTFail("Funding opened for a different or missing wallet") }
+        ))
+
+        // when
+        selectedWallet = stash
+        offer.handler()
+        selectedWallet = nil
+        offer.handler()
+    }
+
+    func testUnknownPayerOrMissingChainAccountDoesNotOfferGet() throws {
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let evm = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 42, isEthereumBased: true)
+        let evmAsset = try XCTUnwrap(evm.utilityChainAsset())
+        let substrateOnly = AccountGenerator.createWatchOnly(for: try XCTUnwrap(stash.substrateAccountId))
+
+        XCTAssertNil(makeOffer(asset: asset, payer: nil, wallet: controller))
+        XCTAssertNil(makeOffer(asset: asset, payer: controller.substrateAccountId, wallet: nil))
+        XCTAssertNil(makeOffer(asset: asset, payer: nil, wallet: nil))
+        XCTAssertNil(makeOffer(asset: evmAsset, payer: controller.ethereumAddress, wallet: substrateOnly))
+        XCTAssertNotNil(makeOffer(asset: evmAsset, payer: controller.ethereumAddress, wallet: controller))
+    }
+
+    func testUsesChainSpecificAccountInsteadOfUniversalAccount() throws {
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let chainAccount = AccountGenerator.generateChainAccount(with: chain.chainId)
+        let wallet = AccountGenerator.generateMetaAccount(with: [chainAccount])
+
+        XCTAssertNil(makeOffer(asset: asset, payer: wallet.substrateAccountId, wallet: wallet))
+        XCTAssertNotNil(makeOffer(asset: asset, payer: chainAccount.accountId, wallet: wallet))
+    }
+
+    func testDelegatePaysSubmissionAndOriginPaysDelivery() throws {
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let fee = try delegatedFee(delegate: controller)
+
+        XCTAssertNil(fee.amountForCurrentAccount)
+        XCTAssertEqual(fee.payerAccountId, controller.substrateAccountId)
+        XCTAssertNil(makeOffer(asset: asset, payer: fee.payerAccountId, wallet: stash))
+        XCTAssertNotNil(makeOffer(asset: asset, payer: fee.payerAccountId, wallet: controller))
+        XCTAssertEqual(fee.originAccountId, stash.substrateAccountId)
+        XCTAssertNotNil(makeOffer(asset: asset, payer: fee.originAccountId, wallet: stash))
+    }
+
+    func testUnresolvedDelegateCannotFallBackToStash() throws {
+        let fee = try delegatedFee(delegate: nil)
+
+        XCTAssertNotNil(fee.payer)
+        XCTAssertNil(fee.amountForCurrentAccount)
+        XCTAssertNil(fee.payerAccountId)
+        XCTAssertNil(fee.originAccountId)
+    }
+
+    func testCombinedFeesRequireOneResolvedPayerAndPreserveTotals() throws {
+        let first = ExtrinsicFee(
+            amount: 8,
+            displayAmount: 5,
+            payer: nil,
+            originAccountId: stash.substrateAccountId,
+            weight: .one
+        )
+        let other = ExtrinsicFee(amount: 9, payer: nil, originAccountId: controller.substrateAccountId, weight: .one)
+        let split = try totalFee([first, first])
+        let gift = try AccumulatedFeeBuilder(fees: [first, first]).build()
+
+        XCTAssertEqual(split.amount, 16)
+        XCTAssertEqual(split.weight, .one + .one)
+        XCTAssertEqual(split.payerAccountId, stash.substrateAccountId)
+        XCTAssertEqual(gift.amount, 16)
+        XCTAssertEqual(gift.displayAmount, 10)
+        XCTAssertEqual(gift.payerAccountId, stash.substrateAccountId)
+        XCTAssertNil(try totalFee([first, other]).payerAccountId)
+        XCTAssertNil(try totalFee([first, ExtrinsicFee.zero()]).payerAccountId)
+        XCTAssertNil(try AccumulatedFeeBuilder(fees: [first, other]).build().payerAccountId)
+    }
+
+    func testSplitFeeKeepsDelegateAndPropagatesFailure() throws {
+        let delegated = try delegatedFee(delegate: controller)
+        let split = try totalFee([delegated, delegated])
+
+        XCTAssertEqual(split.payer, delegated.payer)
+        XCTAssertEqual(split.payerAccountId, controller.substrateAccountId)
+        XCTAssertNil(split.amountForCurrentAccount)
+
+        let failed = FeeIndexedExtrinsicResult(builderClosure: nil, results: [
+            .init(index: 0, result: .success(delegated)),
+            .init(index: 1, result: .failure(ChainAccountFetchingError.accountNotExists))
+        ])
+        XCTAssertThrowsError(try failed.convertToTotalFee().get())
+    }
+
+    private func makeOffer(asset: ChainAsset, payer: AccountId?, wallet: MetaAccountModel?) -> FeeTokenOffer? {
+        FeeTokenOffer(chainAsset: asset, payerAccountId: payer, selectedWallet: { wallet }, handler: {})
+    }
+
+    private func delegatedFee(delegate: MetaAccountModel?) throws -> ExtrinsicFee {
+        let request = chain.accountRequest()
+        let resolution = ExtrinsicSenderResolution.ResolvedDelegate(
+            delegateAccount: delegate?.fetchMetaChainAccount(for: request),
+            delegatedAccount: try stash.fetchOrError(for: request),
+            paths: [:],
+            allWallets: [],
+            chain: chain,
+            failures: []
+        )
+
+        return try XCTUnwrap(ExtrinsicFee(dispatchInfo: dispatchInfo, sender: .delegate(resolution)))
+    }
+
+    private func totalFee(_ fees: [ExtrinsicFeeProtocol]) throws -> ExtrinsicFeeProtocol {
+        try FeeIndexedExtrinsicResult(
+            builderClosure: nil,
+            results: fees.enumerated().map { .init(index: $0.offset, result: .success($0.element)) }
+        ).convertToTotalFee().get()
+    }
+}

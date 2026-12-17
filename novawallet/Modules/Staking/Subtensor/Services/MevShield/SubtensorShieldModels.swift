@@ -24,6 +24,7 @@ struct SubtensorShieldQuote {
         ExtrinsicFee(
             amount: innerFee.amount + carrierFee.amount,
             payer: nil,
+            originAccountId: ExtrinsicFee.commonOriginAccountId(for: [innerFee, carrierFee]),
             weight: innerFee.weight + carrierFee.weight
         )
     }
