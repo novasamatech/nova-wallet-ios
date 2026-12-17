@@ -62,52 +62,18 @@ extension SwapExecutionPresenter {
         )
     }
 
-    func createOrderViewModel(for exchange: SwapExecutionState.Exchange) -> SwapExecutionOrderViewModel {
-        let strings = R.string(preferredLanguages: selectedLocale.rLanguages).localizable
-        let presentation = orderPresentation(for: exchange)
-        let depositAsset = quote.metaOperations[exchange.operationIndex].assetIn
-        let refundedAmount = presentation.refundedAmount.map {
-            detailsViewModelFactory.assetViewModel(
-                chainAsset: depositAsset,
-                amount: $0,
-                priceData: nil,
-                locale: selectedLocale
-            ).amount
-        }
+    func provideOrderViewModel(for exchange: SwapExecutionState.Exchange, executionOnly: Bool = false) {
+        let context = createOrderContext(for: exchange)
+        let model = executionViewModelFactory.createOrderViewModel(from: context, locale: selectedLocale)
+        view?.didReceiveExecution(viewModel: model.execution)
 
-        let context = SwapExecutionOrderContext(
-            presentation: presentation,
-            operationIndex: exchange.operationIndex,
-            mixedTitles: mixedExchangeIndex.map { _ in operationTitles },
-            duration: quote.exchangerDetails?.durationMinutes.map {
-                detailsViewModelFactory.exchangerExecutionTimeViewModel(from: $0, locale: selectedLocale)
-            },
-            receivedAmount: detailsViewModelFactory.assetViewModel(
-                chainAsset: chainAssetOut,
-                amount: presentation.receivedAmount ?? netAmountOut,
-                priceData: nil,
-                locale: selectedLocale
-            ).amount,
-            refundDetails: refundedAmount.map { strings.swapsExchangeStepRefundedFormat($0, depositAsset.chain.name) },
-            refundMessage: SwapOrderPresentation.refundMessage(
-                amount: refundedAmount,
-                token: depositAsset.asset.symbol,
-                network: depositAsset.chain.name,
-                originalPayment: mixedExchangeIndex == exchange.operationIndex ? operationAmountIn(at: 0) : nil,
-                locale: selectedLocale
-            ),
-            viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil
-        )
-
-        return executionViewModelFactory.createOrderViewModel(from: context, locale: selectedLocale)
-    }
-
-    func provideExchangeIdViewModel() {
-        guard case let .exchanging(exchange) = state else {
+        guard !executionOnly else {
             return
         }
 
-        view?.didReceiveExchangeId(orderPresentation(for: exchange).exchangeId)
+        let folded = context.presentation.isRunning ? context.mixedTitles.flatMap(createFoldedStepsViewModel) : nil
+        view?.didReceiveSteps(viewModel: .init(folded: folded, steps: model.steps))
+        view?.didReceiveExchangeId(model.exchangeId)
     }
 
     func activateContactSupport() {
@@ -131,41 +97,75 @@ extension SwapExecutionPresenter {
 
         clearTimer()
 
-        updateExchangeState(
-            .init(operationIndex: operationIndex, recordId: recordId, handedOffAt: Date(), record: nil)
-        )
-
-        provideExecutionViewModel()
-        provideStepsViewModel()
+        updateExchangeState(.init(operationIndex: operationIndex, recordId: recordId, record: nil))
     }
 
     func didReceive(record: SwapHistoryRecord) {
-        guard case var .exchanging(exchange) = state, exchange.record != record else {
+        guard
+            case var .exchanging(exchange) = state,
+            exchange.recordId == record.localId,
+            exchange.record != record else {
             return
         }
 
         exchange.record = record
         updateExchangeState(exchange)
-
-        provideExecutionViewModel()
-        provideStepsViewModel()
-        provideExchangeIdViewModel()
         updateSwapAssets()
     }
 
     func didReceiveStatusConnection(isLost: Bool) {
-        guard isStatusConnectionLost != isLost else {
+        guard case let .exchanging(exchange) = state, isStatusConnectionLost != isLost else {
             return
         }
 
         isStatusConnectionLost = isLost
 
-        provideExecutionViewModel()
+        provideOrderViewModel(for: exchange, executionOnly: true)
     }
 
     func depositAmount(at operationIndex: Int) -> String {
         let amount = operationAmountIn(at: operationIndex)
 
         return operationIndex > 0 ? amount.approximatelyEqual() : amount
+    }
+}
+
+private extension SwapExecutionPresenter {
+    func createOrderContext(for exchange: SwapExecutionState.Exchange) -> SwapExecutionOrderContext {
+        let strings = R.string(preferredLanguages: selectedLocale.rLanguages).localizable
+        let presentation = orderPresentation(for: exchange)
+        let depositAsset = quote.metaOperations[exchange.operationIndex].assetIn
+        let refundedAmount = presentation.refundedAmount.map {
+            detailsViewModelFactory.assetViewModel(
+                chainAsset: depositAsset,
+                amount: $0,
+                priceData: nil,
+                locale: selectedLocale
+            ).amount
+        }
+
+        return SwapExecutionOrderContext(
+            presentation: presentation,
+            operationIndex: exchange.operationIndex,
+            mixedTitles: mixedExchangeIndex.map { _ in operationTitles },
+            duration: quote.exchangerDetails?.durationMinutes.map {
+                detailsViewModelFactory.exchangerExecutionTimeViewModel(from: $0, locale: selectedLocale)
+            },
+            receivedAmount: detailsViewModelFactory.assetViewModel(
+                chainAsset: chainAssetOut,
+                amount: presentation.receivedAmount ?? netAmountOut,
+                priceData: nil,
+                locale: selectedLocale
+            ).amount,
+            refundDetails: refundedAmount.map { strings.swapsExchangeStepRefundedFormat($0, depositAsset.chain.name) },
+            refundMessage: SwapOrderPresentation.refundMessage(
+                amount: refundedAmount,
+                token: depositAsset.asset.symbol,
+                network: depositAsset.chain.name,
+                originalPayment: mixedExchangeIndex == exchange.operationIndex ? operationAmountIn(at: 0) : nil,
+                locale: selectedLocale
+            ),
+            viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil
+        )
     }
 }

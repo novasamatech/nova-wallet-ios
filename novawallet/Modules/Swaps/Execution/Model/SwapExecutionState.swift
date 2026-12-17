@@ -12,7 +12,6 @@ enum SwapExecutionState {
     struct Exchange {
         let operationIndex: Int
         let recordId: UUID
-        let handedOffAt: Date
         var record: SwapHistoryRecord?
 
         var order: ExchangerOrderRecord? { record?.order }

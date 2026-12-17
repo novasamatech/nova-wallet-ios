@@ -104,18 +104,22 @@ final class SwapExecutionPresenter {
         clearTimer()
     }
 
-    func provideExecutionViewModel() {
-        let viewModel: SwapExecutionViewModel? = switch state {
+    private func provideExecutionViewModel() {
+        switch state {
         case let .inProgress(operationIndex):
-            executionViewModelFactory.createInProgressViewModel(
+            let titles = operationTitles
+            let model = executionViewModelFactory.createInProgressViewModel(
                 from: quote,
                 currentOperationIndex: operationIndex,
-                currentOperation: operationTitles[operationIndex],
+                currentOperation: titles[operationIndex],
                 remainedTime: execTimer?.remainedInterval ?? 0,
                 locale: selectedLocale
             )
+
+            view?.didReceiveExecution(viewModel: model)
+            provideRunningSteps(at: operationIndex, titles: titles)
         case let .completed(date, _, receivedAmount):
-            executionViewModelFactory.createCompletedViewModel(
+            let model = executionViewModelFactory.createCompletedViewModel(
                 for: date,
                 receivedAmount: detailsViewModelFactory.assetViewModel(
                     chainAsset: chainAssetOut,
@@ -127,8 +131,10 @@ final class SwapExecutionPresenter {
                 viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil,
                 locale: selectedLocale
             )
+
+            view?.didReceiveExecution(viewModel: model)
         case let .failed(failure):
-            executionViewModelFactory.createFailedViewModel(
+            let model = executionViewModelFactory.createFailedViewModel(
                 failure: failure,
                 message: executionViewModelFactory.createFailureMessage(
                     for: failure,
@@ -139,17 +145,14 @@ final class SwapExecutionPresenter {
                 ),
                 locale: selectedLocale
             )
+
+            view?.didReceiveExecution(viewModel: model)
+            provideFailedSteps(for: failure)
         case let .exchanging(exchange):
-            createOrderViewModel(for: exchange).execution
+            provideOrderViewModel(for: exchange)
         case nil:
-            nil
+            break
         }
-
-        guard let viewModel else {
-            return
-        }
-
-        view?.didReceiveExecution(viewModel: viewModel)
     }
 
     private func provideAssetInViewModel() {
@@ -230,6 +233,7 @@ final class SwapExecutionPresenter {
 
     func updateExchangeState(_ exchange: SwapExecutionState.Exchange) {
         state = .exchanging(exchange)
+        provideOrderViewModel(for: exchange)
     }
 
     private func restartCountdownTimer(for reminedExecutionTime: TimeInterval) {
@@ -258,7 +262,6 @@ final class SwapExecutionPresenter {
         restartCountdownTimer(for: remainedExecutionTime)
 
         provideExecutionViewModel()
-        provideStepsViewModel()
     }
 
     private func updateCompletedStateIfNeeded(spentAmount: Balance?, receivedAmount: Balance?) {
@@ -285,7 +288,6 @@ final class SwapExecutionPresenter {
         state = .failed(model)
 
         provideExecutionViewModel()
-        provideStepsViewModel()
     }
 }
 
@@ -383,10 +385,8 @@ extension SwapExecutionPresenter: Localizable {
     func applyLocalization() {
         if let view, view.isSetup {
             provideExecutionViewModel()
-            provideStepsViewModel()
             updateSwapAssets()
             updateSwapDetails()
-            provideExchangeIdViewModel()
         }
     }
 }
