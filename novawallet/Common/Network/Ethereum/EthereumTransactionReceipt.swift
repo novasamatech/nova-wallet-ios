@@ -109,9 +109,15 @@ extension EvmEventParser {
 
     func confirms(
         _ transfer: ERC20TransferEvent,
-        in receipt: EthereumTransactionReceipt,
+        in receipt: EthereumTransactionReceipt?,
         for account: AccountId
     ) -> Bool {
+        let isOutgoing = (try? transfer.sender.toEthereumAccountId()) == account
+
+        guard let receipt else {
+            return !isOutgoing && (try? transfer.receiver.toEthereumAccountId()) == account
+        }
+
         guard receipt.isSuccess == true, let transfers = transfers(in: receipt) else {
             return false
         }

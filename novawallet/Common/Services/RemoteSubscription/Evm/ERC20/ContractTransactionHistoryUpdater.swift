@@ -67,7 +67,7 @@ final class ContractTransactionHistoryUpdater {
             let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()?
                 .validated(for: transactionHashString)
 
-            if let receipt, !parser.confirms(transferEvent, in: receipt, for: accountId) {
+            guard parser.confirms(transferEvent, in: receipt, for: accountId) else {
                 return []
             }
 
