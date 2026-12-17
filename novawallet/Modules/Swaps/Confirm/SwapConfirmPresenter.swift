@@ -273,7 +273,7 @@ extension SwapConfirmPresenter {
     }
 
     private func provideAssetOutViewModel() {
-        guard quote != nil else {
+        guard let quote else {
             view?.didReceiveAssetOut(viewModel: .loading)
             return
         }
@@ -285,7 +285,7 @@ extension SwapConfirmPresenter {
             locale: selectedLocale
         )
 
-        view?.didReceiveAssetOut(viewModel: .loaded(value: estimatingExchangerAmount(viewModel)))
+        view?.didReceiveAssetOut(viewModel: .loaded(value: viewModel.approximated(quote.hasExchangeOperation)))
     }
 
     func reviewRateViewModel(for quote: AssetExchangeQuote, locale: Locale) -> String {

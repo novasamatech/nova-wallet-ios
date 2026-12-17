@@ -7,6 +7,21 @@ struct SwapAssetAmountViewModel {
     let price: String?
 }
 
+extension SwapAssetAmountViewModel {
+    func approximated(_ isEstimate: Bool) -> SwapAssetAmountViewModel {
+        guard isEstimate else {
+            return self
+        }
+
+        return SwapAssetAmountViewModel(
+            imageViewModel: imageViewModel,
+            hub: hub,
+            amount: amount.approximatelyEqual(),
+            price: price
+        )
+    }
+}
+
 struct DifferenceViewModel {
     let details: String
     let attention: AttentionState
