@@ -20,7 +20,10 @@ protocol ExchangerDepositHosting {
 
     func createFeeWrapper(for request: ExchangerDepositRequest) -> CompoundOperationWrapper<AssetExchangeOperationFee>
 
-    func createDepositWrapper(for request: ExchangerDepositRequest) -> CompoundOperationWrapper<ExchangerDepositOutcome>
+    func createDepositWrapper(
+        for request: ExchangerDepositRequest,
+        submissionGuard: TransactionSubmissionGuard
+    ) -> CompoundOperationWrapper<ExchangerDepositOutcome>
 }
 
 protocol ExchangerDepositHostFactoryProtocol {

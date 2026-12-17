@@ -182,7 +182,7 @@ private final class ExchangerOperationTestSetup {
         stub(host) { stub in
             when(stub.senderAccount.get).thenReturn(sender)
             when(stub.createFeeWrapper(for: any())).thenReturn(.createWithResult(fee))
-            when(stub.createDepositWrapper(for: any())).then { [unowned self] request in
+            when(stub.createDepositWrapper(for: any(), submissionGuard: any())).then { [unowned self] request, _ in
                 depositRequest = request
                 return log("deposit", .sent(txHash: "0x01"))
             }

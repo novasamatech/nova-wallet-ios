@@ -116,7 +116,8 @@ private final class EvmDepositHostTestSetup {
             preservesAccount: false
         )
 
-        let wrapper = host.createDepositWrapper(for: request)
+        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }, isValid: { true })
+        let wrapper = host.createDepositWrapper(for: request, submissionGuard: submissionGuard)
 
         queue.addOperations(wrapper.allOperations, waitUntilFinished: true)
 

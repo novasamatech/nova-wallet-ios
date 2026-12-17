@@ -174,8 +174,16 @@ private extension ExchangerAtomicOperation {
 
             let amount = persisted.order.payAmount.balance(precision: self.payAsset.asset.precision, rounding: .floor)
 
+            let authorization = ExchangerDepositAuthorization(
+                orderId: persisted.order.orderId,
+                recordId: persisted.record.localId,
+                tracker: self.context.tracker,
+                apiClient: self.context.apiClient
+            )
+
             return plan.host.createDepositWrapper(
-                for: self.createDepositRequest(amount: amount, recipient: persisted.order.depositAddress)
+                for: self.createDepositRequest(amount: amount, recipient: persisted.order.depositAddress),
+                submissionGuard: authorization.submissionGuard
             )
         }
 

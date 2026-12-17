@@ -90,7 +90,8 @@ private final class SubstrateDepositTestSetup {
     }
 
     func deposit() throws -> ExchangerDepositOutcome {
-        let wrapper = host.createDepositWrapper(for: request)
+        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }, isValid: { true })
+        let wrapper = host.createDepositWrapper(for: request, submissionGuard: submissionGuard)
 
         let finished = XCTestExpectation(description: "Deposit finished")
         wrapper.targetOperation.completionBlock = { finished.fulfill() }
