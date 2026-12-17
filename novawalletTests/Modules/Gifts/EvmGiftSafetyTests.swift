@@ -116,6 +116,7 @@ final class EvmGiftSafetyTests: XCTestCase {
         var resolve: ((Result<TransactionTrackingResult, Error>) -> Void)?
 
         stub(tracking) { stub in
+            stub.track(any()).thenDoNothing()
             stub.createResultWrapper(for: any(), budget: any()).then { trackedKey, budget in
                 XCTAssertEqual(trackedKey.transactionHash, hash)
                 if budget == 1 { return .createWithResult(.stillPending) }
@@ -127,10 +128,13 @@ final class EvmGiftSafetyTests: XCTestCase {
             }
         }
 
+        let submission = ClosureOperation<Void> {
+            coordinator.didTrack(.init(transactionHash: hash, sender: self.account, nonce: 1), for: key)
+            throw error
+        }
         let first = try XCTUnwrap(coordinator.perform(
-            .reclaim(recipient), for: key, revision: nil, budget: 1, submission: .createWithError(error)
+            .reclaim(recipient), for: key, revision: nil, budget: 1, submission: .init(targetOperation: submission)
         ))
-        coordinator.didTrack(.init(transactionHash: hash, sender: account, nonce: 1), for: key)
         XCTAssertThrowsError(try run(first))
         wait(for: [waitStarted], timeout: Constants.defaultExpectationDuration)
         XCTAssertThrowsError(try coordinator.validateSharing(for: key))
