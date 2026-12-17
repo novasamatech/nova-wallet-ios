@@ -110,7 +110,8 @@ extension EvmEventParser {
     func subscriptionStatus(
         for transfer: ERC20TransferEvent,
         in receipt: EthereumTransactionReceipt?,
-        account: AccountId
+        account: AccountId,
+        isSubscribed: (AccountId) -> Bool
     ) -> TransactionHistoryItem.Status? {
         let isOutgoing = (try? transfer.sender.toEthereumAccountId()) == account
 
@@ -124,7 +125,9 @@ extension EvmEventParser {
         }
 
         // History has one token row per hash. Only the draft identifies the intended payee.
-        let outgoing = transfers.filter { (try? $0.sender.toEthereumAccountId()) == account }
+        let outgoing = transfers.filter {
+            isSubscribed($0.contract) && (try? $0.sender.toEthereumAccountId()) == account
+        }
 
         guard outgoing.isEmpty || (isOutgoing && outgoing.count == 1) else {
             return nil

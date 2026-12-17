@@ -13,7 +13,7 @@ final class ContractTransactionHistoryUpdater {
     let operationQueue: OperationQueue
     let eventCenter: EventCenterProtocol
     let accountId: AccountId
-    let assetContracts: Set<EvmAssetContractId>
+    let assetContracts: [AccountId: EvmAssetContractId]
     let logger: LoggerProtocol
 
     private lazy var parser = EvmEventParser()
@@ -32,7 +32,11 @@ final class ContractTransactionHistoryUpdater {
         self.operationQueue = operationQueue
         self.eventCenter = eventCenter
         self.accountId = accountId
-        self.assetContracts = assetContracts
+        self.assetContracts = assetContracts.reduce(into: [:]) { contracts, asset in
+            if let address = try? asset.contract.toEthereumAccountId() {
+                contracts[address] = asset
+            }
+        }
         self.logger = logger
     }
 
@@ -63,11 +67,16 @@ final class ContractTransactionHistoryUpdater {
             transactionHash: transactionHashString
         )
 
-        let saveOperation = repository.saveOperation({ [parser, accountId] in
+        let saveOperation = repository.saveOperation({ [parser, accountId, assetContracts] in
             let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()?
                 .validated(for: transactionHashString)
 
-            guard let status = parser.subscriptionStatus(for: transferEvent, in: receipt, account: accountId) else {
+            guard let status = parser.subscriptionStatus(
+                for: transferEvent,
+                in: receipt,
+                account: accountId,
+                isSubscribed: { assetContracts[$0] != nil }
+            ) else {
                 return []
             }
 
@@ -116,14 +125,7 @@ final class ContractTransactionHistoryUpdater {
     }
 
     private func insertOrUpdateTransaction(for event: EventLog) {
-        let contract = event.address.addressData
-
-        let optAssetContract = assetContracts.first { assetContract in
-            let assetContractData = try? assetContract.contract.toEthereumAccountId()
-            return contract == assetContractData
-        }
-
-        guard let assetContract = optAssetContract else {
+        guard let assetContract = assetContracts[event.address.addressData] else {
             logger.error("Can't find evm asset for contract \(event.address)")
             return
         }
