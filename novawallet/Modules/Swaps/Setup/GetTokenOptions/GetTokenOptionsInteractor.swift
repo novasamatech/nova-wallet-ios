@@ -58,6 +58,7 @@ final class GetTokenOptionsInteractor {
         xcmTransfersSyncService.throttle()
         globalConfigCallStore.cancel()
         swapRouteCallStore.cancel()
+        assetExchangeService?.unsubscribeUpdates(for: self)
     }
 
     private var isNativeTao: Bool {
@@ -168,6 +169,8 @@ final class GetTokenOptionsInteractor {
         service.subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
             self?.fetchSwapRoute()
         }
+
+        swapState.exchangerAvailability.refresh()
     }
 
     private func fetchSwapRoute() {
@@ -175,8 +178,10 @@ final class GetTokenOptionsInteractor {
             return
         }
 
+        swapRouteCallStore.cancel()
+
         executeCancellable(
-            wrapper: assetExchangeService.fetchAssetsOutWrapper(given: nil),
+            wrapper: assetExchangeService.fetchAssetsInWrapper(given: destinationChainAsset.chainAssetId),
             inOperationQueue: operationQueue,
             backingCallIn: swapRouteCallStore,
             runningCallbackIn: .main
@@ -186,12 +191,14 @@ final class GetTokenOptionsInteractor {
             }
 
             switch result {
-            case let .success(receivableAssets):
-                hasSwapRoute = receivableAssets.contains(destinationChainAsset.chainAssetId)
-                provideModel()
+            case let .success(payAssets):
+                hasSwapRoute = !payAssets.isEmpty
             case let .failure(error):
+                hasSwapRoute = false
                 logger.error("Swap routes fetch failed: \(error)")
             }
+
+            provideModel()
         }
     }
 
