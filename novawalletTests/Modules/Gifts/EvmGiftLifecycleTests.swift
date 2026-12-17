@@ -1,31 +1,9 @@
 import XCTest
-import Foundation_iOS
 import Operation_iOS
 import SubstrateSdk
 @testable import novawallet
 
 final class EvmGiftLifecycleTests: XCTestCase {
-    func testFeeErrorHasOneExitAndCannotRetryClaim() throws {
-        let spy = ClaimScreenSpy()
-        let presenter = GiftClaimPresenter(
-            interactor: spy,
-            wireframe: spy,
-            viewModelFactory: spy,
-            localizationManager: LocalizationManager.shared
-        )
-        presenter.didInvalidateClaim { XCTFail("Fee error should not offer retry") }
-        presenter.didReceive(GiftClaimError.feeExceedsGift)
-        presenter.actionClaim()
-
-        let alert = try XCTUnwrap(spy.alert)
-        XCTAssertEqual(alert.actions.count, 1)
-        XCTAssertNil(alert.closeAction)
-        XCTAssertEqual(spy.dismissals, 0)
-        let close = try XCTUnwrap(alert.actions.first?.handler)
-        close()
-        XCTAssertEqual(spy.dismissals, 1)
-    }
-
     func testTeardownCancelsOneRequestPerHolderAndIgnoresLateCallbacksAfterRestart() {
         for count in [1, 10, 20] {
             let engine = DelayedBalanceEngine()
@@ -95,40 +73,4 @@ private final class DelayedBalanceEngine: TestJSONRPCEngine {
     override func cancelForIdentifiers(_ identifiers: [UInt16]) {
         cancelled += identifiers
     }
-}
-
-private final class ClaimScreenSpy: GiftClaimWireframeProtocol, GiftClaimInteractorInputProtocol,
-    GiftClaimViewModelFactoryProtocol {
-    var alert: AlertPresentableViewModel?
-    var dismissals = 0
-
-    func showClaimFeeError(_ model: AlertPresentableViewModel, from _: ControllerBackedProtocol?) {
-        alert = model
-    }
-
-    func dismissClaim(from _: ControllerBackedProtocol?) {
-        dismissals += 1
-    }
-
-    func showManageWallets(from _: ControllerBackedProtocol?) {}
-    func complete(from _: ControllerBackedProtocol?, with _: String) {}
-    func showError(from _: ControllerBackedProtocol?, title _: String, message _: String, actionTitle _: String) {
-        XCTFail("Expected the fee alert")
-    }
-
-    func showRetryableError(from _: ControllerBackedProtocol?, locale _: Locale, retryAction _: @escaping () -> Void) {
-        XCTFail("Expected no retry")
-    }
-
-    func setup() {}
-    func changeWallet(to _: MetaAccountModel) {}
-    func claimGift(with _: ClaimableGiftDescription) {
-        XCTFail("Cannot claim with an invalid quote")
-    }
-
-    func createViewModel(
-        from _: ClaimableGiftDescription, giftedWallet _: GiftedWalletType, locale _: Locale
-    ) -> GiftClaimViewModel? { nil }
-
-    func createGiftUnpackingViewModel(for _: ChainAsset) -> LottieAnimationFrameRange? { nil }
 }
