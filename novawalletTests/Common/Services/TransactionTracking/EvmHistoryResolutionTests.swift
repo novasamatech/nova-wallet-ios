@@ -22,6 +22,9 @@ final class EvmHistoryResolutionTests: XCTestCase {
         try save([draft])
         let other = try transferLog(receiver: contract)
         try process(other, response: .success(JSONEncoder().encode(receipt(logs: [other]))))
+        let reverse = try transferLog(sender: receiver, receiver: sender)
+        let response = try JSONEncoder().encode(receipt(logs: [reverse]))
+        try process(reverse, response: .success(response), subscriber: receiver)
         try save([row(.evmAsset, status: .success, chainId: "other")])
         let stored = try read(draft)
         XCTAssertEqual(stored.status, .pending)
@@ -33,13 +36,12 @@ final class EvmHistoryResolutionTests: XCTestCase {
         let token = row(.evmAsset)
         let first = try transferLog(amountHex: "28")
         let second = try transferLog(amountHex: "32")
-        let evidence = inclusion(logs: [first, second])
         let unavailable = Result<Data, Error>.failure(JSONRPCOperationError.timeout)
         let missing = Result<Data, Error>.success(Data("null".utf8))
 
         try process(first, response: unavailable)
         try save([token])
-        try resolve(.included(evidence))
+        try resolve(.included(inclusion(logs: [first, second])))
         XCTAssertEqual(try read(token).status, .pending)
 
         try process(second, response: missing)
@@ -92,21 +94,31 @@ final class EvmHistoryResolutionTests: XCTestCase {
         XCTAssertEqual(stored.receiver, sender)
     }
 
-    func testOutgoingTransferWinsWhenRebateArrivesBeforeDraft() throws {
+    func testVerifiedPaymentReplacesRebateAfterReceiptTimeout() throws {
+        try checkPaymentWithRebate(rebateFirst: true)
+    }
+
+    func testRebateTimeoutCannotReplaceVerifiedPayment() throws {
+        try checkPaymentWithRebate(rebateFirst: false)
+    }
+
+    private func checkPaymentWithRebate(rebateFirst: Bool) throws {
         let token = row(.evmAsset)
         let payment = try transferLog()
         let rebate = try transferLog(sender: contract, receiver: sender, amountHex: "01")
-        let response = try JSONEncoder().encode(receipt(logs: [payment, rebate]))
+        let success = Result<Data, Error>.success(try JSONEncoder().encode(receipt(logs: [payment, rebate])))
+        let timeout = Result<Data, Error>.failure(JSONRPCOperationError.timeout)
 
-        try process(rebate, response: .success(response))
-        try process(payment, response: .success(response))
+        try process(rebate, response: rebateFirst ? timeout : success)
+        try process(payment, response: success)
+        try process(rebate, response: rebateFirst ? success : timeout)
         try save([token])
-        try process(rebate, response: .success(response))
 
         let stored = try read(token)
         XCTAssertEqual(stored.status, .success)
         XCTAssertEqual(stored.amountInPlank, "90")
         XCTAssertEqual(stored.receiver, receiver)
+        XCTAssertEqual(stored.fee, "42")
         XCTAssertEqual(stored.nonce, "7")
     }
 
@@ -150,18 +162,6 @@ final class EvmHistoryResolutionTests: XCTestCase {
         XCTAssertEqual(stored.amountInPlank, "90")
         XCTAssertEqual(stored.fee, "42")
         XCTAssertEqual(stored.blockNumber, 8)
-    }
-
-    func testObservedTransferBeforeDraftOnlyMergesMissingNonce() throws {
-        let token = row(.evmAsset)
-        try save([row(.evmAsset, status: .success)])
-        try save([token])
-
-        let stored = try read(token)
-        XCTAssertEqual(stored.amountInPlank, "90")
-        XCTAssertEqual(stored.nonce, "7")
-        XCTAssertEqual(stored.fee, "42")
-        XCTAssertEqual(stored.status, .success)
     }
 
     func testTransferEvidenceMustBeUniqueAndMatchAllParticipants() throws {
@@ -226,8 +226,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
         let filtered: CoreDataRepository<TransactionHistoryItem, CDTransactionItem> =
             storage.createRepository(filter: filter, sortDescriptors: [])
         let fetch = filtered.fetchAllOperation(with: RepositoryFetchOptions())
-        let fetched = try run(CompoundOperationWrapper(targetOperation: fetch))
-        XCTAssertEqual(fetched.count, 3)
+        XCTAssertEqual(try run(CompoundOperationWrapper(targetOperation: fetch)).count, 3)
         XCTAssertTrue(try run(pickup.createRequestsWrapper()).isEmpty)
 
         _ = registry.applyDefault(for: [chain, hybrid])
