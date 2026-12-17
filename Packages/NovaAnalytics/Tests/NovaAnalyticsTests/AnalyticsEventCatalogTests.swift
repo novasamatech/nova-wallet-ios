@@ -108,10 +108,10 @@ final class AnalyticsEventCatalogTests: XCTestCase {
             assetOut: assetOut,
             networkIn: networkIn,
             networkOut: networkOut,
-            amount: 10,
+            amount: 2,
             price: 5,
             duration: 20,
-            routeKind: .onChain
+            routeKind: .mixed
         )
 
         let fromBucket = AnalyticsEvent.swapCompleted(
@@ -121,13 +121,14 @@ final class AnalyticsEventCatalogTests: XCTestCase {
             networkOut: networkOut,
             amountBucket: .from10To100,
             duration: 20,
-            routeKind: .onChain
+            routeKind: .mixed
         )
 
         XCTAssertEqual(fromPrice, fromBucket)
+        XCTAssertEqual(fromBucket.name.rawValue, "swap_completed")
         XCTAssertEqual(
             try wireJson(of: fromBucket),
-            #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","route_kind":"on_chain"}"#
+            #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","route_kind":"mixed"}"#
         )
     }
 }
