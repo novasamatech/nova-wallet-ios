@@ -12,6 +12,40 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         logger: Logger.shared
     )
 
+    func testCompletionUsesMeasuredSpendAndNeverReportsTheBoundAsReceived() throws {
+        let fee = AssetExchangeFee(
+            route: CommissionTestFixtures.createRoute([.assetHubSwap], amount: 100, direction: .buy),
+            operationFees: [],
+            intermediateFeesInAssetIn: 0,
+            slippage: BigRational(numerator: 1, denominator: 100),
+            feeAssetId: CommissionTestFixtures.asset(0),
+            commission: CommissionTestFixtures.makeCommission(amount: 2)
+        )
+
+        let wallet = try saveWallet()
+        let record = try XCTUnwrap(recorder.recordSubmission(of: fee, networkFee: nil, metaId: wallet.info.metaId))
+        operationQueue.waitUntilAllOperationsAreFinished()
+
+        recorder.recordOutcome(.completed(amountOut: nil, amountIn: 101), of: record)
+        let stored = try XCTUnwrap(fetchRecord(record.localId))
+
+        XCTAssertEqual(stored.status, .completed)
+        XCTAssertEqual(stored.amountIn, 101)
+        XCTAssertEqual(stored.amountOutEstimate, 98)
+        XCTAssertNil(stored.amountOutActual)
+        XCTAssertNil(stored.receivedAmount(precision: 12))
+    }
+
+    func testMeasuredFirstSpendSurvivesOrderHandoffWithoutOverwritingOrder() throws {
+        let record = try recordMixedSubmissionWithOrder()
+        recorder.recordOutcome(.handedOff(record.localId, remainingFromOperation: nil, amountIn: 99), of: record)
+        let stored = try XCTUnwrap(fetchRecord(record.localId))
+
+        XCTAssertEqual(stored.amountIn, 99)
+        XCTAssertEqual(stored.order?.orderId, record.order?.orderId)
+        XCTAssertEqual(stored.status, .pending)
+    }
+
     func testFailureAfterTheOrderIsCreatedLeavesTheRecordStatusToTheOrder() throws {
         let record = try recordMixedSubmissionWithOrder()
 
@@ -57,6 +91,16 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
 }
 
 private extension SwapHistoryOnChainRecorderTests {
+    func saveWallet() throws -> ManagedMetaAccountModel {
+        let wallet = ManagedMetaAccountModel(info: AccountGenerator.generateMetaAccount())
+        let walletSave = AccountRepositoryFactory(storageFacade: storageFacade)
+            .createManagedMetaAccountRepository(for: nil, sortDescriptors: [])
+            .saveOperation({ [wallet] }, { [] })
+        operationQueue.addOperations([walletSave], waitUntilFinished: true)
+        _ = try walletSave.extractNoCancellableResultData()
+        return wallet
+    }
+
     func recordMixedSubmissionWithOrder() throws -> SwapHistoryRecord {
         let fee = AssetExchangeFee(
             route: CommissionTestFixtures.createRoute([.hydraSwap, .exchanger], amount: 1),
@@ -67,11 +111,7 @@ private extension SwapHistoryOnChainRecorderTests {
             commission: nil
         )
 
-        let wallet = ManagedMetaAccountModel(info: AccountGenerator.generateMetaAccount())
-        let walletSave = AccountRepositoryFactory(storageFacade: storageFacade)
-            .createManagedMetaAccountRepository(for: nil, sortDescriptors: [])
-            .saveOperation({ [wallet] }, { [] })
-        operationQueue.addOperations([walletSave], waitUntilFinished: true)
+        let wallet = try saveWallet()
 
         var record = try XCTUnwrap(recorder.recordSubmission(of: fee, networkFee: nil, metaId: wallet.info.metaId))
 
