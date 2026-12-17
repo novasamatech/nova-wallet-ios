@@ -5,6 +5,7 @@ import SubstrateSdk
 
 struct EvmGiftBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol {
     let chainRegistry: ChainRegistryProtocol
+    var timeout = JSONRPCTimeout.withNodeSwitch
 
     func queryBalance(
         for accountId: AccountId,
@@ -39,7 +40,7 @@ struct EvmGiftBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol {
                 engine: connection,
                 method: EvmBalanceMessage.method,
                 parameters: EvmBalanceMessage.Params(holder: holder, block: .latest),
-                timeout: JSONRPCTimeout.withNodeSwitch
+                timeout: timeout
             )
         }
 
@@ -51,7 +52,7 @@ struct EvmGiftBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol {
             engine: connection,
             method: EvmQueryMessage.method,
             parameters: try EvmQueryContractMessageFactory().erc20Balance(of: holder, contractAddress: contract),
-            timeout: JSONRPCTimeout.withNodeSwitch
+            timeout: timeout
         )
     }
 }
