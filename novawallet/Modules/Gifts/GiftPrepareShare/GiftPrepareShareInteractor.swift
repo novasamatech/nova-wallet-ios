@@ -5,6 +5,7 @@ import Operation_iOS
 final class GiftPrepareShareInteractor {
     weak var presenter: GiftPrepareShareInteractorOutputProtocol?
 
+    let coordinator: EvmGiftSpendCoordinator
     let giftId: GiftModel.Id
     let selectedWallet: MetaAccountModel
     let reclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol
@@ -18,6 +19,7 @@ final class GiftPrepareShareInteractor {
     private let quoteCall = CancellableCallStore()
 
     init(
+        coordinator: EvmGiftSpendCoordinator,
         selectedWallet: MetaAccountModel,
         giftRepository: AnyDataProviderRepository<GiftModel>,
         reclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol,
@@ -27,6 +29,7 @@ final class GiftPrepareShareInteractor {
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
+        self.coordinator = coordinator
         self.selectedWallet = selectedWallet
         self.giftRepository = giftRepository
         self.reclaimWrapperFactory = reclaimWrapperFactory
@@ -96,8 +99,16 @@ private extension GiftPrepareShareInteractor {
 
             switch result {
             case let .success(secrets):
-                let payload = createSharingPayload(with: secrets, chainAsset: chainAsset)
-                presenter?.didReceive(payload)
+                do {
+                    if chainAsset.asset.isAnyEvm {
+                        try coordinator.validateSharing(for: EvmGiftSpendKey(gift))
+                    }
+
+                    let payload = createSharingPayload(with: secrets, chainAsset: chainAsset)
+                    presenter?.didReceive(payload)
+                } catch {
+                    presenter?.didFailShare(error)
+                }
             case let .failure(error):
                 presenter?.didFailShare(error)
             }
@@ -134,6 +145,13 @@ extension GiftPrepareShareInteractor: GiftPrepareShareInteractorInputProtocol {
             return
         }
 
+        do {
+            try coordinator.validateSharing(for: EvmGiftSpendKey(gift))
+        } catch {
+            presenter?.didFailShare(error)
+            return
+        }
+
         let quote = reclaimWrapperFactory.quoteGift(gift, selectedWallet: selectedWallet)
         let local = giftRepository.fetchOperation(by: { gift.identifier }, options: .init())
         let check = ClosureOperation<Void> {
@@ -165,29 +183,44 @@ extension GiftPrepareShareInteractor: GiftPrepareShareInteractorInputProtocol {
     func reclaim(gift: GiftModel, confirmedAmount: BigUInt?) {
         guard !quoteCall.hasCall else { return }
 
-        guard let confirmedAmount else {
-            executeCancellable(
-                wrapper: reclaimWrapperFactory.quoteGift(gift, selectedWallet: selectedWallet),
-                inOperationQueue: operationQueue,
-                backingCallIn: quoteCall,
-                runningCallbackIn: .main
-            ) { [weak self] result in
-                switch result {
-                case let .success(quote):
-                    self?.presenter?.didReceiveReclaimAmount(quote.reclaimAmount)
-                case let .failure(error):
-                    self?.presenter?.didReceive(error)
-                }
-            }
+        let submission = confirmedAmount.map {
+            reclaimWrapperFactory.reclaimGift(gift, selectedWallet: selectedWallet, confirmedAmount: $0)
+        }
 
+        let wrapper: CompoundOperationWrapper<Void>?
+        guard
+            let chain = chainRegistry.getChain(for: gift.chainAssetId.chainId),
+            let asset = chain.asset(for: gift.chainAssetId.assetId)
+        else {
+            presenter?.didReceive(ChainRegistryError.connectionUnavailable)
             return
         }
 
-        let wrapper = reclaimWrapperFactory.reclaimGift(
-            gift,
-            selectedWallet: selectedWallet,
-            confirmedAmount: confirmedAmount
-        )
+        if asset.isAnyEvm {
+            guard let recipient = selectedWallet.fetch(for: chain.accountRequest())?.accountId else {
+                presenter?.didReceive(GiftReclaimWalletCheckError.noAccountForChain(
+                    chainId: chain.chainId,
+                    name: chain.name
+                ))
+                return
+            }
+
+            let key = EvmGiftSpendKey(gift)
+            wrapper = coordinator.perform(
+                .reclaim(recipient),
+                for: key,
+                revision: coordinator.revision(for: key),
+                budget: EvmTransactionMonitorTiming(chain: chain).waitBudget,
+                submission: submission
+            )
+        } else {
+            wrapper = submission
+        }
+
+        guard let wrapper else {
+            provideReclaimAmount(gift: gift)
+            return
+        }
 
         execute(
             wrapper: wrapper,
@@ -199,6 +232,24 @@ extension GiftPrepareShareInteractor: GiftPrepareShareInteractorInputProtocol {
                 self?.presenter?.didReceiveClaimSuccess()
             case let .failure(GiftSpendError.amountChanged(amount)):
                 self?.presenter?.didReceiveReclaimAmount(amount)
+            case let .failure(error):
+                self?.presenter?.didReceive(error)
+            }
+        }
+    }
+}
+
+private extension GiftPrepareShareInteractor {
+    func provideReclaimAmount(gift: GiftModel) {
+        executeCancellable(
+            wrapper: reclaimWrapperFactory.quoteGift(gift, selectedWallet: selectedWallet),
+            inOperationQueue: operationQueue,
+            backingCallIn: quoteCall,
+            runningCallbackIn: .main
+        ) { [weak self] result in
+            switch result {
+            case let .success(quote):
+                self?.presenter?.didReceiveReclaimAmount(quote.reclaimAmount)
             case let .failure(error):
                 self?.presenter?.didReceive(error)
             }

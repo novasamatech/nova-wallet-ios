@@ -4,6 +4,7 @@ import SubstrateSdk
 import BigInt
 
 final class EvmGiftClaimFactory {
+    let coordinator: EvmGiftSpendCoordinator
     let claimFactory: GiftClaimFactoryProtocol
     let signingWrapperFactory: SigningWrapperFactoryProtocol
     let transactionMonitorFactory: TransactionSubmitMonitorFactoryProtocol
@@ -11,12 +12,14 @@ final class EvmGiftClaimFactory {
     let operationQueue: OperationQueue
 
     init(
+        coordinator: EvmGiftSpendCoordinator,
         claimFactory: GiftClaimFactoryProtocol,
         signingWrapperFactory: SigningWrapperFactoryProtocol,
         transactionMonitorFactory: TransactionSubmitMonitorFactoryProtocol,
         transferCommandFactory: EvmTransferCommandFactory,
         operationQueue: OperationQueue
     ) {
+        self.coordinator = coordinator
         self.claimFactory = claimFactory
         self.signingWrapperFactory = signingWrapperFactory
         self.transactionMonitorFactory = transactionMonitorFactory
@@ -57,7 +60,9 @@ private extension EvmGiftClaimFactory {
             transactionBuilderClosure: transactionClosure
         )
         let mapOperation = ClosureOperation {
-            guard let result = submissionWrapper.targetOperation.result else { return }
+            guard let result = submissionWrapper.targetOperation.result else {
+                throw BaseOperationError.parentOperationCancelled
+            }
 
             switch result {
             case let .success(submission):
@@ -92,8 +97,10 @@ private extension EvmGiftClaimFactory {
         transactionBuilderClosure: @escaping EvmTransactionBuilderClosure
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
         OperationCombiningService.compoundNonOptionalWrapper(operationQueue: operationQueue) {
+            let giftModel = try gift()
+            let key = EvmGiftSpendKey(giftModel)
             let signingData = GiftSigningData(
-                gift: try gift(),
+                gift: giftModel,
                 ethereumBased: true,
                 cryptoType: .ethereumEcdsa
             )
@@ -103,7 +110,10 @@ private extension EvmGiftClaimFactory {
                 transactionBuilderClosure,
                 price: evmFee.transactionPrice,
                 signer: signingWrapper,
-                historyDraft: { _ in nil }
+                historyDraft: { _ in nil },
+                onTracked: { [coordinator = self.coordinator] transaction in
+                    coordinator.didTrack(transaction, for: key)
+                }
             )
         }
     }

@@ -43,6 +43,7 @@ struct GiftListViewFactory {
         )
 
         let statusTracker = GiftsStatusTracker(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
             walletSubscriptionFactory: walletSubscriptionFactory,
             blockNumberSubscriptionFactory: blockNumberSubscriptionFactory,

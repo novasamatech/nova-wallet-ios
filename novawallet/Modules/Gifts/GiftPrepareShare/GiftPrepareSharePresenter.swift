@@ -81,6 +81,16 @@ private extension GiftPrepareSharePresenter {
         }
     }
 
+    func presentPendingSpend() {
+        let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
+        wireframe.showError(
+            from: view,
+            title: strings.commonTransactionTakingLongerTitle(),
+            message: strings.giftErrorTransactionPendingMessage(),
+            actionTitle: strings.commonGotIt()
+        )
+    }
+
     func presentReclaimRetryable() {
         wireframe.showRetryableError(
             from: view,
@@ -183,7 +193,12 @@ extension GiftPrepareSharePresenter: GiftPrepareShareInteractorOutputProtocol {
     func didFailShare(_ error: Error) {
         isBusy = false
 
-        if case GiftSpendError.insufficientBalance = error {
+        switch error {
+        case EvmGiftSpendError.pending:
+            presentPendingSpend()
+        case GiftClaimError.alreadyClaimed:
+            presentClaimError(.alreadyClaimed)
+        case GiftSpendError.insufficientBalance:
             let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
             wireframe.showError(
                 from: view,
@@ -191,7 +206,7 @@ extension GiftPrepareSharePresenter: GiftPrepareShareInteractorOutputProtocol {
                 message: strings.giftErrorShareBalanceMessage(),
                 actionTitle: strings.commonGotIt()
             )
-        } else {
+        default:
             wireframe.showRetryableError(
                 from: view,
                 locale: localizationManager.selectedLocale,
@@ -237,7 +252,9 @@ extension GiftPrepareSharePresenter: GiftPrepareShareInteractorOutputProtocol {
             preferredLanguages: localizationManager.selectedLocale.rLanguages
         ).localizable
 
-        if case GiftSpendError.insufficientFee = error {
+        if case EvmGiftSpendError.pending = error {
+            presentPendingSpend()
+        } else if case GiftSpendError.insufficientFee = error {
             wireframe.showError(
                 from: view,
                 title: localizedStrings.commonNotEnoughFeeTitle(),

@@ -1963,6 +1963,7 @@
 "gift.error.claim.fee.message" = "Số dư quà tặng không đủ để chi trả phí mạng hiện tại. Hãy mở lại liên kết sau để thử lại.";
 "gift.error.share.balance.message" = "Số dư quà tặng không đủ để chi trả số tiền ban đầu và phí mạng hiện tại.";
 "gift.error.reclaim.fee.message" = "Số dư quà tặng không đủ để chi trả phí mạng hiện tại.";
+"gift.error.transaction.pending.message" = "Một giao dịch cho món quà này vẫn đang chờ xử lý. Vui lòng đợi giao dịch hoàn tất.";
 "gift.error.already.claimed.title" = "Món quà không thể được nhận";
 "gift.error.already.claimed.message" = "Rất tiếc, món quà đã được nhận";
 "gift.claim.action.title" = "Nhận món quà";

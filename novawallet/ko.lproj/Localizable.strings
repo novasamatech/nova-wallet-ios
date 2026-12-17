@@ -1963,6 +1963,7 @@
 "gift.error.claim.fee.message" = "선물 잔액이 현재 네트워크 수수료보다 적습니다. 나중에 링크를 다시 열어 시도해 주세요.";
 "gift.error.share.balance.message" = "선물 잔액이 원래 금액과 현재 네트워크 수수료를 합한 금액보다 적습니다.";
 "gift.error.reclaim.fee.message" = "선물 잔액이 현재 네트워크 수수료보다 적습니다.";
+"gift.error.transaction.pending.message" = "이 선물에 대한 거래가 아직 대기 중입니다. 완료될 때까지 기다려 주세요.";
 "gift.error.already.claimed.title" = "선물을 받을 수 없습니다";
 "gift.error.already.claimed.message" = "이미 선물이 수령되었습니다";
 "gift.claim.action.title" = "선물 받기";

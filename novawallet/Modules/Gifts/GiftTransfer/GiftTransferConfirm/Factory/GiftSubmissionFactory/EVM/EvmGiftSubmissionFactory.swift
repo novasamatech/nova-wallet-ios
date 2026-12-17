@@ -70,7 +70,8 @@ final class EvmGiftSubmissionFactory {
                 evmFee: evmFee,
                 transferType: transferType,
                 callCodingPath: { callCodingPath }
-            )
+            ),
+            onTracked: { _ in }
         )
 
         let resultWrapper = createSubmissionResultWrapper(

@@ -1963,6 +1963,7 @@
 "gift.error.claim.fee.message" = "Il saldo del regalo non copre la commissione di rete attuale. Riapri il link più tardi per riprovare.";
 "gift.error.share.balance.message" = "Il saldo del regalo non copre l’importo originale e la commissione di rete attuale.";
 "gift.error.reclaim.fee.message" = "Il saldo del regalo non copre la commissione di rete attuale.";
+"gift.error.transaction.pending.message" = "Una transazione per questo regalo è ancora in sospeso. Attendi che venga completata.";
 "gift.error.already.claimed.title" = "Il regalo non può essere ricevuto";
 "gift.error.already.claimed.message" = "Ops, il regalo è già stato riscattato";
 "gift.claim.action.title" = "Richiedi il regalo";

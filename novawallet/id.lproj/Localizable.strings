@@ -1963,6 +1963,7 @@
 "gift.error.claim.fee.message" = "Saldo hadiah tidak cukup untuk membayar biaya jaringan saat ini. Buka kembali tautan ini nanti untuk mencoba lagi.";
 "gift.error.share.balance.message" = "Saldo hadiah tidak cukup untuk membayar jumlah awal dan biaya jaringan saat ini.";
 "gift.error.reclaim.fee.message" = "Saldo hadiah tidak cukup untuk membayar biaya jaringan saat ini.";
+"gift.error.transaction.pending.message" = "Transaksi untuk hadiah ini masih tertunda. Harap tunggu hingga transaksi selesai.";
 "gift.error.already.claimed.title" = "Hadiah tidak dapat diterima";
 "gift.error.already.claimed.message" = "Ups, hadiah tersebut sudah diklaim";
 "gift.claim.action.title" = "Klaim hadiah";

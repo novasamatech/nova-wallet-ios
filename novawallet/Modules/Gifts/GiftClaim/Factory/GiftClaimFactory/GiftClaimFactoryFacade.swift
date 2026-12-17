@@ -96,6 +96,7 @@ extension GiftClaimFactoryFacade {
         transactionMonitorFactory: TransactionSubmitMonitorFactoryProtocol
     ) -> EvmGiftClaimFactoryProtocol {
         EvmGiftClaimFactory(
+            coordinator: .shared,
             claimFactory: createClaimFactory(),
             signingWrapperFactory: signingWrapperFactory,
             transactionMonitorFactory: transactionMonitorFactory,

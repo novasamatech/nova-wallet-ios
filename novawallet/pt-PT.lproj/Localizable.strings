@@ -1963,6 +1963,7 @@
 "gift.error.claim.fee.message" = "O saldo do presente não cobre a taxa de rede atual. Volte a abrir a ligação mais tarde para tentar novamente.";
 "gift.error.share.balance.message" = "O saldo do presente não cobre o montante original e a taxa de rede atual.";
 "gift.error.reclaim.fee.message" = "O saldo do presente não cobre a taxa de rede atual.";
+"gift.error.transaction.pending.message" = "Ainda há uma transação pendente para este presente. Aguarde até que seja concluída.";
 "gift.error.already.claimed.title" = "O presente não pode ser recebido";
 "gift.error.already.claimed.message" = "Ops, o presente já foi reivindicado";
 "gift.claim.action.title" = "Reivindicar o presente";

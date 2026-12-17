@@ -35,6 +35,7 @@ struct GiftPrepareShareViewFactory {
         ) else { return nil }
 
         let interactor = GiftPrepareShareInteractor(
+            coordinator: .shared,
             selectedWallet: selectedWallet,
             giftRepository: giftRepository,
             reclaimWrapperFactory: reclaimFactory,

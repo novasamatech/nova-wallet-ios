@@ -1963,6 +1963,7 @@
 "gift.error.claim.fee.message" = "贈り物の残高が現在のネットワーク手数料に足りません。後でリンクを開き直して、もう一度お試しください。";
 "gift.error.share.balance.message" = "贈り物の残高が、元の金額と現在のネットワーク手数料の合計に足りません。";
 "gift.error.reclaim.fee.message" = "贈り物の残高が現在のネットワーク手数料に足りません。";
+"gift.error.transaction.pending.message" = "この贈り物の取引はまだ保留中です。完了するまでお待ちください。";
 "gift.error.already.claimed.title" = "贈り物を受け取れません";
 "gift.error.already.claimed.message" = "おっと、贈り物はすでに受け取られています";
 "gift.claim.action.title" = "贈り物を受け取る";
