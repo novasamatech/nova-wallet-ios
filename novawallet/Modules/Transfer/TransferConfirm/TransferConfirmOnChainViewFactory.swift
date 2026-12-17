@@ -6,13 +6,12 @@ import NovaAnalytics
 // swiftlint:disable function_body_length
 struct TransferConfirmOnChainViewFactory {
     static func createView(
-        chainAsset: ChainAsset,
-        feeAsset: ChainAsset,
-        recepient: AccountAddress,
-        amount: OnChainTransferAmount<Decimal>,
+        request: OnChainTransferConfirmation,
         transferCompletion: TransferCompletionClosure?,
         analyticsFlow: TransferAnalyticsFlow
     ) -> TransferConfirmOnChainViewProtocol? {
+        let chainAsset = request.chainAsset
+        let feeAsset = request.feeAsset
         let walletSettings = SelectedWalletSettings.shared
 
         guard
@@ -95,8 +94,8 @@ struct TransferConfirmOnChainViewFactory {
             interactor: interactor,
             wireframe: wireframe,
             wallet: wallet,
-            recepient: recepient,
-            amount: amount,
+            recepient: request.recipient,
+            amount: request.amount,
             displayAddressViewModelFactory: DisplayAddressViewModelFactory(),
             chainAsset: chainAsset,
             feeAsset: feeAsset,
@@ -114,6 +113,15 @@ struct TransferConfirmOnChainViewFactory {
             presenter: presenter,
             localizationManager: localizationManager
         )
+
+        if chainAsset.asset.isAnyEvm {
+            dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, locale in
+                guard let view else { return }
+
+                view.onReturnToSetup = request.refreshAfterReserveFailure
+                wireframe.presentInsufficientReserve(from: view, amount: amount, locale: locale)
+            }
+        }
 
         presenter.view = view
         dataValidatingFactory.view = view

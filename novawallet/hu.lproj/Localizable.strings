@@ -1273,6 +1273,7 @@
 "send.system.account.title" = "A tokenek el fognak veszni";
 "common.refresh.fee" = "Frissítési díj";
 "evm.transaction.fee.too.high.message" = "A becsült hálózati díj %@, ami jóval magasabb, mint az alapértelmezett hálózati díj (%@). Ennek oka lehet az ideiglenes hálózati túlterheltség. Frissítheted, hogy egy alacsonyabb hálózati díjat kaphass.";
+"evm.insufficient.reserve.message" = "A maximális hálózati díjra ennyit kell félretenned: %@. Lépj vissza a frissített összeg ellenőrzéséhez.";
 "evm.transaction.maximum.fee" = "Maximális hálózati díj";
 "evm.dapp.high.fee.message" = "Ez a dApp legfeljebb %@ hálózati díjat kér. A Nova automatikus díjbecslése %@.";
 "evm.transaction.fee.too.high.title" = "A hálózati díj túl magas";

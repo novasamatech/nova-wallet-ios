@@ -1273,6 +1273,7 @@
 "send.system.account.title" = "Los tokens se perderán";
 "common.refresh.fee" = "Actualizar comisión";
 "evm.transaction.fee.too.high.message" = "La tarifa de red estimada %@ es mucho mayor que la tarifa de red predeterminada (%@). Esto podría deberse a la congestión temporal de la red. Puedes actualizar para esperar una tarifa de red más baja.";
+"evm.insufficient.reserve.message" = "Debes reservar %@ para la comisión máxima de red. Vuelve atrás para revisar el importe actualizado.";
 "evm.transaction.maximum.fee" = "Comisión máxima de red";
 "evm.dapp.high.fee.message" = "Esta dApp solicita una comisión de red de hasta %@. Con el cálculo automático, Nova estima una comisión de %@.";
 "evm.transaction.fee.too.high.title" = "La tarifa de red es demasiado alta";

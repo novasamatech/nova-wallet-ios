@@ -22,6 +22,8 @@ struct CrossChainValidationOriginKeepAlive {
 }
 
 protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
+    var onInsufficientEvmReserve: ((String, Locale) -> Void)? { get }
+
     func willBeReaped(
         amount: Decimal?,
         fee: ExtrinsicFeeProtocol?,
@@ -90,6 +92,7 @@ protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol
 
 final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
     weak var view: ControllerBackedProtocol?
+    var onInsufficientEvmReserve: ((String, Locale) -> Void)?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let assetDisplayInfo: AssetBalanceDisplayInfo

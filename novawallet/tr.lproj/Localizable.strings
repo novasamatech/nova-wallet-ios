@@ -1273,6 +1273,7 @@
 "send.system.account.title" = "Token'lar kaybolacak";
 "common.refresh.fee" = "Ücreti yenile";
 "evm.transaction.fee.too.high.message" = "Tahmini ağ ücreti %@, varsayılan ağ ücretinden (%@) çok daha yüksek. Bu, geçici bir ağ yoğunluğundan kaynaklanıyor olabilir. Daha düşük bir ağ ücreti için yenileyebilirsiniz.";
+"evm.insufficient.reserve.message" = "Maksimum ağ ücreti için %@ ayırmanız gerekiyor. Güncellenen tutarı kontrol etmek için geri dönün.";
 "evm.transaction.maximum.fee" = "Maksimum ağ ücreti";
 "evm.dapp.high.fee.message" = "Bu dApp en fazla %@ ağ ücreti istiyor. Nova’nın otomatik fiyatlandırmayla tahmin ettiği ücret %@.";
 "evm.transaction.fee.too.high.title" = "Ağ ücreti çok yüksek";

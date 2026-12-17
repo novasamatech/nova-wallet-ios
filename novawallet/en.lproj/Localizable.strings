@@ -1283,6 +1283,7 @@
 "send.system.account.title" = "Tokens will be lost";
 "common.refresh.fee" = "Refresh fee";
 "evm.transaction.fee.too.high.message" = "The estimated network fee %@ is much higher than the default network fee (%@). This might be due to temporary network congestion. You can refresh to wait for a lower network fee.";
+"evm.insufficient.reserve.message" = "You need to leave %@ for the maximum network fee. Go back to review the updated amount.";
 "evm.transaction.maximum.fee" = "Maximum network fee";
 "evm.dapp.high.fee.message" = "This dApp requests a network fee of up to %@. Nova estimates %@ with automatic pricing.";
 "evm.transaction.fee.too.high.title" = "Network fee is too high";

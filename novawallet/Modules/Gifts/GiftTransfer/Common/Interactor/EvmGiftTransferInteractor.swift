@@ -52,6 +52,8 @@ class EvmGiftTransferInteractor: GiftTransferBaseInteractor {
     ) {
         guard let transferType else { return }
 
+        pendingFees = pendingFees.filter { $0.key == transactionId.rawValue }
+
         do {
             let recepientAddress = try recepientAccountId.toAddress(using: chain.chainFormat)
 

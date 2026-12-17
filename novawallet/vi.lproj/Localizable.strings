@@ -1273,6 +1273,7 @@
 "send.system.account.title" = "Token sẽ bị mất";
 "common.refresh.fee" = "Phí làm mới";
 "evm.transaction.fee.too.high.message" = "Phí mạng ước tính %@ cao hơn nhiều so với phí mạng mặc định (%@). Điều này có thể do tắc nghẽn mạng tạm thời. Bạn có thể làm mới để đợi phí mạng thấp hơn.";
+"evm.insufficient.reserve.message" = "Bạn cần để lại %@ cho phí mạng tối đa. Hãy quay lại để xem số tiền đã cập nhật.";
 "evm.transaction.maximum.fee" = "Phí mạng tối đa";
 "evm.dapp.high.fee.message" = "dApp này yêu cầu phí mạng tối đa là %@. Khi tự động tính phí, Nova ước tính mức phí là %@.";
 "evm.transaction.fee.too.high.title" = "Phí mạng quá cao";
