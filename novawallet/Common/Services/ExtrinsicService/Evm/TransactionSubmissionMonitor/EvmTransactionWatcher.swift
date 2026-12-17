@@ -252,7 +252,8 @@ private extension EvmTransactionWatcher {
 
         pollScheduler.cancel()
         deadlineScheduler.cancel()
-        callStore.cancel()
+        // A late SDK response can hold the RPC lock. Detach and let bounded requests finish.
+        callStore.clear()
     }
 }
 
