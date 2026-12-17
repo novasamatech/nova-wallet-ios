@@ -55,7 +55,7 @@ extension EvmTransactionMonitorTiming {
 struct EvmTransactionMonitorState {
     enum Check {
         case receipt(EthereumTransactionReceipt)
-        case noReceipt(latestNonce: BigUInt)
+        case noReceipt(latestNonce: BigUInt?)
         case unavailable
     }
 
@@ -100,7 +100,7 @@ struct EvmTransactionMonitorState {
             return .wait
         }
 
-        if let nonce, latestNonce > nonce {
+        if let nonce, let latestNonce, latestNonce > nonce {
             return decideConsumedNonce(at: date)
         }
 

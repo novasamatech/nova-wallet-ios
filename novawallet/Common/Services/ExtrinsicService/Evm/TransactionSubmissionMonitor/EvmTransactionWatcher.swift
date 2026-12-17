@@ -135,16 +135,17 @@ private extension EvmTransactionWatcher {
     func createCheckWrapper(
         for transaction: EvmSubmittedTransaction
     ) -> CompoundOperationWrapper<EvmTransactionMonitorState.Check> {
-        let nonceOperation = queryOperationFactory.createTransactionsCountOperation(
-            for: transaction.sender,
-            block: .latest
-        )
+        let nonceOperation = transaction.nonce.map { _ in
+            queryOperationFactory.createTransactionsCountOperation(for: transaction.sender, block: .latest)
+        }
 
         let receiptOperation = queryOperationFactory.createTransactionReceiptOperation(
             for: transaction.transactionHash
         )
 
-        receiptOperation.addDependency(nonceOperation)
+        if let nonceOperation {
+            receiptOperation.addDependency(nonceOperation)
+        }
 
         let mapOperation = ClosureOperation<EvmTransactionMonitorState.Check> {
             guard case let .success(receipt) = receiptOperation.result else {
@@ -153,6 +154,10 @@ private extension EvmTransactionWatcher {
 
             if let receipt {
                 return .receipt(receipt)
+            }
+
+            guard let nonceOperation else {
+                return .noReceipt(latestNonce: nil)
             }
 
             guard case let .success(latestNonce) = nonceOperation.result else {
@@ -166,7 +171,7 @@ private extension EvmTransactionWatcher {
 
         return CompoundOperationWrapper(
             targetOperation: mapOperation,
-            dependencies: [nonceOperation, receiptOperation]
+            dependencies: [nonceOperation, receiptOperation].compactMap { $0 }
         )
     }
 
