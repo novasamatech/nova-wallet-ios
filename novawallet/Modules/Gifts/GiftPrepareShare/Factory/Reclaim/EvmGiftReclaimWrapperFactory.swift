@@ -2,9 +2,8 @@ import Foundation
 import BigInt
 import Operation_iOS
 
-final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
+final class EvmGiftReclaimWrapperFactory {
     let chainRegistry: ChainRegistryProtocol
-    let giftRepository: AnyDataProviderRepository<GiftModel>
     let walletChecker: GiftReclaimWalletCheckerProtocol
     let claimOperationFactory: EvmGiftClaimFactoryProtocol
     let transactionService: EvmTransactionServiceProtocol
@@ -15,7 +14,6 @@ final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
 
     init(
         chainRegistry: ChainRegistryProtocol,
-        giftRepository: AnyDataProviderRepository<GiftModel>,
         walletChecker: GiftReclaimWalletCheckerProtocol,
         claimOperationFactory: EvmGiftClaimFactoryProtocol,
         transactionService: EvmTransactionServiceProtocol,
@@ -25,7 +23,6 @@ final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
         workingQueue: DispatchQueue
     ) {
         self.chainRegistry = chainRegistry
-        self.giftRepository = giftRepository
         self.walletChecker = walletChecker
         self.claimOperationFactory = claimOperationFactory
         self.transactionService = transactionService
@@ -166,11 +163,9 @@ extension EvmGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
                 transferType: try self.transferType(for: asset)
             )
         }
-        let statusUpdate = createPersistedStatusUpdateOperation(for: gift, dependingOn: reclaim)
 
         reclaim.addDependency(wrapper: quote)
-        statusUpdate.addDependency(reclaim.targetOperation)
 
-        return reclaim.insertingHead(operations: quote.allOperations).insertingTail(operation: statusUpdate)
+        return reclaim.insertingHead(operations: quote.allOperations)
     }
 }

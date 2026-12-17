@@ -185,8 +185,7 @@ private extension EvmGiftSpendCoordinator {
     func finish(
         _ attempt: Attempt,
         for key: EvmGiftSpendKey,
-        result: Result<Void, Error>,
-        resumed: Bool = false
+        result: Result<Void, Error>
     ) {
         mutex.lock()
         guard attempts[key] === attempt else {
@@ -212,7 +211,7 @@ private extension EvmGiftSpendCoordinator {
         }
         mutex.unlock()
 
-        if resumed, case .success = result, case .reclaim = attempt.spend {
+        if case .success = result, case .reclaim = attempt.spend {
             persistReclaim(for: key)
         }
 
@@ -256,7 +255,7 @@ private extension EvmGiftSpendCoordinator {
     ) {
         switch result {
         case .success(.resolved(.included)):
-            finish(attempt, for: key, result: .success(()), resumed: true)
+            finish(attempt, for: key, result: .success(()))
         case .success(.resolved):
             finish(attempt, for: key, result: .failure(EvmGiftSpendError.refreshRequired))
         case .failure, .success(.stillPending):

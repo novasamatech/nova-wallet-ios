@@ -104,7 +104,6 @@ private extension GiftPrepareShareViewFactory {
 
         return if chainAsset.asset.isAnyEvm {
             createEvmReclaimFactory(
-                selectedMetaAccountId: selectedMetaAccountId,
                 giftAccountId: giftAccountId,
                 chainAsset: chainAsset,
                 chainRegistry: chainRegistry,
@@ -173,7 +172,6 @@ private extension GiftPrepareShareViewFactory {
     }
 
     static func createEvmReclaimFactory(
-        selectedMetaAccountId: MetaAccountModel.Id,
         giftAccountId: AccountId,
         chainAsset: ChainAsset,
         chainRegistry: ChainRegistryProtocol,
@@ -218,13 +216,8 @@ private extension GiftPrepareShareViewFactory {
             transactionMonitorFactory: transactionMonitorFactory
         )
 
-        let repository = AccountRepositoryFactory(
-            storageFacade: UserDataStorageFacade.shared
-        ).createGiftsRepository(for: selectedMetaAccountId)
-
         return EvmGiftReclaimWrapperFactory(
             chainRegistry: chainRegistry,
-            giftRepository: repository,
             walletChecker: GiftReclaimWalletChecker(),
             claimOperationFactory: claimFactory,
             transactionService: transactionService,
