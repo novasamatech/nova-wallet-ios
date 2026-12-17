@@ -139,7 +139,7 @@ private extension EvmGiftSubmissionFactory {
                         )
                     )
                 } else {
-                    throw GiftTransferConfirmError.giftSubmissionFailed(
+                    throw GiftTransferConfirmError.evmFailure(
                         giftAccountId: gift.giftAccountId,
                         underlyingError: nil
                     )
@@ -147,12 +147,12 @@ private extension EvmGiftSubmissionFactory {
             case let .failure(EvmTransactionMonitorError.dropped(transactionHash)):
                 return createDroppedFundingWrapper(for: gift, transactionHash: transactionHash)
             case let .failure(error):
-                throw GiftTransferConfirmError.giftSubmissionFailed(
+                throw GiftTransferConfirmError.evmFailure(
                     giftAccountId: gift.giftAccountId,
                     underlyingError: error
                 )
             case .none:
-                throw GiftTransferConfirmError.giftSubmissionFailed(
+                throw GiftTransferConfirmError.evmFailure(
                     giftAccountId: gift.giftAccountId,
                     underlyingError: nil
                 )
@@ -179,14 +179,14 @@ private extension EvmGiftSubmissionFactory {
             do {
                 balance = try balanceWrapper.targetOperation.extractNoCancellableResultData()
             } catch {
-                throw GiftTransferConfirmError.giftSubmissionFailed(
+                throw GiftTransferConfirmError.evmFailure(
                     giftAccountId: gift.giftAccountId,
                     underlyingError: EvmTransactionMonitorError.stillPending(transactionHash: transactionHash)
                 )
             }
 
             guard balance.transferable > gift.amount / 2 else {
-                throw GiftTransferConfirmError.giftSubmissionFailed(
+                throw GiftTransferConfirmError.evmFailure(
                     giftAccountId: gift.giftAccountId,
                     underlyingError: EvmTransactionMonitorError.dropped(transactionHash: transactionHash)
                 )

@@ -66,12 +66,12 @@ final class SubstrateGiftSubmissionFactory {
                     callCodingPath: callCodingPath
                 )
             case let .failure(error):
-                throw GiftTransferConfirmError.giftSubmissionFailed(
+                throw GiftTransferConfirmError.substrateFailure(
                     giftAccountId: gift.giftAccountId,
                     underlyingError: error
                 )
             case .none:
-                throw GiftTransferConfirmError.giftSubmissionFailed(
+                throw GiftTransferConfirmError.substrateFailure(
                     giftAccountId: gift.giftAccountId,
                     underlyingError: nil
                 )
