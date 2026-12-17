@@ -37,16 +37,6 @@ extension ExchangerAssetList {
 }
 
 enum ExchangerApi {
-    struct AssetRef: Encodable {
-        let chainId: ChainModel.Id
-        let assetId: AssetModel.Id
-
-        init(chainAssetId: ChainAssetId) {
-            chainId = chainAssetId.chainId
-            assetId = chainAssetId.assetId
-        }
-    }
-
     struct RegionCheck: Decodable {
         let available: Bool
     }
@@ -84,9 +74,9 @@ enum ExchangerApi {
     }
 
     struct QuoteRequest: Encodable {
-        let from: AssetRef
+        let from: ChainAssetId
         // swiftlint:disable:next identifier_name
-        let to: AssetRef
+        let to: ChainAssetId
         let payAmount: ExchangerAmount?
         let receiveAmount: ExchangerAmount?
     }
@@ -142,9 +132,9 @@ enum ExchangerApi {
     }
 
     struct OrderRequest: Encodable {
-        let from: AssetRef
+        let from: ChainAssetId
         // swiftlint:disable:next identifier_name
-        let to: AssetRef
+        let to: ChainAssetId
         let payAmount: ExchangerAmount
         let payoutAddress: AccountAddress
         let refundAddress: AccountAddress
