@@ -103,33 +103,45 @@ final class AnalyticsEventCatalogTests: XCTestCase {
         let networkIn = try XCTUnwrap(AnalyticsContentValue.networkName("Polkadot"))
         let networkOut = try XCTUnwrap(AnalyticsContentValue.networkName("Ethereum"))
 
-        let fromPrice = AnalyticsEvent.swapCompleted(
-            assetIn: assetIn,
-            assetOut: assetOut,
-            networkIn: networkIn,
-            networkOut: networkOut,
-            amount: 2,
-            price: 5,
-            duration: 20,
-            routeKind: .mixed
-        )
+        let cases: [(route: SwapRouteKind, amount: Decimal, json: String)] = [
+            (
+                .onChain,
+                10,
+                #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","route_kind":"on_chain"}"#
+            ),
+            (
+                .mixed,
+                2,
+                #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","route_kind":"mixed"}"#
+            )
+        ]
 
-        let fromBucket = AnalyticsEvent.swapCompleted(
-            assetIn: assetIn,
-            assetOut: assetOut,
-            networkIn: networkIn,
-            networkOut: networkOut,
-            amountBucket: .from10To100,
-            duration: 20,
-            routeKind: .mixed
-        )
+        for (route, amount, json) in cases {
+            let fromPrice = AnalyticsEvent.swapCompleted(
+                assetIn: assetIn,
+                assetOut: assetOut,
+                networkIn: networkIn,
+                networkOut: networkOut,
+                amount: amount,
+                price: 5,
+                duration: 20,
+                routeKind: route
+            )
 
-        XCTAssertEqual(fromPrice, fromBucket)
-        XCTAssertEqual(fromBucket.name.rawValue, "swap_completed")
-        XCTAssertEqual(
-            try wireJson(of: fromBucket),
-            #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","route_kind":"mixed"}"#
-        )
+            let fromBucket = AnalyticsEvent.swapCompleted(
+                assetIn: assetIn,
+                assetOut: assetOut,
+                networkIn: networkIn,
+                networkOut: networkOut,
+                amountBucket: .from10To100,
+                duration: 20,
+                routeKind: route
+            )
+
+            XCTAssertEqual(fromPrice, fromBucket)
+            XCTAssertEqual(fromBucket.name.rawValue, "swap_completed")
+            XCTAssertEqual(try wireJson(of: fromBucket), json)
+        }
     }
 }
 
