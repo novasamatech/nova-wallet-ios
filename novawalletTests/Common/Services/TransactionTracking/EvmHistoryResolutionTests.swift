@@ -35,6 +35,50 @@ final class EvmHistoryResolutionTests: XCTestCase {
         XCTAssertEqual(try read(token).amountInPlank, "100")
     }
 
+    func testReceivingWalletCannotConfirmAmbiguousPaymentBeforeDraft() throws {
+        let token = row(.evmAsset)
+        let first = try transferLog(amountHex: "28")
+        let second = try transferLog(amountHex: "32")
+
+        try process(first, response: .failure(JSONRPCOperationError.timeout), subscriber: receiver)
+        XCTAssertEqual(try read(token).status, .pending)
+        try save([token])
+        try resolve(.included(inclusion(logs: [first, second])))
+
+        let stored = try read(token)
+        XCTAssertEqual(stored.status, .pending)
+        XCTAssertEqual(stored.amountInPlank, "100")
+        XCTAssertEqual(stored.nonce, "7")
+    }
+
+    func testReceivingWalletCannotPromoteDraftOrOverrideReceipt() throws {
+        let token = row(.evmAsset)
+        let first = try transferLog(amountHex: "28")
+        let second = try transferLog(amountHex: "32")
+        try save([token])
+        try process(first, response: .success(Data("null".utf8)), subscriber: receiver)
+        try resolve(.included(inclusion(logs: [first, second])))
+        try process(second, response: .failure(JSONRPCOperationError.timeout), subscriber: receiver)
+
+        let stored = try read(token)
+        XCTAssertEqual(stored.status, .pending)
+        XCTAssertEqual(stored.amountInPlank, "100")
+        XCTAssertEqual(stored.fee, "42")
+        XCTAssertEqual(stored.nonce, "7")
+    }
+
+    func testIncomingCreditSurvivesOutgoingEventOutsideSubscription() throws {
+        let outgoing = try transferLog(contract: receiver)
+        let incoming = try transferLog(sender: contract, receiver: sender, amountHex: "01")
+        let response = try JSONEncoder().encode(receipt(logs: [outgoing, incoming]))
+        try process(incoming, response: .success(response))
+
+        let stored = try read(row(.evmAsset))
+        XCTAssertEqual(stored.status, .success)
+        XCTAssertEqual(stored.amountInPlank, "1")
+        XCTAssertEqual(stored.receiver, sender)
+    }
+
     func testOutgoingTransferWinsWhenRebateArrivesBeforeDraft() throws {
         let token = row(.evmAsset)
         let payment = try transferLog()
@@ -181,7 +225,11 @@ final class EvmHistoryResolutionTests: XCTestCase {
 }
 
 private extension EvmHistoryResolutionTests {
-    func process(_ log: EthereumTransactionReceipt.Log, response: Result<Data, Error>) throws {
+    func process(
+        _ log: EthereumTransactionReceipt.Log,
+        response: Result<Data, Error>,
+        subscriber: AccountAddress? = nil
+    ) throws {
         let data = try JSONEncoder().encode(log)
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         object["blockNumber"] = "0x8"
@@ -201,7 +249,7 @@ private extension EvmHistoryResolutionTests {
             chainRegistry: registry,
             operationQueue: queue,
             eventCenter: eventCenter,
-            accountId: try sender.toEthereumAccountId(),
+            accountId: try (subscriber ?? sender).toEthereumAccountId(),
             assetContracts: [asset],
             logger: Logger.shared
         )
