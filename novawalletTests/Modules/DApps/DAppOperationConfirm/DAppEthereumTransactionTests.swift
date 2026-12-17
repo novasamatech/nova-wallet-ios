@@ -52,6 +52,40 @@ final class DAppEthereumTransactionTests: XCTestCase {
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), 21000)
     }
 
+    func testLegacyEnvelopeUsesTheSameReferenceAsAnImplicitLegacyRequest() throws {
+        let gasPrice = JSON.unsignedIntValue(17_000_000_000)
+        let explicit = try parse(["type": .stringValue("0x0"), "gasPrice": gasPrice])
+        let implicit = try parse(["gasPrice": gasPrice])
+        let explicitQuote = try explicit.resolveFee(using: automatic)
+        let implicitQuote = try implicit.resolveFee(using: automatic)
+
+        XCTAssertEqual(explicitQuote.highFeeReference(comparedTo: automatic), automatic.fee)
+        XCTAssertEqual(implicitQuote.highFeeReference(comparedTo: automatic), automatic.fee)
+        XCTAssertEqual(
+            try signed(explicit, price: explicitQuote.transactionPrice),
+            try signed(implicit, price: implicitQuote.transactionPrice)
+        )
+
+        let low = try parse(["type": .unsignedIntValue(0), "gasPrice": .unsignedIntValue(9_000_000_000)])
+        XCTAssertThrowsError(try low.resolveFee(using: automatic))
+    }
+
+    func testLegacyEnvelopeWithoutPricingUsesAutomaticExpectedPrice() throws {
+        let transaction = try parse(["type": .unsignedIntValue(0)])
+        let quote = try transaction.resolveFee(using: automatic)
+        XCTAssertNil(quote.eip1559)
+        XCTAssertEqual(quote.reserve, automatic.fee)
+        let details = transaction.details(for: quote.transactionPrice)
+        XCTAssertEqual(details.type?.stringValue, "0x0")
+        XCTAssertEqual(details.gasPrice?.stringValue, automatic.gasPrice.toHexString())
+        XCTAssertNil(details.maxFeePerGas)
+
+        let bytes = try signed(transaction, price: quote.transactionPrice)
+        let fields = try XCTUnwrap(RLP.decode(bytes)?[0])
+        XCTAssertEqual(fields.count, 9)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[1]?.data)), automatic.gasPrice)
+    }
+
     func testRejectsUnsupportedAndInconsistentRequests() throws {
         let fields: [[String: JSON]] = [
             ["type": .unsignedIntValue(1)], ["chainId": .stringValue("0x2")],
