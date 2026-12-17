@@ -51,12 +51,16 @@ final class ExchangerSubstrateDepositHostTests: XCTestCase {
     func testRejectionAtTheSendBoundaryIsNotAnUnconfirmedDeposit() throws {
         let setup = try SubstrateDepositTestSetup(preservesAccount: false)
         var checks = 0
-        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }) { [weak setup] in
-            checks += 1
-            return setup?.monitorStarts == 0
-        }
+        let submissionGuard = TransactionSubmissionGuard(
+            refreshIfNeeded: { .createWithResult(()) },
+            isValid: { [weak setup] in
+                checks += 1
+                return setup?.monitorStarts == 0
+            }
+        )
 
-        guard case .failed(nil, is TransactionSubmissionGuard.Rejected) = try setup.deposit(guardedBy: submissionGuard) else {
+        let outcome = try setup.deposit(guardedBy: submissionGuard)
+        guard case .failed(nil, is TransactionSubmissionGuard.Rejected) = outcome else {
             return XCTFail("Expected rejection before sending")
         }
 
@@ -106,7 +110,8 @@ private final class SubstrateDepositTestSetup {
             userStorageFacade: UserDataStorageTestFacade(),
             substrateStorageFacade: SubstrateStorageTestFacade()
         )
-        let monitor = factory.createExtrinsicSubmissionMonitor(with: factory.createService(account: sender, chain: chain))
+        let service = factory.createService(account: sender, chain: chain)
+        let monitor = factory.createExtrinsicSubmissionMonitor(with: service)
 
         signedHash = try Data(repeating: 7, count: 32).blake2b32().toHex(includePrefix: true)
 

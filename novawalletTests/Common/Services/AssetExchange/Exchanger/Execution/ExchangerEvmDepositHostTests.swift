@@ -35,12 +35,16 @@ final class ExchangerEvmDepositHostTests: XCTestCase {
     func testRejectionAfterVerificationNeverBroadcastsOrTracksLocalHash() throws {
         let setup = try EvmDepositHostTestSetup()
         var checks = 0
-        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }) {
-            checks += 1
-            return checks == 1
-        }
+        let submissionGuard = TransactionSubmissionGuard(
+            refreshIfNeeded: { .createWithResult(()) },
+            isValid: {
+                checks += 1
+                return checks == 1
+            }
+        )
 
-        guard case .failed(nil, is TransactionSubmissionGuard.Rejected) = try setup.deposit(guardedBy: submissionGuard) else {
+        let outcome = try setup.deposit(guardedBy: submissionGuard)
+        guard case .failed(nil, is TransactionSubmissionGuard.Rejected) = outcome else {
             return XCTFail("Expected rejection before broadcast")
         }
 
@@ -184,7 +188,7 @@ private final class EvmDepositHostTestSetup {
                     return .createWithError(JSONRPCError(message: "execution reverted", code: 3, data: nil))
                 }
 
-                return .createWithResult(HexCodable(wrappedValue: 21_000))
+                return .createWithResult(HexCodable(wrappedValue: 21000))
             }
             when(stub.createSendTransactionOperation(for: any())).then { [unowned self] dataClosure in
                 ClosureOperation<String> {
