@@ -2,19 +2,13 @@ import Foundation
 
 extension SwapSetupPresenter {
     func proceed() {
-        guard let swapModel = getSwapModel() else {
-            return
-        }
-
-        let validators = getBaseValidations(for: swapModel, interactor: interactor, locale: selectedLocale)
-
-        DataValidationRunner(validators: validators).runValidation(
-            notifyingOnSuccess: { [weak self] in
+        runValidation(
+            interactor: interactor,
+            locale: selectedLocale,
+            notifyingOnSuccess: { [weak self] swapModel in
                 self?.view?.didStopLoading()
 
-                guard let slippage = self?.slippage,
-                      let quote = self?.quote,
-                      let quoteArgs = self?.quoteArgs else {
+                guard let quote = self?.quote else {
                     return
                 }
 
@@ -22,9 +16,9 @@ extension SwapSetupPresenter {
                     chainAssetIn: swapModel.payChainAsset,
                     chainAssetOut: swapModel.receiveChainAsset,
                     feeChainAsset: swapModel.feeChainAsset,
-                    slippage: slippage,
+                    slippage: swapModel.slippage,
                     quote: quote,
-                    quoteArgs: quoteArgs,
+                    quoteArgs: swapModel.quoteArgs,
                     payAssetCollateralLimit: swapModel.payAssetCollateralLimit,
                     maxAmountFeeModel: self?.quotedMaxAmountFee
                 )
