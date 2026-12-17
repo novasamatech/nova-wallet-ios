@@ -16,6 +16,19 @@ final class EvmHistoryResolutionTests: XCTestCase {
     private let transactionHash = Data(repeating: 4, count: 32).toHex(includePrefix: true)
     private let block = Data(repeating: 5, count: 32).toHex(includePrefix: true)
 
+    func testLegacyDraftWithoutNonceRejectsAnotherRecipientOrChain() throws {
+        var draft = row(.evmAsset)
+        draft.nonce = nil
+        try save([draft])
+        let other = try transferLog(receiver: contract)
+        try process(other, response: .success(JSONEncoder().encode(receipt(logs: [other]))))
+        try save([row(.evmAsset, status: .success, chainId: "other")])
+        let stored = try read(draft)
+        XCTAssertEqual(stored.status, .pending)
+        XCTAssertEqual(stored.receiver, receiver)
+        XCTAssertEqual(stored.chainId, draft.chainId)
+    }
+
     func testAmbiguousOutgoingEventsCannotPromoteWithoutValidatedReceipt() throws {
         let token = row(.evmAsset)
         let first = try transferLog(amountHex: "28")
