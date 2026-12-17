@@ -35,7 +35,7 @@ final class EvmGiftSpendCoordinator {
 
     typealias Completion = (Result<Void, Error>) -> Void
 
-    private final class Attempt {
+    fileprivate final class Attempt {
         let spend: EvmGiftSpend
         var transaction: EvmSubmittedTransaction?
         var waiters: [Completion] = []
