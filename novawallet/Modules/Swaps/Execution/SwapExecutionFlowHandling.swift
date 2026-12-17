@@ -204,7 +204,7 @@ extension SwapExecutionPresentedFlowHandler: SwapExecutionFlowHandling {
         guard
             let previousForm = formView?.controller,
             let reloadedForm = SwapSetupViewFactory.createView(
-                reloading: flowState,
+                state: flowState,
                 initState: initState,
                 source: source,
                 swapCompletionClosure: completionClosure,

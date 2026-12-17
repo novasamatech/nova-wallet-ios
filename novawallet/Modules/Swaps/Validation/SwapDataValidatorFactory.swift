@@ -46,6 +46,7 @@ protocol SwapDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
 
     func noPoolTradeLimitExceeded(
         params: SwapModel,
+        isValidationCurrent: @escaping () -> Bool,
         remoteValidatingClosure: @escaping SwapPoolTradeLimitValidatingClosure,
         poolTradeLimitAction: SwapPoolTradeLimitApplying?,
         locale: Locale

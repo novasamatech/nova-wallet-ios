@@ -55,19 +55,6 @@ final class AccountConfirmViewFactory: AccountConfirmViewFactoryProtocol {
     static func createViewForReplace(
         request: ChainAccountImportMnemonicRequest,
         metaAccountModel: MetaAccountModel,
-        chainModelId: ChainModel.Id
-    ) -> AccountConfirmViewProtocol? {
-        createViewForReplace(
-            request: request,
-            metaAccountModel: metaAccountModel,
-            chainModelId: chainModelId,
-            completion: nil
-        )
-    }
-
-    static func createViewForReplace(
-        request: ChainAccountImportMnemonicRequest,
-        metaAccountModel: MetaAccountModel,
         chainModelId: ChainModel.Id,
         completion: (() -> Void)?
     ) -> AccountConfirmViewProtocol? {
