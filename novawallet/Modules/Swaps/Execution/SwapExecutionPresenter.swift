@@ -48,14 +48,7 @@ final class SwapExecutionPresenter {
     }
 
     private var displayedAmountIn: Balance {
-        switch state {
-        case let .completed(_, spentAmount, _):
-            spentAmount ?? quote.route.amountIn
-        case let .exchanging(exchange) where exchange.order?.state == .completed:
-            exchange.record?.amountIn ?? quote.route.amountIn
-        default:
-            quote.route.amountIn
-        }
+        state?.settledAmountIn ?? quote.route.amountIn
     }
 
     private var receivedAmount: Balance? {

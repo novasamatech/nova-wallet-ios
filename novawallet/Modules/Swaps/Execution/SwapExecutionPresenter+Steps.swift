@@ -21,10 +21,11 @@ extension SwapExecutionPresenter {
 
     func operationAmountIn(at operationIndex: Int) -> String {
         let operation = quote.metaOperations[operationIndex]
+        let settledInput = operationIndex == 0 ? state?.settledAmountIn : nil
 
         return detailsViewModelFactory.assetViewModel(
             chainAsset: operation.assetIn,
-            amount: operation.amountIn,
+            amount: settledInput ?? operation.amountIn,
             priceData: nil,
             locale: selectedLocale
         ).amount
