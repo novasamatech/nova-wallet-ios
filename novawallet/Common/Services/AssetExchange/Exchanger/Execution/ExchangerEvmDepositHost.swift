@@ -147,9 +147,7 @@ extension ExchangerEvmDepositHost {
         switch submission {
         case let .success(submitted):
             transaction = submitted
-        case let .failure(EvmTrackedSubmissionError.beforeBroadcast(error)):
-            return .failed(txHash: nil, error: error)
-        case let .failure(error):
+        case let .failure(EvmTrackedSubmissionError.beforeBroadcast(error)), let .failure(error):
             return .failed(txHash: nil, error: error)
         case .none:
             return .failed(txHash: nil, error: BaseOperationError.parentOperationCancelled)
