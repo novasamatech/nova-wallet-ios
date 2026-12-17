@@ -21,6 +21,8 @@ final class StakingUnbondSetupInteractor: RuntimeConstantFetching, AccountFetchi
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
+    private(set) var controllerId: AccountId?
+
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var ledgerProvider: AnyDataProvider<DecodedLedgerInfo>?
     private var balanceProvider: StreamableProvider<AssetBalance>?
@@ -126,7 +128,8 @@ extension StakingUnbondSetupInteractor: StakingUnbondSetupInteractorInputProtoco
     }
 
     func estimateFee() {
-        guard let extrinsicService = extrinisicService,
+        guard let controllerId,
+              let extrinsicService = extrinisicService,
               let amount = StakingConstants.feeEstimation.toSubstrateAmount(
                   precision: chainAsset.assetDisplayInfo.assetPrecision
               ) else {
@@ -137,7 +140,7 @@ extension StakingUnbondSetupInteractor: StakingUnbondSetupInteractorInputProtoco
         let setPayeeCall = callFactory.setPayee(for: .stash)
         let chillCall = callFactory.chill()
 
-        feeProxy.estimateFee(using: extrinsicService, reuseIdentifier: unbondCall.callName) { builder in
+        feeProxy.estimateFee(using: extrinsicService, reuseIdentifier: controllerId.toHex()) { builder in
             try builder.adding(call: chillCall).adding(call: unbondCall).adding(call: setPayeeCall)
         }
     }
@@ -147,11 +150,12 @@ extension StakingUnbondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
     AnyProviderAutoCleaning {
     func handleStashItem(result: Result<StashItem?, Error>, for _: AccountAddress) {
         do {
+            extrinisicService = nil
             clear(streamableProvider: &balanceProvider)
             clear(dataProvider: &ledgerProvider)
 
             let maybeStashItem = try result.get()
-            let maybeControllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
+            controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
@@ -159,7 +163,7 @@ extension StakingUnbondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
                 provideUnstakingVariant(for: stashItem.stash)
             }
 
-            guard let controllerId = maybeControllerId else {
+            guard let controllerId else {
                 presenter?.didReceiveStakingLedger(result: .success(nil))
                 presenter?.didReceiveAccountBalance(result: .success(nil))
                 return
@@ -182,6 +186,9 @@ extension StakingUnbondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
                 repositoryFactory: accountRepositoryFactory,
                 operationQueue: operationQueue
             ) { [weak self] result in
+                guard self?.controllerId == controllerId else {
+                    return
+                }
 
                 if case let .success(maybeController) = result, let controller = maybeController {
                     self?.handleControllerMetaAccount(response: controller)
@@ -197,6 +204,7 @@ extension StakingUnbondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
             }
 
         } catch {
+            controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveAccountBalance(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))
@@ -221,16 +229,24 @@ extension StakingUnbondSetupInteractor: PriceLocalStorageSubscriber, PriceLocalS
 extension StakingUnbondSetupInteractor: WalletLocalStorageSubscriber, WalletLocalSubscriptionHandler {
     func handleAssetBalance(
         result: Result<AssetBalance?, Error>,
-        accountId _: AccountId,
+        accountId: AccountId,
         chainId _: ChainModel.Id,
         assetId _: AssetModel.Id
     ) {
+        guard accountId == controllerId else {
+            return
+        }
+
         presenter?.didReceiveAccountBalance(result: result)
     }
 }
 
 extension StakingUnbondSetupInteractor: ExtrinsicFeeProxyDelegate {
-    func didReceiveFee(result: Result<ExtrinsicFeeProtocol, Error>, for _: TransactionFeeId) {
+    func didReceiveFee(result: Result<ExtrinsicFeeProtocol, Error>, for identifier: TransactionFeeId) {
+        guard identifier == controllerId?.toHex() else {
+            return
+        }
+
         presenter?.didReceiveFee(result: result)
     }
 }

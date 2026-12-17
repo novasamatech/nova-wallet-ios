@@ -19,6 +19,8 @@ final class StakingRewardDestConfirmInteractor: AccountFetching {
     let accountRepositoryFactory: AccountRepositoryFactoryProtocol
     let feeProxy: ExtrinsicFeeProxyProtocol
 
+    private(set) var controllerId: AccountId?
+
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var priceProvider: StreamableProvider<PriceData>?
     private var balanceProvider: StreamableProvider<AssetBalance>?
@@ -156,9 +158,9 @@ extension StakingRewardDestConfirmInteractor: StakingLocalStorageSubscriber,
             clear(streamableProvider: &balanceProvider)
             let stashItem = try result.get()
 
-            let maybeController = try stashItem.map { try $0.controller.toAccountId() }
+            controllerId = try stashItem.map { try $0.controller.toAccountId() }
 
-            if let controllerId = maybeController {
+            if let controllerId {
                 balanceProvider = subscribeToAssetBalanceProvider(
                     for: controllerId,
                     chainId: chainAsset.chain.chainId,
@@ -191,6 +193,7 @@ extension StakingRewardDestConfirmInteractor: StakingLocalStorageSubscriber,
             }
 
         } catch {
+            controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveController(result: .success(nil))
             presenter?.didReceiveAccountBalance(result: .failure(error))
