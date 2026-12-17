@@ -175,11 +175,13 @@ final class EvmTrackedSubmissionTests: XCTestCase {
 
 private extension EvmTrackedSubmissionTests {
     func makeService() -> EvmTransactionService {
-        EvmTransactionService(
+        let factory = EvmWebSocketOperationFactory(connection: engine)
+
+        return EvmTransactionService(
             accountId: sender,
-            operationFactory: EvmWebSocketOperationFactory(connection: engine),
+            operationFactory: factory,
             maxPriorityGasPriceProvider: nil,
-            defaultGasPriceProvider: EvmConstantGasPriceProvider(value: 1),
+            defaultGasPriceProvider: EvmLegacyGasPriceProvider(operationFactory: factory),
             gasLimitProvider: EvmConstantGasLimitProvider(value: 21000),
             nonceProvider: EvmConstantNonceProvider(value: 7),
             chainFormat: .ethereum,
