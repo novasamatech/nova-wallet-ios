@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "Cela prend plus de temps que d’habitude";
 "gift.create.pending.message" = "La transaction de votre cadeau est toujours en attente du réseau. Le cadeau apparaîtra dans Gifts une fois qu’elle sera confirmée.";
 "staking.subtensor.ui.get.tao.swap.message" = "Vous avez %@. Échangez un autre token contre du TAO.";
+"staking.subtensor.ui.get.tao.receive.message" = "Vous avez %@. Recevez du TAO pour commencer à staker.";
 "swaps.add.account.ledger.pay" = "Ce portefeuille est connecté à Ledger et ne possède pas de compte %1$@. Passez à un autre portefeuille pour payer avec %2$@.";
 "swaps.add.account.ledger.receive" = "Ce portefeuille est connecté à Ledger et ne possède pas de compte %1$@. Passez à un autre portefeuille pour recevoir %2$@.";
 "swaps.add.account.unavailable.title" = "Aucun compte %@ dans ce portefeuille";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW n’a pas reçu le dépôt à temps, donc aucun échange n’a eu lieu.";
 "swaps.exchange.message.failed" = "ChangeNOW n’a pas pu effectuer cet échange. Seule l’assistance de ChangeNOW peut vous aider : communiquez-lui l’ID de l’échange.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW n’a pas pu effectuer l’échange et a renvoyé %1$@ sur votre compte sur %2$@. Le %3$@ avec lequel vous avez payé avait déjà été échangé contre %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW n’a pas pu effectuer l’échange et a renvoyé des %1$@ sur votre compte sur le réseau %2$@. Votre paiement initial avait déjà été converti en %1$@.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ se trouvent sur votre compte sur %2$@. Rien n’est arrivé à ChangeNOW.";
 "swaps.exchange.message.mixed.swap.failed" = "L’échange sur %1$@ a échoué. %2$@ se trouvent sur votre compte sur %3$@. L’étape ChangeNOW n’a pas été lancée.";
 "swaps.exchange.message.mixed.transfer.failed" = "Le transfert vers %1$@ a échoué. %2$@ se trouvent sur votre compte sur %3$@. L’étape ChangeNOW n’a pas été lancée.";

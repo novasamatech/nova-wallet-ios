@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "通常より時間がかかっています";
 "gift.create.pending.message" = "ギフトのトランザクションはまだネットワークで処理を待っています。確認されると、「ギフト」にギフトが表示されます。";
 "staking.subtensor.ui.get.tao.swap.message" = "%@を保有しています。別のトークンをTAOにスワップしてください。";
+"staking.subtensor.ui.get.tao.receive.message" = "%@を保有しています。ステーキングを開始するには、TAOを受け取ってください。";
 "swaps.add.account.ledger.pay" = "このウォレットはLedgerに接続されていますが、%1$@アカウントがありません。%2$@で支払うには別のウォレットに切り替えてください。";
 "swaps.add.account.ledger.receive" = "このウォレットはLedgerに接続されていますが、%1$@アカウントがありません。%2$@を受け取るには別のウォレットに切り替えてください。";
 "swaps.add.account.unavailable.title" = "このウォレットに%@アカウントがありません";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOWが期限内に入金を受け取れなかったため、交換は行われていません。";
 "swaps.exchange.message.failed" = "ChangeNOWはこの交換を完了できませんでした。対応できるのはChangeNOWサポートのみです。交換IDを伝えてください。";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOWは交換を完了できず、%1$@を%2$@上のアカウントに返還しました。支払いに使用した%3$@は、すでに%4$@にスワップされていました。";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOWは交換を完了できず、%1$@を%2$@上のアカウントに返還しました。お支払いに使用したトークンは、すでに%1$@にスワップされていました。";
 "swaps.exchange.message.mixed.stopped" = "%1$@は%2$@上のアカウントにあります。ChangeNOWには何も届いていません。";
 "swaps.exchange.message.mixed.swap.failed" = "%1$@上のスワップに失敗しました。%2$@は%3$@上のアカウントにあります。ChangeNOWでの処理は開始されませんでした。";
 "swaps.exchange.message.mixed.transfer.failed" = "%1$@への送金に失敗しました。%2$@は%3$@のアカウントにあります。ChangeNOWの手続きは開始されませんでした。";

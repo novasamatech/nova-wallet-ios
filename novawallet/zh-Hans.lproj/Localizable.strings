@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "耗时比平时更长";
 "gift.create.pending.message" = "您的礼物交易仍在等待网络确认。确认后，礼物将显示在“礼物”中。";
 "staking.subtensor.ui.get.tao.swap.message" = "您有 %@。将其他代币兑换为 TAO。";
+"staking.subtensor.ui.get.tao.receive.message" = "您有 %@。接收 TAO 即可开始质押。";
 "swaps.add.account.ledger.pay" = "此钱包已连接到 Ledger，但没有 %1$@ 账户。请切换到其他钱包，以使用 %2$@ 支付。";
 "swaps.add.account.ledger.receive" = "此钱包已连接到 Ledger，但没有 %1$@ 账户。请切换到其他钱包，以接收 %2$@。";
 "swaps.add.account.unavailable.title" = "此钱包中没有 %@ 账户";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW 未能及时收到存款，因此未进行任何兑换。";
 "swaps.exchange.message.failed" = "ChangeNOW 无法完成此次兑换。只有 ChangeNOW 客服可以提供帮助：请向他们提供兑换 ID。";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW 无法完成此次兑换，并已将 %1$@ 退回您在 %2$@ 网络上的账户。您用于支付的 %3$@ 已兑换为 %4$@。";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW 无法完成此次兑换，并已将 %1$@ 退回您在 %2$@ 网络上的账户。您最初用于支付的代币已兑换为 %1$@。";
 "swaps.exchange.message.mixed.stopped" = "%1$@ 位于您在 %2$@ 网络上的账户中。没有任何资金到达 ChangeNOW。";
 "swaps.exchange.message.mixed.swap.failed" = "在 %1$@ 网络上的兑换失败。%2$@ 位于您在 %3$@ 网络上的账户中。ChangeNOW 步骤尚未开始。";
 "swaps.exchange.message.mixed.transfer.failed" = "向 %1$@ 网络的转账失败。%2$@ 位于您在 %3$@ 网络上的账户中。ChangeNOW 步骤尚未开始。";

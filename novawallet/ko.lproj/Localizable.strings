@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "평소보다 오래 걸리고 있습니다";
 "gift.create.pending.message" = "선물 거래가 아직 네트워크에서 대기 중입니다. 거래가 확인되면 선물이 선물 목록에 표시됩니다.";
 "staking.subtensor.ui.get.tao.swap.message" = "%@이(가) 있습니다. 다른 토큰을 TAO로 스왑하세요.";
+"staking.subtensor.ui.get.tao.receive.message" = "%@이(가) 있습니다. 스테이킹을 시작하려면 TAO를 수령하세요.";
 "swaps.add.account.ledger.pay" = "이 지갑은 Ledger에 연결되어 있으며 %1$@ 계정이 없습니다. %2$@로 결제하려면 다른 지갑으로 전환하세요.";
 "swaps.add.account.ledger.receive" = "이 지갑은 Ledger에 연결되어 있으며 %1$@ 계정이 없습니다. %2$@를 받으려면 다른 지갑으로 전환하세요.";
 "swaps.add.account.unavailable.title" = "이 지갑에 %@ 계정 없음";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW가 제때 입금을 받지 못했으므로 아무것도 교환되지 않았습니다.";
 "swaps.exchange.message.failed" = "ChangeNOW에서 이 교환을 완료하지 못했습니다. ChangeNOW 지원팀만 도움을 드릴 수 있습니다. 지원팀에 거래소 ID를 알려주세요.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW에서 교환을 완료하지 못했으며 %2$@의 계정으로 %1$@를 반환했습니다. 결제에 사용한 %3$@는 이미 %4$@로 스왑되었습니다.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW에서 교환을 완료하지 못해 %2$@ 네트워크의 회원님 계정으로 %1$@를 반환했습니다. 처음 결제에 사용한 토큰은 이미 %1$@로 스왑된 상태였습니다.";
 "swaps.exchange.message.mixed.stopped" = "%1$@가 %2$@의 계정에 있습니다. ChangeNOW에 도달한 자산이 없습니다.";
 "swaps.exchange.message.mixed.swap.failed" = "%1$@에서 스왑이 실패했습니다. %2$@가 %3$@의 계정에 있습니다. ChangeNOW 단계는 시작되지 않았습니다.";
 "swaps.exchange.message.mixed.transfer.failed" = "%1$@(으)로의 전송에 실패했습니다. %3$@의 계정에 %2$@이(가) 있습니다. ChangeNOW 단계는 시작되지 않았습니다.";

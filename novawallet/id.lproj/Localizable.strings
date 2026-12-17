@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "Memerlukan waktu lebih lama dari biasanya";
 "gift.create.pending.message" = "Transaksi hadiah Anda masih menunggu jaringan. Hadiah akan muncul di Hadiah setelah transaksi dikonfirmasi.";
 "staking.subtensor.ui.get.tao.swap.message" = "Anda memiliki %@. Tukarkan token lain dengan TAO.";
+"staking.subtensor.ui.get.tao.receive.message" = "Anda memiliki %@. Terima TAO untuk mulai staking.";
 "swaps.add.account.ledger.pay" = "Dompet ini terhubung ke Ledger dan tidak memiliki akun %1$@. Beralih ke dompet lain untuk membayar dengan %2$@.";
 "swaps.add.account.ledger.receive" = "Dompet ini terhubung ke Ledger dan tidak memiliki akun %1$@. Beralih ke dompet lain untuk menerima %2$@.";
 "swaps.add.account.unavailable.title" = "Tidak ada akun %@ di dompet ini";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW tidak menerima deposit tepat waktu, sehingga tidak ada yang ditukar.";
 "swaps.exchange.message.failed" = "ChangeNOW tidak dapat menyelesaikan bursa ini. Hanya dukungan ChangeNOW yang dapat membantu: berikan ID bursa kepada mereka.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW tidak dapat menyelesaikan bursa ini dan mengembalikan %1$@ ke akun Anda di %2$@. %3$@ yang Anda gunakan untuk membayar telah ditukar terlebih dahulu menjadi %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW tidak dapat menyelesaikan pertukaran dan mengembalikan %1$@ ke akun Anda di jaringan %2$@. Pembayaran awal Anda sudah ditukar menjadi %1$@.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ berada di akun Anda di %2$@. Tidak ada yang sampai ke ChangeNOW.";
 "swaps.exchange.message.mixed.swap.failed" = "Swap di %1$@ gagal. %2$@ berada di akun Anda di %3$@. Proses ChangeNOW belum dimulai.";
 "swaps.exchange.message.mixed.transfer.failed" = "Transfer ke %1$@ gagal. %2$@ ada di akun Anda di %3$@. Langkah ChangeNOW belum dimulai.";

@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "A szokásosnál tovább tart";
 "gift.create.pending.message" = "Az ajándék tranzakciód még mindig a hálózatra vár. Az ajándék a megerősítés után jelenik meg az Ajándékok között.";
 "staking.subtensor.ui.get.tao.swap.message" = "Önnek %@ áll rendelkezésére. Cseréljen egy másik tokent TAO-ra.";
+"staking.subtensor.ui.get.tao.receive.message" = "Önnek %@ áll rendelkezésére. A stake-elés megkezdéséhez fogadjon TAO-t.";
 "swaps.add.account.ledger.pay" = "Ez a tárca Ledgerhez csatlakozik, és nincs benne %1$@-fiók. Váltson másik tárcára, ha %2$@-val szeretne fizetni.";
 "swaps.add.account.ledger.receive" = "Ez a tárca Ledgerhez csatlakozik, és nincs benne %1$@-fiók. Váltson másik tárcára, ha %2$@-t szeretne fogadni.";
 "swaps.add.account.unavailable.title" = "Nincs %@-fiók ebben a tárcában";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "A ChangeNOW nem kapta meg időben a befizetést, ezért nem történt csere.";
 "swaps.exchange.message.failed" = "A ChangeNOW nem tudta befejezni ezt a cserét. Csak a ChangeNOW ügyfélszolgálata tud segíteni: adja meg nekik a tőzsdei azonosítót.";
 "swaps.exchange.message.mixed.refunded" = "A ChangeNOW nem tudta befejezni a cserét, és visszaküldte a(z) %1$@ összeget a(z) %2$@ hálózaton lévő fiókjába. A(z) %3$@, amellyel fizetett, már át lett váltva erre: %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "A ChangeNOW nem tudta befejezni a cserét, és visszaküldte a(z) %1$@ tokeneket a(z) %2$@ hálózaton lévő fiókjába. Az eredetileg befizetett összeget ekkorra már átváltották %1$@ tokenekre.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ található a(z) %2$@ hálózaton lévő fiókjában. Semmi sem érkezett meg a ChangeNOW-hoz.";
 "swaps.exchange.message.mixed.swap.failed" = "A(z) %1$@ hálózaton végzett csere meghiúsult. %2$@ található a(z) %3$@ hálózaton lévő fiókjában. A ChangeNOW-lépés nem indult el.";
 "swaps.exchange.message.mixed.transfer.failed" = "A(z) %1$@ hálózatra történő átutalás meghiúsult. %2$@ található a(z) %3$@ hálózaton lévő fiókjában. A ChangeNOW-lépés nem indult el.";

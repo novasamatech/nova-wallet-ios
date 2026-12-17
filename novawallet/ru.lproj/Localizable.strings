@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "Это занимает больше времени, чем обычно";
 "gift.create.pending.message" = "Ваша транзакция с подарком всё ещё ожидает подтверждения сетью. Подарок появится в разделе «Подарки» после её подтверждения.";
 "staking.subtensor.ui.get.tao.swap.message" = "У вас есть %@. Обменяйте другой токен на TAO.";
+"staking.subtensor.ui.get.tao.receive.message" = "У вас есть %@. Получите TAO, чтобы начать стейкинг.";
 "swaps.add.account.ledger.pay" = "Этот кошелёк подключён к Ledger, и в нём нет аккаунта %1$@. Переключитесь на другой кошелёк, чтобы оплатить с помощью %2$@.";
 "swaps.add.account.ledger.receive" = "Этот кошелёк подключён к Ledger, и в нём нет аккаунта %1$@. Переключитесь на другой кошелёк, чтобы получить %2$@.";
 "swaps.add.account.unavailable.title" = "В этом кошельке нет аккаунта %@.";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW не получил депозит вовремя, поэтому обмен не выполнен.";
 "swaps.exchange.message.failed" = "ChangeNOW не смог завершить этот обмен. Помочь может только служба поддержки ChangeNOW: сообщите ей ID обмена.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW не смог завершить обмен и вернул %1$@ на ваш аккаунт в сети %2$@. %3$@, с помощью которого вы платили, уже был обменян на %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW не смог завершить обмен и вернул %1$@ на ваш аккаунт в сети %2$@. Токены, которыми вы заплатили, к этому моменту уже были обменены на %1$@.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ находятся на вашем аккаунте в сети %2$@. До ChangeNOW ничего не дошло.";
 "swaps.exchange.message.mixed.swap.failed" = "Обмен в сети %1$@ завершился ошибкой. %2$@ находятся на вашем аккаунте в сети %3$@. Этап ChangeNOW не был начат.";
 "swaps.exchange.message.mixed.transfer.failed" = "Перевод в сеть %1$@ завершился ошибкой. %2$@ находятся на вашем аккаунте в сети %3$@. Этап ChangeNOW не был начат.";

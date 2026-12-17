@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "Mất nhiều thời gian hơn bình thường";
 "gift.create.pending.message" = "Giao dịch quà tặng của bạn vẫn đang chờ mạng lưới xử lý. Quà tặng sẽ xuất hiện trong mục Quà tặng sau khi giao dịch được xác nhận.";
 "staking.subtensor.ui.get.tao.swap.message" = "Bạn có %@. Đổi một token khác lấy TAO.";
+"staking.subtensor.ui.get.tao.receive.message" = "Bạn có %@. Nhận TAO để bắt đầu staking.";
 "swaps.add.account.ledger.pay" = "Ví này được kết nối với Ledger và không có tài khoản %1$@. Chuyển sang ví khác để thanh toán bằng %2$@.";
 "swaps.add.account.ledger.receive" = "Ví này được kết nối với Ledger và không có tài khoản %1$@. Chuyển sang ví khác để nhận %2$@.";
 "swaps.add.account.unavailable.title" = "Ví này không có tài khoản %@";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW không nhận được khoản nạp tiền đúng hạn, vì vậy không có giao dịch swap nào được thực hiện.";
 "swaps.exchange.message.failed" = "ChangeNOW không thể hoàn tất giao dịch đổi này. Chỉ bộ phận hỗ trợ của ChangeNOW mới có thể giúp: hãy cung cấp cho họ ID giao dịch đổi.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW không thể hoàn tất giao dịch đổi và đã hoàn trả %1$@ vào tài khoản của bạn trên %2$@. Tài sản %3$@ mà bạn đã dùng để thanh toán đã được đổi sang %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW không thể hoàn tất giao dịch đổi và đã hoàn trả %1$@ vào tài khoản của bạn trên mạng %2$@. Tài sản bạn dùng để thanh toán ban đầu đã được đổi sang %1$@.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ đang ở trong tài khoản của bạn trên %2$@. Không có gì được chuyển đến ChangeNOW.";
 "swaps.exchange.message.mixed.swap.failed" = "Việc swap trên %1$@ đã thất bại. %2$@ đang ở trong tài khoản của bạn trên %3$@. Bước ChangeNOW chưa được bắt đầu.";
 "swaps.exchange.message.mixed.transfer.failed" = "Việc chuyển đến %1$@ đã thất bại. %2$@ đang ở trong tài khoản của bạn trên %3$@. Bước ChangeNOW chưa được bắt đầu.";

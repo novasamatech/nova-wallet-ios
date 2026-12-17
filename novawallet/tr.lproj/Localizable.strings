@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "Normalden uzun sürüyor";
 "gift.create.pending.message" = "Hediye işleminiz hâlâ ağ tarafından onaylanmayı bekliyor. Hediye, onaylandıktan sonra Hediyeler bölümünde görünecektir.";
 "staking.subtensor.ui.get.tao.swap.message" = "%@ var. Başka bir tokenı TAO ile değiştirin.";
+"staking.subtensor.ui.get.tao.receive.message" = "%@ var. Stake işlemine başlamak için TAO alın.";
 "swaps.add.account.ledger.pay" = "Bu cüzdan Ledger'a bağlı ve %1$@ hesabı yok. %2$@ ile ödeme yapmak için başka bir cüzdana geçin.";
 "swaps.add.account.ledger.receive" = "Bu cüzdan Ledger'a bağlı ve %1$@ hesabı yok. %2$@ almak için başka bir cüzdana geçin.";
 "swaps.add.account.unavailable.title" = "Bu cüzdanda %@ hesabı yok";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW yatırma işlemini zamanında alamadı, bu nedenle takas gerçekleştirilmedi.";
 "swaps.exchange.message.failed" = "ChangeNOW bu takası tamamlayamadı. Yalnızca ChangeNOW destek ekibi yardımcı olabilir: onlara takas kimliğini verin.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW takası tamamlayamadı ve %1$@ tutarını %2$@ ağındaki hesabınıza iade etti. Ödeme yaptığınız %3$@ zaten %4$@ ile takas edilmişti.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW takası tamamlayamadı ve %2$@ ağındaki hesabınıza %1$@ iade etti. İlk ödemenizde kullandığınız token zaten %1$@ ile takas edilmişti.";
 "swaps.exchange.message.mixed.stopped" = "%1$@, %2$@ ağındaki hesabınızda bulunuyor. ChangeNOW'a hiçbir şey ulaşmadı.";
 "swaps.exchange.message.mixed.swap.failed" = "%1$@ ağındaki takas başarısız oldu. %2$@, %3$@ ağındaki hesabınızda bulunuyor. ChangeNOW adımı başlatılmadı.";
 "swaps.exchange.message.mixed.transfer.failed" = "%1$@ ağına yapılan transfer başarısız oldu. %2$@, %3$@ ağındaki hesabınızda bulunuyor. ChangeNOW adımı başlatılmadı.";

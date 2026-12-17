@@ -2398,6 +2398,7 @@
 "common.transaction.taking.longer.title" = "Está tardando más de lo habitual";
 "gift.create.pending.message" = "La transacción de tu regalo sigue esperando a la red. El regalo aparecerá en Regalos una vez que se confirme.";
 "staking.subtensor.ui.get.tao.swap.message" = "Tienes %@. Intercambia otro token por TAO.";
+"staking.subtensor.ui.get.tao.receive.message" = "Tienes %@. Recibe TAO para empezar a hacer staking.";
 "swaps.add.account.ledger.pay" = "Esta cartera está conectada a Ledger y no tiene una cuenta de %1$@. Cambia a otra cartera para pagar con %2$@.";
 "swaps.add.account.ledger.receive" = "Esta cartera está conectada a Ledger y no tiene una cuenta de %1$@. Cambia a otra cartera para recibir %2$@.";
 "swaps.add.account.unavailable.title" = "No hay ninguna cuenta de %@ en esta cartera";
@@ -2416,6 +2417,7 @@
 "swaps.exchange.message.expired" = "ChangeNOW no recibió el depósito a tiempo, por lo que no se intercambió nada.";
 "swaps.exchange.message.failed" = "ChangeNOW no pudo completar este intercambio. Solo el soporte de ChangeNOW puede ayudarte: proporciónales el ID del intercambio.";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW no pudo completar el intercambio y devolvió %1$@ a tu cuenta en %2$@. El %3$@ con el que pagaste ya se había intercambiado por %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW no pudo completar el intercambio y devolvió %1$@ a tu cuenta en la red %2$@. Tu pago original ya se había convertido en %1$@.";
 "swaps.exchange.message.mixed.stopped" = "%1$@ están en tu cuenta en %2$@. No llegó nada a ChangeNOW.";
 "swaps.exchange.message.mixed.swap.failed" = "El intercambio en %1$@ falló. %2$@ están en tu cuenta en %3$@. El paso de ChangeNOW no se inició.";
 "swaps.exchange.message.mixed.transfer.failed" = "La transferencia a %1$@ falló. %2$@ están en tu cuenta en %3$@. El paso de ChangeNOW no se inició.";
