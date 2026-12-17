@@ -186,7 +186,7 @@ extension GovernanceValidatorFactory: GovernanceValidatorFactoryProtocol {
                     from: view,
                     available: amountString,
                     fee: feeString,
-                    getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                    getToken: feeTokenOffer(for: params.fee?.payerAccountId, locale: locale),
                     locale: locale
                 )
             }

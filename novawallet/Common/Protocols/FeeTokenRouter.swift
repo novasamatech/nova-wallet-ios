@@ -4,6 +4,36 @@ import UIKit
 struct FeeTokenOffer {
     let symbol: String
     let handler: () -> Void
+
+    init?(
+        chainAsset: ChainAsset,
+        payerAccountId: AccountId?,
+        selectedWallet: @escaping () -> MetaAccountModel?,
+        handler: @escaping () -> Void
+    ) {
+        guard let payerAccountId else {
+            return nil
+        }
+
+        let request = chainAsset.chain.accountRequest()
+
+        func matchesPayer() -> Bool {
+            selectedWallet()?.fetch(for: request)?.accountId == payerAccountId
+        }
+
+        guard matchesPayer() else {
+            return nil
+        }
+
+        symbol = chainAsset.asset.symbol
+        self.handler = {
+            guard matchesPayer() else {
+                return
+            }
+
+            handler()
+        }
+    }
 }
 
 final class FeeTokenRouter {

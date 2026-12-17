@@ -305,7 +305,8 @@ final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
                 from: view,
                 balance: balanceString,
                 fee: feeString,
-                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                // Delivery is charged to the origin even if a delegate pays the network fee.
+                getToken: feeTokenOffer(for: networkFee?.originAccountId, locale: locale),
                 locale: locale
             )
 

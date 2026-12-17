@@ -44,18 +44,23 @@ protocol BaseDataValidatingFactoryProtocol: AnyObject {
 extension BaseDataValidatingFactoryProtocol {
     var feeTokenAsset: ChainAsset? { nil }
 
-    func feeTokenOffer(for feeAsset: ChainAsset?, locale: Locale?) -> FeeTokenOffer? {
-        guard let feeAsset else {
+    func feeTokenOffer(for payerAccountId: AccountId?, locale: Locale?) -> FeeTokenOffer? {
+        guard let feeAsset = feeTokenAsset else {
             return nil
         }
 
-        return FeeTokenOffer(symbol: feeAsset.asset.symbol) { [weak self] in
-            guard let view = self?.view else {
-                return
-            }
+        return FeeTokenOffer(
+            chainAsset: feeAsset,
+            payerAccountId: payerAccountId,
+            selectedWallet: { SelectedWalletSettings.shared.value },
+            handler: { [weak self] in
+                guard let view = self?.view else {
+                    return
+                }
 
-            FeeTokenRouter.shared.showGetToken(from: view, chainAsset: feeAsset, locale: locale ?? Locale.current)
-        }
+                FeeTokenRouter.shared.showGetToken(from: view, chainAsset: feeAsset, locale: locale ?? Locale.current)
+            }
+        )
     }
 
     func canSpendAmount(
@@ -100,7 +105,7 @@ extension BaseDataValidatingFactoryProtocol {
                 from: view,
                 balance: balanceString,
                 fee: feeString,
-                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                getToken: feeTokenOffer(for: fee?.payerAccountId, locale: locale),
                 locale: locale
             )
 
@@ -293,7 +298,7 @@ extension BaseDataValidatingFactoryProtocol {
                 minBalanceForOperation: feeAndMinBalanceString ?? "",
                 currentBalance: totalString ?? "",
                 needToAddBalance: needToAddString ?? "",
-                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                getToken: feeTokenOffer(for: fee?.payerAccountId, locale: locale),
                 locale: locale
             )
 
