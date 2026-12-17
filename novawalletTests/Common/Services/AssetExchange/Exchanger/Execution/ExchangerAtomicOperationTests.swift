@@ -8,25 +8,49 @@ final class ExchangerAtomicOperationTests: XCTestCase {
     func testOrderIsStoredAndRegisteredBeforeTheDepositHandsOff() throws {
         let setup = ExchangerOperationTestSetup()
 
-        guard case .handedOff = try setup.execute() else {
+        guard case let .handedOff(recordId) = try setup.execute() else {
             return XCTFail("Expected a hand-off")
         }
 
         XCTAssertEqual(setup.events, ["create", "save", "register", "deposit", "result", "register"])
+        XCTAssertEqual(setup.savedRecords.first?.localId, recordId)
+        XCTAssertEqual(setup.registeredRecords.map(\.localId), [recordId, recordId])
+        XCTAssertEqual(setup.resultSaveIds, [recordId])
         XCTAssertEqual(setup.depositRequest?.recipient, setup.createdOrder.depositAddress)
         XCTAssertEqual(setup.depositRequest?.amount, 125_000_000_000)
         XCTAssertEqual(setup.depositRequest?.preservesAccount, true)
         XCTAssertEqual(setup.storedPhases.last, .handedOff)
     }
 
+    func testRevokingTheRegisteredOrderStopsTheDepositBeforeSending() {
+        let setup = ExchangerOperationTestSetup()
+        setup.revokeBeforeSending = true
+
+        XCTAssertThrowsError(try setup.execute()) { error in
+            let failure = error as? AssetExchangeOperationFailure
+            XCTAssertEqual(failure?.stage, .notSubmitted)
+            XCTAssertTrue(failure?.error is TransactionSubmissionGuard.Rejected)
+        }
+        XCTAssertEqual(setup.events, ["create", "save", "register", "result", "register"])
+        XCTAssertEqual(setup.storedPhases, [.depositSigning, .depositFailed])
+        XCTAssertEqual(setup.storedHashes, [nil, nil])
+    }
+
     func testFailedOutcomeSaveIsRetriedOnce() throws {
         let setup = ExchangerOperationTestSetup(resultSaveFailures: 2)
 
-        _ = try setup.execute()
+        let outcome = try setup.execute()
+        let recordId = try XCTUnwrap(setup.savedRecords.first?.localId)
 
+        XCTAssertEqual(outcome, .handedOff(recordId))
         XCTAssertEqual(setup.events, ["create", "save", "register", "deposit", "result", "result", "register"])
         XCTAssertEqual(setup.storedPhases, [.depositSigning, .handedOff, .handedOff])
         XCTAssertEqual(setup.storedHashes, [nil, "0x01", "0x01"])
+        XCTAssertEqual(setup.resultSaveIds, [recordId, recordId])
+        let recovered = try XCTUnwrap(setup.registeredRecords.last)
+        XCTAssertEqual(recovered.localId, recordId)
+        XCTAssertEqual(recovered.order?.localPhase, .handedOff)
+        XCTAssertEqual(recovered.order?.depositTxHash, "0x01")
     }
 
     func testFailedFeeEstimateStopsBeforeOrderCreation() {
@@ -62,15 +86,37 @@ final class ExchangerAtomicOperationTests: XCTestCase {
     }
 
     func testLaterStepOrdersTheGridAmountAndDepositsAllowingDeath() throws {
-        let setup = ExchangerOperationTestSetup(amountIn: 125_000_000_123, edgeTypes: [.crossChain, .exchanger])
+        let runId = UUID()
+        let setup = ExchangerOperationTestSetup(amountIn: 125_000_000_123, runId: runId)
+        let expectedAmount: Balance = 125_000_000_100
 
-        _ = try setup.execute()
+        let outcome = try setup.execute()
+        let attached = try XCTUnwrap(setup.savedRecords.last)
 
         XCTAssertEqual(setup.events, ["create", "attach", "register", "deposit", "result", "register"])
-        XCTAssertEqual(setup.orderRequest?.payAmount, 125_000_000_100)
+        XCTAssertEqual(setup.orderRequest?.payAmount, expectedAmount)
+        XCTAssertEqual(attached.order?.payAmount, ExchangerAmount(units: expectedAmount, scale: 10))
+        XCTAssertEqual(setup.depositRequest?.amount, expectedAmount)
+        XCTAssertEqual(setup.depositRequest?.recipient, setup.createdOrder.depositAddress)
         XCTAssertEqual(setup.depositRequest?.preservesAccount, false)
-        XCTAssertEqual(setup.savedRecords.last?.routeKind, .mixed)
-        XCTAssertEqual(setup.savedRecords.last?.legs.map(\.label), [.transfer, .exchange])
+        XCTAssertEqual(attached.routeKind, .mixed)
+        XCTAssertEqual(attached.legs.map(\.label), [.transfer, .exchange])
+        XCTAssertEqual(attached.localId, runId)
+        XCTAssertEqual(setup.registeredRecords.map(\.localId), [runId, runId])
+        XCTAssertEqual(setup.resultSaveIds, [runId])
+        XCTAssertEqual(outcome, .handedOff(runId))
+    }
+
+    func testFailedOrderAttachmentStopsBeforeTheDeposit() {
+        let setup = ExchangerOperationTestSetup(storeFails: true, runId: UUID())
+
+        XCTAssertThrowsError(try setup.execute()) { error in
+            let failure = error as? AssetExchangeOperationFailure
+            XCTAssertEqual(failure?.stage, .notSubmitted)
+            XCTAssertEqual(failure?.error as? CommonError, .dataCorruption)
+        }
+        XCTAssertEqual(setup.events, ["create", "attach"])
+        XCTAssertNil(setup.depositRequest)
     }
 
     func testMismatchedPayoutIsStoredAsFailedAndNeverDeposited() {
@@ -85,12 +131,16 @@ final class ExchangerAtomicOperationTests: XCTestCase {
 private final class ExchangerOperationTestSetup {
     let createdOrder: ExchangerCreatedOrder
     var depositOutcome: ExchangerDepositOutcome = .sent(txHash: "0x01")
+    var revokeBeforeSending = false
     private(set) var orderRequest: ExchangerOrderRequest?
     private(set) var depositRequest: ExchangerDepositRequest?
     private(set) var savedRecords: [SwapHistoryRecord] = []
+    private(set) var registeredRecords: [SwapHistoryRecord] = []
+    private(set) var resultSaveIds: [UUID] = []
     private(set) var storedPhases: [ExchangerLocalPhase] = []
     private(set) var storedHashes: [String?] = []
     private(set) var events: [String] = []
+    private var awaitingRecordId: UUID?
     private let mutex = NSLock()
     private let queue = OperationQueue()
     private let apiClient = MockExchangerApiClientProtocol()
@@ -100,7 +150,14 @@ private final class ExchangerOperationTestSetup {
     private let hostFactory = MockExchangerDepositHostFactoryProtocol()
     private let operation: ExchangerAtomicOperation
 
-    init(storeFails: Bool = false, resultSaveFailures: Int = 0, echoedPayout: AccountAddress? = nil, amountIn: Balance = 125_000_000_000, edgeTypes: [AssetExchangeEdgeType] = [.exchanger]) {
+    init(
+        storeFails: Bool = false,
+        resultSaveFailures: Int = 0,
+        echoedPayout: AccountAddress? = nil,
+        amountIn: Balance = 125_000_000_000,
+        runId: UUID? = nil
+    ) {
+        let edgeTypes: [AssetExchangeEdgeType] = runId == nil ? [.exchanger] : [.crossChain, .exchanger]
         let payChain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 0, assetPresicion: 10)
         let payAsset = payChain.utilityChainAsset()!
         let receiveChain = ChainModelGenerator.generateChain(
@@ -113,13 +170,18 @@ private final class ExchangerOperationTestSetup {
         let sender = wallet.fetch(for: payChain.accountRequest())!
         let payout = wallet.fetch(for: receiveChain.accountRequest())!.toAddress()!
 
+        let precision = payAsset.asset.precision
+        let payAmount = ExchangerAmount(
+            units: ExchangerAmountFormatter.roundedDownToGrid(amountIn, precision: precision),
+            scale: Int(precision)
+        )
         createdOrder = ExchangerCreatedOrder(
             orderId: "a1b2c3d4e5f6a7b8",
             state: .awaitingDeposit,
             pollAfterSeconds: 30,
             depositAddress: try! Data.random(of: 32)!.toAddress(using: payChain.chainFormat),
-            payAmount: ExchangerAmount(text: "12.500")!,
-            sentPayAmount: ExchangerAmount(text: "12.5")!,
+            payAmount: payAmount,
+            sentPayAmount: payAmount,
             receiveEstimate: 1,
             payoutAddress: echoedPayout ?? payout.uppercased().replacingOccurrences(of: "0X", with: "0x"),
             refundAddress: sender.toAddress()!
@@ -148,7 +210,14 @@ private final class ExchangerOperationTestSetup {
         operation = ExchangerAtomicOperation(
             payAsset: payAsset,
             receiveAsset: receiveChain.utilityChainAsset()!,
-            operationArgs: AssetExchangeAtomicOperationArgs(swapLimit: swapLimit, feeAsset: feeAsset, commission: nil, isFirst: edgeTypes.count == 1, runEstimation: runEstimation),
+            operationArgs: AssetExchangeAtomicOperationArgs(
+                swapLimit: swapLimit,
+                feeAsset: feeAsset,
+                commission: nil,
+                isFirst: edgeTypes.count == 1,
+                runEstimation: runEstimation,
+                runSwapRecordId: runId
+            ),
             context: ExchangerExecutionContext(
                 wallet: wallet,
                 apiClient: apiClient,
@@ -170,7 +239,13 @@ private final class ExchangerOperationTestSetup {
             )
         )
 
-        stubCollaborators(sender: sender, fee: fee, storeFails: storeFails, resultSaveFailures: resultSaveFailures)
+        stubCollaborators(
+            sender: sender,
+            fee: fee,
+            storeFails: storeFails,
+            existingRunId: storeFails ? nil : runId,
+            resultSaveFailures: resultSaveFailures
+        )
     }
 
     func failFeeEstimate() {
@@ -185,7 +260,13 @@ private final class ExchangerOperationTestSetup {
         return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 
-    private func stubCollaborators(sender: ChainAccountResponse, fee: AssetExchangeOperationFee, storeFails: Bool, resultSaveFailures: Int) {
+    private func stubCollaborators(
+        sender: ChainAccountResponse,
+        fee: AssetExchangeOperationFee,
+        storeFails: Bool,
+        existingRunId: UUID?,
+        resultSaveFailures: Int
+    ) {
         stub(apiClient) { stub in
             when(stub.createOrderWrapper(for: any(), sendMark: any())).then { [unowned self] request, mark in
                 mark.markSent()
@@ -201,36 +282,49 @@ private final class ExchangerOperationTestSetup {
             }
             when(stub.createAttachOrderWrapper(for: any())).then { [unowned self] record in
                 savedRecords.append(record)
-                return log("attach", (), phase: record.order?.localPhase, error: storeFails ? CommonError.dataCorruption : nil)
+                let missing = record.localId != existingRunId
+                return log("attach", (), phase: record.order?.localPhase, error: missing ? CommonError.dataCorruption : nil)
             }
-            when(stub.createDepositSaveWrapper(for: any(), phase: any(), txHash: any())).then { [unowned self] _, phase, txHash in
-                let fails = resultSaveCount() < resultSaveFailures
+            when(stub.createDepositSaveWrapper(for: any(), phase: any(), txHash: any())).then { [unowned self] id, phase, txHash in
+                let fails = resultSaveIds.count < resultSaveFailures
+                resultSaveIds.append(id)
                 return log("result", (), phase: phase, txHash: txHash, error: fails ? CommonError.dataCorruption : nil)
             }
         }
 
         stub(tracker) { stub in
-            when(stub.register(any())).then { [unowned self] _ in _ = log("register", ()) }
+            when(stub.register(any())).then { [unowned self] record in
+                registeredRecords.append(record)
+                awaitingRecordId = record.order?.localPhase == .depositSigning ? record.localId : nil
+                _ = log("register", ())
+            }
+            when(stub.isAwaitingDeposit(for: any(), orderId: any())).then { [unowned self] recordId, orderId in
+                recordId == awaitingRecordId && orderId == createdOrder.orderId
+            }
         }
 
         stub(host) { stub in
             when(stub.senderAccount.get).thenReturn(sender)
             when(stub.createFeeWrapper(for: any())).thenReturn(.createWithResult(fee))
-            when(stub.createDepositWrapper(for: any(), submissionGuard: any())).then { [unowned self] request, _ in
+            when(stub.createDepositWrapper(for: any(), submissionGuard: any())).then { [unowned self] request, submissionGuard in
                 depositRequest = request
-                return log("deposit", depositOutcome)
+                if revokeBeforeSending {
+                    XCTAssertTrue(submissionGuard.isValid())
+                    awaitingRecordId = nil
+                }
+
+                do {
+                    try submissionGuard.check()
+                    return log("deposit", depositOutcome)
+                } catch {
+                    return .createWithResult(.failed(txHash: nil, error: error))
+                }
             }
         }
 
         stub(hostFactory) { stub in
             when(stub.createHost(for: any())).thenReturn(host)
         }
-    }
-
-    private func resultSaveCount() -> Int {
-        mutex.lock()
-        defer { mutex.unlock() }
-        return events.filter { $0 == "result" }.count
     }
 
     private func log<T>(
