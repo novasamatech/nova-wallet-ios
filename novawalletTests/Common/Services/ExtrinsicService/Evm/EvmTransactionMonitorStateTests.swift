@@ -181,6 +181,7 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
             "transaction underpriced",
             "exceeds block gas limit",
             "max fee per gas less than block base fee",
+            "base fee higher than max fee per gas",
             "exceeds the configured cap",
             "oversized data"
         ] {

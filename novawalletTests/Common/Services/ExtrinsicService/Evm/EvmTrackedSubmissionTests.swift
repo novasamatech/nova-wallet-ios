@@ -1,4 +1,5 @@
 import BigInt
+import Cuckoo
 @testable import novawallet
 import Operation_iOS
 import SubstrateSdk
@@ -9,7 +10,7 @@ final class EvmTrackedSubmissionTests: XCTestCase {
     private let processingQueue = DispatchQueue(label: "tracking.tests")
     private let sender = Data(repeating: 1, count: 20)
     private let transactionHash = Data(repeating: 2, count: 32).toHex(includePrefix: true)
-    private let engine = SubmissionEngine()
+    private let engine = EvmTransactionTestEngine()
     private let logger = SubmissionLogger()
 
     func testForeignAndMalformedAcknowledgmentsKeepHashOfExactSignedBytes() throws {
@@ -38,6 +39,80 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         XCTAssertEqual(lost.transactionHash, try engine.payload?.keccak256().toHex(includePrefix: true))
         XCTAssertEqual(logger.warnings.count, 2)
         XCTAssertFalse(logger.warnings.contains { $0.contains("marker") || $0.contains("sentinel") })
+    }
+
+    func testSecondNodeBaseFeeRefusalStillDraftsAndTracksAcceptedPayload() throws {
+        let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
+        let repository = SubstrateRepositoryFactory(storageFacade: SubstrateStorageTestFacade()).createTxRepository()
+        let facade = MockTransactionTrackingFacadeProtocol()
+        stub(facade) { $0.track(any()).thenDoNothing() }
+        let factory = EvmTrackedSubmissionFactory(
+            chain: chain,
+            submissionService: makeService(),
+            trackingFacade: facade,
+            historyRepository: repository,
+            operationQueue: queue
+        )
+
+        let acknowledged = expectation(description: "First node received signed payload")
+        let tracked = expectation(description: "Tracked after replay refusal")
+        let rejection = JSONRPCError(message: "base fee higher than max fee per gas", code: -32000, data: nil)
+        engine.response = .failure(rejection)
+        engine.onHold = { acknowledged.fulfill() }
+        let recipient = Data(repeating: 2, count: 20).toHex(includePrefix: true)
+        let wrapper = factory.submitAndTrackWrapper(
+            { $0.toAddress(recipient).sendingValue(1) },
+            price: .init(gasLimit: 21000, pricing: .eip1559(.init(maxFeePerGas: 3, maxPriorityFeePerGas: 1))),
+            signer: try DummySigner(cryptoType: .ethereumEcdsa)
+        ) { transaction in
+            try PersistExtrinsicFactory.createTransferItem(
+                source: .evmNative,
+                chainAssetId: ChainAssetId(chainId: chain.chainId, assetId: 0),
+                details: PersistTransferDetails(
+                    sender: transaction.sender.toHex(includePrefix: true),
+                    receiver: recipient,
+                    amount: 1,
+                    txHash: Data(hexString: transaction.transactionHash),
+                    callPath: .evmNativeTransfer,
+                    fee: nil,
+                    feeAssetId: nil,
+                    nonce: transaction.nonce
+                )
+            )
+        }
+
+        wrapper.targetOperation.completionBlock = { tracked.fulfill() }
+        queue.addOperations(wrapper.allOperations, waitUntilFinished: false)
+        wait(for: [acknowledged], timeout: Constants.defaultExpectationDuration)
+        let localHash = try XCTUnwrap(engine.payload).keccak256().toHex(includePrefix: true)
+        engine.onHold = nil
+        engine.release?()
+        engine.release = nil
+        wait(for: [tracked], timeout: Constants.defaultExpectationDuration)
+
+        XCTAssertEqual(try wrapper.targetOperation.extractNoCancellableResultData().transactionHash, localHash)
+        let requests = ArgumentCaptor<TransactionTrackingRequest>()
+        verify(facade, times(1)).track(requests.capture())
+        XCTAssertEqual(requests.value?.key.transactionHash, localHash)
+        let fetch = repository.fetchAllOperation(with: RepositoryFetchOptions())
+        let fetched = expectation(description: "One local draft")
+        fetch.completionBlock = { fetched.fulfill() }
+        queue.addOperation(fetch)
+        wait(for: [fetched], timeout: Constants.defaultExpectationDuration)
+        XCTAssertEqual(try fetch.extractNoCancellableResultData().map(\.txHash), [localHash])
+
+        engine.response = .success(Data("""
+        {"transactionHash":"\(localHash)","blockHash":"\(transactionHash)",
+        "gasUsed":"0x1","effectiveGasPrice":"0x1","status":"0x1"}
+        """.utf8))
+        let resolved = expectation(description: "Original send included")
+        let watcher = startWatcher(hashToWatch: try XCTUnwrap(requests.value?.key.transactionHash)) { outcome in
+            guard case .decided(.included) = outcome else { return XCTFail("Missed inclusion") }
+            resolved.fulfill()
+        }
+        wait(for: [resolved], timeout: Constants.defaultExpectationDuration)
+        XCTAssertEqual(engine.methods, ["eth_sendRawTransaction", "eth_getTransactionReceipt"])
+        watcher.stop()
     }
 
     func testOnlyPreBroadcastErrorsCarryRollbackEvidence() throws {
@@ -99,14 +174,8 @@ final class EvmTrackedSubmissionTests: XCTestCase {
 }
 
 private extension EvmTrackedSubmissionTests {
-    func submit(
-        pricing: EvmTransactionPricing = .legacy(1),
-        cryptoType: MultiassetCryptoType = .ethereumEcdsa,
-        builder: @escaping EvmTransactionBuilderClosure = {
-            $0.toAddress(Data(repeating: 2, count: 20).toHex(includePrefix: true)).sendingValue(1)
-        }
-    ) throws -> EvmSubmittedTransaction {
-        let service = EvmTransactionService(
+    func makeService() -> EvmTransactionService {
+        EvmTransactionService(
             accountId: sender,
             operationFactory: EvmWebSocketOperationFactory(connection: engine),
             maxPriorityGasPriceProvider: nil,
@@ -118,7 +187,16 @@ private extension EvmTrackedSubmissionTests {
             operationQueue: queue,
             logger: logger
         )
-        let wrapper = service.createSubmissionWrapper(
+    }
+
+    func submit(
+        pricing: EvmTransactionPricing = .legacy(1),
+        cryptoType: MultiassetCryptoType = .ethereumEcdsa,
+        builder: @escaping EvmTransactionBuilderClosure = {
+            $0.toAddress(Data(repeating: 2, count: 20).toHex(includePrefix: true)).sendingValue(1)
+        }
+    ) throws -> EvmSubmittedTransaction {
+        let wrapper = makeService().createSubmissionWrapper(
             builder,
             price: EvmTransactionPrice(gasLimit: 21000, pricing: pricing),
             signer: try DummySigner(cryptoType: cryptoType)
@@ -131,7 +209,10 @@ private extension EvmTrackedSubmissionTests {
         return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 
-    func startWatcher(completion: @escaping EvmTransactionWatcher.Completion) -> EvmTransactionWatcher {
+    func startWatcher(
+        hashToWatch: String? = nil,
+        completion: @escaping EvmTransactionWatcher.Completion
+    ) -> EvmTransactionWatcher {
         let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
         let watcher = EvmTransactionWatcher(
             queryOperationFactory: EvmWebSocketOperationFactory(connection: engine),
@@ -143,7 +224,11 @@ private extension EvmTrackedSubmissionTests {
 
         processingQueue.sync {
             watcher.start(
-                watching: EvmSubmittedTransaction(transactionHash: transactionHash, sender: sender, nonce: nil),
+                watching: EvmSubmittedTransaction(
+                    transactionHash: hashToWatch ?? transactionHash,
+                    sender: sender,
+                    nonce: nil
+                ),
                 submittedAt: Date().addingTimeInterval(-86500),
                 deadline: 86400,
                 completion: completion
@@ -155,7 +240,7 @@ private extension EvmTrackedSubmissionTests {
     }
 }
 
-private final class SubmissionEngine: TestJSONRPCEngine {
+final class EvmTransactionTestEngine: TestJSONRPCEngine {
     var response: Result<Data, Error> = .success(Data("null".utf8))
     var methods: [String] = []
     var payload: Data?
