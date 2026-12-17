@@ -33,8 +33,25 @@ final class ExchangerAtomicOperationTests: XCTestCase {
         let setup = ExchangerOperationTestSetup()
         setup.failFeeEstimate()
 
-        XCTAssertThrowsError(try setup.execute())
+        XCTAssertThrowsError(try setup.execute()) { error in
+            let failure = error as? AssetExchangeOperationFailure
+            XCTAssertEqual(failure?.stage, .notSubmitted)
+            XCTAssertEqual(failure?.error as? CommonError, .dataCorruption)
+        }
         XCTAssertEqual(setup.events, [])
+    }
+
+    func testFailedDepositPreservesSubmittedHashAndUnderlyingError() {
+        let setup = ExchangerOperationTestSetup()
+        setup.depositOutcome = .failed(txHash: "0x12", error: CommonError.dataCorruption)
+
+        XCTAssertThrowsError(try setup.execute()) { error in
+            let failure = error as? AssetExchangeOperationFailure
+            XCTAssertEqual(failure?.stage, .submitted(txHash: "0x12"))
+            XCTAssertEqual(failure?.error as? CommonError, .dataCorruption)
+        }
+        XCTAssertEqual(setup.storedPhases, [.depositSigning, .depositFailed])
+        XCTAssertEqual(setup.storedHashes, [nil, "0x12"])
     }
 
     func testStoreFailureStopsBeforeTheDeposit() {
@@ -49,6 +66,7 @@ final class ExchangerAtomicOperationTests: XCTestCase {
 
         _ = try setup.execute()
 
+        XCTAssertEqual(setup.events, ["create", "attach", "register", "deposit", "result", "register"])
         XCTAssertEqual(setup.orderRequest?.payAmount, 125_000_000_100)
         XCTAssertEqual(setup.depositRequest?.preservesAccount, false)
         XCTAssertEqual(setup.savedRecords.last?.routeKind, .mixed)
@@ -66,6 +84,7 @@ final class ExchangerAtomicOperationTests: XCTestCase {
 
 private final class ExchangerOperationTestSetup {
     let createdOrder: ExchangerCreatedOrder
+    var depositOutcome: ExchangerDepositOutcome = .sent(txHash: "0x01")
     private(set) var orderRequest: ExchangerOrderRequest?
     private(set) var depositRequest: ExchangerDepositRequest?
     private(set) var savedRecords: [SwapHistoryRecord] = []
@@ -182,7 +201,7 @@ private final class ExchangerOperationTestSetup {
             }
             when(stub.createAttachOrderWrapper(for: any())).then { [unowned self] record in
                 savedRecords.append(record)
-                return log("save", (), phase: record.order?.localPhase, error: storeFails ? CommonError.dataCorruption : nil)
+                return log("attach", (), phase: record.order?.localPhase, error: storeFails ? CommonError.dataCorruption : nil)
             }
             when(stub.createDepositSaveWrapper(for: any(), phase: any(), txHash: any())).then { [unowned self] _, phase, txHash in
                 let fails = resultSaveCount() < resultSaveFailures
@@ -199,7 +218,7 @@ private final class ExchangerOperationTestSetup {
             when(stub.createFeeWrapper(for: any())).thenReturn(.createWithResult(fee))
             when(stub.createDepositWrapper(for: any(), submissionGuard: any())).then { [unowned self] request, _ in
                 depositRequest = request
-                return log("deposit", .sent(txHash: "0x01"))
+                return log("deposit", depositOutcome)
             }
         }
 

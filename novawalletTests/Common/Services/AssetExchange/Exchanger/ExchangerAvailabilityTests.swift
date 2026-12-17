@@ -1,9 +1,80 @@
 import XCTest
 import Cuckoo
 import Foundation_iOS
+import Operation_iOS
 @testable import novawallet
 
 final class ExchangerAvailabilityTests: XCTestCase {
+    func testChainChangesPublishOnlyWhenPairsChange() throws {
+        let context = ExchangerEdgesTestContext(answers: [.available])
+        context.availability.refresh()
+        XCTAssertEqual(context.settle(), [0, 2])
+
+        let publish = try XCTUnwrap(context.publishChanges)
+        let chain = context.assetHub
+        publish([.update(newItem: chain)])
+        XCTAssertEqual(context.settle(), [0, 2])
+        publish([.update(newItem: chain.updatingSyncMode(for: .disabled))])
+        XCTAssertEqual(context.settle(), [0, 2, 0])
+        publish([.update(newItem: chain)])
+        XCTAssertEqual(context.settle(), [0, 2, 0, 2])
+        publish([.delete(deletedIdentifier: chain.chainId)])
+        XCTAssertEqual(context.settle(), [0, 2, 0, 2, 0])
+        publish([.insert(newItem: chain)])
+        XCTAssertEqual(context.settle(), [0, 2, 0, 2, 0, 2])
+    }
+
+    func testExchangerDetailsSurviveTypeErasureForBothQuoteDirections() throws {
+        let context = ExchangerEdgesTestContext(answers: [.available])
+        context.availability.refresh()
+        XCTAssertEqual(context.settle(), [0, 2])
+        let edge = try XCTUnwrap(context.edges.first { $0.payAsset.chain.isPureEvm })
+        let quote = ExchangerQuote(
+            pair: .init(pay: edge.origin, receive: edge.destination),
+            payAmount: 100,
+            receiveEstimate: 200,
+            limits: .init(min: 5, max: nil),
+            durationMinutes: 10 ... 20,
+            warning: "estimate"
+        )
+        var sides: [ExchangerQuoteSide] = []
+        stub(context.client) { stub in
+            when(stub.createQuoteWrapper(for: any(), sendMark: any())).then { request, _ in
+                sides.append(request.requested)
+                return .createWithResult(.quote(quote))
+            }
+        }
+
+        let graph = MockAssetsExchangeGraphProtocol().applyDefault(
+            paths: [], exchangerPaths: [[AnyAssetExchangeEdge(edge)]]
+        )
+        let factory = AssetsExchangeOperationFactory(
+            graph: graph,
+            pathCostEstimator: MockAssetsExchangePathCostEstimator(),
+            commissionPolicy: AssetExchangeNoCommissionPolicy(),
+            operationQueue: context.operationQueue,
+            logger: Logger.shared
+        )
+        for direction in [AssetConversion.Direction.sell, .buy] {
+            let args = AssetConversion.QuoteArgs(
+                assetIn: edge.origin, assetOut: edge.destination,
+                amount: direction == .sell ? quote.payAmount : quote.receiveEstimate, direction: direction
+            )
+            let wrapper = factory.createQuoteWrapper(args: args, scope: .automatic)
+            let completed = expectation(description: "Exchanger quote")
+            wrapper.targetOperation.completionBlock = { completed.fulfill() }
+            context.operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
+            wait(for: [completed], timeout: Constants.defaultExpectationDuration)
+
+            let result = try wrapper.targetOperation.extractNoCancellableResultData()
+            XCTAssertEqual(result.route.amountIn, quote.payAmount)
+            XCTAssertEqual(result.route.amountOut, quote.receiveEstimate)
+            XCTAssertEqual(result.exchangerDetails, quote)
+            XCTAssertEqual(AssetExchangeQuoteScope.requoting(result), .automatic)
+        }
+        XCTAssertEqual(sides, [.pay(100), .receive(200)])
+    }
+
     func testRegionRefusedByARequestRemovesExchangerEdges() {
         let context = ExchangerEdgesTestContext(answers: [.available])
 
@@ -34,6 +105,10 @@ private final class ExchangerEdgesTestContext {
     let syncQueue: DispatchQueue
     let availability: ExchangerAvailability
     let provider: ExchangerAssetsExchangeProvider
+    let client = MockExchangerApiClientProtocol()
+    let assetHub: ChainModel
+    private(set) var publishChanges: (([DataProviderChange<ChainModel>]) -> Void)?
+    private(set) var edges: [ExchangerExchangeEdge] = []
     private(set) var edgeCounts: [Int] = []
 
     init(answers: [ExchangerRegionAnswer]) {
@@ -56,7 +131,8 @@ private final class ExchangerEdgesTestContext {
             freshUntil: 60
         )
 
-        let client = MockExchangerApiClientProtocol()
+        self.assetHub = assetHub
+        let client = self.client
         var pendingAnswers = answers
         stub(client) { stub in
             when(stub.createRegionCheckWrapper(intent: any(), sendMark: any())).then { _, mark in
@@ -103,9 +179,25 @@ private final class ExchangerEdgesTestContext {
             )
         }
 
+        stub(chainRegistry) { stub in
+            stub.chainsSubscribe(
+                any(), runningInQueue: any(), filterStrategy: any(), updateClosure: any()
+            ).then { [weak self] _, queue, strategy, callback in
+                var chains: [ChainModel.Id: ChainModel] = [:]
+                self?.publishChanges = { changes in
+                    let filtered = strategy?.filter(changes, using: chains) ?? changes
+                    chains = changes.mergeToDict(chains)
+                    queue.async { callback(filtered) }
+                }
+                self?.publishChanges?([.insert(newItem: assetHub), .insert(newItem: ethereum)])
+            }
+        }
+
         provider.setup()
         provider.subscribeExchanges(self, notifyingIn: syncQueue) { [weak self] exchanges in
-            self?.edgeCounts.append(exchanges.compactMap { $0 as? ExchangerAssetsExchange }.flatMap(\.edges).count)
+            guard let self else { return }
+            edges = exchanges.compactMap { $0 as? ExchangerAssetsExchange }.flatMap(\.edges)
+            edgeCounts.append(edges.count)
         }
     }
 
