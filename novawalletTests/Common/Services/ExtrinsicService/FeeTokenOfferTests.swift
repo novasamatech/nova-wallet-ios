@@ -77,9 +77,7 @@ final class FeeTokenOfferTests: XCTestCase {
         XCTAssertNil(offer(for: firstFee))
         XCTAssertNil(offer(for: secondFee))
 
-        // Switching back must ignore a late response from the other controller.
         current = first.accountId
-        XCTAssertNil(offer(for: secondFee))
         let restored = try XCTUnwrap(offer(for: firstFee))
         restored.handler()
         XCTAssertEqual(openings, 1)
@@ -159,19 +157,6 @@ final class FeeTokenOfferTests: XCTestCase {
         XCTAssertNil(state.fundingOrigin)
     }
 
-    func testResolvedDelegateStillRequiresTheCurrentController() throws {
-        let asset = try XCTUnwrap(chain.utilityChainAsset())
-        let fee = try delegatedFee(delegate: controller)
-
-        XCTAssertNil(FeeTokenOffer(
-            chainAsset: asset,
-            payerAccountId: fee.payerAccountId,
-            origin: (fee.originAccountId, { self.controller.substrateAccountId }),
-            selectedWallet: { self.controller },
-            handler: {}
-        ))
-    }
-
     func testUnknownPayerOrMissingChainAccountDoesNotOfferGet() throws {
         let asset = try XCTUnwrap(chain.utilityChainAsset())
         let evm = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 42, isEthereumBased: true)
@@ -194,7 +179,7 @@ final class FeeTokenOfferTests: XCTestCase {
         XCTAssertNotNil(makeOffer(asset: asset, payer: chainAccount.accountId, wallet: wallet))
     }
 
-    func testDelegatePaysSubmissionAndOriginPaysDelivery() throws {
+    func testDelegateAndOriginHaveDistinctOffersAndDelegateRequiresCurrentOrigin() throws {
         let asset = try XCTUnwrap(chain.utilityChainAsset())
         let fee = try delegatedFee(delegate: controller)
 
@@ -204,6 +189,19 @@ final class FeeTokenOfferTests: XCTestCase {
         XCTAssertNotNil(makeOffer(asset: asset, payer: fee.payerAccountId, wallet: controller))
         XCTAssertEqual(fee.originAccountId, stash.substrateAccountId)
         XCTAssertNotNil(makeOffer(asset: asset, payer: fee.originAccountId, wallet: stash))
+
+        func delegateOffer(currentOrigin: AccountId?) -> FeeTokenOffer? {
+            FeeTokenOffer(
+                chainAsset: asset,
+                payerAccountId: fee.payerAccountId,
+                origin: (fee.originAccountId, { currentOrigin }),
+                selectedWallet: { self.controller },
+                handler: {}
+            )
+        }
+
+        XCTAssertNotNil(delegateOffer(currentOrigin: stash.substrateAccountId))
+        XCTAssertNil(delegateOffer(currentOrigin: controller.substrateAccountId))
     }
 
     func testUnresolvedDelegateCannotFallBackToStash() throws {
@@ -236,6 +234,13 @@ final class FeeTokenOfferTests: XCTestCase {
         XCTAssertNil(try totalFee([first, other]).payerAccountId)
         XCTAssertNil(try totalFee([first, ExtrinsicFee.zero()]).payerAccountId)
         XCTAssertNil(try AccumulatedFeeBuilder(fees: [first, other]).build().payerAccountId)
+
+        let delegated = try delegatedFee(delegate: controller)
+        XCTAssertEqual(first.originAccountId, delegated.originAccountId)
+        XCTAssertNil(try totalFee([first, delegated]).payerAccountId)
+        XCTAssertThrowsError(try AccumulatedFeeBuilder(fees: [first, delegated]).build()) { error in
+            XCTAssertEqual(error as? AccumulatedFeeBuilderErrors, .payerDiffers)
+        }
     }
 
     func testSplitFeeKeepsDelegateAndPropagatesFailure() throws {

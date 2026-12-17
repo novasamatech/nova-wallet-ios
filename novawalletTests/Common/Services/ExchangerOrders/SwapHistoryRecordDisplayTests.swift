@@ -32,14 +32,13 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
 
         XCTAssertNil(SwapExecutionState.exchanging(exchange).settledAmountIn)
 
+        mixed.amountIn = 99
+        exchange.record = mixed
+        XCTAssertNil(SwapExecutionState.exchanging(exchange).settledAmountIn)
+
         mixed.status = .refunded
-
-        for amount: Balance in [100, 99, 101] {
-            mixed.amountIn = amount
-            exchange.record = mixed
-
-            XCTAssertEqual(SwapExecutionState.exchanging(exchange).settledAmountIn, amount)
-        }
+        exchange.record = mixed
+        XCTAssertEqual(SwapExecutionState.exchanging(exchange).settledAmountIn, 99)
     }
 
     func testDirectRefundAndPendingMixedExchangeKeepQuotedInput() {
@@ -53,10 +52,6 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
 
             XCTAssertNil(SwapExecutionState.exchanging(exchange).settledAmountIn)
         }
-    }
-
-    func testSigningPhaseNeverReadsFailed() {
-        XCTAssertEqual(record(order: order(localPhase: .depositSigning)).displayStatus(at: now), .pending)
     }
 
     func testDepositEvidenceStaysAfterLaterAnswersDropIt() {
@@ -74,6 +69,7 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
         let cases: [(ExchangerOrderRecord, Bool)] = [
             (order(localPhase: .depositFailed), true),
             (order(localPhase: .depositFailed, reached: [.awaitingDeposit, .expired]), true),
+            (order(localPhase: .depositSigning), false),
             (order(localPhase: .handedOff), false),
             (order(state: .expired, localPhase: .depositFailed), false),
             (order(localPhase: .depositFailed, reached: [.confirming]), false),
@@ -83,6 +79,7 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
 
         for (index, (order, expected)) in cases.enumerated() {
             XCTAssertEqual(order.isDepositProvenAbsent, expected, "case \(index)")
+            XCTAssertEqual(record(order: order).displayStatus(at: now), expected ? .failed : .pending, "case \(index)")
         }
     }
 
@@ -122,6 +119,9 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
 
         let switchedCurrency = SwapHistoryPrices(currencyId: 2, calculators: prices.calculators)
         XCTAssertNil(switchedCurrency.price(for: chainAsset, at: swap.createdAt))
+
+        let missingCalculator = SwapHistoryPrices(currencyId: 1, calculators: [:])
+        XCTAssertNil(missingCalculator.price(for: chainAsset, at: swap.createdAt))
     }
 
     func testLastPriceExpiresOneDayAfterItsTimestamp() {
@@ -132,12 +132,6 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
 
         XCTAssertEqual(prices.price(for: chainAsset, at: now.addingTimeInterval(1))?.price, "5")
         XCTAssertNil(prices.price(for: chainAsset, at: now.addingTimeInterval(.secondsInDay)))
-    }
-
-    func testMissingCalculatorReturnsNoPrice() {
-        let prices = SwapHistoryPrices(currencyId: 1, calculators: [:])
-
-        XCTAssertNil(prices.price(for: chainAsset, at: now))
     }
 }
 

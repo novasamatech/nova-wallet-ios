@@ -172,14 +172,18 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
         XCTAssertFalse(try decodeError(message: "request timed out upstream").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
     }
 
-    func testUnderpricedAnswerIsDefinitiveWhenTrustingNodePolicy() throws {
-        XCTAssertTrue(try decodeError(message: "transaction underpriced").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
-    }
+    func testOnlyNodePolicyRejectionsDependOnTrust() throws {
+        let cases = [
+            ("transaction underpriced", false),
+            ("max fee per gas less than block base fee", false),
+            ("invalid signature", true)
+        ]
 
-    func testNodePolicyAnswerIsNotDefinitiveWithoutTrustingNodePolicy() throws {
-        let error = try decodeError(message: "max fee per gas less than block base fee")
-
-        XCTAssertFalse(error.isDefinitiveEvmSendRejection(trustsNodePolicy: false))
+        for (message, definitiveWithoutTrust) in cases {
+            let error = try decodeError(message: message)
+            XCTAssertTrue(error.isDefinitiveEvmSendRejection(trustsNodePolicy: true), message)
+            XCTAssertEqual(error.isDefinitiveEvmSendRejection(trustsNodePolicy: false), definitiveWithoutTrust, message)
+        }
     }
 }
 

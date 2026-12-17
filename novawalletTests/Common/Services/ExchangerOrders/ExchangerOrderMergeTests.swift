@@ -21,6 +21,7 @@ final class ExchangerOrderMergeTests: XCTestCase {
         let answered = pendingState().merging(status(.unrecognized("verifying"), pollAfter: 45), now: now)
         let silent = pendingState().merging(status(.unrecognized("verifying"), pollAfter: nil), now: now)
 
+        XCTAssertEqual(answered.state, .unrecognized("verifying"))
         XCTAssertFalse(answered.state.isFinal)
         XCTAssertEqual(answered.nextCheckAt, now.addingTimeInterval(45))
         XCTAssertEqual(silent.nextCheckAt, now.addingTimeInterval(60))

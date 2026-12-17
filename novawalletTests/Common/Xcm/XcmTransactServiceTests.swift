@@ -5,14 +5,21 @@ import Operation_iOS
 import SubstrateSdk
 
 final class XcmTransactServiceTests: XCTestCase {
-    func testArrivalAboveTheSentAmountIsBoundedByTheSentAmount() throws {
+    func testArrivalUsesMeasuredAmountUpToTheSentAmount() throws {
+        XCTAssertEqual(try arrivalAmount(measured: 150), 100)
+        XCTAssertEqual(try arrivalAmount(measured: 80), 80)
+    }
+}
+
+private extension XcmTransactServiceTests {
+    func arrivalAmount(measured: Balance) throws -> Balance {
         let origin = CommissionTestFixtures.chainAsset(0)
         let destination = CommissionTestFixtures.chainAsset(1)
         let request = createTransferRequest(from: origin, to: destination, amount: 100)
 
         let monitor = MockXcmDepositMonitoringServiceProtocol()
         stub(monitor) { stub in
-            when(stub.useMonitoringWrapper()).thenReturn(.createWithResult(150))
+            when(stub.useMonitoringWrapper()).thenReturn(.createWithResult(measured))
         }
 
         let service = XcmTransactService(
@@ -32,11 +39,9 @@ final class XcmTransactServiceTests: XCTestCase {
 
         OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: true)
 
-        XCTAssertEqual(try wrapper.targetOperation.extractNoCancellableResultData(), 100)
+        return try wrapper.targetOperation.extractNoCancellableResultData()
     }
-}
 
-private extension XcmTransactServiceTests {
     func createSubmittingTransferService() -> XcmTransferServiceProtocol {
         let sender = AccountGenerator.generateSubstrateChainAccountResponse(for: CommissionTestFixtures.chain.chainId)
         let submission = XcmSubmitExtrinsic(

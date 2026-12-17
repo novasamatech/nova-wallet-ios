@@ -40,16 +40,6 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         XCTAssertNil(stored.receivedAmount(precision: 12))
     }
 
-    func testMeasuredFirstSpendSurvivesOrderHandoffWithoutOverwritingOrder() throws {
-        let record = try recordMixedSubmissionWithOrder()
-        recorder.recordOutcome(.handedOff(record.localId, remainingFromOperation: nil, amountIn: 99), of: record)
-        let stored = try XCTUnwrap(fetchRecord(record.localId))
-
-        XCTAssertEqual(stored.amountIn, 99)
-        XCTAssertEqual(stored.order?.orderId, record.order?.orderId)
-        XCTAssertEqual(stored.status, .pending)
-    }
-
     func testFailedMixedSwapKeepsFirstSpendBeforeAndAfterOrderAttachment() throws {
         for amountIn: Balance in [99, 101] {
             try checkMixedSwap(amountIn: amountIn, attachFirst: false, handedOff: false)
@@ -62,22 +52,33 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         try checkMixedSwap(amountIn: 101, attachFirst: true, handedOff: true)
     }
 
-    func testMissingInputAndLaterStepDoNotReplaceSpendRepairedAtHandoff() throws {
+    func testHandoffRepairsFirstSpendBeforeLateProgressAndKeepsTheOrderPending() throws {
         let fee = createFee([.assetHubSwap, .crossChain, .exchanger], amount: 100, direction: .buy)
-        let record = try recordSubmission(of: fee)
-        let attached = try attachOrder(to: record, phase: .handedOff)
-        recorder.recordOutcome(.handedOff(record.localId, remainingFromOperation: nil, amountIn: 101), of: record)
-        operationQueue.waitUntilAllOperationsAreFinished()
 
-        let first = AssetExchangeExecutionProgress.executed(operationIndex: 0, txHash: "0x01")
-        let second = AssetExchangeExecutionProgress.executed(operationIndex: 1, txHash: "0x02", amountIn: 56)
-        let progress = recorder.recordProgress(first, of: record, fee: fee)
-        _ = recorder.recordProgress(second, of: progress, fee: fee)
+        for amountIn: Balance in [99, 101] {
+            let record = try recordSubmission(of: fee)
+            let attached = try attachOrder(to: record, phase: .handedOff)
+            recorder.recordOutcome(
+                .handedOff(record.localId, remainingFromOperation: nil, amountIn: amountIn),
+                of: record
+            )
 
-        let stored = try XCTUnwrap(fetchRecord(record.localId))
-        XCTAssertEqual(stored.amountIn, 101)
-        XCTAssertEqual(stored.txHashes, [txHash("0x01"), txHash("0x02")])
-        XCTAssertEqual(stored.order, attached.order)
+            let handedOff = try XCTUnwrap(fetchRecord(record.localId))
+            XCTAssertEqual(handedOff.amountIn, amountIn)
+            XCTAssertEqual(handedOff.order, attached.order)
+            XCTAssertEqual(handedOff.status, .pending)
+
+            let first = AssetExchangeExecutionProgress.executed(operationIndex: 0, txHash: "0x01")
+            let second = AssetExchangeExecutionProgress.executed(operationIndex: 1, txHash: "0x02", amountIn: 56)
+            let progress = recorder.recordProgress(first, of: record, fee: fee)
+            _ = recorder.recordProgress(second, of: progress, fee: fee)
+
+            let stored = try XCTUnwrap(fetchRecord(record.localId))
+            XCTAssertEqual(stored.amountIn, amountIn)
+            XCTAssertEqual(stored.txHashes, [txHash("0x01"), txHash("0x02")])
+            XCTAssertEqual(stored.order, attached.order)
+            XCTAssertEqual(stored.status, .pending)
+        }
     }
 
     func testFailureAfterTheOrderIsCreatedLeavesTheRecordStatusToTheOrder() throws {
@@ -90,7 +91,10 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
             operationIndex: 1
         )
 
-        XCTAssertEqual(try fetchRecord(record.localId)?.status, .pending)
+        let stored = try XCTUnwrap(fetchRecord(record.localId))
+        XCTAssertEqual(stored.status, .pending)
+        XCTAssertEqual(stored.order, record.order)
+        XCTAssertEqual(stored.displayStatus(at: Date()), .pending)
     }
 
     func testExecutedStepHashesStayAfterCompletion() throws {
@@ -126,8 +130,23 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         XCTAssertEqual(stored.txHashes, [txHash("0x01")])
     }
 
-    func testFailedStepHashFollowsTheEarlierStepHashes() throws {
-        let fee = createFee([.hydraSwap, .crossChain])
+    func testFailedStepHashFollowsTheEarlierStepHashOnItsOwnChain() throws {
+        let destination = ChainModelGenerator.generateChain(generatingAssets: 2, addressPrefix: 0)
+        let received = ChainAssetId(chainId: destination.chainId, assetId: 1)
+        let transfer = StubAssetExchangeEdge(
+            origin: CommissionTestFixtures.asset(0),
+            destination: received,
+            type: .crossChain,
+            chain: CommissionTestFixtures.chain
+        )
+        let swap = StubAssetExchangeEdge(
+            origin: received,
+            destination: ChainAssetId(chainId: destination.chainId, assetId: 0),
+            type: .assetHubSwap,
+            chain: destination
+        )
+        let items = [transfer, swap].map { AssetExchangeRouteItem(edge: AnyAssetExchangeEdge($0), amount: 1, quote: 1) }
+        let fee = createFee(for: AssetExchangeRoute(items: items, amount: 1, direction: .sell))
         var record = try recordSubmission(of: fee)
 
         record = try XCTUnwrap(recorder.recordProgress(.executed(operationIndex: 0, txHash: "0x01"), of: record, fee: fee))
@@ -140,40 +159,40 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         )
 
         let storedRecord = try fetchRecord(record.localId)
+        let failed = SwapHistoryTxHash(chainId: destination.chainId, hash: "0x02", kind: .failed)
 
         XCTAssertEqual(storedRecord?.status, .failed)
-        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), txHash("0x02", kind: .failed)])
+        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01"), failed])
     }
 
-    func testStepHashSavedAfterTheOrderIsAttachedIsKeptWithTheOrder() throws {
-        let fee = createFee([.hydraSwap, .exchanger])
-        let runRecord = try recordSubmission(of: fee)
-        let attachedRecord = try attachOrder(to: runRecord)
+    func testLateProgressPreservesTheAttachedOrderThroughDepositAndPolling() throws {
+        let fee = createFee([.hydraSwap, .crossChain, .exchanger])
+        let record = try recordSubmission(of: fee)
+        let attached = try attachOrder(to: record)
+        let first = AssetExchangeExecutionProgress.executed(operationIndex: 0, txHash: "0x01")
+        let progress = recorder.recordProgress(first, of: record, fee: fee)
 
-        _ = recorder.recordProgress(.executed(operationIndex: 0, txHash: "0x01"), of: runRecord, fee: fee)
-
-        let storedRecord = try fetchRecord(runRecord.localId)
-
-        XCTAssertEqual(storedRecord?.txHashes, [txHash("0x01")])
-        XCTAssertEqual(storedRecord?.amountIn, runRecord.amountIn)
-        XCTAssertEqual(storedRecord?.order, attachedRecord.order)
-        XCTAssertEqual(storedRecord?.analyticsAmountBucket, "10_to_100")
-    }
-
-    func testRunAndTrackedWritesLeaveTheDepositPhaseHashAndBucket() throws {
-        let record = try recordMixedSubmissionWithOrder()
-        let tracked = ExchangerOrderTrackedState(state: .confirming, pollAfterSeconds: 30, nextCheckAt: Date())
+        let signing = try XCTUnwrap(fetchRecord(record.localId))
+        XCTAssertEqual(signing.txHashes, [txHash("0x01")])
+        XCTAssertEqual(signing.amountIn, record.amountIn)
+        XCTAssertEqual(signing.order, attached.order)
+        XCTAssertEqual(signing.analyticsAmountBucket, "10_to_100")
 
         try run(store.createDepositSaveWrapper(for: record.localId, phase: .handedOff, txHash: "0xdeposit"))
-        recorder.recordCompletion(of: record, amountIn: nil, amountOut: 1)
+        let second = AssetExchangeExecutionProgress.executed(operationIndex: 1, txHash: "0x02", amountIn: 56)
+        _ = recorder.recordProgress(second, of: progress, fee: fee)
+        let tracked = ExchangerOrderTrackedState(state: .confirming, pollAfterSeconds: 30, nextCheckAt: Date())
         try run(store.createTrackedStateSaveWrapper(for: record.localId, tracked: tracked))
 
-        let storedRecord = try fetchRecord(record.localId)
-
-        XCTAssertEqual(storedRecord?.order?.localPhase, .handedOff)
-        XCTAssertEqual(storedRecord?.order?.depositTxHash, "0xdeposit")
-        XCTAssertEqual(storedRecord?.order?.state, .confirming)
-        XCTAssertEqual(storedRecord?.analyticsAmountBucket, "10_to_100")
+        let stored = try XCTUnwrap(fetchRecord(record.localId))
+        XCTAssertEqual(stored.txHashes, [txHash("0x01"), txHash("0x02")])
+        XCTAssertEqual(stored.amountIn, record.amountIn)
+        XCTAssertEqual(stored.status, .pending)
+        XCTAssertEqual(stored.order?.orderId, attached.order?.orderId)
+        XCTAssertEqual(stored.order?.localPhase, .handedOff)
+        XCTAssertEqual(stored.order?.depositTxHash, "0xdeposit")
+        XCTAssertEqual(stored.order?.state, .confirming)
+        XCTAssertEqual(stored.analyticsAmountBucket, "10_to_100")
     }
 
     func testAttachingAnOrderToAMissingRecordFailsWithoutInsertingIt() throws {
@@ -237,8 +256,12 @@ private extension SwapHistoryOnChainRecorderTests {
         amount: Balance = 1,
         direction: AssetConversion.Direction = .sell
     ) -> AssetExchangeFee {
+        createFee(for: CommissionTestFixtures.createRoute(edgeTypes, amount: amount, direction: direction))
+    }
+
+    func createFee(for route: AssetExchangeRoute) -> AssetExchangeFee {
         AssetExchangeFee(
-            route: CommissionTestFixtures.createRoute(edgeTypes, amount: amount, direction: direction),
+            route: route,
             operationFees: [],
             intermediateFeesInAssetIn: 0,
             slippage: BigRational(numerator: 0, denominator: 100),
@@ -247,8 +270,8 @@ private extension SwapHistoryOnChainRecorderTests {
         )
     }
 
-    func txHash(_ hash: ExtrinsicHash, kind: SwapHistoryTxHash.Kind? = nil) -> SwapHistoryTxHash {
-        SwapHistoryTxHash(chainId: CommissionTestFixtures.chain.chainId, hash: hash, kind: kind)
+    func txHash(_ hash: ExtrinsicHash) -> SwapHistoryTxHash {
+        SwapHistoryTxHash(chainId: CommissionTestFixtures.chain.chainId, hash: hash)
     }
 
     func recordSubmission(of fee: AssetExchangeFee) throws -> SwapHistoryRecord {
