@@ -77,7 +77,9 @@ extension GiftClaimAvailabilityCheckFactory: GiftClaimAvailabilityCheckFactoryPr
             let chain = try chainRegistry.getChainOrError(for: chainAssetId.chainId)
             let chainAsset = try chain.chainAssetOrError(for: chainAssetId.assetId)
 
-            let queryFactory = chainAsset.asset.isAnyEvm ? evmBalanceQueryFactory ?? balanceQueryFactory : balanceQueryFactory
+            let queryFactory = chainAsset.asset.isAnyEvm
+                ? evmBalanceQueryFactory ?? balanceQueryFactory
+                : balanceQueryFactory
             let transferableBalanceWrapper = queryFactory.queryBalance(
                 for: giftAccountId,
                 chainAsset: chainAsset

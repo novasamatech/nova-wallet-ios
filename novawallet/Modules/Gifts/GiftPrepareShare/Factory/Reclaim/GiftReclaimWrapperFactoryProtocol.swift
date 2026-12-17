@@ -32,10 +32,20 @@ struct GiftSpendQuote {
         fee = nil
     }
 
-    init(amount: BigUInt, balance: BigUInt, fee: EvmFeeModel, isNative: Bool) {
+    init(
+        amount: BigUInt,
+        balance: BigUInt,
+        fee: EvmFeeModel,
+        isNative: Bool,
+        gasBalance: BigUInt? = nil
+    ) {
         guard isNative else {
             canShare = false
-            reclaimAmount = min(amount, balance)
+            if let gasBalance, gasBalance >= fee.forcingLegacy().reserve {
+                reclaimAmount = min(amount, balance)
+            } else {
+                reclaimAmount = 0
+            }
             self.fee = fee
             return
         }

@@ -119,19 +119,29 @@ extension EvmGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
                 chainAsset: chainAsset
             )
             let balance = balanceQueryFactory.queryBalance(for: gift.giftAccountId, chainAsset: chainAsset)
+            let gasBalance = chainAsset.asset.isEvmAsset
+                ? balanceQueryFactory.queryGiftGasBalance(for: gift.giftAccountId, chain: chain)
+                : nil
             let result = ClosureOperation {
                 try GiftSpendQuote(
                     amount: gift.amount,
                     balance: balance.targetOperation.extractNoCancellableResultData().transferable,
                     fee: feeOperation.extractNoCancellableResultData(),
-                    isNative: chainAsset.asset.isEvmNative
+                    isNative: chainAsset.asset.isEvmNative,
+                    gasBalance: gasBalance?.targetOperation.extractNoCancellableResultData().transferable
                 )
             }
 
             result.addDependency(feeOperation)
             result.addDependency(balance.targetOperation)
 
-            return balance.insertingHead(operations: [feeOperation]).insertingTail(operation: result)
+            if let gasBalance {
+                result.addDependency(gasBalance.targetOperation)
+            }
+
+            return balance
+                .insertingHead(operations: [feeOperation] + (gasBalance?.allOperations ?? []))
+                .insertingTail(operation: result)
         } catch {
             return .createWithError(error)
         }

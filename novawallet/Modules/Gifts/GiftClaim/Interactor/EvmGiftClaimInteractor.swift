@@ -96,6 +96,10 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
             switch result {
             case .success:
                 self?.presenter?.didClaimSuccessfully()
+            case .failure(GiftSpendError.insufficientFee):
+                self?.lastFee = nil
+                self?.giftedWallet = nil
+                self?.presenter?.didReceive(GiftClaimError.feeExceedsGift)
             case .failure(EvmGiftSpendError.refreshRequired):
                 self?.performSetup(with: self?.giftedWallet?.wallet)
             case let .failure(error):

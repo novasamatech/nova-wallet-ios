@@ -55,3 +55,16 @@ struct EvmGiftBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol {
         )
     }
 }
+
+extension WalletRemoteQueryWrapperFactoryProtocol {
+    func queryGiftGasBalance(
+        for accountId: AccountId,
+        chain: ChainModel
+    ) -> CompoundOperationWrapper<AssetBalance> {
+        guard let native = chain.assets.first(where: { $0.isEvmNative }) else {
+            return .createWithError(WalletRemoteQueryWrapperFactoryError.unsupported)
+        }
+
+        return queryBalance(for: accountId, chainAsset: ChainAsset(chain: chain, asset: native))
+    }
+}

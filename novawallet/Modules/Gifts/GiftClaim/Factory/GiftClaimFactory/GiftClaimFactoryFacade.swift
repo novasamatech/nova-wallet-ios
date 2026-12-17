@@ -98,6 +98,7 @@ extension GiftClaimFactoryFacade {
     ) -> EvmGiftClaimFactoryProtocol {
         EvmGiftClaimFactory(
             coordinator: .shared,
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             claimFactory: createClaimFactory(),
             signingWrapperFactory: signingWrapperFactory,
             transactionMonitorFactory: transactionMonitorFactory,
