@@ -1649,7 +1649,7 @@
 		265C6E00915F2F186551A67B /* NPoolsUnstakeSetupViewFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3246115B53EFE9461CD2F68B /* NPoolsUnstakeSetupViewFactory.swift */; };
 		268FABE9CA35455088462CBE /* SubtensorSubnetMoreDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8D43BEE03C64271AE8978DA /* SubtensorSubnetMoreDetailsView.swift */; };
 		26B1CEB201C94D4B91C6280D /* SubtensorConfirmPresenter+Interactor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E1CC73C3A2E423B80C22C70 /* SubtensorConfirmPresenter+Interactor.swift */; };
-		26FEA37C67DFD47973B86FD0 /* AssetExchangeQuoteOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C4A33D0C824D0CE2F779CB7 /* AssetExchangeQuoteOptions.swift */; };
+		26FEA37C67DFD47973B86FD0 /* AssetExchangeQuoteScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C4A33D0C824D0CE2F779CB7 /* AssetExchangeQuoteScope.swift */; };
 		26FFA7D4465596728AA9C55F /* NetworkNodeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D56AAF0DE08FFC0BA83B74E /* NetworkNodeViewController.swift */; };
 		2703260CBC68512C8E256432 /* SubtensorCallerPopping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA41EBDCF24C9677C3A1BC0 /* SubtensorCallerPopping.swift */; };
 		270C21973CB61F0BF3D2D1E3 /* CrowdloanListProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02ACCC85B2CCF3D9392CA9B4 /* CrowdloanListProtocols.swift */; };
@@ -10518,7 +10518,7 @@
 		6C1179A25C22AF0875A1ADCD /* AssetReceiveWireframe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AssetReceiveWireframe.swift; sourceTree = "<group>"; };
 		6C1CBCD5B3AE3E88244C50F5 /* BannersPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BannersPresenter.swift; sourceTree = "<group>"; };
 		6C3AD523C06AD4FD58B7B3CC /* MessageSheetPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageSheetPresenter.swift; sourceTree = "<group>"; };
-		6C4A33D0C824D0CE2F779CB7 /* AssetExchangeQuoteOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetExchangeQuoteOptions.swift; sourceTree = "<group>"; };
+		6C4A33D0C824D0CE2F779CB7 /* AssetExchangeQuoteScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetExchangeQuoteScope.swift; sourceTree = "<group>"; };
 		6C6E06B6882A2272FD921CA1 /* SwapWarningRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapWarningRowView.swift; sourceTree = "<group>"; };
 		6C835D58E27F4F7B95023D01 /* SubtensorCostBasisServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorCostBasisServiceProtocol.swift; sourceTree = "<group>"; };
 		6C890ABA28180F1F93B7865C /* NetworksListViewFactory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NetworksListViewFactory.swift; sourceTree = "<group>"; };
@@ -15691,7 +15691,7 @@
 				0C11D85F2CCA486B003EC46D /* AssetExchangeRoute.swift */,
 				DB7C4F311C07051D726E2C47 /* AssetExchangeRouteOutcome.swift */,
 				A9F805D90EC925FBB836B13C /* AssetExchangeQuoteFailureKind.swift */,
-				6C4A33D0C824D0CE2F779CB7 /* AssetExchangeQuoteOptions.swift */,
+				6C4A33D0C824D0CE2F779CB7 /* AssetExchangeQuoteScope.swift */,
 				0C61084C2CD8909600909928 /* AssetExchangeFee.swift */,
 				0C746DBD2CCF440800E9178B /* AssetExchangeAtomicOperation.swift */,
 				B4F1B278B0F8E8104AF8A785 /* AssetExchangeExecutionOutcome.swift */,
@@ -36354,7 +36354,7 @@
 				0C11D8602CCA486B003EC46D /* AssetExchangeRoute.swift in Sources */,
 				9F1B20079A059EEC19D023A4 /* AssetExchangeRouteOutcome.swift in Sources */,
 				0E8034A51010179F6D4A7562 /* AssetExchangeQuoteFailureKind.swift in Sources */,
-				26FEA37C67DFD47973B86FD0 /* AssetExchangeQuoteOptions.swift in Sources */,
+				26FEA37C67DFD47973B86FD0 /* AssetExchangeQuoteScope.swift in Sources */,
 				84A6AB64290B021E001B57B2 /* CopyPresentable.swift in Sources */,
 				841AAC2126F6860B00F0A25E /* AssetBalanceFormatterFactory.swift in Sources */,
 				0C77B5652A8374EA00B5AE08 /* StaticValidatorListPresenter.swift in Sources */,

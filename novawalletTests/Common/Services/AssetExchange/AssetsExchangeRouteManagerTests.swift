@@ -20,7 +20,7 @@ final class AssetsExchangeRouteManagerTests: XCTestCase {
                 amount: 1_000_000_000,
                 direction: .buy
             ),
-            options: AssetExchangeQuoteOptions()
+            scope: .automatic
         )
 
         OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: true)

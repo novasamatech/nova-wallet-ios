@@ -11,8 +11,7 @@ class AnyAssetExchangeEdge {
 
     private let fetchQuoteWithDetails: (
         Balance,
-        AssetConversion.Direction,
-        AssetExchangeQuoteOptions
+        AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote>
 
     private let fetchTradeLimitVerdict: (
@@ -75,10 +74,9 @@ extension AnyAssetExchangeEdge: AssetExchangableGraphEdge {
 
     func quoteWithDetails(
         amount: Balance,
-        direction: AssetConversion.Direction,
-        context: AssetExchangeQuoteOptions
+        direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote> {
-        fetchQuoteWithDetails(amount, direction, context)
+        fetchQuoteWithDetails(amount, direction)
     }
 
     func tradeLimitVerdict(

@@ -10,7 +10,7 @@ protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
 
     func fetchQuoteWrapper(
         for args: AssetConversion.QuoteArgs,
-        options: AssetExchangeQuoteOptions
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote>
     func estimateFee(for args: AssetExchangeFeeArgs) -> CompoundOperationWrapper<AssetExchangeFee>
     func canPayFee(in asset: ChainAsset) -> CompoundOperationWrapper<Bool>
@@ -35,14 +35,6 @@ protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
     )
 
     func throttleRequoteService()
-}
-
-extension AssetsExchangeServiceProtocol {
-    func fetchQuoteWrapper(
-        for args: AssetConversion.QuoteArgs
-    ) -> CompoundOperationWrapper<AssetExchangeQuote> {
-        fetchQuoteWrapper(for: args, options: AssetExchangeQuoteOptions())
-    }
 }
 
 enum AssetsExchangeServiceError: Error {
@@ -170,10 +162,10 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
     func fetchQuoteWrapper(
         for args: AssetConversion.QuoteArgs,
-        options: AssetExchangeQuoteOptions
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote> {
         prepareWrapper { operationFactory in
-            operationFactory.createQuoteWrapper(args: args, options: options)
+            operationFactory.createQuoteWrapper(args: args, scope: scope)
         }
     }
 
