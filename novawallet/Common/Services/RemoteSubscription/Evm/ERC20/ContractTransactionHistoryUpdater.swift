@@ -128,7 +128,9 @@ final class ContractTransactionHistoryUpdater {
             return
         }
 
-        guard let transferEvent = parser.parseERC20Transfer(from: event) else {
+        guard
+            event.topics.first == ERC20TransferEvent.topic,
+            let transferEvent = parser.parseERC20Transfer(from: event) else {
             logger.error("Can't parse ERC20 transfer event: \(event)")
             return
         }

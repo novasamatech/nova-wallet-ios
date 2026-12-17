@@ -1,5 +1,6 @@
 import Foundation
 import BigInt
+import SubstrateSdk
 
 struct EthereumTransactionReceipt: Codable, Equatable {
     let blockHash: String
@@ -81,5 +82,66 @@ extension EthereumTransactionReceipt {
         status = try container.decodeIfPresent(String.self, forKey: .status)
         blockNumber = try container.decodeIfPresent(String.self, forKey: .blockNumber)
         logs = try? container.decode([Log].self, forKey: .logs)
+    }
+}
+
+extension EvmEventParser {
+    func transfers(in receipt: EthereumTransactionReceipt) -> [ERC20TransferEvent]? {
+        receipt.logs?.compactMap { log in
+            guard
+                log.removed != true,
+                log.transactionHash.map({ $0.lowercased() == receipt.transactionHash.lowercased() }) ?? true,
+                log.blockHash.map({ $0.lowercased() == receipt.blockHash.lowercased() }) ?? true,
+                let contract = try? log.address.toEthereumAccountId(),
+                log.topics.count == 3,
+                log.topics.allSatisfy({ $0.utf8.count == 66 && $0.hasPrefix("0x") }),
+                let topics = try? log.topics.map({ try Data(hexString: $0) }),
+                topics[0] == ERC20TransferEvent.topic,
+                log.data.utf8.count == 66,
+                log.data.hasPrefix("0x"),
+                let data = try? Data(hexString: log.data) else {
+                return nil
+            }
+
+            return parseTransfer(contract: contract, topics: topics, data: data)
+        }
+    }
+
+    func confirms(
+        _ transfer: ERC20TransferEvent,
+        in receipt: EthereumTransactionReceipt,
+        for account: AccountId
+    ) -> Bool {
+        guard receipt.isSuccess == true, let transfers = transfers(in: receipt) else {
+            return false
+        }
+
+        // History has one token row per hash. Only the draft identifies the intended payee.
+        let outgoing = transfers.filter { (try? $0.sender.toEthereumAccountId()) == account }
+
+        return outgoing.count <= 1 && transfers.creditedAmount(
+            contract: transfer.contract.toHex(includePrefix: true),
+            sender: transfer.sender,
+            receiver: transfer.receiver
+        ) == transfer.amount
+    }
+}
+
+extension Array where Element == ERC20TransferEvent {
+    func creditedAmount(contract: AccountAddress, sender: AccountAddress, receiver: AccountAddress) -> BigUInt? {
+        guard
+            let contractId = try? contract.toEthereumAccountId(),
+            let senderId = try? sender.toEthereumAccountId(),
+            let receiverId = try? receiver.toEthereumAccountId() else {
+            return nil
+        }
+
+        let matches = filter {
+            $0.contract == contractId &&
+                (try? $0.sender.toEthereumAccountId()) == senderId &&
+                (try? $0.receiver.toEthereumAccountId()) == receiverId
+        }
+
+        return matches.count == 1 ? matches.first?.amount : nil
     }
 }
