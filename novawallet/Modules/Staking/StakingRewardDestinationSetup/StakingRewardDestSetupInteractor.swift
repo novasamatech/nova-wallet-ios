@@ -17,7 +17,7 @@ final class StakingRewardDestSetupInteractor: AccountFetching {
     let accountRepositoryFactory: AccountRepositoryFactoryProtocol
     let feeProxy: ExtrinsicFeeProxyProtocol
 
-    private(set) var controllerId: AccountId?
+    private(set) var controllerFee = StakingControllerFeeState()
 
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var priceProvider: StreamableProvider<PriceData>?
@@ -152,6 +152,7 @@ extension StakingRewardDestSetupInteractor: StakingRewardDestSetupInteractorInpu
 
     func estimateFee() {
         guard let extrinsicService = extrinsicService else {
+            controllerFee.feeOrigin = nil
             presenter?.didReceiveFee(result: .failure(CommonError.undefined))
             return
         }
@@ -199,11 +200,11 @@ extension StakingRewardDestSetupInteractor: StakingLocalStorageSubscriber,
             stashItem = try result.get()
 
             let maybeStashId = try stashItem.map { try $0.stash.toAccountId() }
-            controllerId = try stashItem.map { try $0.controller.toAccountId() }
+            controllerFee.controllerId = try stashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
-            if let stashId = maybeStashId, let controllerId {
+            if let stashId = maybeStashId, let controllerId = controllerFee.controllerId {
                 ledgerProvider = subscribeLedgerInfo(
                     for: controllerId,
                     chainId: chainAsset.chain.chainId
@@ -236,7 +237,7 @@ extension StakingRewardDestSetupInteractor: StakingLocalStorageSubscriber,
             }
 
         } catch {
-            controllerId = nil
+            controllerFee.controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveController(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))
@@ -316,9 +317,13 @@ extension StakingRewardDestSetupInteractor: WalletLocalStorageSubscriber,
     WalletLocalSubscriptionHandler {
     func handleAssetBalance(
         result: Result<AssetBalance?, Error>,
-        accountId _: AccountId, chainId _: ChainModel.Id,
+        accountId: AccountId, chainId _: ChainModel.Id,
         assetId _: AssetModel.Id
     ) {
+        guard controllerFee.receiveBalance(result, for: accountId) else {
+            return
+        }
+
         presenter?.didReceiveAccountBalance(result: result)
     }
 }
@@ -331,6 +336,7 @@ extension StakingRewardDestSetupInteractor: PriceLocalStorageSubscriber, PriceLo
 
 extension StakingRewardDestSetupInteractor: ExtrinsicFeeProxyDelegate {
     func didReceiveFee(result: Result<ExtrinsicFeeProtocol, Error>, for _: TransactionFeeId) {
+        controllerFee.feeOrigin = (try? result.get())?.originAccountId
         presenter?.didReceiveFee(result: result)
     }
 }

@@ -90,6 +90,75 @@ final class FeeTokenOfferTests: XCTestCase {
         XCTAssertNil(offer(for: firstFee))
     }
 
+    func testReturningControllerCanUseRetainedFeeOnlyAfterFreshBalance() throws {
+        let first = try XCTUnwrap(stash.substrateAccountId)
+        let second = try XCTUnwrap(controller.substrateAccountId)
+        var state = StakingControllerFeeState()
+        state.controllerId = first
+        state.feeOrigin = first
+        XCTAssertTrue(state.receiveBalance(.success(nil), for: first))
+        XCTAssertEqual(state.fundingOrigin, first)
+
+        state.controllerId = nil
+        XCTAssertNil(state.fundingOrigin)
+        state.controllerId = first
+        XCTAssertNil(state.fundingOrigin)
+        XCTAssertTrue(state.receiveBalance(.success(nil), for: first))
+        XCTAssertEqual(state.fundingOrigin, first)
+
+        state.controllerId = second
+        XCTAssertTrue(state.receiveBalance(.success(nil), for: second))
+        XCTAssertNil(state.fundingOrigin)
+        state.controllerId = first
+        XCTAssertNil(state.fundingOrigin)
+        XCTAssertTrue(state.receiveBalance(.success(nil), for: first))
+        XCTAssertEqual(state.fundingOrigin, first)
+    }
+
+    func testControllerFundingWaitsForCurrentFeeAndBalance() throws {
+        let first = try XCTUnwrap(stash.substrateAccountId)
+        let second = try XCTUnwrap(controller.substrateAccountId)
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let zero = AssetBalance.createZero(for: asset.chainAssetId, accountId: second)
+        var state = StakingControllerFeeState(clearsFeeOnControllerChange: true)
+        state.controllerId = first
+        state.feeOrigin = first
+        XCTAssertTrue(state.receiveBalance(.success(nil), for: first))
+        XCTAssertEqual(state.fundingOrigin, first)
+
+        // A cached estimate can arrive before the first balance for the new controller.
+        state.controllerId = second
+        XCTAssertNil(state.feeOrigin)
+        state.feeOrigin = second
+        XCTAssertNil(state.fundingOrigin)
+        XCTAssertFalse(state.receiveBalance(.success(nil), for: first))
+        XCTAssertNil(state.fundingOrigin)
+        XCTAssertTrue(state.receiveBalance(.success(zero), for: second))
+        XCTAssertEqual(state.fundingOrigin, second)
+
+        let offer = try XCTUnwrap(FeeTokenOffer(
+            chainAsset: asset,
+            payerAccountId: second,
+            origin: (second, { state.fundingOrigin }),
+            selectedWallet: { self.controller },
+            handler: { XCTFail("Funding opened without a current balance") }
+        ))
+        XCTAssertTrue(state.receiveBalance(.failure(ChainAccountFetchingError.accountNotExists), for: second))
+        XCTAssertNil(state.fundingOrigin)
+        offer.handler()
+
+        // In the opposite order, the balance alone must not revive the previous fee.
+        state.controllerId = first
+        XCTAssertTrue(state.receiveBalance(.success(nil), for: first))
+        XCTAssertNil(state.fundingOrigin)
+        state.feeOrigin = second
+        XCTAssertNil(state.fundingOrigin)
+        state.feeOrigin = first
+        XCTAssertEqual(state.fundingOrigin, first)
+        state.feeOrigin = nil
+        XCTAssertNil(state.fundingOrigin)
+    }
+
     func testResolvedDelegateStillRequiresTheCurrentController() throws {
         let asset = try XCTUnwrap(chain.utilityChainAsset())
         let fee = try delegatedFee(delegate: controller)

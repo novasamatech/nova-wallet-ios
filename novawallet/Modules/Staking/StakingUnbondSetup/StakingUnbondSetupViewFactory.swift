@@ -27,7 +27,7 @@ struct StakingUnbondSetupViewFactory {
             balanceFactory: balanceViewModelFactory
         )
         dataValidatingFactory.feeTokenAsset = chainAsset
-        dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerId }
+        dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerFee.fundingOrigin }
 
         let presenter = StakingUnbondSetupPresenter(
             interactor: interactor,
