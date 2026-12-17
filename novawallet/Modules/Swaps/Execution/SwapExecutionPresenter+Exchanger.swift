@@ -118,14 +118,6 @@ extension SwapExecutionPresenter {
         return executionViewModelFactory.createOrderViewModel(from: context, locale: selectedLocale)
     }
 
-    var exchangeReceivedAmount: Balance? {
-        guard case let .exchanging(exchange) = state else {
-            return nil
-        }
-
-        return orderPresentation(for: exchange).receivedAmount
-    }
-
     func provideExchangeIdViewModel() {
         guard case let .exchanging(exchange) = state else {
             return
@@ -164,7 +156,7 @@ extension SwapExecutionPresenter {
     }
 
     func didReceive(record: SwapHistoryRecord) {
-        guard case var .exchanging(exchange) = state, exchange.order != record.order else {
+        guard case var .exchanging(exchange) = state, exchange.record != record else {
             return
         }
 
