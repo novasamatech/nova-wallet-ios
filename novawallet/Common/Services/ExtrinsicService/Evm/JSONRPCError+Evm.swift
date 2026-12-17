@@ -35,7 +35,8 @@ private enum EvmSendRejectionMarkers {
 
     static let definitive: [String] = [
         "intrinsic gas too low",
-        "higher than max fee per gas",
+        "priority fee per gas higher than max fee per gas",
+        "priority fee higher than max fee per gas",
         "invalid sender",
         "invalid signature",
         "invalid chain id"
