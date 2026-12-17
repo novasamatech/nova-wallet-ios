@@ -1961,6 +1961,8 @@
 "gift.claim.warning.wallet.manage.action" = "Cüzdanları Yönet";
 "gift.claim.success.status" = "Hediye başarıyla talep edildi. Token'ler kısa sürede bakiyenizde görünecek.";
 "gift.error.claim.fee.message" = "Hediye bakiyesi güncel ağ ücretini karşılamaya yetmiyor. Tekrar denemek için bağlantıyı daha sonra yeniden açın.";
+"gift.error.share.balance.message" = "Hediye bakiyesi, ilk tutarı ve güncel ağ ücretini karşılamaya yetmiyor.";
+"gift.error.reclaim.fee.message" = "Hediye bakiyesi güncel ağ ücretini karşılamaya yetmiyor.";
 "gift.error.already.claimed.title" = "Hediye alınamaz";
 "gift.error.already.claimed.message" = "Oops, hediye zaten talep edilmiş";
 "gift.claim.action.title" = "Hediyeyi talep et";

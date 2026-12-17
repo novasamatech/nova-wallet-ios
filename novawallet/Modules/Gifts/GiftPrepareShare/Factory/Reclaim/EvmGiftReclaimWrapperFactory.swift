@@ -1,4 +1,5 @@
 import Foundation
+import BigInt
 import Operation_iOS
 
 final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
@@ -9,6 +10,7 @@ final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
     let transactionService: EvmTransactionServiceProtocol
     let transferCommandFactory: EvmTransferCommandFactory
     let operationQueue: OperationQueue
+    let balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol
     let workingQueue: DispatchQueue
 
     init(
@@ -19,6 +21,7 @@ final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
         transactionService: EvmTransactionServiceProtocol,
         transferCommandFactory: EvmTransferCommandFactory,
         operationQueue: OperationQueue,
+        balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol,
         workingQueue: DispatchQueue
     ) {
         self.chainRegistry = chainRegistry
@@ -28,6 +31,7 @@ final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
         self.transactionService = transactionService
         self.transferCommandFactory = transferCommandFactory
         self.operationQueue = operationQueue
+        self.balanceQueryFactory = balanceQueryFactory
         self.workingQueue = workingQueue
     }
 }
@@ -35,6 +39,18 @@ final class EvmGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
 // MARK: - Private
 
 private extension EvmGiftReclaimWrapperFactory {
+    func transferType(for asset: AssetModel) throws -> EvmTransferType {
+        if asset.isEvmNative {
+            return .native
+        }
+
+        guard let contract = asset.evmContractAddress, (try? contract.toEthereumAccountId()) != nil else {
+            throw AccountAddressConversionError.invalidEthereumAddress
+        }
+
+        return .erc20(contract)
+    }
+
     func createBuilderClosure(
         for gift: GiftModel,
         recipientAccountId: AccountId,
@@ -42,7 +58,7 @@ private extension EvmGiftReclaimWrapperFactory {
         chainAsset: ChainAsset
     ) -> EvmTransactionBuilderClosure {
         { [weak self] builder in
-            guard let self else { return builder }
+            guard let self else { throw BaseOperationError.parentOperationCancelled }
 
             let recipientAccountAddress = try recipientAccountId.toAddress(
                 using: chainAsset.chain.chainFormat
@@ -91,60 +107,74 @@ private extension EvmGiftReclaimWrapperFactory {
 // MARK: - GiftReclaimWrapperFactoryProtocol
 
 extension EvmGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
-    func reclaimGift(
+    func quoteGift(
         _ gift: GiftModel,
         selectedWallet: MetaAccountModel
-    ) -> CompoundOperationWrapper<Void> {
+    ) -> CompoundOperationWrapper<GiftSpendQuote> {
         do {
             let chain = try chainRegistry.getChainOrError(for: gift.chainAssetId.chainId)
             let chainAsset = try chain.chainAssetOrError(for: gift.chainAssetId.assetId)
-
-            let recipientAccountId = try walletChecker.findGiftRecipientAccount(
-                for: chain,
-                in: selectedWallet
-            )
-
-            let transferType: EvmTransferType = if chainAsset.asset.isEvmNative {
-                .native
-            } else if let address = chainAsset.asset.evmContractAddress, (try? address.toEthereumAccountId()) != nil {
-                .erc20(address)
-            } else {
-                throw AccountAddressConversionError.invalidEthereumAddress
-            }
-
+            let recipient = try walletChecker.findGiftRecipientAccount(for: chain, in: selectedWallet)
             let feeOperation = createFeeOperation(
                 for: gift,
-                recipientAccountId: recipientAccountId,
-                transferType: transferType,
+                recipientAccountId: recipient,
+                transferType: try transferType(for: chainAsset.asset),
                 chainAsset: chainAsset
             )
-
-            let reclaimWrapper = OperationCombiningService.compoundNonOptionalWrapper(
-                operationQueue: operationQueue
-            ) {
-                let fee = try feeOperation.extractNoCancellableResultData()
-
-                return self.claimOperationFactory.createReclaimWrapper(
-                    gift: gift,
-                    claimingAccountId: recipientAccountId,
-                    evmFee: fee,
-                    transferType: transferType
+            let balance = balanceQueryFactory.queryBalance(for: gift.giftAccountId, chainAsset: chainAsset)
+            let result = ClosureOperation {
+                try GiftSpendQuote(
+                    amount: gift.amount,
+                    balance: balance.targetOperation.extractNoCancellableResultData().transferable,
+                    fee: feeOperation.extractNoCancellableResultData(),
+                    isNative: chainAsset.asset.isEvmNative
                 )
             }
 
-            let statusUpdateOperation = createPersistedStatusUpdateOperation(
-                for: gift,
-                dependingOn: reclaimWrapper
-            )
+            result.addDependency(feeOperation)
+            result.addDependency(balance.targetOperation)
 
-            reclaimWrapper.addDependency(operations: [feeOperation])
-            statusUpdateOperation.addDependency(reclaimWrapper.targetOperation)
-
-            return reclaimWrapper
-                .insertingHead(operations: [feeOperation])
-                .insertingTail(operation: statusUpdateOperation)
+            return balance.insertingHead(operations: [feeOperation]).insertingTail(operation: result)
         } catch {
             return .createWithError(error)
         }
+    }
+
+    func reclaimGift(
+        _ gift: GiftModel,
+        selectedWallet: MetaAccountModel,
+        confirmedAmount: BigUInt
+    ) -> CompoundOperationWrapper<Void> {
+        let quote = quoteGift(gift, selectedWallet: selectedWallet)
+        let reclaim = OperationCombiningService<Void>.compoundNonOptionalWrapper(operationQueue: operationQueue) {
+            let refreshed = try quote.targetOperation.extractNoCancellableResultData()
+
+            guard let fee = refreshed.fee, refreshed.reclaimAmount > 0 else {
+                throw GiftSpendError.insufficientFee
+            }
+
+            guard refreshed.reclaimAmount == confirmedAmount else {
+                throw GiftSpendError.amountChanged(refreshed.reclaimAmount)
+            }
+
+            let chain = try self.chainRegistry.getChainOrError(for: gift.chainAssetId.chainId)
+            let recipient = try self.walletChecker.findGiftRecipientAccount(for: chain, in: selectedWallet)
+
+            let asset = try chain.chainAssetOrError(for: gift.chainAssetId.assetId).asset
+
+            return self.claimOperationFactory.createReclaimWrapper(
+                gift: gift,
+                amount: confirmedAmount,
+                claimingAccountId: recipient,
+                evmFee: fee,
+                transferType: try self.transferType(for: asset)
+            )
+        }
+        let statusUpdate = createPersistedStatusUpdateOperation(for: gift, dependingOn: reclaim)
+
+        reclaim.addDependency(wrapper: quote)
+        statusUpdate.addDependency(reclaim.targetOperation)
+
+        return reclaim.insertingHead(operations: quote.allOperations).insertingTail(operation: statusUpdate)
     }
 }

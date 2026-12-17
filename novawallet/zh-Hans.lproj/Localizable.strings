@@ -1961,6 +1961,8 @@
 "gift.claim.warning.wallet.manage.action" = "管理钱包";
 "gift.claim.success.status" = "您已成功领取礼物。代币很快会出现在您的余额中。";
 "gift.error.claim.fee.message" = "礼物余额不足以支付当前网络手续费。请稍后重新打开链接再试。";
+"gift.error.share.balance.message" = "礼物余额不足以支付原始金额和当前网络手续费。";
+"gift.error.reclaim.fee.message" = "礼物余额不足以支付当前网络手续费。";
 "gift.error.already.claimed.title" = "礼物无法领取";
 "gift.error.already.claimed.message" = "哦哦，礼物已经被领取了";
 "gift.claim.action.title" = "领取礼物";

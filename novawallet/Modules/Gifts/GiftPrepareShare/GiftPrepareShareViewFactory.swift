@@ -229,6 +229,7 @@ private extension GiftPrepareShareViewFactory {
             transactionService: transactionService,
             transferCommandFactory: EvmTransferCommandFactory(),
             operationQueue: operationQueue,
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             workingQueue: .main
         )
     }

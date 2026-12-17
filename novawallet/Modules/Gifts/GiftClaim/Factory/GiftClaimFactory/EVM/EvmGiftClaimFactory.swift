@@ -140,6 +140,7 @@ extension EvmGiftClaimFactory: EvmGiftClaimFactoryProtocol {
 
     func createReclaimWrapper(
         gift: GiftModel,
+        amount: BigUInt,
         claimingAccountId: AccountId,
         evmFee: EvmFeeModel,
         transferType: EvmTransferType
@@ -147,7 +148,7 @@ extension EvmGiftClaimFactory: EvmGiftClaimFactoryProtocol {
         let claimWrapperProvider: GiftClaimWrapperProvider = { giftWrapper, chainAsset in
             self.createClaimWrapper(
                 dependingOn: giftWrapper,
-                amount: .all(value: gift.amount),
+                amount: .all(value: amount),
                 claimingAccountId: claimingAccountId,
                 evmFee: evmFee.forcingLegacy(),
                 transferType: transferType,

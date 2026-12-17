@@ -1,4 +1,5 @@
 import Foundation
+import BigInt
 import Operation_iOS
 
 protocol EvmGiftClaimFactoryProtocol {
@@ -10,6 +11,7 @@ protocol EvmGiftClaimFactoryProtocol {
 
     func createReclaimWrapper(
         gift: GiftModel,
+        amount: BigUInt,
         claimingAccountId: AccountId,
         evmFee: EvmFeeModel,
         transferType: EvmTransferType

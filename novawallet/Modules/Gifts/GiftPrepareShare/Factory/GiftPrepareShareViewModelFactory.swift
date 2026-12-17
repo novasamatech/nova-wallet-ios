@@ -1,7 +1,10 @@
 import Foundation
+import BigInt
 import Lottie
 
 protocol GiftPrepareShareViewModelFactoryProtocol {
+    func reclaimAmount(_ amount: BigUInt, chainAsset: ChainAsset, locale: Locale) -> String
+
     func createViewModel(
         for chainAsset: ChainAsset,
         gift: GiftModel,
@@ -45,6 +48,12 @@ private extension GiftPrepareShareViewModelFactory {
 }
 
 extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProtocol {
+    func reclaimAmount(_ amount: BigUInt, chainAsset: ChainAsset, locale: Locale) -> String {
+        balanceViewModelFactory.amountFromValue(
+            amount.decimal(assetInfo: chainAsset.assetDisplayInfo)
+        ).value(for: locale)
+    }
+
     func createViewModel(
         for chainAsset: ChainAsset,
         gift: GiftModel,

@@ -78,7 +78,7 @@ private extension GiftsStatusTracker {
                     self?.handleBalanceUpdate(
                         for: gift,
                         balance: update.balance,
-                        chainId: chainAsset.chain.chainId
+                        chainAsset: chainAsset
                     )
                 case let .failure(error):
                     self?.logger.error("Failed remote balance subscription: \(error)")
@@ -90,9 +90,20 @@ private extension GiftsStatusTracker {
     func handleBalanceUpdate(
         for gift: GiftModel,
         balance: AssetBalance?,
-        chainId: ChainModel.Id
+        chainAsset: ChainAsset
     ) {
         let giftAccountId = gift.giftAccountId
+        let chainId = chainAsset.chain.chainId
+
+        if chainAsset.asset.isEvmNative {
+            removeSyncingAccountId(giftAccountId)
+
+            if let balance, balance.transferable > 0 {
+                delegate?.giftsTracker(self, didReceive: .pending, for: giftAccountId)
+            }
+
+            return
+        }
 
         var status: GiftModel.Status?
 
