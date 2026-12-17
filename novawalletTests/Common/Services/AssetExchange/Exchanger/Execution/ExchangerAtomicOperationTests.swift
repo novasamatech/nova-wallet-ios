@@ -29,6 +29,14 @@ final class ExchangerAtomicOperationTests: XCTestCase {
         XCTAssertEqual(setup.storedHashes, [nil, "0x01", "0x01"])
     }
 
+    func testFailedFeeEstimateStopsBeforeOrderCreation() {
+        let setup = ExchangerOperationTestSetup()
+        setup.failFeeEstimate()
+
+        XCTAssertThrowsError(try setup.execute())
+        XCTAssertEqual(setup.events, [])
+    }
+
     func testStoreFailureStopsBeforeTheDeposit() {
         let setup = ExchangerOperationTestSetup(storeFails: true)
 
@@ -144,6 +152,12 @@ private final class ExchangerOperationTestSetup {
         )
 
         stubCollaborators(sender: sender, fee: fee, storeFails: storeFails, resultSaveFailures: resultSaveFailures)
+    }
+
+    func failFeeEstimate() {
+        stub(host) { stub in
+            when(stub.createFeeWrapper(for: any())).thenReturn(.createWithError(CommonError.dataCorruption))
+        }
     }
 
     func execute() throws -> AssetExchangeStepOutcome {

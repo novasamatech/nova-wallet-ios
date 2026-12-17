@@ -50,6 +50,60 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.lostConnectionOrders.state, [])
     }
 
+    func testUninterruptedSigningDoesNotRequestStatus() throws {
+        let deposit = try makeDeposit()
+
+        XCTAssertNoThrow(try authorize(deposit))
+        verify(apiClient, never()).createOrderStatusWrapper(orderId: any(), intent: any())
+    }
+
+    func testInterruptedSigningRequiresFreshStatusForSameOrder() throws {
+        let deposit = try makeDeposit()
+        let awaiting = status(of: deposit.record, state: .awaitingDeposit)
+        stubStatus(.createWithResult(awaiting))
+
+        XCTAssertNoThrow(try authorize(deposit, interrupted: true))
+        verify(apiClient, times(1)).createOrderStatusWrapper(orderId: equal(to: awaiting.orderId), intent: any())
+
+        deposit.center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        XCTAssertThrowsError(try deposit.submissionGuard.check())
+    }
+
+    func testInterruptedSigningRejectsExpiredUnknownAndUnavailableOrders() throws {
+        let deposit = try makeDeposit()
+        for state in [ExchangerOrderState.expired, .confirming, .unknown] {
+            let answer = status(of: deposit.record, state: state)
+            stubStatus(.createWithResult(answer))
+            XCTAssertThrowsError(try authorize(deposit, interrupted: true))
+        }
+
+        let unrelated = status(of: deposit.record, state: .awaitingDeposit, orderId: "another-order")
+        stubStatus(.createWithResult(unrelated))
+        XCTAssertThrowsError(try authorize(deposit, interrupted: true))
+
+        stubStatus(.createWithError(ExchangerApiError.serviceUnavailable))
+        XCTAssertThrowsError(try authorize(deposit, interrupted: true))
+        verify(apiClient, times(5)).createOrderStatusWrapper(orderId: any(), intent: any())
+    }
+
+    func testPollDuringSigningRevokesDepositEvenIfStaleRecordReturns() throws {
+        let deposit = try makeDeposit()
+        let answer = status(of: deposit.record, state: .expired)
+        stubStatus(.createWithResult(answer))
+
+        let store = SwapHistoryStore(storageFacade: storageFacade)
+        let save = store.createSaveWrapper(for: deposit.record)
+        operationQueue.addOperations(save.allOperations, waitUntilFinished: true)
+        try save.targetOperation.extractNoCancellableResultData()
+
+        deposit.tracker.activate()
+        drain()
+        deposit.tracker.register(deposit.record)
+
+        XCTAssertThrowsError(try authorize(deposit))
+        XCTAssertThrowsError(try deposit.submissionGuard.check())
+    }
+
     func testOrderDescriptionRedactsOrderId() throws {
         let order = try XCTUnwrap(makeRecord(metaId: "wallet", tracked: pendingState()).order)
 
@@ -59,6 +113,50 @@ final class ExchangerOrderTrackerTests: XCTestCase {
 }
 
 private extension ExchangerOrderTrackerTests {
+    struct Deposit {
+        let record: SwapHistoryRecord
+        let tracker: ExchangerOrderTracker
+        let center: NotificationCenter
+        let submissionGuard: TransactionSubmissionGuard
+    }
+
+    func makeDeposit() throws -> Deposit {
+        var record = makeRecord(metaId: "wallet", tracked: pendingState())
+        record.order?.localPhase = .depositSigning
+        record.order?.depositTxHash = nil
+        let tracker = makeTracker()
+        tracker.register(record)
+
+        let center = NotificationCenter()
+        let authorization = ExchangerDepositAuthorization(
+            orderId: try XCTUnwrap(record.order?.orderId),
+            recordId: record.localId,
+            tracker: tracker,
+            apiClient: apiClient,
+            notificationCenter: center
+        )
+
+        return Deposit(record: record, tracker: tracker, center: center, submissionGuard: authorization.submissionGuard)
+    }
+
+    func authorize(_ deposit: Deposit, interrupted: Bool = false) throws {
+        let signing = ClosureOperation<String> {
+            if interrupted {
+                deposit.center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+            }
+
+            return "signed"
+        }
+
+        let verified = deposit.submissionGuard.verifying(
+            CompoundOperationWrapper(targetOperation: signing),
+            operationQueue: operationQueue
+        )
+
+        operationQueue.addOperations(verified.allOperations, waitUntilFinished: true)
+        _ = try verified.targetOperation.extractNoCancellableResultData()
+    }
+
     func makeTracker() -> ExchangerOrderTracker {
         let store = SwapHistoryStore(storageFacade: storageFacade)
 
@@ -159,9 +257,13 @@ private extension ExchangerOrderTrackerTests {
         )
     }
 
-    func status(of record: SwapHistoryRecord, state: ExchangerOrderState) -> ExchangerOrderStatus {
+    func status(
+        of record: SwapHistoryRecord,
+        state: ExchangerOrderState,
+        orderId: String? = nil
+    ) -> ExchangerOrderStatus {
         ExchangerOrderStatus(
-            orderId: record.order?.orderId ?? "",
+            orderId: orderId ?? record.order?.orderId ?? "",
             state: state,
             pollAfterSeconds: nil,
             payAmount: ExchangerAmountPair(expected: nil, actual: record.order?.payAmount),

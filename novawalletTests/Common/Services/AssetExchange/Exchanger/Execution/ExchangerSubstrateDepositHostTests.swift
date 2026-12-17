@@ -32,6 +32,31 @@ final class ExchangerSubstrateDepositHostTests: XCTestCase {
         XCTAssertNil(txHash)
     }
 
+    func testFailedVerificationDoesNotStartSubmissionMonitor() throws {
+        let setup = try SubstrateDepositTestSetup(monitor: { .createWithError(CommonError.dataCorruption) })
+        let submissionGuard = TransactionSubmissionGuard(
+            refreshIfNeeded: { .createWithError(ExchangerApiError.serviceUnavailable) },
+            isValid: { true }
+        )
+
+        guard case .failed(nil, _) = try setup.deposit(guardedBy: submissionGuard) else {
+            return XCTFail("Expected rejection before submission")
+        }
+
+        XCTAssertTrue(setup.events.isEmpty)
+    }
+
+    func testRejectionAtTheSendBoundaryIsNotAnUnconfirmedDeposit() {
+        let outcome = ExchangerSubstrateDepositHost.outcome(
+            hash: .success("0x01"),
+            monitor: .failure(TransactionSubmissionGuard.Rejected())
+        )
+
+        guard case .failed(nil, _) = outcome else {
+            return XCTFail("No transaction was sent")
+        }
+    }
+
     func testAlreadyImportedAnswerAfterTheSendIsHandedOffWithItsHash() throws {
         let alreadyImported = JSONRPCError(message: "Transaction Already Imported", code: 1013, data: nil)
         let setup = try SubstrateDepositTestSetup(monitor: { .createWithError(alreadyImported) })
@@ -89,8 +114,12 @@ private final class SubstrateDepositTestSetup {
         }
     }
 
-    func deposit() throws -> ExchangerDepositOutcome {
-        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }, isValid: { true })
+    func deposit(
+        guardedBy submissionGuard: TransactionSubmissionGuard = .init(
+            refreshIfNeeded: { .createWithResult(()) },
+            isValid: { true }
+        )
+    ) throws -> ExchangerDepositOutcome {
         let wrapper = host.createDepositWrapper(for: request, submissionGuard: submissionGuard)
 
         let finished = XCTestExpectation(description: "Deposit finished")

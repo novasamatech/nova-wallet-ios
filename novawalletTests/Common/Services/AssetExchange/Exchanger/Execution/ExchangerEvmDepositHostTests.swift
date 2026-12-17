@@ -32,6 +32,37 @@ final class ExchangerEvmDepositHostTests: XCTestCase {
         XCTAssertEqual(txHash, "0x01")
     }
 
+    func testRejectionAfterVerificationNeverBroadcastsOrTracksLocalHash() throws {
+        let setup = try EvmDepositHostTestSetup()
+        var checks = 0
+        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }) {
+            checks += 1
+            return checks == 1
+        }
+
+        guard case .failed(nil, is TransactionSubmissionGuard.Rejected) = try setup.deposit(guardedBy: submissionGuard) else {
+            return XCTFail("Expected rejection before broadcast")
+        }
+
+        XCTAssertNil(setup.sentData)
+        XCTAssertNil(setup.watchedHash)
+    }
+
+    func testGasRevertForActualRecipientStopsBeforeAuthorizationAndBroadcast() throws {
+        let setup = try EvmDepositHostTestSetup(gasReverts: true)
+        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: {
+            XCTFail("Unexpected signed transaction")
+            return .createWithResult(())
+        }, isValid: { true })
+
+        guard case .failed(nil, is JSONRPCError) = try setup.deposit(guardedBy: submissionGuard) else {
+            return XCTFail("Expected the gas estimation error")
+        }
+
+        XCTAssertNil(setup.sentData)
+        XCTAssertNil(setup.watchedHash)
+    }
+
     func testDepositWatchesTheLocalHashWhenTheNodeAnswersAnother() throws {
         let setup = try EvmDepositHostTestSetup(nodeAnsweredHash: "0x" + String(repeating: "ab", count: 32))
 
@@ -60,14 +91,25 @@ private final class EvmDepositHostTestSetup {
         .createTxRepository()
     private let host: ExchangerEvmDepositHost
 
-    init(nodeAnsweredHash: String? = nil) throws {
+    init(nodeAnsweredHash: String? = nil, gasReverts: Bool = false) throws {
         let accountId = Data.random(of: 20)!
+        let gasLimitProvider: EvmGasLimitProviderProtocol
+        if gasReverts {
+            let error = JSONRPCError(message: "execution reverted", code: 3, data: nil)
+            stub(operationFactory) { stub in
+                when(stub.createGasLimitOperation(for: any())).thenReturn(.createWithError(error))
+            }
+            gasLimitProvider = EvmDefaultGasLimitProvider(operationFactory: operationFactory)
+        } else {
+            gasLimitProvider = EvmConstantGasLimitProvider(value: 21000)
+        }
+
         let transactionService = EvmTransactionService(
             accountId: accountId,
             operationFactory: operationFactory,
             maxPriorityGasPriceProvider: nil,
             defaultGasPriceProvider: EvmConstantGasPriceProvider(value: 1),
-            gasLimitProvider: EvmConstantGasLimitProvider(value: 21000),
+            gasLimitProvider: gasLimitProvider,
             nonceProvider: EvmConstantNonceProvider(value: 7),
             chain: chain,
             operationQueue: queue,
@@ -106,7 +148,12 @@ private final class EvmDepositHostTestSetup {
     }
 
     @discardableResult
-    func deposit() throws -> ExchangerDepositOutcome {
+    func deposit(
+        guardedBy submissionGuard: TransactionSubmissionGuard = .init(
+            refreshIfNeeded: { .createWithResult(()) },
+            isValid: { true }
+        )
+    ) throws -> ExchangerDepositOutcome {
         let chainAsset = ChainAsset(chain: chain, asset: chain.utilityAsset()!)
         let request = ExchangerDepositRequest(
             chainAsset: chainAsset,
@@ -116,7 +163,6 @@ private final class EvmDepositHostTestSetup {
             preservesAccount: false
         )
 
-        let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: { .createWithResult(()) }, isValid: { true })
         let wrapper = host.createDepositWrapper(for: request, submissionGuard: submissionGuard)
 
         queue.addOperations(wrapper.allOperations, waitUntilFinished: true)
