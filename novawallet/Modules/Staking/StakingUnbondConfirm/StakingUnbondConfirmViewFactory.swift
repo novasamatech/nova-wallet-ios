@@ -14,36 +14,23 @@ struct StakingUnbondConfirmViewFactory {
             return nil
         }
 
-        let wireframe = StakingUnbondConfirmWireframe()
-
-        let presenter = createPresenter(
-            from: interactor,
-            wireframe: wireframe,
+        return createView(
+            with: interactor,
+            wireframe: StakingUnbondConfirmWireframe(),
             amount: amount,
-            chainAsset: state.stakingOption.chainAsset,
             stakingType: state.stakingOption.type.analyticsType,
             priceAssetInfoFactory: PriceAssetInfoFactory(currencyManager: currencyManager)
         )
-
-        let view = StakingUnbondConfirmViewController(
-            presenter: presenter,
-            localizationManager: LocalizationManager.shared
-        )
-
-        presenter.view = view
-        interactor.presenter = presenter
-
-        return view
     }
 
-    private static func createPresenter(
-        from interactor: StakingUnbondConfirmInteractor,
+    private static func createView(
+        with interactor: StakingUnbondConfirmInteractor,
         wireframe: StakingUnbondConfirmWireframeProtocol,
         amount: Decimal,
-        chainAsset: ChainAsset,
         stakingType: StakingAnalyticsType,
         priceAssetInfoFactory: PriceAssetInfoFactoryProtocol
-    ) -> StakingUnbondConfirmPresenter {
+    ) -> StakingUnbondConfirmViewProtocol {
+        let chainAsset = interactor.chainAsset
         let assetInfo = chainAsset.assetDisplayInfo
         let balanceViewModelFactory = BalanceViewModelFactory(
             targetAssetInfo: assetInfo,
@@ -56,7 +43,7 @@ struct StakingUnbondConfirmViewFactory {
         dataValidatingFactory.feeTokenAsset = chainAsset
         dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerFee.fundingOrigin }
 
-        return StakingUnbondConfirmPresenter(
+        let presenter = StakingUnbondConfirmPresenter(
             interactor: interactor,
             wireframe: wireframe,
             inputAmount: amount,
@@ -69,6 +56,17 @@ struct StakingUnbondConfirmViewFactory {
             localizationManager: LocalizationManager.shared,
             logger: Logger.shared
         )
+
+        let view = StakingUnbondConfirmViewController(
+            presenter: presenter,
+            localizationManager: LocalizationManager.shared
+        )
+
+        presenter.view = view
+        interactor.presenter = presenter
+        dataValidatingFactory.view = view
+
+        return view
     }
 
     private static func createInteractor(
