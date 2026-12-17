@@ -1963,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Créez un nouveau portefeuille ou importez-en un existant pour réclamer le cadeau";
 "gift.claim.warning.wallet.manage.action" = "Gérer les portefeuilles";
 "gift.claim.success.status" = "Vous avez bien réclamé un cadeau. Les tokens apparaîtront dans votre solde sous peu.";
+"gift.error.claim.fee.message" = "Le solde du cadeau ne suffit pas à couvrir les frais de réseau actuels. Rouvrez le lien plus tard pour réessayer.";
+"gift.error.share.balance.message" = "Le solde du cadeau ne suffit pas à couvrir le montant initial et les frais de réseau actuels.";
+"gift.error.reclaim.fee.message" = "Le solde du cadeau ne suffit pas à couvrir les frais de réseau actuels.";
+"gift.error.transaction.pending.message" = "Une transaction liée à ce cadeau est en attente. Veuillez attendre qu’elle soit terminée.";
 "gift.error.already.claimed.title" = "Le cadeau ne peut pas être reçu";
 "gift.error.already.claimed.message" = "Oups, le cadeau a déjà été réclamé";
 "gift.claim.action.title" = "Réclamer le cadeau";

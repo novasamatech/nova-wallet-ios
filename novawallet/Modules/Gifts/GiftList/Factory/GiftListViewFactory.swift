@@ -22,7 +22,7 @@ struct GiftListViewFactory {
 
         let giftRepository = AccountRepositoryFactory(
             storageFacade: storageFacade
-        ).createGiftsRepository(for: selectedWallet.metaId)
+        ).createGiftsRepository(for: nil)
 
         let giftsLocalSubscriptionFactory = GiftsLocalSubscriptionFactory.shared
 
@@ -43,6 +43,7 @@ struct GiftListViewFactory {
         )
 
         let statusTracker = GiftsStatusTracker(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
             walletSubscriptionFactory: walletSubscriptionFactory,
             blockNumberSubscriptionFactory: blockNumberSubscriptionFactory,

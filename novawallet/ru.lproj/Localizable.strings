@@ -1963,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Создайте новый кошелек или импортируйте существующий, чтобы забрать подарок";
 "gift.claim.warning.wallet.manage.action" = "Управление кошельками";
 "gift.claim.success.status" = "Вы успешно забрали подарок. Токены скоро появятся на вашем балансе.";
+"gift.error.claim.fee.message" = "Баланса подарка не хватает на текущую комиссию сети. Откройте ссылку позже, чтобы повторить попытку.";
+"gift.error.share.balance.message" = "Баланса подарка не хватает на исходную сумму и текущую комиссию сети.";
+"gift.error.reclaim.fee.message" = "Баланса подарка не хватает на текущую комиссию сети.";
+"gift.error.transaction.pending.message" = "Транзакция по этому подарку ещё не завершена. Дождитесь её завершения.";
 "gift.error.already.claimed.title" = "Подарок не может быть получен";
 "gift.error.already.claimed.message" = "Упс, подарок уже был востребован";
 "gift.claim.action.title" = "Забрать подарок";
