@@ -6,6 +6,7 @@ protocol ExchangerOrderTracking: AnyObject {
 
     func activate()
     func register(_ record: SwapHistoryRecord)
+    func isAwaitingDeposit(for recordId: UUID, orderId: String) -> Bool
     func observe(_ recordId: UUID, by owner: AnyObject)
     func stopObserving(by owner: AnyObject)
 }

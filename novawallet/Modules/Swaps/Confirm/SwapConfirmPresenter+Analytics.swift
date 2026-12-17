@@ -19,7 +19,8 @@ extension SwapConfirmPresenter: AnalyticsTracking {
                 networkOut: receiveContent.network,
                 amount: quote.route.amountIn.decimal(precision: initState.chainAssetIn.asset.precision),
                 price: payAssetPriceData?.analyticsRate,
-                slippage: slippageFraction * 100
+                slippage: slippageFraction * 100,
+                routeKind: quote.analyticsRouteKind
             )
         )
     }
@@ -41,7 +42,8 @@ extension SwapConfirmPresenter: AnalyticsTracking {
                 networkOut: receiveContent.network,
                 amount: quote.route.amountIn.decimal(precision: initState.chainAssetIn.asset.precision),
                 price: payAssetPriceData?.analyticsRate,
-                duration: Date().timeIntervalSince(confirmedAt)
+                duration: Date().timeIntervalSince(confirmedAt),
+                routeKind: quote.analyticsRouteKind
             )
         )
     }

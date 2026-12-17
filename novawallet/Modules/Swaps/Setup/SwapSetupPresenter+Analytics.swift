@@ -39,7 +39,8 @@ extension SwapSetupPresenter: AnalyticsTracking {
                 networkIn: payContent.network,
                 networkOut: receiveContent.network,
                 amount: amountIn,
-                price: payAssetPriceData?.analyticsRate
+                price: payAssetPriceData?.analyticsRate,
+                routeKind: quote.analyticsRouteKind
             )
         )
     }
