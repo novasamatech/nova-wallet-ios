@@ -58,15 +58,8 @@ extension ExchangerExchangeEdge: AssetExchangableGraphEdge {
     }
 
     func quote(amount: Balance, direction: AssetConversion.Direction) -> CompoundOperationWrapper<Balance> {
-        let quoteWrapper = quoteWithDetails(amount: amount, direction: direction, context: AssetExchangeQuoteOptions())
-
-        let mappingOperation = ClosureOperation<Balance> {
-            try quoteWrapper.targetOperation.extractNoCancellableResultData().amount
-        }
-
-        mappingOperation.addDependency(quoteWrapper.targetOperation)
-
-        return quoteWrapper.insertingTail(operation: mappingOperation)
+        quoteWithDetails(amount: amount, direction: direction, context: AssetExchangeQuoteOptions())
+            .mapped { $0.amount }
     }
 
     func quoteWithDetails(

@@ -67,19 +67,13 @@ private extension AssetsExchangeOperationFactory {
             options: options
         )
 
-        let mappingOperation = ClosureOperation<AssetExchangeRoute?> {
-            let outcome = try outcomeWrapper.targetOperation.extractNoCancellableResultData()
-
+        return outcomeWrapper.mapped { outcome in
             if let blockingError = outcome.blockingError {
                 throw blockingError
             }
 
             return outcome.route
         }
-
-        mappingOperation.addDependency(outcomeWrapper.targetOperation)
-
-        return outcomeWrapper.insertingTail(operation: mappingOperation)
     }
 }
 

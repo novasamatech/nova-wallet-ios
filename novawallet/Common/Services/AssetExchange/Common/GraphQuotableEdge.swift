@@ -17,16 +17,8 @@ extension GraphQuotableEdge {
         direction: AssetConversion.Direction,
         context _: AssetExchangeQuoteOptions
     ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote> {
-        let quoteWrapper = quote(amount: amount, direction: direction)
-
-        let mappingOperation = ClosureOperation<AssetExchangeEdgeQuote> {
-            let amount = try quoteWrapper.targetOperation.extractNoCancellableResultData()
-
-            return AssetExchangeEdgeQuote(amount: amount, details: nil)
+        quote(amount: amount, direction: direction).mapped { amount in
+            AssetExchangeEdgeQuote(amount: amount, details: nil)
         }
-
-        mappingOperation.addDependency(quoteWrapper.targetOperation)
-
-        return quoteWrapper.insertingTail(operation: mappingOperation)
     }
 }

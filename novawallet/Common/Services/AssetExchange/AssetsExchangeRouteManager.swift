@@ -116,15 +116,7 @@ extension AssetsExchangeRouteManager {
         for amount: Balance,
         direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeRoute?> {
-        let outcomeWrapper = fetchRouteOutcome(for: amount, direction: direction)
-
-        let mappingOperation = ClosureOperation<AssetExchangeRoute?> {
-            try outcomeWrapper.targetOperation.extractNoCancellableResultData().route
-        }
-
-        mappingOperation.addDependency(outcomeWrapper.targetOperation)
-
-        return outcomeWrapper.insertingTail(operation: mappingOperation)
+        fetchRouteOutcome(for: amount, direction: direction).mapped { $0.route }
     }
 
     func fetchRouteOutcome(
