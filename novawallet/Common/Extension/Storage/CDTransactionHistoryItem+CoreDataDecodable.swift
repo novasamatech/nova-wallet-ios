@@ -10,11 +10,7 @@ extension CDTransactionItem: CoreDataCodable {
         let incomingStatus = try container.decode(Int16.self, forKey: .status)
         let incoming = TransactionHistoryItem.Status(rawValue: incomingStatus) ?? .pending
 
-        if sourceValue != .substrate, !isInserted, try keepsStoredResult(for: incoming, from: container) {
-            if nonce == nil {
-                nonce = try container.decodeIfPresent(String.self, forKey: .nonce)
-            }
-
+        if sourceValue != .substrate, !isInserted, try !applyEvmUpdate(incoming, from: container) {
             return
         }
 
@@ -118,43 +114,51 @@ extension CDTransactionItem {
 }
 
 private extension CDTransactionItem {
-    func keepsStoredResult(
-        for incoming: TransactionHistoryItem.Status,
+    func applyEvmUpdate(
+        _ incoming: TransactionHistoryItem.Status,
         from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>
     ) throws -> Bool {
-        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
+        guard
+            try container.decode(String.self, forKey: .chainId) == chainId,
+            try container.decode(String.self, forKey: .txHash).lowercased() == txHash?.lowercased() else {
+            return false
+        }
 
-        if isERC20Transfer, incoming == .pending {
-            // A receiptless incoming event shares the sender's history key across wallet switches.
-            guard try container.decodeIfPresent(String.self, forKey: .nonce) != nil else {
-                return true
+        let incomingNonce = try container.decodeIfPresent(String.self, forKey: .nonce)
+
+        if isERC20Transfer {
+            let payer = try container.decode(String.self, forKey: .sender).lowercased()
+
+            if incoming == .pending {
+                // Receiptless incoming events share the local send's history key across wallets.
+                guard incomingNonce != nil else { return false }
+
+                if nonce == nil, payer == receiver?.lowercased(), payer != sender?.lowercased() {
+                    return true
+                }
             }
 
-            let payer = try container.decode(String.self, forKey: .sender).lowercased()
-            if nonce == nil, payer == receiver?.lowercased(), payer != sender?.lowercased() {
+            guard
+                payer == sender?.lowercased(),
+                try container.decodeIfPresent(String.self, forKey: .receiver)?.lowercased() == receiver?.lowercased(),
+                try container.decode(UInt32.self, forKey: .assetId) == UInt32(bitPattern: assetId) else {
                 return false
             }
         }
 
-        if TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming) {
-            return true
-        }
+        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
+        let incomingBlock = try container.decodeIfPresent(UInt64.self, forKey: .blockNumber)
 
-        if incoming == .pending, blockNumber != nil {
-            return try container.decodeIfPresent(UInt64.self, forKey: .blockNumber) == nil
-        }
+        if TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming) ||
+            (incoming == .pending && blockNumber != nil && incomingBlock == nil) {
+            if nonce == nil {
+                nonce = incomingNonce
+            }
 
-        guard isERC20Transfer, incoming == .success, stored != .pending || nonce != nil || blockNumber != nil else {
             return false
         }
 
-        let incomingAsset = try container.decode(UInt32.self, forKey: .assetId)
-        let incomingSender = try container.decode(String.self, forKey: .sender)
-        let incomingReceiver = try container.decodeIfPresent(String.self, forKey: .receiver)
-
-        return incomingAsset != UInt32(bitPattern: assetId) ||
-            incomingSender.lowercased() != sender?.lowercased() ||
-            incomingReceiver?.lowercased() != receiver?.lowercased()
+        return true
     }
 
     func populateResult(from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>) throws {
