@@ -22,6 +22,21 @@ final class ExchangerAtomicOperationTests: XCTestCase {
         XCTAssertEqual(setup.storedPhases.last, .handedOff)
     }
 
+    func testUnconfirmedTokenDepositHandsOffOnceWithItsOriginalHash() throws {
+        let setup = try ExchangerOperationTestSetup()
+        setup.depositOutcome = .unconfirmed(txHash: "0x12", reason: ExchangerEvmDepositError.unconfirmedTokenDeposit)
+
+        guard case let .handedOff(recordId) = try setup.execute() else {
+            return XCTFail("Expected the unresolved deposit to stay with the order tracker")
+        }
+
+        XCTAssertEqual(setup.events, ["create", "save", "register", "deposit", "result", "register"])
+        XCTAssertEqual(setup.storedPhases, [.depositSigning, .handedOff])
+        XCTAssertEqual(setup.storedHashes, [nil, "0x12"])
+        XCTAssertEqual(setup.registeredRecords.last?.localId, recordId)
+        XCTAssertEqual(setup.registeredRecords.last?.order?.depositTxHash, "0x12")
+    }
+
     func testRevokingTheRegisteredOrderStopsTheDepositBeforeSending() throws {
         let setup = try ExchangerOperationTestSetup()
         setup.revokeBeforeSending = true
