@@ -50,6 +50,7 @@ struct TransactionInclusion {
     let blockHash: String
     let blockNumber: UInt64?
     let actualFee: BigUInt?
+    var transfers: [ERC20TransferEvent]?
 }
 
 enum TransactionTrackingFailureReason {

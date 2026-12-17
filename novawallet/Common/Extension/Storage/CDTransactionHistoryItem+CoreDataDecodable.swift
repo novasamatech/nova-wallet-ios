@@ -6,32 +6,33 @@ extension CDTransactionItem: CoreDataCodable {
     public func populate(from decoder: Decoder, using context: NSManagedObjectContext) throws {
         let container = try decoder.container(keyedBy: TransactionHistoryItem.CodingKeys.self)
 
-        let identifier = try container.decode(String.self, forKey: .identifier)
         let sourceValue = try container.decode(TransactionHistoryItemSource.self, forKey: .source)
+        let incomingStatus = try container.decode(Int16.self, forKey: .status)
+        let incoming = TransactionHistoryItem.Status(rawValue: incomingStatus) ?? .pending
+
+        if sourceValue != .substrate, !isInserted, try keepsStoredResult(for: incoming, from: container) {
+            if nonce == nil {
+                nonce = try container.decodeIfPresent(String.self, forKey: .nonce)
+            }
+
+            return
+        }
+
+        identifier = try container.decode(String.self, forKey: .identifier)
         source = sourceValue.rawValue
         chainId = try container.decode(String.self, forKey: .chainId)
 
         let assetId = try container.decode(UInt32.self, forKey: .assetId)
         self.assetId = Int32(bitPattern: assetId)
 
-        let hash = try container.decode(String.self, forKey: .txHash)
-        txHash = hash
-        self.identifier = identifier
+        txHash = try container.decode(String.self, forKey: .txHash)
 
         sender = try container.decode(String.self, forKey: .sender)
         receiver = try container.decodeIfPresent(String.self, forKey: .receiver)
         amountInPlank = try container.decodeIfPresent(String.self, forKey: .amountInPlank)
 
-        let incomingStatus = try container.decode(Int16.self, forKey: .status)
-        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
-        let incoming = TransactionHistoryItem.Status(rawValue: incomingStatus) ?? .pending
-        let keepsStoredResult = sourceValue != .substrate &&
-            TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming)
-
-        if !keepsStoredResult {
-            status = incomingStatus
-            try populateResult(from: container)
-        }
+        status = incomingStatus
+        try populateResult(from: container)
 
         if let feeAssetId = try container.decodeIfPresent(UInt32.self, forKey: .feeAssetId) {
             self.feeAssetId = NSNumber(value: feeAssetId)
@@ -110,7 +111,40 @@ extension CDTransactionItem: CoreDataCodable {
     }
 }
 
+extension CDTransactionItem {
+    var isERC20Transfer: Bool {
+        moduleName == ERC20TransferEvent.tokenType && callName == ERC20TransferEvent.name
+    }
+}
+
 private extension CDTransactionItem {
+    func keepsStoredResult(
+        for incoming: TransactionHistoryItem.Status,
+        from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>
+    ) throws -> Bool {
+        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
+
+        if TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming) {
+            return true
+        }
+
+        if incoming == .pending, blockNumber != nil {
+            return try container.decodeIfPresent(UInt64.self, forKey: .blockNumber) == nil
+        }
+
+        guard isERC20Transfer, incoming == .success else {
+            return false
+        }
+
+        let incomingAsset = try container.decode(UInt32.self, forKey: .assetId)
+        let incomingSender = try container.decode(String.self, forKey: .sender)
+        let incomingReceiver = try container.decodeIfPresent(String.self, forKey: .receiver)
+
+        return incomingAsset != UInt32(bitPattern: assetId) ||
+            incomingSender.lowercased() != sender?.lowercased() ||
+            incomingReceiver?.lowercased() != receiver?.lowercased()
+    }
+
     func populateResult(from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>) throws {
         timestamp = try container.decode(Int64.self, forKey: .timestamp)
 

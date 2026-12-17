@@ -270,7 +270,7 @@ private extension TransactionTrackingFacade {
         switch result {
         case .success:
             eventCenter.notify(with: WalletTransactionListUpdated())
-            logger.debug("Tracking: \(key) resolved \(outcome)")
+            logger.debug("Tracking: \(key) resolved")
         case let .failure(error):
             logger.error("Tracking: \(key) resolution failed \(error)")
         }

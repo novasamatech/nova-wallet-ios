@@ -8,6 +8,7 @@ struct EthereumTransactionReceipt: Codable, Equatable {
     let gasUsed: String
     let status: String?
     let blockNumber: String?
+    var logs: [Log]?
 
     var isSuccess: Bool? {
         switch status {
@@ -57,5 +58,28 @@ extension EthereumTransactionReceipt {
         } else {
             return .pending
         }
+    }
+}
+
+extension EthereumTransactionReceipt {
+    struct Log: Codable, Equatable {
+        let address: String
+        let topics: [String]
+        let data: String
+        let removed: Bool?
+        let transactionHash: String?
+        let blockHash: String?
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        blockHash = try container.decode(String.self, forKey: .blockHash)
+        transactionHash = try container.decode(String.self, forKey: .transactionHash)
+        effectiveGasPrice = try container.decode(String.self, forKey: .effectiveGasPrice)
+        gasUsed = try container.decode(String.self, forKey: .gasUsed)
+        status = try container.decodeIfPresent(String.self, forKey: .status)
+        blockNumber = try container.decodeIfPresent(String.self, forKey: .blockNumber)
+        logs = try? container.decode([Log].self, forKey: .logs)
     }
 }

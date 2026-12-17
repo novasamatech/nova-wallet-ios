@@ -176,7 +176,7 @@ private extension EvmTransactionWatcher {
         let decision = state.decide(on: check, at: Date())
         self.state = state
 
-        logger.debug("EVM monitor: \(trigger.rawValue) check \(check) -> \(decision)")
+        logger.debug("EVM monitor: \(trigger.rawValue) check completed")
 
         apply(decision)
     }
@@ -198,7 +198,7 @@ private extension EvmTransactionWatcher {
 
             let decision = state.decideVerification(result)
 
-            logger.debug("EVM monitor: dropped verification \(result) -> \(decision)")
+            logger.debug("EVM monitor: drop verification completed")
 
             apply(decision)
         }
@@ -229,7 +229,8 @@ private extension EvmTransactionWatcher {
         TransactionInclusion(
             blockHash: receipt.blockHash,
             blockNumber: receipt.blockNumberValue,
-            actualFee: receipt.fee
+            actualFee: receipt.fee,
+            transfers: EvmEventParser().transfers(in: receipt)
         )
     }
 
@@ -241,7 +242,7 @@ private extension EvmTransactionWatcher {
         let completion = completion
         self.completion = nil
 
-        logger.debug("EVM monitor: decided \(result)")
+        logger.debug("EVM monitor: finished \(transaction?.transactionHash ?? "")")
 
         completion?(result)
     }

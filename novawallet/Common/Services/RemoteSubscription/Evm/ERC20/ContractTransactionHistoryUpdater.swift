@@ -54,8 +54,7 @@ final class ContractTransactionHistoryUpdater {
     private func createAndSaveTransaction(
         for event: EventLog,
         assetContract: EvmAssetContractId,
-        transferEvent: ERC20TransferEvent,
-        logger: LoggerProtocol
+        transferEvent: ERC20TransferEvent
     ) {
         let transactionHashString = event.transactionHash.toHex(includePrefix: true)
 
@@ -64,11 +63,13 @@ final class ContractTransactionHistoryUpdater {
             transactionHash: transactionHashString
         )
 
-        let saveOperation = repository.saveOperation({
+        let saveOperation = repository.saveOperation({ [parser, accountId] in
             let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()?
                 .validated(for: transactionHashString)
 
-            logger.debug("Tx receipt \(transactionHashString): \(String(describing: receipt))")
+            if let receipt, !parser.confirms(transferEvent, in: receipt, for: accountId) {
+                return []
+            }
 
             let fee = receipt?.fee.map { String($0) }
 
@@ -137,8 +138,7 @@ final class ContractTransactionHistoryUpdater {
         createAndSaveTransaction(
             for: event,
             assetContract: assetContract,
-            transferEvent: transferEvent,
-            logger: logger
+            transferEvent: transferEvent
         )
     }
 

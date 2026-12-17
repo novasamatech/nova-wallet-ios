@@ -46,7 +46,7 @@ final class EvmNativeTransactionHistoryUpdater {
             let txHash = transaction.hash.toHex(includePrefix: true)
             let receipt = try receiptOperation.extractNoCancellableResultData()?.validated(for: txHash)
 
-            self?.logger.debug("Tx receipt \(transaction.hash): \(String(describing: receipt))")
+            self?.logger.debug("Tx receipt \(txHash): \(receipt?.localStatus ?? .pending)")
 
             let fee = receipt?.fee.map { String($0) }
 

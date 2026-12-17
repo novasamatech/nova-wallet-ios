@@ -3,9 +3,11 @@ import Operation_iOS
 
 final class TransactionHistoryResolver {
     let storageFacade: StorageFacadeProtocol
+    let chainRegistry: ChainRegistryProtocol
 
-    init(storageFacade: StorageFacadeProtocol) {
+    init(storageFacade: StorageFacadeProtocol, chainRegistry: ChainRegistryProtocol) {
         self.storageFacade = storageFacade
+        self.chainRegistry = chainRegistry
     }
 }
 
@@ -19,10 +21,11 @@ extension TransactionHistoryResolver: TransactionHistoryResolving {
         let fetchRepository: CoreDataRepository<TransactionHistoryItem, CDTransactionItem> =
             storageFacade.createRepository(filter: filter, sortDescriptors: [])
 
+        let chain = chainRegistry.getChain(for: key.chainId)
         let saveRepository = storageFacade.createRepository(
             filter: filter,
             sortDescriptors: [],
-            mapper: AnyCoreDataMapper(TransactionHistoryResolutionMapper())
+            mapper: AnyCoreDataMapper(TransactionHistoryResolutionMapper(chain: chain))
         )
 
         let fetchOperation = fetchRepository.fetchAllOperation(with: RepositoryFetchOptions())
