@@ -12,6 +12,7 @@ enum ExchangerRegionState: Equatable {
 struct ExchangerAvailabilityState: Equatable {
     let region: ExchangerRegionState
     let catalogue: ExchangerAssetList?
+    var isRefreshing = false
 }
 
 protocol ExchangerAvailabilityProtocol: AnyObject {
@@ -47,6 +48,7 @@ final class ExchangerAvailability {
     private let state = Observable(state: ExchangerAvailabilityState(region: .none, catalogue: nil))
     private var isStarted = false
     private var isCatalogueLoading = false
+    private var pendingChecks = 0
     private var appliedCheck: UInt64 = 0
 
     init(
@@ -70,12 +72,17 @@ final class ExchangerAvailability {
 
 private extension ExchangerAvailability {
     func sendCheck(intent: NovaAuthDemandIntent) {
+        mutex.lock()
+        pendingChecks += 1
+        state.state.isRefreshing = true
+        mutex.unlock()
+
         let sendMark = ExchangerSendMark()
         let checkWrapper = client.createRegionCheckWrapper(intent: intent, sendMark: sendMark)
 
         let applyOperation = ClosureOperation<Void> { [weak self] in
-            let answer = try checkWrapper.targetOperation.extractNoCancellableResultData()
-            self?.apply(answer: answer, for: sendMark)
+            let answer = try? checkWrapper.targetOperation.extractNoCancellableResultData()
+            self?.apply(answer: answer ?? .inconclusive, for: sendMark, completingCheck: true)
         }
 
         applyOperation.addDependency(checkWrapper.targetOperation)
@@ -100,7 +107,9 @@ private extension ExchangerAvailability {
             catalogue = nil
         }
 
-        state.state = ExchangerAvailabilityState(region: state.state.region, catalogue: catalogue)
+        state.state = ExchangerAvailabilityState(
+            region: state.state.region, catalogue: catalogue, isRefreshing: pendingChecks > 0
+        )
     }
 
     func loadCatalogue(intent: NovaAuthDemandIntent, refetchingStaleCopy: Bool) {
@@ -116,6 +125,7 @@ private extension ExchangerAvailability {
         }
 
         isCatalogueLoading = true
+        state.state.isRefreshing = true
 
         mutex.unlock()
 
@@ -135,13 +145,19 @@ private extension ExchangerAvailability {
 // MARK: ExchangerAvailabilityProtocol
 
 extension ExchangerAvailability: ExchangerAvailabilityProtocol {
-    func apply(answer: ExchangerRegionAnswer, for sendMark: ExchangerSendMark) {
+    func apply(answer: ExchangerRegionAnswer, for sendMark: ExchangerSendMark, completingCheck: Bool = false) {
         mutex.lock()
         defer { mutex.unlock() }
 
+        if completingCheck {
+            pendingChecks -= 1
+        }
+
+        let isRefreshing = pendingChecks > 0 || isCatalogueLoading
         let checkNumber = sendMark.requestNumber
 
         guard checkNumber > appliedCheck else {
+            state.state.isRefreshing = isRefreshing
             return
         }
 
@@ -164,7 +180,9 @@ extension ExchangerAvailability: ExchangerAvailabilityProtocol {
             logger.debug("Exchanger region: \(region)")
         }
 
-        state.state = ExchangerAvailabilityState(region: region, catalogue: current.catalogue)
+        state.state = ExchangerAvailabilityState(
+            region: region, catalogue: current.catalogue, isRefreshing: isRefreshing
+        )
     }
 
     func refresh() {

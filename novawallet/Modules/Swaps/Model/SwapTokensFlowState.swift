@@ -12,6 +12,10 @@ protocol SwapTokensFlowStateProtocol {
 
     var hasExchangerEdges: Bool { get }
 
+    func fundingRouteWrapper(
+        to destination: ChainAssetId,
+        availability: ExchangerAvailabilityState
+    ) -> CompoundOperationWrapper<Bool?>
     func updateWallet(_ wallet: MetaAccountModel)
     func subscribeAssetExchangeService(
         for target: AnyObject,
@@ -65,6 +69,28 @@ final class SwapTokensFlowState {
 extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
     var exchangerAvailability: ExchangerAvailabilityProtocol {
         ExchangerAvailability.shared
+    }
+
+    func fundingRouteWrapper(
+        to destination: ChainAssetId,
+        availability: ExchangerAvailabilityState
+    ) -> CompoundOperationWrapper<Bool?> {
+        guard let currentGraphProvider else { return .createWithResult(nil) }
+
+        let graphWrapper = currentGraphProvider.asyncWaitGraphWrapper()
+        let operation = ClosureOperation<Bool?> { [chainRegistry = assetExchangeParams.chainRegistry] in
+            let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+            guard ExchangerCatalogueGate().matchesFundingRoutes(
+                to: destination, in: graph, availability: availability, chainRegistry: chainRegistry
+            ) else {
+                return nil
+            }
+
+            return !graph.fetchAssetsIn(given: destination).isEmpty
+        }
+
+        operation.addDependency(graphWrapper.targetOperation)
+        return graphWrapper.insertingTail(operation: operation)
     }
 
     func updateWallet(_ wallet: MetaAccountModel) {

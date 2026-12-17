@@ -24,6 +24,8 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
 
     private let makeSwapState: () -> SwapTokensFlowStateProtocol?
     private var swapState: SwapTokensFlowStateProtocol?
+    private var availability: ExchangerAvailabilityState?
+    private var swapService: AssetsExchangeServiceProtocol?
     private let routeCallStore = CancellableCallStore()
     private let quickPickCallStore = CancellableCallStore()
     private let validatorCallStore = CancellableCallStore()
@@ -65,11 +67,12 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
 
 private extension SubtensorStakeSetupInteractor {
     func fetchTaoRoutes() {
-        guard let swapState else { return }
+        routeCallStore.cancel()
 
-        let service = swapState.setupAssetExchangeService()
+        guard let swapState, let availability, !availability.isRefreshing else { return }
+
         executeCancellable(
-            wrapper: service.fetchAssetsInWrapper(given: chainAsset.chainAssetId),
+            wrapper: swapState.fundingRouteWrapper(to: chainAsset.chainAssetId, availability: availability),
             inOperationQueue: operationQueue,
             backingCallIn: routeCallStore,
             runningCallbackIn: .main
@@ -77,8 +80,10 @@ private extension SubtensorStakeSetupInteractor {
             guard let self else { return }
 
             switch result {
-            case let .success(assets):
-                if !assets.isEmpty {
+            case .success(nil):
+                presenter?.didReceiveTaoFunding(nil)
+            case let .success(.some(hasRoute)):
+                if hasRoute {
                     presenter?.didReceiveTaoFunding(.swap(swapState))
                 } else if TokenOperation.checkReceiveOperationAvailable(
                     walletType: selectedAccount.type,
@@ -159,8 +164,24 @@ extension SubtensorStakeSetupInteractor: SubtensorStakeSetupInteractorInputProto
         }
 
         swapState = state
-        state.setupAssetExchangeService().subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
-            self?.fetchTaoRoutes()
+        state.subscribeAssetExchangeService(for: self) { [weak self] service in
+            guard let self else { return }
+
+            routeCallStore.cancel()
+            swapService?.unsubscribeUpdates(for: self)
+            swapService = service
+            service.subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
+                self?.fetchTaoRoutes()
+            }
+        }
+
+        state.exchangerAvailability.refresh()
+        state.exchangerAvailability.subscribe(self, notifyingIn: .main) { [weak self] availability in
+            guard let self else { return }
+
+            self.availability = availability
+            presenter?.didReceiveTaoFunding(nil)
+            fetchTaoRoutes()
         }
     }
 
