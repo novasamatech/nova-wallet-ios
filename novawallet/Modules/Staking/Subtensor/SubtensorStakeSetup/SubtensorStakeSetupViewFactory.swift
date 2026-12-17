@@ -66,6 +66,22 @@ enum SubtensorStakeSetupViewFactory {
 }
 
 private extension SubtensorStakeSetupViewFactory {
+    static func makeSwapStateFactory(
+        for account: MetaChainAccountResponse,
+        observable: AssetListModelObservable
+    ) -> () -> SwapTokensFlowStateProtocol? {
+        {
+            guard let wallet = SelectedWalletSettings.shared.value, wallet.metaId == account.metaId else {
+                return nil
+            }
+
+            return SwapTokensFlowState(
+                assetListObservable: observable,
+                assetExchangeParams: AssetExchangeGraphProvidingParams(wallet: wallet)
+            )
+        }
+    }
+
     static func createView(
         for state: SubtensorSharedStateProtocol,
         mode: SubtensorStakeSetupMode,
@@ -80,7 +96,9 @@ private extension SubtensorStakeSetupViewFactory {
 
         let chainAsset = state.stakingOption.chainAsset
         let interactor = SubtensorStakeSetupInteractor(
-            flowServices: services, state: state,
+            flowServices: services,
+            state: state,
+            makeSwapState: makeSwapStateFactory(for: services.account, observable: state.flowState.assetListObservable),
             blockTimeOperationFactory: BlockTimeOperationFactory(chain: chainAsset.chain), logger: Logger.shared
         )
         let wireframe = SubtensorStakeSetupWireframe(state: state)

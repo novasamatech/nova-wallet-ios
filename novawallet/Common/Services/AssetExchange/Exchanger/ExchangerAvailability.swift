@@ -12,12 +12,13 @@ enum ExchangerRegionState: Equatable {
 struct ExchangerAvailabilityState: Equatable {
     let region: ExchangerRegionState
     let catalogue: ExchangerAssetList?
+    var isRefreshing = false
 }
 
 protocol ExchangerAvailabilityProtocol: AnyObject {
     func refresh()
     func refreshCatalogueIfStale()
-    func refuseRegion()
+    func refuseRegion(for sendMark: ExchangerSendMark)
 
     func subscribe(
         _ target: AnyObject,
@@ -47,7 +48,7 @@ final class ExchangerAvailability {
     private let state = Observable(state: ExchangerAvailabilityState(region: .none, catalogue: nil))
     private var isStarted = false
     private var isCatalogueLoading = false
-    private var sentChecks: UInt64 = 0
+    private var pendingChecks = 0
     private var appliedCheck: UInt64 = 0
 
     init(
@@ -70,21 +71,18 @@ final class ExchangerAvailability {
 // MARK: Private
 
 private extension ExchangerAvailability {
-    func nextCheckNumber() -> UInt64 {
-        mutex.lock()
-        defer { mutex.unlock() }
-
-        sentChecks += 1
-        return sentChecks
-    }
-
     func sendCheck(intent: NovaAuthDemandIntent) {
-        let checkNumber = nextCheckNumber()
-        let checkWrapper = client.createRegionCheckWrapper(intent: intent)
+        mutex.lock()
+        pendingChecks += 1
+        state.state.isRefreshing = true
+        mutex.unlock()
+
+        let sendMark = ExchangerSendMark()
+        let checkWrapper = client.createRegionCheckWrapper(intent: intent, sendMark: sendMark)
 
         let applyOperation = ClosureOperation<Void> { [weak self] in
-            let answer = try checkWrapper.targetOperation.extractNoCancellableResultData()
-            self?.apply(answer: answer, checkNumber: checkNumber)
+            let answer = try? checkWrapper.targetOperation.extractNoCancellableResultData()
+            self?.apply(answer: answer ?? .inconclusive, for: sendMark, completingCheck: true)
         }
 
         applyOperation.addDependency(checkWrapper.targetOperation)
@@ -93,11 +91,73 @@ private extension ExchangerAvailability {
         operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
     }
 
-    func apply(answer: ExchangerRegionAnswer, checkNumber: UInt64) {
+    func apply(catalogueResult result: Result<ExchangerAssetList, Error>) {
         mutex.lock()
         defer { mutex.unlock() }
 
+        isCatalogueLoading = false
+
+        let catalogue: ExchangerAssetList?
+
+        switch result {
+        case let .success(list):
+            catalogue = list
+        case let .failure(error):
+            logger.warning("Exchanger catalogue unavailable: \(error)")
+            catalogue = nil
+        }
+
+        state.state = ExchangerAvailabilityState(
+            region: state.state.region, catalogue: catalogue, isRefreshing: pendingChecks > 0
+        )
+    }
+
+    func loadCatalogue(intent: NovaAuthDemandIntent, refetchingStaleCopy: Bool) {
+        mutex.lock()
+
+        let needsCatalogue = state.state.catalogue.map {
+            refetchingStaleCopy && timeProvider() >= $0.freshUntil
+        } ?? true
+
+        guard !isCatalogueLoading, needsCatalogue else {
+            mutex.unlock()
+            return
+        }
+
+        isCatalogueLoading = true
+        state.state.isRefreshing = true
+
+        mutex.unlock()
+
+        let loadWrapper = client.createAssetsWrapper(intent: intent)
+
+        let applyOperation = ClosureOperation<Void> { [weak self] in
+            self?.apply(catalogueResult: Result { try loadWrapper.targetOperation.extractNoCancellableResultData() })
+        }
+
+        applyOperation.addDependency(loadWrapper.targetOperation)
+
+        let wrapper = loadWrapper.insertingTail(operation: applyOperation)
+        operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
+    }
+}
+
+// MARK: ExchangerAvailabilityProtocol
+
+extension ExchangerAvailability: ExchangerAvailabilityProtocol {
+    func apply(answer: ExchangerRegionAnswer, for sendMark: ExchangerSendMark, completingCheck: Bool = false) {
+        mutex.lock()
+        defer { mutex.unlock() }
+
+        if completingCheck {
+            pendingChecks -= 1
+        }
+
+        let isRefreshing = pendingChecks > 0 || isCatalogueLoading
+        let checkNumber = sendMark.requestNumber
+
         guard checkNumber > appliedCheck else {
+            state.state.isRefreshing = isRefreshing
             return
         }
 
@@ -120,60 +180,11 @@ private extension ExchangerAvailability {
             logger.debug("Exchanger region: \(region)")
         }
 
-        state.state = ExchangerAvailabilityState(region: region, catalogue: current.catalogue)
+        state.state = ExchangerAvailabilityState(
+            region: region, catalogue: current.catalogue, isRefreshing: isRefreshing
+        )
     }
 
-    func apply(catalogueResult result: Result<ExchangerAssetList, Error>) {
-        mutex.lock()
-        defer { mutex.unlock() }
-
-        isCatalogueLoading = false
-
-        let catalogue: ExchangerAssetList?
-
-        switch result {
-        case let .success(list):
-            catalogue = list
-        case let .failure(error):
-            logger.warning("Exchanger catalogue unavailable: \(error)")
-            catalogue = nil
-        }
-
-        state.state = ExchangerAvailabilityState(region: state.state.region, catalogue: catalogue)
-    }
-
-    func loadCatalogue(intent: NovaAuthDemandIntent, refetchingStaleCopy: Bool) {
-        mutex.lock()
-
-        let needsCatalogue = state.state.catalogue.map {
-            refetchingStaleCopy && timeProvider() >= $0.freshUntil
-        } ?? true
-
-        guard !isCatalogueLoading, needsCatalogue else {
-            mutex.unlock()
-            return
-        }
-
-        isCatalogueLoading = true
-
-        mutex.unlock()
-
-        let loadWrapper = client.createAssetsWrapper(intent: intent)
-
-        let applyOperation = ClosureOperation<Void> { [weak self] in
-            self?.apply(catalogueResult: Result { try loadWrapper.targetOperation.extractNoCancellableResultData() })
-        }
-
-        applyOperation.addDependency(loadWrapper.targetOperation)
-
-        let wrapper = loadWrapper.insertingTail(operation: applyOperation)
-        operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
-    }
-}
-
-// MARK: ExchangerAvailabilityProtocol
-
-extension ExchangerAvailability: ExchangerAvailabilityProtocol {
     func refresh() {
         mutex.lock()
         isStarted = true
@@ -187,8 +198,8 @@ extension ExchangerAvailability: ExchangerAvailabilityProtocol {
         loadCatalogue(intent: .userDriven, refetchingStaleCopy: true)
     }
 
-    func refuseRegion() {
-        apply(answer: .refused, checkNumber: nextCheckNumber())
+    func refuseRegion(for sendMark: ExchangerSendMark) {
+        apply(answer: .refused, for: sendMark)
     }
 
     func subscribe(

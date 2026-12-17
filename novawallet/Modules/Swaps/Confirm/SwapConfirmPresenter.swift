@@ -499,20 +499,19 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
     }
 
     func confirm() {
-        guard let swapModel = getSwapModel(), !exchangerState.hasSubmitted, !exchangerState.isRegionRefused else {
+        guard
+            !exchangerState.hasSubmitted,
+            !exchangerState.isRegionRefused,
+            quote?.hasExchangeOperation != true || exchangerDependencies.settingsManager.exchangerTermsAccepted else {
             return
         }
 
         confirmedAt = Date()
 
-        let validators = getBaseValidations(
-            for: swapModel,
+        runValidation(
             interactor: interactor,
-            locale: selectedLocale
-        )
-
-        DataValidationRunner(validators: validators).runValidation(
-            notifyingOnSuccess: { [weak self] in
+            locale: selectedLocale,
+            notifyingOnSuccess: { [weak self] _ in
                 self?.handleValidatedConfirmation()
             },
             notifyingOnStop: { [weak self] problem in

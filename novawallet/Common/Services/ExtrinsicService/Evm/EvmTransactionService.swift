@@ -23,6 +23,8 @@ private struct EvmSignedTransaction {
             return transactionHash
         case let .success(transactionHash):
             return localHash(replacing: transactionHash, logger: logger)
+        case let .failure(error as TransactionSubmissionGuard.Rejected):
+            throw error
         case let .failure(error as JSONRPCError)
             where error.isDefinitiveEvmSendRejection(trustsNodePolicy: trustsNodeAnswers):
             throw error
@@ -74,7 +76,8 @@ protocol EvmTransactionServiceProtocol {
     func createSubmissionWrapper(
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
-        signer: SigningWrapperProtocol
+        signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard?
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction>
 
     func sign(
@@ -289,17 +292,17 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
     func createSubmissionWrapper(
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
-        signer: SigningWrapperProtocol
+        signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard?
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         do {
-            let transactionWrapper = try createSignedTransactionWrapper(
-                closure,
-                price: price,
-                signer: signer
-            )
+            let signed = try createSignedTransactionWrapper(closure, price: price, signer: signer)
+            let transactionWrapper = submissionGuard?.verifying(signed, operationQueue: operationQueue) ?? signed
 
             let sendOperation = operationFactory.createSendTransactionOperation {
-                try transactionWrapper.targetOperation.extractNoCancellableResultData().rawData
+                let transaction = try transactionWrapper.targetOperation.extractNoCancellableResultData()
+                try submissionGuard?.check()
+                return transaction.rawData
             }
 
             sendOperation.addDependency(transactionWrapper.targetOperation)

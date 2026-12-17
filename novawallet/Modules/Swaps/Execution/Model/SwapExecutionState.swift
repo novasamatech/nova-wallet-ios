@@ -19,7 +19,7 @@ enum SwapExecutionState {
     }
 
     case inProgress(Int)
-    case completed(date: Date, receivedAmount: Balance)
+    case completed(date: Date, spentAmount: Balance?, receivedAmount: Balance?)
     case failed(Failure)
     case exchanging(Exchange)
 }

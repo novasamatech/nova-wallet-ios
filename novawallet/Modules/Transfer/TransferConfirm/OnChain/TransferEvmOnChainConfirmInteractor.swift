@@ -109,6 +109,7 @@ extension TransferEvmOnChainConfirmInteractor: TransferConfirmOnChainInteractorI
                 extrinsicClosure,
                 price: lastFeeModel.transactionPrice,
                 signer: signingWrapper,
+                submissionGuard: nil,
                 historyDraft: historyDraft
             )
 

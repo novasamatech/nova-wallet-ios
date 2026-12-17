@@ -106,12 +106,20 @@ extension SubtensorStakeSetupViewModelFactory {
         for input: SubtensorStakeSetupViewModelInput,
         locale: Locale
     ) -> SubtensorGetTaoViewModel? {
-        guard input.amountState == .noTao else {
+        guard input.amountState == .noTao, let funding = input.taoFunding else {
             return nil
         }
 
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let balance = formatAmount(input.transferable ?? 0, locale: locale)
+
+        if case .receive = funding {
+            return SubtensorGetTaoViewModel(
+                title: strings.stakingSubtensorUiGetTaoTitle(),
+                message: strings.stakingSubtensorUiGetTaoReceiveMessage(balance),
+                action: strings.walletReceiveTitleFormat(chainAsset.asset.symbol)
+            )
+        }
 
         return SubtensorGetTaoViewModel(
             title: strings.stakingSubtensorUiGetTaoTitle(),

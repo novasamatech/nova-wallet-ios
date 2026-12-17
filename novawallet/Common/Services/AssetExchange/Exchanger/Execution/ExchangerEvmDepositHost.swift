@@ -115,7 +115,8 @@ private extension ExchangerEvmDepositHost {
 
     func createSubmissionWrapper(
         for request: ExchangerDepositRequest,
-        feeModelWrapper: CompoundOperationWrapper<EvmFeeModel>
+        feeModelWrapper: CompoundOperationWrapper<EvmFeeModel>,
+        submissionGuard: TransactionSubmissionGuard
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         OperationCombiningService<EvmSubmittedTransaction>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
@@ -126,6 +127,7 @@ private extension ExchangerEvmDepositHost {
                 try self.createBuilderClosure(for: request),
                 price: feeModel.transactionPrice,
                 signer: self.signingWrapper,
+                submissionGuard: submissionGuard,
                 historyDraft: self.createHistoryDraft(for: request, fee: feeModel.fee)
             )
         }
@@ -208,10 +210,15 @@ extension ExchangerEvmDepositHost: ExchangerDepositHosting {
     }
 
     func createDepositWrapper(
-        for request: ExchangerDepositRequest
+        for request: ExchangerDepositRequest,
+        submissionGuard: TransactionSubmissionGuard
     ) -> CompoundOperationWrapper<ExchangerDepositOutcome> {
         let feeModelWrapper = createFeeModelWrapper(for: request)
-        let submissionWrapper = createSubmissionWrapper(for: request, feeModelWrapper: feeModelWrapper)
+        let submissionWrapper = createSubmissionWrapper(
+            for: request,
+            feeModelWrapper: feeModelWrapper,
+            submissionGuard: submissionGuard
+        )
 
         submissionWrapper.addDependency(wrapper: feeModelWrapper)
 

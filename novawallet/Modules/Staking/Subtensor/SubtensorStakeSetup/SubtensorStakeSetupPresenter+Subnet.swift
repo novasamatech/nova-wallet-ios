@@ -80,6 +80,7 @@ extension SubtensorStakeSetupPresenter {
             target: target,
             subnetData: subnetData,
             transferable: transferable,
+            taoFunding: taoFunding,
             maxAmount: maxAmount,
             amount: inputAmount(),
             validator: validatorState,
@@ -100,6 +101,10 @@ extension SubtensorStakeSetupPresenter {
         let viewModel = viewModelFactory.createViewModel(for: input, locale: selectedLocale)
 
         view?.didReceive(viewModel: viewModel)
+        if input.amountState == .noTao {
+            interactor.observeTaoFunding()
+        }
+
         trackNoBalanceIfNeeded(input.amountState)
     }
 

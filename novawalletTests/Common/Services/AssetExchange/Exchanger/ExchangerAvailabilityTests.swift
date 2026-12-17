@@ -9,7 +9,9 @@ final class ExchangerAvailabilityTests: XCTestCase {
 
         context.availability.refresh()
         let published = context.settle()
-        context.availability.refuseRegion()
+        let mark = ExchangerSendMark()
+        mark.markSent()
+        context.availability.refuseRegion(for: mark)
 
         XCTAssertEqual(published, [0, 2])
         XCTAssertEqual(context.settle(), [0, 2, 0])
@@ -57,7 +59,10 @@ private final class ExchangerEdgesTestContext {
         let client = MockExchangerApiClientProtocol()
         var pendingAnswers = answers
         stub(client) { stub in
-            when(stub.createRegionCheckWrapper(intent: any())).then { _ in .createWithResult(pendingAnswers.removeFirst()) }
+            when(stub.createRegionCheckWrapper(intent: any(), sendMark: any())).then { _, mark in
+                mark.markSent()
+                return .createWithResult(pendingAnswers.removeFirst())
+            }
             when(stub.createAssetsWrapper(intent: any())).then { _ in .createWithResult(catalogue) }
         }
 
