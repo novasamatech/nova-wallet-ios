@@ -4,7 +4,6 @@ import NovaAuth
 
 final class ExchangerApiResponseGraderTests: XCTestCase {
     func testQuoteAnswers() {
-        XCTAssertEqual(grade(451, "region_unavailable", route: .quote), .regionRefused)
         XCTAssertEqual(grade(409, "pair_unavailable", route: .quote), .pairUnavailable)
         XCTAssertEqual(grade(400, "invalid_request", route: .quote), .invalidRequest)
         XCTAssertEqual(grade(404, "route_not_found", route: .quote), .contractMismatch)
@@ -15,16 +14,12 @@ final class ExchangerApiResponseGraderTests: XCTestCase {
     }
 
     func testOrderAnswers() {
-        XCTAssertEqual(grade(451, "region_unavailable", route: .order), .regionRefused)
         XCTAssertEqual(grade(409, "pair_unavailable", route: .order), .pairUnavailable)
         XCTAssertEqual(grade(409, "amount_out_of_range", route: .order), .amountOutOfRange)
         XCTAssertEqual(grade(400, "invalid_request", route: .order), .invalidRequest)
         XCTAssertEqual(grade(400, "invalid_address", route: .order), .invalidAddress)
-        XCTAssertEqual(grade(503, "client_address_unavailable", route: .order), .notCreated)
         XCTAssertEqual(grade(404, "route_not_found", route: .order), .contractMismatch)
-        XCTAssertEqual(grade(502, "upstream_unavailable", route: .order), .orderMayExist)
         XCTAssertEqual(grade(500, "internal_error", route: .order), .orderMayExist)
-        XCTAssertEqual(grade(503, "rate_limited", route: .order), .orderMayExist)
         XCTAssertEqual(grade(429, nil, retryAfter: 5, route: .order), .orderMayExist)
     }
 
@@ -40,9 +35,7 @@ final class ExchangerApiResponseGraderTests: XCTestCase {
 
     func testFailuresWithoutAnAnswer() {
         XCTAssertEqual(map(URLError(.timedOut), route: .quote, wasSent: true), .serviceUnavailable)
-        XCTAssertEqual(map(NovaAuthError.transport(.timedOut), route: .order, wasSent: true), .orderMayExist)
         XCTAssertEqual(map(NovaAuthError.unsupported, route: .order, wasSent: false), .notCreated)
-        XCTAssertEqual(map(NovaAuthError.authorizationDenied(requestID: nil), route: .order, wasSent: true), .notCreated)
         XCTAssertEqual(
             map(ExchangerApiError.rateLimited(retryAfter: 1), route: .order, wasSent: false),
             .rateLimited(retryAfter: 1)

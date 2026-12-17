@@ -186,11 +186,19 @@ final class AssetsExchangeRouteManagerTests: XCTestCase {
             limits: ExchangerPayLimits(min: 5, max: nil),
             payAsset: CommissionTestFixtures.chainAsset(0)
         )
-        var paths: [AssetExchangeGraphPath] = []
-        for error in [unavailable, limit, .regionRefused] {
-            paths.append(makeSingleEdgePath(type: .exchanger) { _, _ in throw error })
+        let cases: [(errors: [ExchangerQuoteError], expected: ExchangerQuoteError)] = [
+            ([unavailable], unavailable),
+            ([unavailable, limit], limit),
+            ([limit, unavailable], limit),
+            ([unavailable, limit, .regionRefused], .regionRefused),
+            ([.regionRefused, limit, unavailable], .regionRefused)
+        ]
+        for (errors, expected) in cases {
+            let paths = errors.map { error in
+                makeSingleEdgePath(type: .exchanger) { _, _ in throw error }
+            }
             XCTAssertThrowsError(try fetchRoute(.buy, onChain: [], exchanger: paths)) { result in
-                XCTAssertEqual(result as? ExchangerQuoteError, error)
+                XCTAssertEqual(result as? ExchangerQuoteError, expected, "\(errors)")
             }
         }
     }

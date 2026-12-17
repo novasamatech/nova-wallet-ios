@@ -18,24 +18,20 @@ final class ExchangerSimulationTests: XCTestCase {
         XCTAssertEqual(context.sentRequests.map(\.headers), [simulated, simulated, simulated, [:], [:]])
     }
 
-    func testSimulatedOrderWithProviderIdMayExist() throws {
-        let context = try ExchangerApiTestContext()
-        context.replies = [.success(ExchangerApiExamples.createdOrder)]
-        let client = context.createClient(simulation: makeSimulation(scenario: .onHold))
+    func testSimulationAtDispatchRejectsRealOrderIdEvenIfDisabledLater() throws {
+        for scenarioAfterSend: ExchangerSimulationScenario? in [.onHold, nil] {
+            let context = try ExchangerApiTestContext()
+            let simulation = makeSimulation(scenario: .onHold)
+            context.replies = [.success(ExchangerApiExamples.createdOrder)]
+            context.onSend = { simulation.scenario = scenarioAfterSend }
+            let client = context.createClient(simulation: simulation)
 
-        XCTAssertEqual(context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest)), .orderMayExist)
-    }
+            let error = context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
 
-    func testDisablingSimulationAfterDispatchStillRejectsRealOrderId() throws {
-        let context = try ExchangerApiTestContext()
-        let simulation = makeSimulation(scenario: .onHold)
-        context.replies = [.success(ExchangerApiExamples.createdOrder)]
-        context.onSend = { simulation.scenario = nil }
-        let client = context.createClient(simulation: simulation)
-
-        XCTAssertEqual(context.runError(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest)), .orderMayExist)
-        XCTAssertEqual(context.sentRequests.first?.headers, ["X-Nova-Simulation": "on_hold"])
-        XCTAssertNil(simulation.scenario)
+            XCTAssertEqual(error, .orderMayExist, "Scenario after send: \(String(describing: scenarioAfterSend))")
+            XCTAssertEqual(context.sentRequests.first?.headers, ["X-Nova-Simulation": "on_hold"])
+            XCTAssertEqual(simulation.scenario, scenarioAfterSend)
+        }
     }
 
     func testSimulationPreservesTransportFailureAfterOrderDispatch() throws {
@@ -53,7 +49,9 @@ final class ExchangerSimulationTests: XCTestCase {
         context.replies = [.success(body)]
         let client = context.createClient(simulation: makeSimulation(scenario: .onHold))
 
-        XCTAssertNoThrow(try context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest)))
+        let order = try context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
+
+        XCTAssertEqual(order.orderId, "simulated0123456789abcd")
     }
 
     private func makeSimulation(scenario: ExchangerSimulationScenario) -> ExchangerSettingsSimulation {

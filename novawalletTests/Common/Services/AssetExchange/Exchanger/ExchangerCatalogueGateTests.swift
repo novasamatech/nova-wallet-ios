@@ -33,7 +33,7 @@ final class ExchangerCatalogueGateTests: XCTestCase {
         }
 
         XCTAssertFalse(matches(.init(region: .available, catalogue: nil, isRefreshing: true), []))
-        XCTAssertFalse(matches(.init(region: .none, catalogue: catalogue, isRefreshing: true), [pay]))
+        XCTAssertFalse(matches(.init(region: .none, catalogue: catalogue), [pay]))
         XCTAssertFalse(matches(.init(region: .available, catalogue: catalogue, isRefreshing: true), [pay]))
         XCTAssertFalse(matches(.init(region: .available, catalogue: catalogue), []))
         XCTAssertTrue(matches(.init(region: .available, catalogue: catalogue), [pay]))

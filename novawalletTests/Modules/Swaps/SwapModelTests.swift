@@ -128,26 +128,62 @@ final class SwapModelTests: XCTestCase {
 
     func testExchangerQuoteCheckKeepsOnlyTheSamePairInsideTheBand() throws {
         let reviewed = makeExchangerQuote(pay: 100, receive: 200)
-        let band = ExchangerRateBand.standard
+        let boundary = makeExchangerQuote(pay: 100, receive: 198)
+        let belowBand = makeExchangerQuote(pay: 100, receive: 197)
 
-        let rows: [(fresh: Result<AssetExchangeQuote, Error>, band: ExchangerRateBand?)] = [
-            (.success(makeExchangerQuote(pay: 100, receive: 198)), band),
-            (.success(makeExchangerQuote(pay: 90, receive: 200)), band),
-            (.success(makeExchangerQuote(pay: 100, receive: 197)), band),
-            (.success(makeExchangerQuote(pay: 100, receive: 200)), nil),
-            (.success(makeExchangerQuote(pay: 100, receive: 200, receiveAssetId: 2)), band),
-            (.success(makeExchangerQuote(pay: 100, receive: 200, label: .swap)), band),
-            (.failure(AssetsExchangeOperationFactoryError.noRoute), band),
-            (.failure(ExchangerQuoteError.unavailable(.serviceUnavailable)), band),
-            (.failure(ExchangerQuoteError.regionRefused), band)
-        ]
+        XCTAssertNil(try checkQuote(reviewed: reviewed, fresh: .success(boundary)))
 
-        let checks = try rows.map { try checkQuote(reviewed: reviewed, fresh: $0.fresh, band: $0.band) }
+        guard case .rateChange? = try checkQuote(reviewed: reviewed, fresh: .success(belowBand)) else {
+            return XCTFail("Expected review below the rate band")
+        }
+        guard case .rateChange? = try checkQuote(reviewed: reviewed, fresh: .success(reviewed), band: nil) else {
+            return XCTFail("Expected review without a rate band")
+        }
 
-        XCTAssertEqual(
-            checks,
-            [.valid, .valid, .rateChange, .rateChange, .routeChanged, .routeChanged, .routeChanged, .routeChanged, .routeChanged]
-        )
+        for fresh in [
+            makeExchangerQuote(pay: 100, receive: 200, receiveAssetId: 2),
+            makeExchangerQuote(pay: 100, receive: 200, label: .swap)
+        ] {
+            let reason = try checkQuote(reviewed: reviewed, fresh: .success(fresh))
+            guard case let .routeChanged(.success(quote))? = reason else {
+                return XCTFail("Expected the replacement route")
+            }
+
+            XCTAssertEqual(quote.route, fresh.route)
+        }
+    }
+
+    func testExchangerBuyRechecksFixedOutputAndRejectsHigherCostOutsideBand() throws {
+        let reviewed = makeExchangerQuote(pay: 100, receive: 200, requested: 200)
+        let cheaper = makeExchangerQuote(pay: 90, receive: 200, requested: 200)
+        let costlier = makeExchangerQuote(pay: 102, receive: 200, requested: 200)
+
+        XCTAssertNil(try checkQuote(reviewed: reviewed, fresh: .success(cheaper), expecting: (.buy, 200)))
+        let reason = try checkQuote(reviewed: reviewed, fresh: .success(costlier), expecting: (.buy, 200))
+        guard case let .rateChange(change)? = reason else {
+            return XCTFail("Expected review for an increase from 100 to 102")
+        }
+
+        XCTAssertEqual(change.oldQuote.route, reviewed.route)
+        XCTAssertEqual(change.newQuote.route, costlier.route)
+    }
+
+    func testExchangerRouteChangePreservesQuoteErrors() throws {
+        let reviewed = makeExchangerQuote(pay: 100, receive: 200)
+        let noRoute = try checkQuote(reviewed: reviewed, fresh: .failure(AssetsExchangeOperationFactoryError.noRoute))
+
+        guard case .routeChanged(.failure(AssetsExchangeOperationFactoryError.noRoute))? = noRoute else {
+            return XCTFail("Expected the original no-route error")
+        }
+
+        for error in [ExchangerQuoteError.unavailable(.serviceUnavailable), .regionRefused] {
+            let reason = try checkQuote(reviewed: reviewed, fresh: .failure(error))
+            guard case let .routeChanged(.failure(failure))? = reason else {
+                return XCTFail("Expected route failure for \(error)")
+            }
+
+            XCTAssertEqual(failure as? ExchangerQuoteError, error)
+        }
     }
 
     func testCollateralLimitBelowBalanceOffersLimitMinusFee() throws {
@@ -192,47 +228,30 @@ final class SwapModelTests: XCTestCase {
 }
 
 private extension SwapModelTests {
-    enum QuoteCheck: Equatable {
-        case valid
-        case rateChange
-        case noLiquidity
-        case routeChanged
-
-        init(_ reason: SwapModel.InvalidQuoteReason?) {
-            switch reason {
-            case .none:
-                self = .valid
-            case .rateChange:
-                self = .rateChange
-            case .noLiqudity:
-                self = .noLiquidity
-            case .routeChanged:
-                self = .routeChanged
-            }
-        }
-    }
-
     func checkQuote(
         reviewed: AssetExchangeQuote,
         fresh: Result<AssetExchangeQuote, Error>,
-        band: ExchangerRateBand?
-    ) throws -> QuoteCheck {
+        band: ExchangerRateBand? = .standard,
+        expecting request: (direction: AssetConversion.Direction, amount: Balance) = (.sell, 100)
+    ) throws -> SwapModel.InvalidQuoteReason? {
         let model = try makeModel(
             quote: reviewed,
-            direction: .sell,
-            fee: makeFee(commission: nil),
+            direction: reviewed.route.direction,
+            fee: makeFee(commission: nil, route: reviewed.route),
             receiveBalance: 0,
             receiveMinBalance: 0,
             slippage: BigRational(numerator: 0, denominator: 100)
         )
 
-        var check: QuoteCheck?
+        var checks: [SwapModel.InvalidQuoteReason?] = []
+        model.asyncCheckQuoteValidity({ args, completion in
+            XCTAssertEqual(args.amount, request.amount)
+            XCTAssertEqual(args.direction, request.direction)
+            completion(fresh)
+        }, rateBand: band) { checks.append($0) }
 
-        model.asyncCheckQuoteValidity({ _, completion in completion(fresh) }, rateBand: band) { reason in
-            check = QuoteCheck(reason)
-        }
-
-        return try XCTUnwrap(check)
+        XCTAssertEqual(checks.count, 1)
+        return checks.first ?? nil
     }
 
     func makeExchangerQuote(
@@ -246,7 +265,13 @@ private extension SwapModelTests {
         let (amount, quote) = requested == nil ? (pay, amountOut) : (amountOut, pay)
         let payAsset = CommissionTestFixtures.chainAsset(0)
         let receiveAsset = CommissionTestFixtures.chainAsset(receiveAssetId)
-        let edges = CommissionTestFixtures.createPath([.exchanger])
+        let edgeType: AssetExchangeEdgeType = label == .exchange ? .exchanger : .hydraSwap
+        let edge = StubAssetExchangeEdge(
+            origin: payAsset.chainAssetId,
+            destination: receiveAsset.chainAssetId,
+            type: edgeType,
+            chain: payAsset.chain
+        )
 
         let details = ExchangerQuote(
             pair: ExchangerPair(pay: payAsset.chainAssetId, receive: receiveAsset.chainAssetId),
@@ -262,12 +287,20 @@ private extension SwapModelTests {
             assetOut: receiveAsset,
             amountIn: pay,
             amountOut: amountOut,
+            edgeType: edgeType,
             label: label
+        )
+
+        let item = AssetExchangeRouteItem(
+            edge: AnyAssetExchangeEdge(edge),
+            amount: amount,
+            quote: quote,
+            details: label == .exchange ? .exchanger(details) : nil
         )
 
         return AssetExchangeQuote(
             route: AssetExchangeRoute(
-                items: edges.map { AssetExchangeRouteItem(edge: $0, amount: amount, quote: quote, details: .exchanger(details)) },
+                items: [item],
                 amount: amount,
                 direction: requested == nil ? .sell : .buy
             ),
@@ -405,9 +438,9 @@ private extension SwapModelTests {
         )
     }
 
-    func makeFee(commission: AssetExchangeCommission?) -> AssetExchangeFee {
+    func makeFee(commission: AssetExchangeCommission?, route: AssetExchangeRoute? = nil) -> AssetExchangeFee {
         AssetExchangeFee(
-            route: CommissionTestFixtures.createRoute([.hydraSwap], amount: 1_000_000),
+            route: route ?? CommissionTestFixtures.createRoute([.hydraSwap], amount: 1_000_000),
             operationFees: [],
             intermediateFeesInAssetIn: 0,
             slippage: BigRational(numerator: 0, denominator: 100),
