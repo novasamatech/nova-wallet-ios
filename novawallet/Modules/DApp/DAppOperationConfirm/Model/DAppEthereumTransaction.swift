@@ -89,24 +89,24 @@ struct DAppEthereumTransaction {
                 throw TransactionError.extrinsicBadField(name: "gasPrice")
             }
 
-            return EvmFeeModel(gasLimit: limit, defaultGasPrice: price, eip1559: nil)
+            return EvmFeeModel(gasLimit: limit, gasPrice: price)
         case let .eip1559(fees):
             guard let baseFee = automatic.eip1559?.baseFee, fees.maxFeePerGas >= baseFee else {
                 throw TransactionError.extrinsicBadField(name: "maxFeePerGas")
             }
 
             let price = EvmEip1559Fee(baseFee: baseFee, fees: fees)
-            return EvmFeeModel(gasLimit: limit, defaultGasPrice: automatic.defaultGasPrice, eip1559: price)
+            return EvmFeeModel(gasLimit: limit, eip1559: price)
         case .none:
             guard !requiresDynamic || automatic.eip1559 != nil else {
                 throw TransactionError.extrinsicBadField(name: "type")
             }
 
-            return EvmFeeModel(
-                gasLimit: limit,
-                defaultGasPrice: automatic.defaultGasPrice,
-                eip1559: automatic.eip1559
-            )
+            if let dynamic = automatic.eip1559 {
+                return EvmFeeModel(gasLimit: limit, eip1559: dynamic)
+            }
+
+            return EvmFeeModel(gasLimit: limit, gasPrice: automatic.gasPrice)
         }
     }
 

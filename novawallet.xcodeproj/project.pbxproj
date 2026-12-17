@@ -535,7 +535,7 @@
 		0C3205C82A877E5A002EB914 /* EvmGasPriceProviderFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205C72A877E5A002EB914 /* EvmGasPriceProviderFactory.swift */; };
 		0C3205CA2A895489002EB914 /* EvmGasLimitProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205C92A895489002EB914 /* EvmGasLimitProvider.swift */; };
 		0C3205CC2A895827002EB914 /* EvmNonceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205CB2A895827002EB914 /* EvmNonceProvider.swift */; };
-		0C3205D02A895E5B002EB914 /* EvmConstantGasPriceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205CF2A895E5B002EB914 /* EvmConstantGasPriceProvider.swift */; };
+		0C3205D02A895E5B002EB914 /* EvmFeeEstimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205CF2A895E5B002EB914 /* EvmFeeEstimator.swift */; };
 		0C3205D22A895E85002EB914 /* EvmDefaultGasLimitProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205D12A895E85002EB914 /* EvmDefaultGasLimitProvider.swift */; };
 		0C3205D42A895EDA002EB914 /* EvmConstantGasLimitProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205D32A895EDA002EB914 /* EvmConstantGasLimitProvider.swift */; };
 		0C3205D62A895F0F002EB914 /* EvmGasLimitWithFallbackProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3205D52A895F0F002EB914 /* EvmGasLimitWithFallbackProvider.swift */; };
@@ -7858,7 +7858,7 @@
 		0C3205C72A877E5A002EB914 /* EvmGasPriceProviderFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGasPriceProviderFactory.swift; sourceTree = "<group>"; };
 		0C3205C92A895489002EB914 /* EvmGasLimitProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGasLimitProvider.swift; sourceTree = "<group>"; };
 		0C3205CB2A895827002EB914 /* EvmNonceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmNonceProvider.swift; sourceTree = "<group>"; };
-		0C3205CF2A895E5B002EB914 /* EvmConstantGasPriceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmConstantGasPriceProvider.swift; sourceTree = "<group>"; };
+		0C3205CF2A895E5B002EB914 /* EvmFeeEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmFeeEstimator.swift; sourceTree = "<group>"; };
 		0C3205D12A895E85002EB914 /* EvmDefaultGasLimitProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmDefaultGasLimitProvider.swift; sourceTree = "<group>"; };
 		0C3205D32A895EDA002EB914 /* EvmConstantGasLimitProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmConstantGasLimitProvider.swift; sourceTree = "<group>"; };
 		0C3205D52A895F0F002EB914 /* EvmGasLimitWithFallbackProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGasLimitWithFallbackProvider.swift; sourceTree = "<group>"; };
@@ -15719,7 +15719,6 @@
 				0C3205BF2A867DD6002EB914 /* EvmMaxPriorityGasPriceProvider.swift */,
 				0C3205C52A877594002EB914 /* EvmGasPriceWithFallbackProvider.swift */,
 				0C3205C72A877E5A002EB914 /* EvmGasPriceProviderFactory.swift */,
-				0C3205CF2A895E5B002EB914 /* EvmConstantGasPriceProvider.swift */,
 			);
 			path = GasPriceProviders;
 			sourceTree = "<group>";
@@ -27688,6 +27687,7 @@
 				84A59161292B590100BCCF8F /* EvmTransactionFeeProxy.swift */,
 				84FCCD97292E3610002D2D3D /* JSONRPCError+Evm.swift */,
 				84B1318B29ED70BF004EA1FF /* EvmFallbackGasLimit.swift */,
+				0C3205CF2A895E5B002EB914 /* EvmFeeEstimator.swift */,
 				0C3205DD2A896C19002EB914 /* EvmFeeModel.swift */,
 				0C3205DF2A896C7E002EB914 /* EvmTransactionPrice.swift */,
 			);
@@ -38401,7 +38401,7 @@
 				8453DE5528FD24FF0055345C /* GovernanceSubscriptionProtocol.swift in Sources */,
 				8446F5EE2817130600B7A86C /* TitleAmountView+Style.swift in Sources */,
 				842643BB2878572E0031B5B5 /* TuringStakingRemoteSubscriptionService.swift in Sources */,
-				0C3205D02A895E5B002EB914 /* EvmConstantGasPriceProvider.swift in Sources */,
+				0C3205D02A895E5B002EB914 /* EvmFeeEstimator.swift in Sources */,
 				0C59E8ED2AA75C84001E11F3 /* HistoryPoolRewardContext.swift in Sources */,
 				DB37BAF11845A4E5067E07C7 /* TransferConfirmViewController.swift in Sources */,
 				0D5245ED354CC52A842C85A0 /* TransferConfirmViewLayout.swift in Sources */,

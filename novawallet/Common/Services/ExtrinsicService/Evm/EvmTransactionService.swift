@@ -176,44 +176,14 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
             let builder = EvmTransactionBuilder(address: address, chainId: evmChainId)
             let transaction = (try closure(builder)).buildTransaction()
 
-            let gasEstimationWrapper = gasLimitProvider.getGasLimitWrapper(for: transaction)
-            let defaultGasPriceWrapper = defaultGasPriceProvider.getGasPriceWrapper()
-            let eip1559PriceWrapper = maxPriorityGasPriceProvider?.getEip1559PriceWrapper()
+            let estimator = EvmFeeEstimator(
+                gasLimitProvider: gasLimitProvider,
+                dynamicProvider: maxPriorityGasPriceProvider,
+                legacyProvider: defaultGasPriceProvider,
+                operationQueue: operationQueue
+            )
 
-            let mapOperation = ClosureOperation<EvmFeeModel> {
-                let gasLimit = try gasEstimationWrapper.targetOperation.extractNoCancellableResultData()
-                let defaultGasPrice = try defaultGasPriceWrapper.targetOperation.extractNoCancellableResultData()
-                let eip1559 = try? eip1559PriceWrapper?.targetOperation.extractNoCancellableResultData()
-
-                return EvmFeeModel(
-                    gasLimit: gasLimit,
-                    defaultGasPrice: defaultGasPrice,
-                    eip1559: eip1559
-                )
-            }
-
-            mapOperation.addDependency(gasEstimationWrapper.targetOperation)
-            mapOperation.addDependency(defaultGasPriceWrapper.targetOperation)
-
-            if let eip1559PriceWrapper {
-                mapOperation.addDependency(eip1559PriceWrapper.targetOperation)
-            }
-
-            mapOperation.completionBlock = {
-                queue.async {
-                    do {
-                        let fee = try mapOperation.extractNoCancellableResultData()
-                        completionClosure(.success(fee))
-                    } catch {
-                        completionClosure(.failure(error))
-                    }
-                }
-            }
-
-            let operations = gasEstimationWrapper.allOperations + defaultGasPriceWrapper.allOperations +
-                (eip1559PriceWrapper?.allOperations ?? []) + [mapOperation]
-
-            operationQueue.addOperations(operations, waitUntilFinished: false)
+            estimator.estimate(for: transaction, runningIn: queue, completion: completionClosure)
         } catch {
             dispatchInQueueWhenPossible(queue) {
                 completionClosure(.failure(error))

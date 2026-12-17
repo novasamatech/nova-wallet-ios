@@ -7,7 +7,6 @@ import XCTest
 final class DAppEthereumTransactionTests: XCTestCase {
     private let automatic = EvmFeeModel(
         gasLimit: 21000,
-        defaultGasPrice: 11_000_000_000,
         eip1559: .nova(baseFee: 10_000_000_000, nodeTip: 1_000_000_000)
     )
 
