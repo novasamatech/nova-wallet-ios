@@ -1,7 +1,7 @@
 import UIKit
 import NovaAnalytics
 
-protocol SwapExecutionFlowHandling {
+protocol SwapExecutionFlowHandling: SwapFormReloading {
     var offersReceivedAssetDetails: Bool { get }
 
     func completeFlow(
@@ -198,5 +198,25 @@ extension SwapExecutionPresentedFlowHandler: SwapExecutionFlowHandling {
         popToOrigin(animated: false)
 
         presentingSubmission(reviewView)
+    }
+
+    func reloadForm(with initState: SwapSetupInitState, source: SwapSource) {
+        guard
+            let previousForm = formView?.controller,
+            let reloadedForm = SwapSetupViewFactory.createView(
+                reloading: flowState,
+                initState: initState,
+                source: source,
+                swapCompletionClosure: completionClosure,
+                pushedFrom: originView
+            ) else {
+            return
+        }
+
+        if !pushesForm {
+            reloadedForm.controller.navigationItem.leftBarButtonItem = previousForm.navigationItem.leftBarButtonItem
+        }
+
+        replaceForm(previousForm, with: reloadedForm.controller)
     }
 }

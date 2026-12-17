@@ -1,4 +1,5 @@
 import UIKit
+import UIKit_iOS
 
 final class SwapRouteDetailsViewLayout: ScrollableContainerLayoutView {
     let titleView: MultiValueView = .create { view in
@@ -12,12 +13,41 @@ final class SwapRouteDetailsViewLayout: ScrollableContainerLayoutView {
 
     let routeDetailsView = SwapRouteDetailsView()
 
+    let exchangerNoteLabel: UILabel = .create { view in
+        view.apply(style: .footnoteSecondary)
+        view.numberOfLines = 0
+        view.isHidden = true
+    }
+
+    let exchangerTermsButton: RoundedButton = .create { view in
+        view.applyLinkStyle()
+    }
+
+    private let exchangerTermsContainer: UIView = .create { view in
+        view.isHidden = true
+    }
+
     override func setupLayout() {
         insertSwapBackground()
 
         super.setupLayout()
 
         addArrangedSubview(titleView, spacingAfter: 24)
-        addArrangedSubview(routeDetailsView)
+        addArrangedSubview(routeDetailsView, spacingAfter: 24)
+        addArrangedSubview(exchangerNoteLabel, spacingAfter: 16)
+
+        exchangerTermsContainer.addSubview(exchangerTermsButton)
+        exchangerTermsButton.snp.makeConstraints { make in
+            make.top.bottom.leading.equalToSuperview()
+            make.trailing.lessThanOrEqualToSuperview()
+        }
+
+        addArrangedSubview(exchangerTermsContainer)
+    }
+
+    func setExchangerNoteVisible(_ isVisible: Bool) {
+        titleView.valueBottom.isHidden = isVisible
+        exchangerNoteLabel.isHidden = !isVisible
+        exchangerTermsContainer.isHidden = !isVisible
     }
 }

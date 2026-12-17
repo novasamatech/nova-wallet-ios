@@ -1,10 +1,13 @@
 import UIKit
+import UIKit_iOS
+import Foundation_iOS
 
 final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
     private weak var networksView: SwapTokenSelectNetworksViewProtocol?
 
     func close(view: SwapTokenSelectViewProtocol?) {
-        view?.controller.dismiss(animated: true)
+        let isCoveredByAddAccountFlow = view?.controller.view.window == nil
+        view?.controller.dismiss(animated: !isCoveredByAddAccountFlow)
     }
 
     func showNetworkSelection(
@@ -42,5 +45,50 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
         )
 
         return rootController?.topModalViewController !== topControllerBefore
+    }
+
+    func showNotAvailable(from view: SwapTokenSelectViewProtocol?, viewModel: TitleDetailsSheetViewModel) {
+        let sheetView = TitleDetailsSheetViewFactory.createContentSizedView(from: viewModel)
+
+        if let titleDetailsView = sheetView as? TitleDetailsSheetViewController {
+            let locale = LocalizationManager.shared.selectedLocale
+            let rootView = titleDetailsView.rootView
+
+            rootView.apply(style: TitleDetailsSheetViewLayout.Style(
+                title: .bottomSheetTitle,
+                detailsLineHeight: 20,
+                spacing: 12,
+                actionsBottomInset: 0,
+                topInset: 7
+            ))
+            rootView.detailsLabel.apply(style: .regularSubhedlineSecondary)
+            rootView.titleLabel.textAlignment = .center
+            rootView.detailsLabel.textAlignment = .center
+            rootView.bind(details: viewModel.message.value(for: locale))
+
+            titleDetailsView.preferredContentSize.height = rootView.contentHeight(
+                model: viewModel,
+                locale: locale
+            ) + 16
+        }
+
+        sheetView.controller.modalTransitioningFactory = ModalSheetPresentationFactory(configuration: .novaManual)
+        sheetView.controller.modalPresentationStyle = .custom
+
+        view?.controller.present(sheetView.controller, animated: true)
+    }
+
+    func showAddAccountUnavailable(
+        from view: SwapTokenSelectViewProtocol?,
+        viewModel: MessageSheetViewModel<UIImage, MessageSheetNoContentViewModel>
+    ) {
+        guard
+            let view,
+            let sheetView = MessageSheetViewFactory.createNoContentView(viewModel: viewModel, allowsSwipeDown: true)
+        else {
+            return
+        }
+
+        transitToMessageSheet(sheetView, on: view)
     }
 }

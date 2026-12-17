@@ -13,6 +13,7 @@ final class SwapsTabHostViewController: UIViewController {
     let pairPrefillResolver: SwapSetupPrefillResolving
     let walletSettings: SelectedWalletSettings
     let eventCenter: EventCenterProtocol
+    let exchangerAvailability: ExchangerAvailabilityProtocol
     let localizationManager: LocalizationManagerProtocol
 
     weak var swapSetupModule: SwapSetupModuleInputProtocol?
@@ -26,6 +27,7 @@ final class SwapsTabHostViewController: UIViewController {
         pairPrefillResolver: SwapSetupPrefillResolving,
         walletSettings: SelectedWalletSettings,
         eventCenter: EventCenterProtocol,
+        exchangerAvailability: ExchangerAvailabilityProtocol,
         localizationManager: LocalizationManagerProtocol
     ) {
         self.assetListObservable = assetListObservable
@@ -33,6 +35,7 @@ final class SwapsTabHostViewController: UIViewController {
         self.pairPrefillResolver = pairPrefillResolver
         self.walletSettings = walletSettings
         self.eventCenter = eventCenter
+        self.exchangerAvailability = exchangerAvailability
         self.localizationManager = localizationManager
 
         super.init(nibName: nil, bundle: nil)
@@ -55,6 +58,11 @@ final class SwapsTabHostViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+
+        guard needsRebuild else {
+            exchangerAvailability.refresh()
+            return
+        }
 
         rebuildIfNeeded()
     }
@@ -134,6 +142,10 @@ private extension SwapsTabHostViewController {
 
 extension SwapsTabHostViewController: EventVisitorProtocol {
     func processSelectedWalletChanged(event _: SelectedWalletSwitched) {
+        guard swapSetupModule?.selectedWallet != walletSettings.value else {
+            return
+        }
+
         needsRebuild = true
         prefillResolver.cancel()
         pairPrefillResolver.cancel()

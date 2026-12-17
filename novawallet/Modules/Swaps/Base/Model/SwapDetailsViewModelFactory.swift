@@ -13,6 +13,15 @@ protocol SwapDetailsViewModelFactoryProtocol: SwapBaseViewModelFactoryProtocol {
     func slippageViewModel(slippage: BigRational, locale: Locale) -> String
 
     func walletViewModel(metaAccountResponse: MetaChainAccountResponse) -> WalletAccountViewModel?
+
+    func exchangerViewModel(
+        quote: AssetExchangeQuote,
+        receiveChain: ChainModel,
+        recipient: MetaChainAccountResponse?,
+        locale: Locale
+    ) -> SwapReviewExchangerViewModel
+
+    func exchangerTermsViewModel(isAccepted: Bool, termsURL: URL, locale: Locale) -> SwapReviewTermsViewModel
 }
 
 final class SwapDetailsViewModelFactory: SwapBaseViewModelFactory {

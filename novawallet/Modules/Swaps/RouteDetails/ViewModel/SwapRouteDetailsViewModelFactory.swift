@@ -4,11 +4,24 @@ import Foundation_iOS
 protocol SwapRouteDetailsViewModelFactoryProtocol {
     func createViewModel(
         for operation: AssetExchangeMetaOperationProtocol,
-        fee: AssetExchangeOperationFee,
+        fee: AssetExchangeOperationFee?,
         netAmountIn: Balance,
         netAmountOut: Balance,
         locale: Locale
     ) -> SwapRouteDetailsItemContent.ViewModel
+
+    func createExchangerViewModels(
+        for params: SwapRouteDetailsOperationParams,
+        recipient: AccountAddress?,
+        locale: Locale
+    ) -> [SwapRouteDetailsItemContent.ViewModel]
+}
+
+struct SwapRouteDetailsOperationParams {
+    let operation: AssetExchangeMetaOperationProtocol
+    let fee: AssetExchangeOperationFee?
+    let netAmountIn: Balance
+    let netAmountOut: Balance
 }
 
 final class SwapRouteDetailsViewModelFactory {
@@ -50,6 +63,7 @@ private extension SwapRouteDetailsViewModelFactory {
     func createAmountItem(
         from chainAsset: ChainAsset,
         amount: Balance,
+        isEstimate: Bool = false,
         locale: Locale
     ) -> AssetAmountRouteItemView.ViewModel {
         let assetDisplayInfo = chainAsset.assetDisplayInfo
@@ -63,7 +77,10 @@ private extension SwapRouteDetailsViewModelFactory {
             value: amount.decimal(assetInfo: assetDisplayInfo)
         ).value(for: locale)
 
-        return AssetAmountRouteItemView.ViewModel(imageViewModel: imageViewModel, amount: amount)
+        return AssetAmountRouteItemView.ViewModel(
+            imageViewModel: imageViewModel,
+            amount: isEstimate ? amount.approximatelyEqual() : amount
+        )
     }
 
     func createAmountItems(
@@ -116,10 +133,14 @@ private extension SwapRouteDetailsViewModelFactory {
     }
 
     func createFee(
-        from fee: AssetExchangeOperationFee,
+        from fee: AssetExchangeOperationFee?,
         chain: ChainModel,
         locale: Locale
     ) -> String {
+        guard let fee else {
+            return ""
+        }
+
         let totalAmountInFiat = fee.totalInFiat(in: chain, priceStore: priceStore)
 
         let amount = balanceViewModelFacade.priceFromFiatAmount(
@@ -134,7 +155,7 @@ private extension SwapRouteDetailsViewModelFactory {
 extension SwapRouteDetailsViewModelFactory: SwapRouteDetailsViewModelFactoryProtocol {
     func createViewModel(
         for operation: AssetExchangeMetaOperationProtocol,
-        fee: AssetExchangeOperationFee,
+        fee: AssetExchangeOperationFee?,
         netAmountIn: Balance,
         netAmountOut: Balance,
         locale: Locale
@@ -156,5 +177,68 @@ extension SwapRouteDetailsViewModelFactory: SwapRouteDetailsViewModelFactoryProt
             fee: fee,
             networkItems: createNetworkItems(from: operation)
         )
+    }
+
+    func createExchangerViewModels(
+        for params: SwapRouteDetailsOperationParams,
+        recipient: AccountAddress?,
+        locale: Locale
+    ) -> [SwapRouteDetailsItemContent.ViewModel] {
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+        let provider = ExchangerProviderInfo.name
+        let operation = params.operation
+        let netAmountIn = params.netAmountIn
+        let netAmountOut = params.netAmountOut
+
+        let amountIn = createAmountItem(from: operation.assetIn, amount: netAmountIn, locale: locale)
+        let amountOut = createAmountItem(
+            from: operation.assetOut,
+            amount: netAmountOut,
+            isEstimate: true,
+            locale: locale
+        )
+
+        let recipientDetails = recipient.map {
+            strings.swapsExchangerRouteRecipient(
+                $0.truncated(prefix: Constants.recipientPrefix, suffix: Constants.recipientSuffix)
+            )
+        }
+
+        return [
+            SwapRouteDetailsItemContent.ViewModel(
+                type: strings.swapsLabelTransfer(),
+                amountItems: [amountIn],
+                fee: createFee(from: params.fee, chain: operation.assetIn.chain, locale: locale),
+                networkItems: [operation.assetIn.chain.name, provider]
+            ),
+            SwapRouteDetailsItemContent.ViewModel(
+                type: strings.swapsLabelSwap(),
+                amountItems: [amountIn, amountOut],
+                fee: SwapBaseViewModelFactory.rateViewModel(
+                    from: RateParams(
+                        assetDisplayInfoIn: operation.assetIn.assetDisplayInfo,
+                        assetDisplayInfoOut: operation.assetOut.assetDisplayInfo,
+                        amountIn: netAmountIn,
+                        amountOut: netAmountOut
+                    ),
+                    facade: balanceViewModelFacade,
+                    locale: locale
+                ),
+                networkItems: [provider]
+            ),
+            SwapRouteDetailsItemContent.ViewModel(
+                type: strings.swapsLabelTransfer(),
+                amountItems: [amountOut],
+                fee: recipientDetails ?? "",
+                networkItems: [provider, operation.assetOut.chain.name]
+            )
+        ]
+    }
+}
+
+private extension SwapRouteDetailsViewModelFactory {
+    enum Constants {
+        static let recipientPrefix = 6
+        static let recipientSuffix = 4
     }
 }

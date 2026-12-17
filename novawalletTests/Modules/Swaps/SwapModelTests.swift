@@ -111,6 +111,45 @@ final class SwapModelTests: XCTestCase {
         }
     }
 
+    func testExchangerCanReceiveTestsEstimateLessBand() throws {
+        let model = try makeExchangerModel(slippage: BigRational(numerator: 0, denominator: 100), receiveMinBalance: 985_000)
+
+        XCTAssertEqual(model.worstCaseNetAmountOut, 980_100)
+        guard case .existense = model.checkReceiveBalanceAboveMin() else {
+            return XCTFail("expected .existense when the estimate less the band lands below the minimum")
+        }
+    }
+
+    func testExchangerWorstCaseTakesSlippageAboveBand() throws {
+        let model = try makeExchangerModel(slippage: BigRational(numerator: 2, denominator: 100), receiveMinBalance: 0)
+
+        XCTAssertEqual(model.worstCaseNetAmountOut, 970_200)
+    }
+
+    func testExchangerQuoteCheckKeepsOnlyTheSamePairInsideTheBand() throws {
+        let reviewed = makeExchangerQuote(pay: 100, receive: 200)
+        let band = ExchangerRateBand.standard
+
+        let rows: [(fresh: Result<AssetExchangeQuote, Error>, band: ExchangerRateBand?)] = [
+            (.success(makeExchangerQuote(pay: 100, receive: 198)), band),
+            (.success(makeExchangerQuote(pay: 90, receive: 200)), band),
+            (.success(makeExchangerQuote(pay: 100, receive: 197)), band),
+            (.success(makeExchangerQuote(pay: 100, receive: 200)), nil),
+            (.success(makeExchangerQuote(pay: 100, receive: 200, receiveAssetId: 2)), band),
+            (.success(makeExchangerQuote(pay: 100, receive: 200, label: .swap)), band),
+            (.failure(AssetsExchangeOperationFactoryError.noRoute), band),
+            (.failure(ExchangerQuoteError.unavailable(.serviceUnavailable)), band),
+            (.failure(ExchangerQuoteError.regionRefused), band)
+        ]
+
+        let checks = try rows.map { try checkQuote(reviewed: reviewed, fresh: $0.fresh, band: $0.band) }
+
+        XCTAssertEqual(
+            checks,
+            [.valid, .valid, .rateChange, .rateChange, .routeChanged, .routeChanged, .routeChanged, .routeChanged, .routeChanged]
+        )
+    }
+
     func testCollateralLimitBelowBalanceOffersLimitMinusFee() throws {
         let model = try makeCollateralModel(balance: 100_000, limit: 50000, feeInPayAsset: 6000, spending: 60000)
 
@@ -153,6 +192,92 @@ final class SwapModelTests: XCTestCase {
 }
 
 private extension SwapModelTests {
+    enum QuoteCheck: Equatable {
+        case valid
+        case rateChange
+        case noLiquidity
+        case routeChanged
+
+        init(_ reason: SwapModel.InvalidQuoteReason?) {
+            switch reason {
+            case .none:
+                self = .valid
+            case .rateChange:
+                self = .rateChange
+            case .noLiqudity:
+                self = .noLiquidity
+            case .routeChanged:
+                self = .routeChanged
+            }
+        }
+    }
+
+    func checkQuote(
+        reviewed: AssetExchangeQuote,
+        fresh: Result<AssetExchangeQuote, Error>,
+        band: ExchangerRateBand?
+    ) throws -> QuoteCheck {
+        let model = try makeModel(
+            quote: reviewed,
+            direction: .sell,
+            fee: makeFee(commission: nil),
+            receiveBalance: 0,
+            receiveMinBalance: 0,
+            slippage: BigRational(numerator: 0, denominator: 100)
+        )
+
+        var check: QuoteCheck?
+
+        model.asyncCheckQuoteValidity({ _, completion in completion(fresh) }, rateBand: band) { reason in
+            check = QuoteCheck(reason)
+        }
+
+        return try XCTUnwrap(check)
+    }
+
+    func makeExchangerQuote(
+        pay: Balance,
+        receive: Balance,
+        requested: Balance? = nil,
+        receiveAssetId: AssetModel.Id = 1,
+        label: AssetExchangeMetaOperationLabel = .exchange
+    ) -> AssetExchangeQuote {
+        let amountOut = requested ?? receive
+        let (amount, quote) = requested == nil ? (pay, amountOut) : (amountOut, pay)
+        let payAsset = CommissionTestFixtures.chainAsset(0)
+        let receiveAsset = CommissionTestFixtures.chainAsset(receiveAssetId)
+        let edges = CommissionTestFixtures.createPath([.exchanger])
+
+        let details = ExchangerQuote(
+            pair: ExchangerPair(pay: payAsset.chainAssetId, receive: receiveAsset.chainAssetId),
+            payAmount: pay,
+            receiveEstimate: receive,
+            limits: ExchangerPayLimits(min: 1, max: nil),
+            durationMinutes: nil,
+            warning: nil
+        )
+
+        let operation = StubMetaOperation(
+            assetIn: payAsset,
+            assetOut: receiveAsset,
+            amountIn: pay,
+            amountOut: amountOut,
+            label: label
+        )
+
+        return AssetExchangeQuote(
+            route: AssetExchangeRoute(
+                items: edges.map { AssetExchangeRouteItem(edge: $0, amount: amount, quote: quote, details: .exchanger(details)) },
+                amount: amount,
+                direction: requested == nil ? .sell : .buy
+            ),
+            metaOperations: [operation],
+            metaOperationIndexByEdge: [0],
+            executionTimes: [],
+            commission: nil
+        )
+    }
+
     func makeHydraChain() throws -> ChainModel {
         let json = """
         {"chainId": "\(KnowChainId.hydra)", "name": "Hydration", "addressPrefix": 63, "nodes": [],
@@ -340,10 +465,42 @@ private extension SwapModelTests {
             commission: fee.commission
         )
 
+        return try makeModel(
+            quote: quote,
+            direction: direction,
+            fee: fee,
+            receiveBalance: receiveBalance,
+            receiveMinBalance: receiveMinBalance,
+            slippage: slippage
+        )
+    }
+
+    func makeExchangerModel(slippage: BigRational, receiveMinBalance: Balance) throws -> SwapModel {
+        try makeModel(
+            quote: makeExchangerQuote(pay: 2_000_000, receive: 990_000, requested: 1_000_000),
+            direction: .buy,
+            fee: makeFee(commission: nil),
+            receiveBalance: 0,
+            receiveMinBalance: receiveMinBalance,
+            slippage: slippage
+        )
+    }
+
+    func makeModel(
+        quote: AssetExchangeQuote,
+        direction: AssetConversion.Direction,
+        fee: AssetExchangeFee,
+        receiveBalance: Balance,
+        receiveMinBalance: Balance,
+        slippage: BigRational
+    ) throws -> SwapModel {
+        let payChainAsset = try XCTUnwrap(CommissionTestFixtures.chain.chainAsset(for: 0))
+        let receiveChainAsset = try XCTUnwrap(CommissionTestFixtures.chain.chainAsset(for: 1))
+
         let quoteArgs = AssetConversion.QuoteArgs(
             assetIn: payChainAsset.chainAssetId,
             assetOut: receiveChainAsset.chainAssetId,
-            amount: quoteAmountOut,
+            amount: quote.route.amount,
             direction: direction
         )
 

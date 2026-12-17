@@ -8,6 +8,20 @@ protocol SwapTokensFlowStateProtocol {
 
     var generalLocalSubscriptionFactory: GeneralStorageSubscriptionFactoryProtocol { get }
 
+    var exchangerAvailability: ExchangerAvailabilityProtocol { get }
+
+    var hasExchangerEdges: Bool { get }
+
+    func fundingRouteWrapper(
+        to destination: ChainAssetId,
+        availability: ExchangerAvailabilityState
+    ) -> CompoundOperationWrapper<Bool?>
+    func updateWallet(_ wallet: MetaAccountModel)
+    func subscribeAssetExchangeService(
+        for target: AnyObject,
+        onChange: @escaping (AssetsExchangeServiceProtocol) -> Void
+    )
+
     func setupAssetExchangeService() -> AssetsExchangeServiceProtocol
     func setupWalletDelayedCallExecProvider() -> WalletDelayedExecutionProviding
 }
@@ -15,12 +29,15 @@ protocol SwapTokensFlowStateProtocol {
 final class SwapTokensFlowState {
     let assetListObservable: AssetListModelObservable
     let priceStore: AssetExchangePriceStoring
-    let assetExchangeParams: AssetExchangeGraphProvidingParams
+    private(set) var assetExchangeParams: AssetExchangeGraphProvidingParams
     let generalLocalSubscriptionFactory: GeneralStorageSubscriptionFactoryProtocol
     let commissionPolicy: AssetExchangeCommissionPolicyProtocol
 
-    private var assetExchangeService: AssetsExchangeServiceProtocol?
+    private let exchangeService = Observable<NotEqualWrapper<AssetsExchangeServiceProtocol?>>(state: .init(value: nil))
+    private weak var currentGraphProvider: AssetsExchangeGraphProviding?
     private var delayedCallExecProvider: WalletDelayedExecutionProviding?
+
+    private(set) var hasExchangerEdges = false
 
     init(
         assetListObservable: AssetListModelObservable,
@@ -44,12 +61,64 @@ final class SwapTokensFlowState {
     }
 
     deinit {
-        assetExchangeService?.throttle()
-        assetExchangeService = nil
+        exchangeService.state.value?.throttle()
+        delayedCallExecProvider?.throttle()
     }
 }
 
 extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
+    var exchangerAvailability: ExchangerAvailabilityProtocol {
+        ExchangerAvailability.shared
+    }
+
+    func fundingRouteWrapper(
+        to destination: ChainAssetId,
+        availability: ExchangerAvailabilityState
+    ) -> CompoundOperationWrapper<Bool?> {
+        guard let currentGraphProvider else { return .createWithResult(nil) }
+
+        let graphWrapper = currentGraphProvider.asyncWaitGraphWrapper()
+        let operation = ClosureOperation<Bool?> { [chainRegistry = assetExchangeParams.chainRegistry] in
+            let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+            guard ExchangerCatalogueGate().matchesFundingRoutes(
+                to: destination, in: graph, availability: availability, chainRegistry: chainRegistry
+            ) else {
+                return nil
+            }
+
+            return !graph.fetchAssetsIn(given: destination).isEmpty
+        }
+
+        operation.addDependency(graphWrapper.targetOperation)
+        return graphWrapper.insertingTail(operation: operation)
+    }
+
+    func updateWallet(_ wallet: MetaAccountModel) {
+        guard assetExchangeParams.updateWalletIfNeeded(wallet) else {
+            return
+        }
+
+        currentGraphProvider = nil
+        hasExchangerEdges = false
+        exchangeService.state.value?.throttle()
+        exchangeService.state = .init(value: nil)
+        delayedCallExecProvider?.throttle()
+        delayedCallExecProvider = nil
+    }
+
+    func subscribeAssetExchangeService(
+        for target: AnyObject,
+        onChange: @escaping (AssetsExchangeServiceProtocol) -> Void
+    ) {
+        _ = setupAssetExchangeService()
+
+        exchangeService.addObserver(with: target, sendStateOnSubscription: true, queue: .main) { _, state in
+            if let service = state.value {
+                onChange(service)
+            }
+        }
+    }
+
     func setupWalletDelayedCallExecProvider() -> WalletDelayedExecutionProviding {
         if let delayedCallExecProvider {
             return delayedCallExecProvider
@@ -74,8 +143,8 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
     }
 
     func setupAssetExchangeService() -> AssetsExchangeServiceProtocol {
-        if let assetExchangeService {
-            return assetExchangeService
+        if let service = exchangeService.state.value {
+            return service
         }
 
         let exchangesStateMediator = AssetsExchangeStateMediator()
@@ -99,11 +168,23 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
 
         let graphProvider = AssetExchangeFacade.createGraphProvider(
             for: assetExchangeParams,
-            feeSupportProvider: feeSupportProvider,
-            exchangesStateMediator: exchangesStateMediator,
-            pathCostEstimator: pathCostEstimator,
-            delayedCallExecProvider: delayedCallExecProvider
+            dependencies: AssetExchangeGraphProvidingDependencies(
+                feeSupportProvider: feeSupportProvider,
+                exchangesStateMediator: exchangesStateMediator,
+                pathCostEstimator: pathCostEstimator,
+                delayedCallExecProvider: delayedCallExecProvider,
+                exchangerProvider: createExchangerProvider()
+            )
         )
+
+        currentGraphProvider = graphProvider
+        graphProvider.subscribeGraph(self, notifyingIn: .main) { [weak self, weak graphProvider] graph in
+            guard let self, let graphProvider, currentGraphProvider === graphProvider else {
+                return
+            }
+
+            hasExchangerEdges = graph?.hasExchangerEdges ?? false
+        }
 
         let service = AssetsExchangeService(
             graphProvider: graphProvider,
@@ -117,8 +198,55 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
 
         service.setup()
 
-        assetExchangeService = service
+        exchangeService.state = .init(value: service)
 
         return service
+    }
+}
+
+private extension SwapTokensFlowState {
+    func createExchangerProvider() -> ExchangerAssetsExchangeProvider {
+        let params = assetExchangeParams
+        let availability = exchangerAvailability
+        let priceStore = priceStore
+
+        return ExchangerAssetsExchangeProvider(
+            availability: availability,
+            chainRegistry: params.chainRegistry,
+            pathCostEstimator: AssetsExchangePathCostEstimator(
+                priceStore: priceStore,
+                chainRegistry: params.chainRegistry
+            ),
+            operationQueue: params.operationQueue,
+            logger: params.logger
+        ) { graphProxy in
+            ExchangerExecutionContext(
+                wallet: params.wallet,
+                apiClient: ExchangerApiClient.shared,
+                availability: availability,
+                store: SwapHistoryStore(storageFacade: params.userDataStorageFacade),
+                tracker: ExchangerOrderTracker.shared,
+                depositHostFactory: ExchangerDepositHostFactory(
+                    wallet: params.wallet,
+                    chainRegistry: params.chainRegistry,
+                    signingWrapperFactory: params.signingWrapperFactory,
+                    feeEstimatingFactory: AssetExchangeFeeEstimatingFactory(
+                        graphProxy: graphProxy,
+                        operationQueue: params.operationQueue,
+                        feeBufferInPercentage: AssetExchangeFeeConstants.feeBufferInPercentage
+                    ),
+                    userStorageFacade: params.userDataStorageFacade,
+                    substrateStorageFacade: params.substrateStorageFacade,
+                    trackingFacade: TransactionTrackingFacade.shared,
+                    operationQueue: params.operationQueue,
+                    logger: params.logger
+                ),
+                chainRegistry: params.chainRegistry,
+                priceStore: priceStore,
+                operationQueue: params.operationQueue,
+                timeProvider: { Date() },
+                logger: params.logger
+            )
+        }
     }
 }

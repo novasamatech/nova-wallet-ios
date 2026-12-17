@@ -16,6 +16,7 @@ struct SwapIssueCheckParams {
     let isPayAmountHidden: Bool
     let wasShowingInsufficientBalance: Bool
     let isAwaitingPayBalance: Bool
+    let exchangerRefusal: ExchangerRegionRefusal?
 }
 
 extension SwapIssueCheckParams {
@@ -28,12 +29,31 @@ extension SwapIssueCheckParams {
         payChainAsset != nil && receiveChainAsset != nil && hasEnteredAmount && (quoteResult == nil || isFeePending)
     }
 
-    var hasNoRoute: Bool {
+    var quoteFailure: SwapQuoteFailure? {
         guard case let .failure(error) = quoteResult else {
-            return false
+            return nil
         }
 
-        return SwapQuoteFailure(error: error) == .noRoute
+        let failure = SwapQuoteFailure(error: error)
+
+        guard
+            failure == .noRoute,
+            let payId = payChainAsset?.chainAssetId,
+            let receiveId = receiveChainAsset?.chainAssetId,
+            exchangerRefusal?.refuses(pay: payId, receive: receiveId) == true else {
+            return failure
+        }
+
+        return .exchangerRegionRefused
+    }
+
+    var hasNoRoute: Bool {
+        switch quoteFailure {
+        case .noRoute, .exchangerRegionRefused:
+            true
+        default:
+            false
+        }
     }
 }
 

@@ -8,6 +8,7 @@ final class SwapTokenSelectInteractor {
     let side: SwapTokenSelectionSide
     let counterpart: ChainAsset?
     let networksStore: SwapTokenSelectNetworksStoring
+    let chainRegistry: ChainRegistryProtocol
     let operationQueue: OperationQueue
 
     private var assetExchangeService: AssetsExchangeServiceProtocol?
@@ -20,18 +21,21 @@ final class SwapTokenSelectInteractor {
         side: SwapTokenSelectionSide,
         counterpart: ChainAsset?,
         networksStore: SwapTokenSelectNetworksStoring,
+        chainRegistry: ChainRegistryProtocol,
         operationQueue: OperationQueue
     ) {
         self.state = state
         self.side = side
         self.counterpart = counterpart
         self.networksStore = networksStore
+        self.chainRegistry = chainRegistry
         self.operationQueue = operationQueue
     }
 
     deinit {
         universeCallStore.cancel()
         swappableCallStore.cancel()
+        state.exchangerAvailability.unsubscribe(self)
     }
 }
 
@@ -44,6 +48,22 @@ private extension SwapTokenSelectInteractor {
         state.assetListObservable.addObserver(with: self) { [weak self] _, newState in
             self?.presenter?.didReceive(assetList: newState.value)
         }
+    }
+
+    func subscribeExchangerAvailability() {
+        let availability = state.exchangerAvailability
+
+        availability.subscribe(self, notifyingIn: .main) { [weak self] availabilityState in
+            guard let self else {
+                return
+            }
+
+            presenter?.didReceive(
+                exchangerRefusal: ExchangerRegionRefusal(state: availabilityState, chainRegistry: chainRegistry)
+            )
+        }
+
+        availability.refreshCatalogueIfStale()
     }
 
     func subscribeRoutes() {
@@ -64,7 +84,15 @@ private extension SwapTokenSelectInteractor {
         }
 
         fetch(wrapper: wrapper, callStore: universeCallStore) { [weak self] chainAssetIds in
-            self?.presenter?.didReceive(routeUniverse: chainAssetIds)
+            guard let self else {
+                return
+            }
+
+            let chains = Set(chainAssetIds.map(\.chainId)).reduce(into: [ChainModel.Id: ChainModel]()) {
+                $0[$1] = self.chainRegistry.getChain(for: $1)
+            }
+
+            presenter?.didReceive(routeUniverse: chainAssetIds, chains: chains)
         }
     }
 
@@ -121,6 +149,7 @@ extension SwapTokenSelectInteractor: SwapTokenSelectInteractorInputProtocol {
 
         subscribeAssetList()
         subscribeRoutes()
+        subscribeExchangerAvailability()
     }
 
     func refreshRoutes() {

@@ -27,6 +27,12 @@ struct SwapPriceDifferenceViewModel {
     let difference: DifferenceViewModel?
 }
 
+struct SwapExchangerDetailsViewModel: Equatable {
+    let showsExecutionTime: Bool
+    let showsSlippage: Bool
+    let warning: String?
+}
+
 enum FeeSelectionViewModel: Int, CaseIterable {
     case utilityAsset
     case payAsset
