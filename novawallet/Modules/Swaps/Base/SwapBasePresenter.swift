@@ -335,8 +335,11 @@ class SwapBasePresenter {
 }
 
 extension SwapBasePresenter {
-    func invalidateValidation() {
+    @discardableResult
+    func invalidateValidation() -> Bool {
+        let wasValidating = validationId != nil
         validationId = nil
+        return wasValidating
     }
 
     private func duringValidation<Value>(_ action: @escaping (Value) -> Void) -> (Value) -> Void {

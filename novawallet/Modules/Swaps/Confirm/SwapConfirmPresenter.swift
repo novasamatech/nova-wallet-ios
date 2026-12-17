@@ -499,7 +499,10 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
     }
 
     func confirm() {
-        guard !exchangerState.hasSubmitted, !exchangerState.isRegionRefused else {
+        guard
+            !exchangerState.hasSubmitted,
+            !exchangerState.isRegionRefused,
+            quote?.hasExchangeOperation != true || exchangerDependencies.settingsManager.exchangerTermsAccepted else {
             return
         }
 
