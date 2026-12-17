@@ -568,7 +568,7 @@ private final class SuccessfulAssetsExchangeServiceStub: AssetsExchangeServicePr
 
     func fetchQuoteWrapper(
         for _: AssetConversion.QuoteArgs,
-        options _: AssetExchangeQuoteOptions
+        scope _: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote> {
         fatalError("Unused")
     }

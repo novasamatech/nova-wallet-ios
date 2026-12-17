@@ -7,7 +7,7 @@ enum ExchangerDepositHostFactoryError: Error {
     case connectionUnavailable
 }
 
-final class ExchangerDepositHostFactory {
+struct ExchangerDepositHostFactory {
     let wallet: MetaAccountModel
     let chainRegistry: ChainRegistryProtocol
     let signingWrapperFactory: SigningWrapperFactoryProtocol
@@ -17,28 +17,6 @@ final class ExchangerDepositHostFactory {
     let trackingFacade: TransactionTrackingFacadeProtocol
     let operationQueue: OperationQueue
     let logger: LoggerProtocol
-
-    init(
-        wallet: MetaAccountModel,
-        chainRegistry: ChainRegistryProtocol,
-        signingWrapperFactory: SigningWrapperFactoryProtocol,
-        feeEstimatingFactory: ExtrinsicCustomFeeEstimatingFactoryProtocol,
-        userStorageFacade: StorageFacadeProtocol,
-        substrateStorageFacade: StorageFacadeProtocol,
-        trackingFacade: TransactionTrackingFacadeProtocol,
-        operationQueue: OperationQueue,
-        logger: LoggerProtocol
-    ) {
-        self.wallet = wallet
-        self.chainRegistry = chainRegistry
-        self.signingWrapperFactory = signingWrapperFactory
-        self.feeEstimatingFactory = feeEstimatingFactory
-        self.userStorageFacade = userStorageFacade
-        self.substrateStorageFacade = substrateStorageFacade
-        self.trackingFacade = trackingFacade
-        self.operationQueue = operationQueue
-        self.logger = logger
-    }
 }
 
 private extension ExchangerDepositHostFactory {

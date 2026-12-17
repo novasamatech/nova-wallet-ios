@@ -20,7 +20,6 @@ final class AssetsExchangeRouteManager {
     let possiblePaths: [AssetExchangeGraphPath]
     let pathCostEstimator: AssetsExchangePathCostEstimating
     let commissionPolicy: AssetExchangeCommissionPolicyProtocol?
-    let quoteOptions: AssetExchangeQuoteOptions
     let operationQueue: OperationQueue
     let logger: LoggerProtocol
 
@@ -28,14 +27,12 @@ final class AssetsExchangeRouteManager {
         possiblePaths: [AssetExchangeGraphPath],
         pathCostEstimator: AssetsExchangePathCostEstimating,
         commissionPolicy: AssetExchangeCommissionPolicyProtocol?,
-        quoteOptions: AssetExchangeQuoteOptions = AssetExchangeQuoteOptions(),
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
         self.possiblePaths = possiblePaths
         self.pathCostEstimator = pathCostEstimator
         self.commissionPolicy = commissionPolicy
-        self.quoteOptions = quoteOptions
         self.operationQueue = operationQueue
         self.logger = logger
     }
@@ -45,8 +42,6 @@ final class AssetsExchangeRouteManager {
         direction: AssetConversion.Direction,
         amountWrapper: CompoundOperationWrapper<Balance>
     ) -> CompoundOperationWrapper<AssetExchangeRoute> {
-        let context = quoteOptions
-
         let wrappers: [CompoundOperationWrapper<AssetExchangeRouteItem>]
         wrappers = path.quoteIteration(for: direction).reduce([]) { prevWrappers, item in
             let prevWrapper = prevWrappers.last
@@ -58,7 +53,7 @@ final class AssetsExchangeRouteManager {
                 let prevRouteItem = try prevWrapper?.targetOperation.extractNoCancellableResultData()
                 let amountIn = try prevRouteItem?.quote ?? amountWrapper.targetOperation.extractNoCancellableResultData()
 
-                return item.quoteWithDetails(amount: amountIn, direction: direction, context: context)
+                return item.quoteWithDetails(amount: amountIn, direction: direction)
             }
 
             if let prevWrapper {
@@ -116,15 +111,7 @@ extension AssetsExchangeRouteManager {
         for amount: Balance,
         direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeRoute?> {
-        let outcomeWrapper = fetchRouteOutcome(for: amount, direction: direction)
-
-        let mappingOperation = ClosureOperation<AssetExchangeRoute?> {
-            try outcomeWrapper.targetOperation.extractNoCancellableResultData().route
-        }
-
-        mappingOperation.addDependency(outcomeWrapper.targetOperation)
-
-        return outcomeWrapper.insertingTail(operation: mappingOperation)
+        fetchRouteOutcome(for: amount, direction: direction).mapped { $0.route }
     }
 
     func fetchRouteOutcome(

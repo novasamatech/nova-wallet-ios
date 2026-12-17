@@ -241,7 +241,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
     }
 
     private func fetchQuote(args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
-        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, options: .init(scope: scope))
+        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, scope: scope)
 
         executeCancellable(
             wrapper: wrapper,
@@ -382,7 +382,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         scope: AssetExchangeQuoteScope,
         completion: @escaping (Result<AssetExchangeQuote, Error>) -> Void
     ) {
-        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, options: .init(scope: scope))
+        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, scope: scope)
 
         execute(
             wrapper: wrapper,

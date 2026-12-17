@@ -336,7 +336,7 @@ extension SwapSetupInteractor: SwapSetupInteractorInputProtocol {
     func estimateMaxFee(for quoteArgs: AssetConversion.QuoteArgs, slippage: BigRational, feeAsset: ChainAsset) {
         maxFeeEstimateCall.cancel()
 
-        let quoteWrapper = assetsExchangeService.fetchQuoteWrapper(for: quoteArgs)
+        let quoteWrapper = assetsExchangeService.fetchQuoteWrapper(for: quoteArgs, scope: .automatic)
 
         let feeWrapper = OperationCombiningService<AssetExchangeFee>.compoundNonOptionalWrapper(
             operationQueue: operationQueue

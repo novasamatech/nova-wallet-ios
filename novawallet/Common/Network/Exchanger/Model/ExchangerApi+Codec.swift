@@ -27,8 +27,8 @@ extension ExchangerApi {
 
 extension ExchangerApi.QuoteRequest {
     init(request: ExchangerQuoteRequest) throws {
-        from = ExchangerApi.AssetRef(chainAssetId: request.payAsset.chainAssetId)
-        to = ExchangerApi.AssetRef(chainAssetId: request.receiveAsset.chainAssetId)
+        from = request.payAsset.chainAssetId
+        to = request.receiveAsset.chainAssetId
 
         switch request.requested {
         case let .pay(amount):
@@ -49,8 +49,8 @@ extension ExchangerApi.QuoteRequest {
 
 extension ExchangerApi.OrderRequest {
     init(request: ExchangerOrderRequest, payAmount: ExchangerAmount) {
-        from = ExchangerApi.AssetRef(chainAssetId: request.payAsset.chainAssetId)
-        to = ExchangerApi.AssetRef(chainAssetId: request.receiveAsset.chainAssetId)
+        from = request.payAsset.chainAssetId
+        to = request.receiveAsset.chainAssetId
         self.payAmount = payAmount
         payoutAddress = request.payoutAddress
         refundAddress = request.refundAddress

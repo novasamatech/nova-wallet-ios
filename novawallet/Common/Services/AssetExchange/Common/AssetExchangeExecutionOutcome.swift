@@ -34,17 +34,8 @@ extension CompoundOperationWrapper where ResultType == Balance {
     func executedStep(
         submittedTxHash: @escaping () -> ExtrinsicHash?
     ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
-        let amountOutOperation = targetOperation
-
-        let stepOperation = ClosureOperation<AssetExchangeExecutedStep> {
-            AssetExchangeExecutedStep(
-                amountOut: try amountOutOperation.extractNoCancellableResultData(),
-                txHash: submittedTxHash()
-            )
-        }
-
-        stepOperation.addDependency(amountOutOperation)
-
-        return insertingTail(operation: stepOperation).failingWithSubmissionStage(submittedTxHash)
+        mapped { amountOut in
+            AssetExchangeExecutedStep(amountOut: amountOut, txHash: submittedTxHash())
+        }.failingWithSubmissionStage(submittedTxHash)
     }
 }

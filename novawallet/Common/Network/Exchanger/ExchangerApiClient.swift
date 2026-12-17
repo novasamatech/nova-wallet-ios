@@ -277,15 +277,10 @@ private extension ExchangerApiClient {
                 return sendWrapper
             }
 
-            let checkOperation = ClosureOperation<NovaAuthResponse> {
-                let response = try sendWrapper.targetOperation.extractNoCancellableResultData()
+            return sendWrapper.mapped { response in
                 try simulation.check(response, for: route)
                 return response
             }
-
-            checkOperation.addDependency(sendWrapper.targetOperation)
-
-            return sendWrapper.insertingTail(operation: checkOperation)
         }
 
         responseWrapper.addDependency(wrapper: endpointWrapper)
