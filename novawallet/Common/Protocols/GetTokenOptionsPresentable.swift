@@ -68,27 +68,7 @@ extension GetTokenOptionsPresentable {
         view?.controller.present(bottomSheet.controller, animated: true)
     }
 
-    func pushSwapFlow(from view: ControllerBackedProtocol?, receiving chainAsset: ChainAsset) {
-        guard let wallet = SelectedWalletSettings.shared.value else {
-            return
-        }
-
-        let state = SwapTokensFlowState(
-            assetListObservable: assetListObservable,
-            assetExchangeParams: AssetExchangeGraphProvidingParams(wallet: wallet)
-        )
-
-        pushSwapFlow(
-            from: view,
-            state: state,
-            initState: SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset),
-            source: .getToken
-        )
-    }
-}
-
-private extension GetTokenOptionsPresentable {
-    func showGetTokensByCrosschain(
+    private func showGetTokensByCrosschain(
         from view: ControllerBackedProtocol?,
         origins: [ChainAsset],
         destination: ChainAsset,
