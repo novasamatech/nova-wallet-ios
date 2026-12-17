@@ -8,6 +8,7 @@ import XCTest
 
 final class EvmHistoryResolutionTests: XCTestCase {
     fileprivate typealias Log = EthereumTransactionReceipt.Log
+    fileprivate typealias Source = TransactionHistoryItemSource
     private let storage = SubstrateStorageTestFacade()
     private lazy var repository = SubstrateRepositoryFactory(storageFacade: storage).createTxRepository()
     private let queue = OperationQueue()
@@ -43,7 +44,6 @@ final class EvmHistoryResolutionTests: XCTestCase {
         try save([token])
         try resolve(.included(inclusion(logs: [first, second])))
         XCTAssertEqual(try read(token).status, .pending)
-
         try process(second, response: .success(Data("null".utf8)))
         try process(first, response: .success(JSONEncoder().encode(receipt(logs: [first, second]))))
         XCTAssertEqual(try read(token).status, .pending)
@@ -54,7 +54,6 @@ final class EvmHistoryResolutionTests: XCTestCase {
         let token = row(.evmAsset)
         let first = try transferLog(amountHex: "28")
         let second = try transferLog(amountHex: "32")
-
         try process(first, response: .failure(JSONRPCOperationError.timeout), subscriber: receiver)
         XCTAssertEqual(try read(token).status, .pending)
         try save([token])
@@ -152,24 +151,25 @@ final class EvmHistoryResolutionTests: XCTestCase {
         try save([native, token])
         try resolve(.included(inclusion()))
         try resolve(.dropped(.nonceConsumed))
-
         XCTAssertEqual(try read(native).status, .success)
         XCTAssertEqual(try read(native).fee, "42")
         XCTAssertEqual(try read(token).status, .pending)
         XCTAssertEqual(try read(token).blockNumber, 8)
     }
 
-    func testCreditReplacesDraftAmountAndSurvivesAnotherDraft() throws {
+    func testCorrectedDraftKeepsReceiptFeeWithoutBlockNumber() throws {
         let token = row(.evmAsset)
+        let other = try transferLog(receiver: contract)
+        try process(other, response: .failure(JSONRPCOperationError.timeout), subscriber: contract)
+        try resolve(.included(inclusion(logs: [other], blockNumber: nil)))
+        XCTAssertEqual(try read(token).status, .success)
         try save([token])
-        try resolve(.included(inclusion(logs: [transferLog()])))
-        try save([token])
-
         let stored = try read(token)
-        XCTAssertEqual(stored.status, .success)
-        XCTAssertEqual(stored.amountInPlank, "90")
+        XCTAssertEqual(stored.receiver, receiver)
+        XCTAssertEqual(stored.status, .pending)
         XCTAssertEqual(stored.fee, "42")
-        XCTAssertEqual(stored.blockNumber, 8)
+        try save([token])
+        XCTAssertEqual(try read(token).fee, "42")
     }
 
     func testTransferEvidenceMustBeUniqueAndMatchAllParticipants() throws {
@@ -185,9 +185,16 @@ final class EvmHistoryResolutionTests: XCTestCase {
             [try transferLog(topic: block)],
             [log, log]
         ] {
-            try resolve(.included(inclusion(logs: logs)))
+            try resolve(.included(inclusion(logs: logs, blockNumber: nil)))
             XCTAssertEqual(try read(token).status, .pending)
         }
+
+        try resolve(.included(inclusion(logs: [log], blockNumber: nil)))
+        try save([token])
+        let stored = try read(token)
+        XCTAssertEqual(stored.status, .success)
+        XCTAssertEqual(stored.amountInPlank, "90")
+        XCTAssertEqual(stored.fee, "42")
     }
 
     func testMalformedLogsDoNotSuppressExecutionEvidence() throws {
@@ -205,13 +212,12 @@ final class EvmHistoryResolutionTests: XCTestCase {
         try save([token])
         try resolve(.dropped(.nonceConsumed))
         XCTAssertEqual(try read(token).fee, "0")
-
-        try resolve(.includedFailed(inclusion(), .evmReverted))
+        try resolve(.includedFailed(inclusion(blockNumber: nil), .evmReverted))
+        try save([token])
         try resolve(.dropped(.nonceConsumed))
-
         XCTAssertEqual(try read(token).status, .failed)
         XCTAssertEqual(try read(token).fee, "42")
-        XCTAssertEqual(try read(token).blockNumber, 8)
+        XCTAssertNil(try read(token).blockNumber)
     }
 
     func testPickupFiltersBeforeDecodingAndRecoversLegacyRowsAfterRegistration() throws {
@@ -303,11 +309,7 @@ private extension EvmHistoryResolutionTests {
         )
     }
 
-    func row(
-        _ source: TransactionHistoryItemSource,
-        chainId: String = "chain",
-        txHash: Data? = nil
-    ) -> TransactionHistoryItem {
+    func row(_ source: Source, chainId: String = "chain", txHash: Data? = nil) -> TransactionHistoryItem {
         let details = PersistTransferDetails(
             sender: sender,
             receiver: receiver,
@@ -360,11 +362,11 @@ private extension EvmHistoryResolutionTests {
         )
     }
 
-    func inclusion(logs: [Log]? = nil) -> TransactionInclusion {
+    func inclusion(logs: [Log]? = nil, blockNumber: UInt64? = 8) -> TransactionInclusion {
         let receipt = receipt(logs: logs)
         return TransactionInclusion(
             blockHash: block,
-            blockNumber: 8,
+            blockNumber: blockNumber,
             actualFee: receipt.fee,
             transfers: EvmEventParser().transfers(in: receipt)
         )
