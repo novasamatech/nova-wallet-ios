@@ -1,12 +1,7 @@
 import UIKit
 import UIKit_iOS
 
-final class SwapReviewRecipientHeaderCell: RowView<IconDetailsView>, StackTableViewCellProtocol {
-    var titleLabel: UILabel { rowContentView.detailsLabel }
-    var iconView: UIImageView { rowContentView.imageView }
-
-    private var iconViewModel: ImageViewModelProtocol?
-
+final class SwapReviewRecipientHeaderCell: RowView<LoadableIconDetailsView>, StackTableViewCellProtocol {
     convenience init() {
         self.init(frame: .zero)
     }
@@ -14,7 +9,15 @@ final class SwapReviewRecipientHeaderCell: RowView<IconDetailsView>, StackTableV
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        configure()
+        backgroundColor = .clear
+        borderView.strokeWidth = 0
+        isUserInteractionEnabled = false
+
+        rowContentView.iconWidth = SwapReviewDetailsConstants.accountIconSize
+        rowContentView.spacing = SwapReviewDetailsConstants.accountIconSpacing
+        rowContentView.imageView.snp.makeConstraints { $0.height.equalTo(rowContentView.iconWidth) }
+        rowContentView.detailsLabel.apply(style: .semiboldCaps1Accent)
+        rowContentView.detailsLabel.numberOfLines = 1
     }
 
     @available(*, unavailable)
@@ -23,44 +26,12 @@ final class SwapReviewRecipientHeaderCell: RowView<IconDetailsView>, StackTableV
     }
 
     func bind(title: String, iconViewModel: ImageViewModelProtocol?) {
-        self.iconViewModel?.cancel(on: iconView)
-        self.iconViewModel = iconViewModel
-
-        titleLabel.text = title
-        iconView.image = nil
-
-        iconViewModel?.loadImage(
-            on: iconView,
-            targetSize: CGSize(width: Constants.iconSize, height: Constants.iconSize),
-            animated: true
-        )
+        rowContentView.bind(viewModel: StackCellViewModel(details: title, imageViewModel: iconViewModel))
     }
 }
 
-private extension SwapReviewRecipientHeaderCell {
-    func configure() {
-        backgroundColor = .clear
-        borderView.strokeWidth = 0
-        isUserInteractionEnabled = false
-
-        rowContentView.mode = .iconDetails
-        rowContentView.iconWidth = Constants.iconSize
-        rowContentView.spacing = Constants.iconSpacing
-        titleLabel.apply(style: .semiboldCaps1Accent)
-        titleLabel.numberOfLines = 1
-    }
-
-    enum Constants {
-        static let iconSize: CGFloat = 16
-        static let iconSpacing: CGFloat = 8
-    }
-}
-
-final class SwapReviewRecipientCell: SwapReviewDetailsCell<GenericPairValueView<UIImageView, MultiValueView>> {
-    var iconView: UIImageView { valueContentView.fView }
-    var accountView: MultiValueView { valueContentView.sView }
-
-    private var iconViewModel: ImageViewModelProtocol?
+final class SwapReviewRecipientCell: SwapReviewDetailsCell<LoadableGenericIconDetailsView<MultiValueView>> {
+    private var accountView: MultiValueView { valueContentView.detailsView }
 
     override func configure() {
         super.configure()
@@ -68,13 +39,13 @@ final class SwapReviewRecipientCell: SwapReviewDetailsCell<GenericPairValueView<
         showsInfo = false
         isUserInteractionEnabled = false
 
-        valueContentView.makeHorizontal()
+        valueContentView.iconWidth = SwapReviewDetailsConstants.accountIconSize
         valueContentView.spacing = SwapReviewDetailsConstants.accountIconSpacing
-        valueContentView.stackView.alignment = .center
-
-        iconView.contentMode = .scaleAspectFit
-        iconView.snp.makeConstraints {
-            $0.size.equalTo(SwapReviewDetailsConstants.accountIconSize)
+        valueContentView.imageView.contentMode = .scaleAspectFit
+        valueContentView.imageView.snp.remakeConstraints {
+            // The stack collapses the icon to zero width when the wallet has no image.
+            $0.width.equalTo(valueContentView.iconWidth).priority(UILayoutPriority.required.rawValue - 1)
+            $0.height.equalTo(valueContentView.iconWidth)
         }
 
         accountView.valueTop.apply(style: .footnotePrimary)
@@ -84,20 +55,8 @@ final class SwapReviewRecipientCell: SwapReviewDetailsCell<GenericPairValueView<
     }
 
     func bind(viewModel: WalletAccountViewModel) {
-        iconViewModel?.cancel(on: iconView)
-        iconViewModel = viewModel.walletIcon
-
-        iconView.image = nil
-        iconView.isHidden = viewModel.walletIcon == nil
-
-        let size = SwapReviewDetailsConstants.accountIconSize
-
-        viewModel.walletIcon?.loadImage(
-            on: iconView,
-            targetSize: CGSize(width: size, height: size),
-            animated: true
-        )
-
+        valueContentView.imageView.isHidden = viewModel.walletIcon == nil
+        valueContentView.bind(imageViewModel: viewModel.walletIcon)
         accountView.bind(topValue: viewModel.walletName ?? "", bottomValue: viewModel.address.truncated)
     }
 }
