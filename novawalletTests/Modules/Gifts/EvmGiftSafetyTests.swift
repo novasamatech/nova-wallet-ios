@@ -71,9 +71,9 @@ final class EvmGiftSafetyTests: XCTestCase {
     func testSharingAndReclaimUseDifferentReserves() {
         let dynamicFee = EvmFeeModel(
             gasLimit: 21000,
-            eip1559: .nova(baseFee: 10000000000, nodeTip: 1000000000)
+            eip1559: .nova(baseFee: 10_000_000_000, nodeTip: 1_000_000_000)
         )
-        let amount: BigUInt = 300000000000000
+        let amount: BigUInt = 300_000_000_000_000
         let minimum = amount + dynamicFee.reserve
 
         func quote(_ balance: BigUInt) -> GiftSpendQuote {
@@ -82,7 +82,7 @@ final class EvmGiftSafetyTests: XCTestCase {
 
         XCTAssertTrue(quote(minimum).canShare)
         XCTAssertFalse(quote(minimum - 1).canShare)
-        XCTAssertFalse(quote(210000000000000).canShare)
+        XCTAssertFalse(quote(210_000_000_000_000).canShare)
         XCTAssertEqual(quote(minimum).reclaimAmount, amount)
         XCTAssertEqual(quote(dynamicFee.fee).reclaimAmount, 0)
         XCTAssertEqual(quote(dynamicFee.fee + 1).reclaimAmount, 1)
@@ -259,12 +259,13 @@ private extension EvmGiftSafetyTests {
     }
 }
 
-private final class FundingSpy: GiftOperationFactoryProtocol, GiftSecretsCleaningProtocol,
+final class FundingSpy: GiftOperationFactoryProtocol, GiftSecretsCleaningProtocol,
     TransactionSubmitMonitorFactoryProtocol, WalletRemoteQueryWrapperFactoryProtocol {
     let gift: GiftModel
     let result: CompoundOperationWrapper<EvmTransactionMonitorSubmission>
     let balance: BigUInt?
     var cleanups: [AccountId] = []
+    var submissions = 0
 
     init(gift: GiftModel, result: CompoundOperationWrapper<EvmTransactionMonitorSubmission>, balance: BigUInt?) {
         self.gift = gift
@@ -290,7 +291,8 @@ private final class FundingSpy: GiftOperationFactoryProtocol, GiftSecretsCleanin
         historyDraft _: @escaping EvmHistoryDraftClosure,
         onTracked _: @escaping (EvmSubmittedTransaction) -> Void
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
-        result
+        submissions += 1
+        return result
     }
 
     func queryBalance(for accountId: AccountId, chainAsset: ChainAsset) -> CompoundOperationWrapper<AssetBalance> {

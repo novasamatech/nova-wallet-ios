@@ -1,0 +1,283 @@
+import XCTest
+import Cuckoo
+import BigInt
+import Operation_iOS
+import SubstrateSdk
+@testable import novawallet
+
+final class EvmGiftReclaimTests: XCTestCase {
+    private let queue = OperationQueue()
+    private let recipient = Data(repeating: 2, count: 20)
+    private let fee = EvmFeeModel(gasLimit: 10, gasPrice: 3)
+    private let connection = ReclaimConnection()
+    private let registry = MockChainRegistryProtocol()
+    private let contract = Data(repeating: 3, count: 20).toHex(includePrefix: true)
+    private lazy var chain = ChainModelGenerator.generateChain(
+        assets: [makeAsset(native: true), makeAsset(native: false)], addressPrefix: 0, isEthereumBased: true
+    )
+
+    override func setUp() {
+        super.setUp()
+
+        stub(registry) { stub in
+            stub.getChain(for: any()).thenReturn(chain)
+            stub.getConnection(for: any()).thenReturn(connection)
+        }
+    }
+
+    func testFinalBalanceReconfirmsIncreasesAndDecreasesBeforeSigning() throws {
+        let spy = makeSpy()
+        let factory = makeFactory(spy: spy)
+        let quote = GiftSpendQuote(amount: spy.gift.amount, balance: 400, fee: fee, isNative: true)
+        XCTAssertEqual(quote.reclaimAmount, 370)
+
+        for (balance, expected): (BigUInt, BigUInt) in [(1030, 1000), (399, 369), (401, 371)] {
+            connection.native = balance
+            XCTAssertThrowsError(try run(reclaim(factory, gift: spy.gift, amount: quote.reclaimAmount))) { error in
+                guard case let GiftSpendError.amountChanged(updated) = error else {
+                    return XCTFail("Expected another confirmation, got \(error)")
+                }
+                XCTAssertEqual(updated, expected)
+            }
+        }
+
+        for balance: BigUInt in [0, 1, 30] {
+            connection.native = balance
+            XCTAssertThrowsError(try run(reclaim(factory, gift: spy.gift, amount: quote.reclaimAmount))) { error in
+                guard case GiftSpendError.insufficientFee = error else { return XCTFail("Unexpected error \(error)") }
+            }
+        }
+        XCTAssertEqual(spy.submissions, 0)
+        connection.native = 1030
+        try run(reclaim(factory, gift: spy.gift, amount: 1000))
+        XCTAssertEqual(spy.submissions, 1)
+    }
+
+    func testLegacyTokenGiftRequiresNativeGasAtQuoteAndSubmission() throws {
+        let spy = makeSpy(native: false)
+        let factory = makeFactory(spy: spy)
+        connection.token = 370
+
+        for gas: BigUInt in [0, 29, 30] {
+            let quote = GiftSpendQuote(amount: 1000, balance: 370, fee: fee, isNative: false, gasBalance: gas)
+            XCTAssertEqual(quote.reclaimAmount, gas < 30 ? 0 : 370)
+            connection.native = gas
+            let submission = reclaim(factory, gift: spy.gift, amount: 370)
+            if gas < 30 {
+                XCTAssertThrowsError(try run(submission)) { error in
+                    guard case GiftSpendError.insufficientFee = error else { return XCTFail("Unexpected error \(error)") }
+                }
+                XCTAssertEqual(spy.submissions, 0)
+            } else {
+                try run(submission)
+                XCTAssertEqual(spy.submissions, 1)
+            }
+        }
+        let expected = Array(repeating: [EvmQueryMessage.method, EvmBalanceMessage.method], count: 3)
+        XCTAssertEqual(connection.methods, expected.flatMap { $0 })
+    }
+
+    func testSilentPreflightReleasesReservationAndSaveFailureKeepsInclusion() throws {
+        let spy = makeSpy()
+        let failedSave = expectation(description: "Failed to write local status")
+        let repository = FailingGiftRepository(gift: spy.gift) { failedSave.fulfill() }
+        let coordinator = EvmGiftSpendCoordinator(
+            tracking: MockTransactionTrackingFacadeProtocol(),
+            operationQueue: queue,
+            repository: AnyDataProviderRepository(repository)
+        )
+        let key = EvmGiftSpendKey(spy.gift)
+        let factory = makeFactory(spy: spy)
+
+        func reserved() throws -> CompoundOperationWrapper<Void> {
+            try XCTUnwrap(coordinator.perform(
+                .reclaim(recipient),
+                for: key,
+                revision: coordinator.revision(for: key),
+                budget: 1,
+                submission: reclaim(factory, gift: spy.gift, amount: 370)
+            ))
+        }
+
+        connection.native = nil
+        XCTAssertThrowsError(try run(reserved()))
+        XCTAssertEqual(connection.methods, [EvmBalanceMessage.method])
+        XCTAssertEqual(spy.submissions, 0)
+        XCTAssertNotNil(coordinator.revision(for: key))
+        XCTAssertNoThrow(try coordinator.validateSharing(for: key))
+
+        connection.native = 400
+        try run(reserved())
+        wait(for: [failedSave], timeout: Constants.defaultExpectationDuration)
+        XCTAssertEqual(coordinator.confirmedSpend(for: key), .reclaim(recipient))
+        XCTAssertThrowsError(try coordinator.validateSharing(for: key))
+        XCTAssertThrowsError(try run(reserved()))
+        XCTAssertEqual(spy.submissions, 1)
+        XCTAssertEqual(connection.methods.count, 2)
+    }
+
+    func testReconfirmationShowsEveryChangedDigit() {
+        func display(_ amount: BigUInt, _ locale: String) -> String {
+            GiftPrepareShareViewModelFactory.formatReclaimAmount(
+                amount, asset: makeAsset(native: true), locale: Locale(identifier: locale)
+            )
+        }
+
+        XCTAssertEqual(display(1_234_567_000_000_000_000, "en_US"), "1.234567 ETH")
+        XCTAssertEqual(display(1_234_566_000_000_000_000, "en_US"), "1.234566 ETH")
+        XCTAssertEqual(display(1_000_000_000_000_000_001, "de_DE"), "1,000000000000000001 ETH")
+        XCTAssertEqual(display(1, "de_DE"), "0,000000000000000001 ETH")
+        XCTAssertEqual(display(1_000_000_000_000_000_000, "de_DE"), "1 ETH")
+    }
+}
+
+private extension EvmGiftReclaimTests {
+    func makeAsset(native: Bool) -> AssetModel {
+        AssetModel(
+            assetId: native ? 0 : 1,
+            icon: nil,
+            name: nil,
+            symbol: native ? "ETH" : "TOKEN",
+            precision: 18,
+            priceId: nil,
+            stakings: nil,
+            type: native ? AssetType.evmNative.rawValue : AssetType.evmAsset.rawValue,
+            typeExtras: native ? nil : .stringValue(contract),
+            buyProviders: nil,
+            sellProviders: nil,
+            source: .remote
+        )
+    }
+
+    func makeSpy(native: Bool = true) -> FundingSpy {
+        let gift = GiftModel(
+            amount: 1000,
+            chainAssetId: ChainAssetId(chainId: chain.chainId, assetId: native ? 0 : 1),
+            status: .pending,
+            giftAccountId: Data(repeating: 1, count: 20),
+            creationDate: Date(),
+            senderMetaId: "owner"
+        )
+        let result = EvmTransactionMonitorSubmission(status: .success(.init(transactionHash: "0x01", blockHash: "0x02")))
+        return FundingSpy(gift: gift, result: .createWithResult(result), balance: nil)
+    }
+
+    func makeFactory(spy: FundingSpy) -> EvmGiftClaimFactory {
+        let query = EvmGiftBalanceQueryFactory(chainRegistry: registry, timeout: 1)
+        let availability = GiftClaimAvailabilityCheckFactory(
+            chainRegistry: registry,
+            giftSecretsManager: GiftSecretsManager(keystore: MockKeystoreProtocol()),
+            balanceQueryFactory: spy,
+            evmBalanceQueryFactory: query,
+            assetInfoFactory: AssetStorageInfoOperationFactory(chainRegistry: registry, operationQueue: queue),
+            operationQueue: queue
+        )
+        return EvmGiftClaimFactory(
+            coordinator: EvmGiftSpendCoordinator(
+                tracking: MockTransactionTrackingFacadeProtocol(),
+                operationQueue: queue,
+                repository: AnyDataProviderRepository(InMemoryDataProviderRepository<GiftModel>())
+            ),
+            balanceQueryFactory: query,
+            claimFactory: GiftClaimFactory(
+                chainRegistry: registry,
+                giftFactory: spy,
+                claimAvailabilityCheckFactory: availability,
+                operationQueue: queue
+            ),
+            signingWrapperFactory: DummySigningWrapperFactory(),
+            transactionMonitorFactory: spy,
+            transferCommandFactory: EvmTransferCommandFactory(),
+            operationQueue: queue
+        )
+    }
+
+    func reclaim(_ factory: EvmGiftClaimFactory, gift: GiftModel, amount: BigUInt) -> CompoundOperationWrapper<Void> {
+        factory.createReclaimWrapper(
+            gift: gift,
+            amount: amount,
+            claimingAccountId: recipient,
+            evmFee: fee,
+            transferType: gift.chainAssetId.assetId == 0 ? .native : .erc20(contract)
+        )
+    }
+
+    func run(_ wrapper: CompoundOperationWrapper<Void>) throws {
+        let done = expectation(description: "Operation finished")
+        wrapper.targetOperation.completionBlock = { done.fulfill() }
+        queue.addOperations(wrapper.allOperations, waitUntilFinished: false)
+        wait(for: [done], timeout: Constants.defaultExpectationDuration)
+        try wrapper.targetOperation.extractNoCancellableResultData()
+    }
+}
+
+private final class ReclaimConnection: TestJSONRPCEngine, ChainConnection {
+    var native: BigUInt?
+    var token: BigUInt?
+    var methods: [String] = []
+    let urls: [URL] = []
+    var state: WebSocketEngine.State { fatalError("Unexpected state request") }
+
+    func changeUrls(_: [URL]) {}
+    func connect() {}
+    func disconnect(_: Bool) {}
+
+    override func callMethod<P: Encodable, T: Decodable>(
+        _ method: String,
+        params _: P?,
+        options _: JSONRPCOptions,
+        completion: ((Result<T, Error>) -> Void)?
+    ) throws -> UInt16 {
+        methods.append(method)
+        let value = method == EvmBalanceMessage.method ? native : token
+        if let value, let result = ("0x" + String(value, radix: 16)) as? T {
+            DispatchQueue.global().async { completion?(.success(result)) }
+        }
+        return UInt16(methods.count)
+    }
+}
+
+private final class FailingGiftRepository: DataProviderRepositoryProtocol {
+    typealias Model = GiftModel
+
+    let gift: GiftModel
+    let onSave: () -> Void
+
+    init(gift: GiftModel, onSave: @escaping () -> Void) {
+        self.gift = gift
+        self.onSave = onSave
+    }
+
+    func fetchOperation(
+        by _: @escaping () throws -> String,
+        options _: RepositoryFetchOptions
+    ) -> BaseOperation<GiftModel?> {
+        .createWithResult(gift)
+    }
+
+    func saveOperation(
+        _ update: @escaping () throws -> [GiftModel],
+        _: @escaping () throws -> [String]
+    ) -> BaseOperation<Void> {
+        ClosureOperation {
+            XCTAssertEqual(try update().map(\.status), [.reclaimed])
+            self.onSave()
+            throw InMemoryDataProviderRepositoryError.unsupported
+        }
+    }
+
+    func fetchAllOperation(with _: RepositoryFetchOptions) -> BaseOperation<[GiftModel]> {
+        .createWithResult([gift])
+    }
+
+    func fetchOperation(by _: RepositorySliceRequest, options _: RepositoryFetchOptions) -> BaseOperation<[GiftModel]> {
+        .createWithResult([gift])
+    }
+
+    func replaceOperation(_: @escaping () throws -> [GiftModel]) -> BaseOperation<Void> {
+        .createWithError(InMemoryDataProviderRepositoryError.unsupported)
+    }
+
+    func fetchCountOperation() -> BaseOperation<Int> { .createWithResult(1) }
+    func deleteAllOperation() -> BaseOperation<Void> { .createWithError(InMemoryDataProviderRepositoryError.unsupported) }
+}
