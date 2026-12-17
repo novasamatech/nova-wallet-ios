@@ -125,7 +125,11 @@ extension EvmEventParser {
         // History has one token row per hash. Only the draft identifies the intended payee.
         let outgoing = transfers.filter { (try? $0.sender.toEthereumAccountId()) == account }
 
-        return outgoing.count <= 1 && transfers.creditedAmount(
+        guard outgoing.isEmpty || (isOutgoing && outgoing.count == 1) else {
+            return false
+        }
+
+        return transfers.creditedAmount(
             contract: transfer.contract.toHex(includePrefix: true),
             sender: transfer.sender,
             receiver: transfer.receiver

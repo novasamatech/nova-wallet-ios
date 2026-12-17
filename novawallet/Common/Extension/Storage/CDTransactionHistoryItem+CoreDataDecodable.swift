@@ -124,6 +124,16 @@ private extension CDTransactionItem {
     ) throws -> Bool {
         let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
 
+        if isERC20Transfer, nonce == nil, incoming == .pending,
+           try container.decodeIfPresent(String.self, forKey: .nonce) != nil {
+            let payer = try container.decode(String.self, forKey: .sender).lowercased()
+
+            // An incoming rebate may have arrived without a receipt before this local send.
+            if payer == receiver?.lowercased(), payer != sender?.lowercased() {
+                return false
+            }
+        }
+
         if TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming) {
             return true
         }
