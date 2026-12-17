@@ -1,5 +1,6 @@
 import BigInt
 @testable import novawallet
+import Operation_iOS
 import SubstrateSdk
 import SwiftRLP
 import XCTest
@@ -42,7 +43,7 @@ final class DAppEthereumTransactionTests: XCTestCase {
 
         let legacy = try parse(["gasPrice": .stringValue("0x28fa6ae00"), "gas": .stringValue("0x5208")])
         let price = try legacy.resolveFee(using: automatic).transactionPrice
-        let details = legacy.details(for: price)
+        let details = try rendered(legacy.details(for: price))
         XCTAssertNil(details.maxFeePerGas)
         XCTAssertEqual(details.gasPrice?.stringValue, "0x28fa6ae00")
         let bytes = try signed(legacy, price: price)
@@ -75,7 +76,7 @@ final class DAppEthereumTransactionTests: XCTestCase {
         let quote = try transaction.resolveFee(using: automatic)
         XCTAssertNil(quote.eip1559)
         XCTAssertEqual(quote.reserve, automatic.fee)
-        let details = transaction.details(for: quote.transactionPrice)
+        let details = try rendered(transaction.details(for: quote.transactionPrice))
         XCTAssertEqual(details.type?.stringValue, "0x0")
         XCTAssertEqual(details.gasPrice?.stringValue, automatic.gasPrice.toHexString())
         XCTAssertNil(details.maxFeePerGas)
@@ -84,6 +85,13 @@ final class DAppEthereumTransactionTests: XCTestCase {
         let fields = try XCTUnwrap(RLP.decode(bytes)?[0])
         XCTAssertEqual(fields.count, 9)
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[1]?.data)), automatic.gasPrice)
+    }
+
+    func testSubstrateDetailsStillRenderScaleBytesAsHex() throws {
+        let wireframe = DAppOperationConfirmWireframe()
+        let input = JSON.dictionaryValue(["bytes": .arrayValue([.stringValue("15")])])
+        let output = try rendered(input, wireframe: wireframe)
+        XCTAssertEqual(output.bytes?.stringValue, "0x0f")
     }
 
     func testRejectsUnsupportedAndInconsistentRequests() throws {
@@ -124,6 +132,20 @@ final class DAppEthereumTransactionTests: XCTestCase {
 }
 
 private extension DAppEthereumTransactionTests {
+    func rendered(
+        _ details: JSON,
+        wireframe: DAppOperationConfirmWireframe = DAppOperationEvmConfirmWireframe()
+    ) throws -> JSON {
+        let factory = PrettyPrintedJSONOperationFactory(preprocessor: wireframe.detailsPreprocessor)
+        let operation = factory.createProcessingOperation(for: details)
+        withExtendedLifetime(factory) {
+            operation.start()
+        }
+
+        let text = try operation.extractNoCancellableResultData()
+        return try JSONDecoder().decode(JSON.self, from: Data(text.utf8))
+    }
+
     func request(_ fields: [String: JSON]) -> JSON {
         var request = fields
         request["from"] = .stringValue("0x" + String(repeating: "ab", count: 20))
@@ -147,7 +169,7 @@ private extension DAppEthereumTransactionTests {
     func checkDynamic(_ json: JSON, tip: String) throws {
         let transaction = try DAppEthereumTransaction(json: json, chainId: "0x1", forcesLegacy: false)
         let quote = try transaction.resolveFee(using: automatic)
-        let details = transaction.details(for: quote.transactionPrice)
+        let details = try rendered(transaction.details(for: quote.transactionPrice))
         XCTAssertEqual(details.maxPriorityFeePerGas?.stringValue, tip)
         XCTAssertEqual(details.maxFeePerGas?.stringValue, "0x2cb417800")
         XCTAssertEqual(quote.reserve, 252_000_000_000_000)
@@ -157,6 +179,12 @@ private extension DAppEthereumTransactionTests {
         XCTAssertEqual(bytes.first, 2)
         let fields = try XCTUnwrap(RLP.decode(Data(bytes.dropFirst()))?[0])
         XCTAssertEqual(fields.count, 12)
+        XCTAssertEqual(details.accessList, .arrayValue([]))
+        guard case .noItem = try XCTUnwrap(fields[8]).content else {
+            return XCTFail("Expected an empty signed access list")
+        }
+
+        XCTAssertEqual(details.gas?.stringValue, BigUInt(try XCTUnwrap(fields[4]?.data)).toHexString())
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), BigUInt.fromHexString(tip))
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[3]?.data)), 12_000_000_000)
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[4]?.data)), 21000)
