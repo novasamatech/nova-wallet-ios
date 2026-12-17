@@ -1,7 +1,48 @@
 import XCTest
+import Cuckoo
 @testable import novawallet
 
 final class ExchangerCatalogueGateTests: XCTestCase {
+    func testFundingWaitsForCatalogueAndGraphInEitherOrder() {
+        let tao = ChainModelGenerator.generateChain(
+            defaultChainId: KnowChainId.bittensor, generatingAssets: 1, addressPrefix: 42
+        )
+        let assetHub = ChainModelGenerator.generateChain(
+            defaultChainId: KnowChainId.polkadotAssetHub, generatingAssets: 1, addressPrefix: 0
+        )
+        let registry = MockChainRegistryProtocol().applyDefault(for: [tao, assetHub])
+        let pay = ChainAssetId(chainId: assetHub.chainId, assetId: 0)
+        let receive = ChainAssetId(chainId: tao.chainId, assetId: 0)
+        let catalogue = ExchangerAssetList(
+            assets: [
+                ExchangerListedAsset(chainAssetId: pay, canSend: true, canReceive: false),
+                ExchangerListedAsset(chainAssetId: receive, canSend: false, canReceive: true)
+            ],
+            freshUntil: 60
+        )
+
+        func matches(_ state: ExchangerAvailabilityState, _ origins: Set<ChainAssetId>) -> Bool {
+            let graph = MockAssetsExchangeGraphProtocol()
+            stub(graph) { stub in
+                stub.exchangerOrigins(for: any()).thenReturn(origins)
+            }
+
+            return ExchangerCatalogueGate().matchesFundingRoutes(
+                to: receive, in: graph, availability: state, chainRegistry: registry
+            )
+        }
+
+        XCTAssertFalse(matches(.init(region: .available, catalogue: nil, isRefreshing: true), []))
+        XCTAssertFalse(matches(.init(region: .none, catalogue: catalogue, isRefreshing: true), [pay]))
+        XCTAssertFalse(matches(.init(region: .available, catalogue: catalogue, isRefreshing: true), [pay]))
+        XCTAssertFalse(matches(.init(region: .available, catalogue: catalogue), []))
+        XCTAssertTrue(matches(.init(region: .available, catalogue: catalogue), [pay]))
+        XCTAssertFalse(matches(.init(region: .refused, catalogue: catalogue), [pay]))
+        XCTAssertTrue(matches(.init(region: .refused, catalogue: catalogue), []))
+        XCTAssertTrue(matches(.init(region: .available, catalogue: nil), []))
+        XCTAssertTrue(matches(.init(region: .available, catalogue: .init(assets: [], freshUntil: 60)), []))
+    }
+
     func testGateAdmitsBittensorAndDropsUnknownChains() {
         let assetHub = ChainModelGenerator.generateChain(
             defaultChainId: KnowChainId.polkadotAssetHub,
