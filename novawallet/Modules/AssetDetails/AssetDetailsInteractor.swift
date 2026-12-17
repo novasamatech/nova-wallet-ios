@@ -83,7 +83,7 @@ private extension AssetDetailsInteractor {
         }
     }
 
-    func fetchSwapsAndProvideOperations(for chainAsset: ChainAsset) {
+    func fetchSwapsAndProvideOperations() {
         guard let assetExchangeService else {
             return
         }
@@ -144,23 +144,17 @@ private extension AssetDetailsInteractor {
 
             isExchangerListed = isListed
             isExchangerRefused = isRefused
-            fetchSwapsAndProvideOperations(for: chainAsset)
+            fetchSwapsAndProvideOperations()
         }
     }
 
-    func setupSwapService() {
-        assetExchangeService = swapState.setupAssetExchangeService()
-        swapState.exchangerAvailability.refresh()
+    func bindSwapService(_ service: AssetsExchangeServiceProtocol) {
+        swapsCall.cancel()
+        assetExchangeService?.unsubscribeUpdates(for: self)
+        assetExchangeService = service
 
-        assetExchangeService?.subscribeUpdates(
-            for: self,
-            notifyingIn: .main
-        ) { [weak self] in
-            guard let self else {
-                return
-            }
-
-            fetchSwapsAndProvideOperations(for: chainAsset)
+        service.subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
+            self?.fetchSwapsAndProvideOperations()
         }
     }
 
@@ -276,7 +270,11 @@ extension AssetDetailsInteractor: AssetDetailsInteractorInputProtocol {
 
         setAvailableOperations()
 
-        setupSwapService()
+        swapState.subscribeAssetExchangeService(for: self) { [weak self] service in
+            self?.bindSwapService(service)
+        }
+
+        swapState.exchangerAvailability.refresh()
         subscribeExchangerAvailability()
     }
 

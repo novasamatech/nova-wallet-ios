@@ -9,17 +9,8 @@ extension SwapSetupViewFactory {
         swapCompletionClosure: SwapCompletionClosure?,
         pushedFrom originView: ControllerBackedProtocol?
     ) -> SwapSetupViewProtocol? {
-        guard let wallet = SelectedWalletSettings.shared.value else {
-            return nil
-        }
-
-        let reloadedState = SwapTokensFlowState(
-            assetListObservable: state.assetListObservable,
-            assetExchangeParams: AssetExchangeGraphProvidingParams(wallet: wallet)
-        )
-
-        return SwapExecutionPresentedFlowHandler(
-            flowState: reloadedState,
+        SwapExecutionPresentedFlowHandler(
+            flowState: state,
             completionClosure: swapCompletionClosure,
             originView: originView
         ).createForm(initState: initState, source: source)

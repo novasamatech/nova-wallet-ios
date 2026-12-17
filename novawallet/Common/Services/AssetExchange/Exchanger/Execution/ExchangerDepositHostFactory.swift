@@ -98,12 +98,7 @@ private extension ExchangerDepositHostFactory {
             operationFactory: operationFactory,
             maxPriorityGasPriceProvider: EvmMaxPriorityGasPriceProvider(operationFactory: operationFactory),
             defaultGasPriceProvider: EvmLegacyGasPriceProvider(operationFactory: operationFactory),
-            gasLimitProvider: EvmGasLimitProviderFactory.createGasLimitProvider(
-                for: chainAsset.asset,
-                operationFactory: operationFactory,
-                operationQueue: operationQueue,
-                logger: logger
-            ),
+            gasLimitProvider: EvmDefaultGasLimitProvider(operationFactory: operationFactory),
             nonceProvider: EvmDefaultNonceProvider(operationFactory: operationFactory),
             chain: chain,
             operationQueue: operationQueue,

@@ -23,6 +23,10 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
     private(set) var quoteArgs: AssetConversion.QuoteArgs? {
         didSet {
+            if quoteArgs != oldValue {
+                invalidateValidation()
+            }
+
             quoteArgsMaxAmountFee = quoteArgs?.direction == .sell ? getMaxAmountFeeModel() : nil
             provideDetailsViewModel()
             provideQuoteState()
@@ -468,6 +472,7 @@ extension SwapSetupPresenter {
         }
 
         if forceUpdate {
+            invalidateValidation()
             quoteResult = nil
         }
 
@@ -552,6 +557,7 @@ extension SwapSetupPresenter {
     }
 
     private func updateFeeChainAsset(_ chainAsset: ChainAsset?) {
+        invalidateValidation()
         feeChainAsset = chainAsset
         providePayAssetViews()
         interactor.update(feeChainAsset: chainAsset)
@@ -653,6 +659,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func selectPayToken() {
+        invalidateValidation()
         let context = createTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
         wireframe.showPayTokenSelection(from: view, context: context) { [weak self] result in
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .pay)
@@ -689,6 +696,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func selectReceiveToken() {
+        invalidateValidation()
         let context = createTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
         wireframe.showReceiveTokenSelection(from: view, context: context) { [weak self] result in
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .receive)
@@ -743,6 +751,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
         let payAmount = getSpendingInputAmount()
         let receiveAmount = receiveAmountInput.map { AmountInputResult.absolute($0) }
 
+        invalidateValidation()
         Swift.swap(&payChainAsset, &receiveChainAsset)
         feeChainAsset = payChainAsset?.chain.utilityChainAsset()
         fee = nil
@@ -799,6 +808,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func showSettings() {
+        invalidateValidation()
         guard let payChainAsset = payChainAsset else {
             return
         }

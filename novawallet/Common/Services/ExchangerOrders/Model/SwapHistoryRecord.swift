@@ -8,7 +8,7 @@ struct SwapHistoryRecord: Equatable {
     let payChainAssetId: ChainAssetId
     let receiveChainAssetId: ChainAssetId
     let feeChainAssetId: ChainAssetId
-    let amountIn: Balance
+    var amountIn: Balance
     var amountOutEstimate: Balance
     var amountOutActual: Balance?
     var networkFee: Balance?

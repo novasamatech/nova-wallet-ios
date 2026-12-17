@@ -48,7 +48,7 @@ extension SwapHistoryRecord {
 
     func receivedAmount(precision: UInt16) -> Balance? {
         guard let order else {
-            return amountOutActual ?? amountOutEstimate
+            return amountOutActual
         }
 
         return order.tracked.receiveActual?.balance(precision: precision, rounding: .floor) ?? amountOutActual

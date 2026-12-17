@@ -57,3 +57,30 @@ struct ExchangerCatalogueGate {
         }
     }
 }
+
+extension ExchangerCatalogueGate {
+    func matchesFundingRoutes(
+        to destination: ChainAssetId,
+        in graph: AssetsExchangeGraphProtocol,
+        availability: ExchangerAvailabilityState,
+        chainRegistry: ChainRegistryProtocol
+    ) -> Bool {
+        guard !availability.isRefreshing else { return false }
+
+        let origins = graph.exchangerOrigins(for: destination)
+        guard availability.region == .available, let catalogue = availability.catalogue else {
+            return origins.isEmpty
+        }
+
+        let chains = catalogue.assets.reduce(into: [ChainModel.Id: ChainModel]()) { result, asset in
+            let id = asset.chainAssetId.chainId
+            if result[id] == nil {
+                result[id] = chainRegistry.getChain(for: id)
+            }
+        }
+        let assets = admittedAssets(in: catalogue, chains: chains)
+        let expected = admittedPairs(in: assets).filter { $0.receive == destination }.map(\.pay)
+
+        return origins == Set(expected)
+    }
+}
