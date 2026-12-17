@@ -65,6 +65,7 @@ struct StartStakingConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let presenter = StartStakingDirectConfirmPresenter(
             model: validators,
@@ -121,6 +122,7 @@ struct StartStakingConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let presenter = StartStakingPoolConfirmPresenter(
             model: pool,

@@ -402,7 +402,6 @@ extension OnChainTransferSetupPresenter: TransferSetupChildPresenterProtocol {
         var validators: [DataValidating] = baseValidators(
             for: sendingAmount,
             recepientAddress: partialRecepientAddress,
-            feeAssetInfo: feeAsset.assetDisplayInfo,
             view: view,
             selectedLocale: selectedLocale
         )

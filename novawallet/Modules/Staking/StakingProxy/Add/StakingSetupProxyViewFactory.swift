@@ -25,6 +25,7 @@ struct StakingSetupProxyViewFactory {
                 priceAssetInfoFactory: priceAssetInfoFactory
             )
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
         let presenter = StakingSetupProxyPresenter(
             wallet: wallet,
             chainAsset: chainAsset,

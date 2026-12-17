@@ -17,6 +17,7 @@ final class StakingRedeemViewFactory {
         let wireframe = StakingRedeemWireframe()
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = createPresenter(
             from: interactor,

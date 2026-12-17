@@ -36,6 +36,7 @@ extension StakingMainPresenterFactory {
         let networkInfoViewModelFactory = NetworkInfoViewModelFactory(priceAssetInfoFactory: priceAssetInfoFactory)
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = stakingOption.chainAsset
 
         let presenter = StakingRelaychainPresenter(
             stateViewModelFactory: stateViewModelFactory,

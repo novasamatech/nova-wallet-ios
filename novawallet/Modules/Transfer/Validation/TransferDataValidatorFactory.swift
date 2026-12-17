@@ -22,6 +22,8 @@ struct CrossChainValidationOriginKeepAlive {
 }
 
 protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
+    var feeTokenAsset: ChainAsset? { get set }
+
     func willBeReaped(
         amount: Decimal?,
         fee: ExtrinsicFeeProtocol?,
@@ -90,6 +92,7 @@ protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol
 
 final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let assetDisplayInfo: AssetBalanceDisplayInfo
@@ -288,7 +291,7 @@ final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
         let amountDecimal = amount ?? 0
 
         return ErrorConditionViolation(onError: { [weak self] in
-            guard let view = self?.view else {
+            guard let self, let view else {
                 return
             }
 
@@ -298,7 +301,13 @@ final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
             let balanceString = tokenFormatter.value(for: locale).stringFromDecimal(balanceAfterOperation) ?? ""
             let feeString = tokenFormatter.value(for: locale).stringFromDecimal(feeDecimal) ?? ""
 
-            self?.basePresentable.presentFeeTooHigh(from: view, balance: balanceString, fee: feeString, locale: locale)
+            basePresentable.presentFeeTooHigh(
+                from: view,
+                balance: balanceString,
+                fee: feeString,
+                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                locale: locale
+            )
 
         }, preservesCondition: {
             feeDecimal + amountDecimal <= balanceDecimal

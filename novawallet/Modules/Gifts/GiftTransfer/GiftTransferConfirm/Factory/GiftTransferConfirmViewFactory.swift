@@ -62,6 +62,7 @@ final class GiftTransferConfirmViewFactory {
             destUtilityAssetInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = GiftTransferConfirmPresenter(
             interactor: interactorInput,

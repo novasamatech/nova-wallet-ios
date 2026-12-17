@@ -26,6 +26,7 @@ final class StakingRebondSetupViewFactory {
         )
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = state.stakingOption.chainAsset
 
         let presenter = StakingRebondSetupPresenter(
             wireframe: wireframe,

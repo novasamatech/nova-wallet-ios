@@ -295,8 +295,7 @@ extension SwapExecutionPresenter: SwapExecutionPresenterProtocol {
 
         wireframe.showSwapSetup(
             from: view,
-            payChainAsset: payChainAsset,
-            receiveChainAsset: receiveChainAsset
+            initState: SwapSetupInitState(payChainAsset: payChainAsset, receiveChainAsset: receiveChainAsset)
         )
     }
 }

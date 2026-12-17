@@ -32,6 +32,7 @@ final class StakingPayoutConfirmationViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let presenter = StakingPayoutConfirmationPresenter(
             balanceViewModelFactory: balanceViewModelFactory,

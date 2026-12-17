@@ -38,6 +38,7 @@ struct ParaStkUnstakeConfirmViewFactory {
             assetDisplayInfo: assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let presenter = ParaStkUnstakeConfirmPresenter(
             interactor: interactor,

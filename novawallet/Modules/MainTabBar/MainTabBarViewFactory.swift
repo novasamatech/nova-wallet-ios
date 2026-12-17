@@ -117,6 +117,7 @@ private extension MainTabBarViewFactory {
         let walletNotificationService = serviceCoordinator.walletNotificationService
         let delegatedAccountSyncService = serviceCoordinator.delegatedAccountSyncService
         let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
+        FeeTokenRouter.shared.attach(assetListObservable: assetListObservable)
 
         guard
             let walletController = createWalletController(
