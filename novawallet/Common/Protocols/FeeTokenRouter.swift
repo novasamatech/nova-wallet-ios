@@ -8,6 +8,7 @@ struct FeeTokenOffer {
     init?(
         chainAsset: ChainAsset,
         payerAccountId: AccountId?,
+        origin: (estimated: AccountId?, current: () -> AccountId?)? = nil,
         selectedWallet: @escaping () -> MetaAccountModel?,
         handler: @escaping () -> Void
     ) {
@@ -18,7 +19,11 @@ struct FeeTokenOffer {
         let request = chainAsset.chain.accountRequest()
 
         func matchesPayer() -> Bool {
-            selectedWallet()?.fetch(for: request)?.accountId == payerAccountId
+            if let origin, origin.estimated == nil || origin.current() != origin.estimated {
+                return false
+            }
+
+            return selectedWallet()?.fetch(for: request)?.accountId == payerAccountId
         }
 
         guard matchesPayer() else {

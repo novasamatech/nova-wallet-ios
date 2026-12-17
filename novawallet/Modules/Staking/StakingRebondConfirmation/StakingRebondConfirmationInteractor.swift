@@ -19,6 +19,8 @@ final class StakingRebondConfirmationInteractor: RuntimeConstantFetching, Accoun
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
+    private(set) var controllerId: AccountId?
+
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var ledgerProvider: AnyDataProvider<DecodedLedgerInfo>?
     private var balanceProvider: StreamableProvider<AssetBalance>?
@@ -149,11 +151,11 @@ extension StakingRebondConfirmationInteractor: StakingLocalStorageSubscriber, St
             clear(dataProvider: &ledgerProvider)
 
             let maybeStashItem = try result.get()
-            let maybeControllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
+            controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
-            if let controllerId = maybeControllerId {
+            if let controllerId {
                 ledgerProvider = subscribeLedgerInfo(for: controllerId, chainId: chainAsset.chain.chainId)
 
                 balanceProvider = subscribeToAssetBalanceProvider(
@@ -186,6 +188,7 @@ extension StakingRebondConfirmationInteractor: StakingLocalStorageSubscriber, St
             }
 
         } catch {
+            controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveAccountBalance(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))

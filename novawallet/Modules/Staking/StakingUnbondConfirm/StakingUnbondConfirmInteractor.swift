@@ -21,6 +21,8 @@ final class StakingUnbondConfirmInteractor: RuntimeConstantFetching, AccountFetc
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
+    private(set) var controllerId: AccountId?
+
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var minBondedProvider: AnyDataProvider<DecodedBigUInt>?
     private var ledgerProvider: AnyDataProvider<DecodedLedgerInfo>?
@@ -240,7 +242,7 @@ extension StakingUnbondConfirmInteractor: StakingLocalStorageSubscriber, Staking
 
             let maybeStashItem = try result.get()
             let maybeStashId = try maybeStashItem.map { try $0.stash.toAccountId() }
-            let maybeControllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
+            controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
@@ -248,7 +250,7 @@ extension StakingUnbondConfirmInteractor: StakingLocalStorageSubscriber, Staking
                 provideUnstakingVariant(for: stashItem.stash)
             }
 
-            if let stashId = maybeStashId, let controllerId = maybeControllerId {
+            if let stashId = maybeStashId, let controllerId {
                 ledgerProvider = subscribeLedgerInfo(for: controllerId, chainId: chainAsset.chain.chainId)
 
                 balanceProvider = subscribeToAssetBalanceProvider(
@@ -288,6 +290,7 @@ extension StakingUnbondConfirmInteractor: StakingLocalStorageSubscriber, Staking
             }
 
         } catch {
+            controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveAccountBalance(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))

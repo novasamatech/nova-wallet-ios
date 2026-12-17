@@ -50,6 +50,59 @@ final class FeeTokenOfferTests: XCTestCase {
         offer.handler()
     }
 
+    func testControllerChangesInvalidateCachedEstimatesAndVisibleAlerts() throws {
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let first = try stash.fetchOrError(for: chain.accountRequest())
+        let second = try controller.fetchOrError(for: chain.accountRequest())
+        let firstFee = try XCTUnwrap(ExtrinsicFee(dispatchInfo: dispatchInfo, sender: .current(first)))
+        let secondFee = try XCTUnwrap(ExtrinsicFee(dispatchInfo: dispatchInfo, sender: .current(second)))
+        var current: AccountId? = first.accountId
+        var openings = 0
+
+        func offer(for fee: ExtrinsicFeeProtocol) -> FeeTokenOffer? {
+            FeeTokenOffer(
+                chainAsset: asset,
+                payerAccountId: fee.payerAccountId,
+                origin: (fee.originAccountId, { current }),
+                selectedWallet: { self.stash },
+                handler: { openings += 1 }
+            )
+        }
+
+        // The selected stash initially controls itself.
+        let original = try XCTUnwrap(offer(for: firstFee))
+        current = second.accountId
+        original.handler()
+        XCTAssertEqual(openings, 0)
+        XCTAssertNil(offer(for: firstFee))
+        XCTAssertNil(offer(for: secondFee))
+
+        // Switching back must ignore a late response from the other controller.
+        current = first.accountId
+        XCTAssertNil(offer(for: secondFee))
+        let restored = try XCTUnwrap(offer(for: firstFee))
+        restored.handler()
+        XCTAssertEqual(openings, 1)
+
+        current = nil
+        restored.handler()
+        XCTAssertEqual(openings, 1)
+        XCTAssertNil(offer(for: firstFee))
+    }
+
+    func testResolvedDelegateStillRequiresTheCurrentController() throws {
+        let asset = try XCTUnwrap(chain.utilityChainAsset())
+        let fee = try delegatedFee(delegate: controller)
+
+        XCTAssertNil(FeeTokenOffer(
+            chainAsset: asset,
+            payerAccountId: fee.payerAccountId,
+            origin: (fee.originAccountId, { self.controller.substrateAccountId }),
+            selectedWallet: { self.controller },
+            handler: {}
+        ))
+    }
+
     func testUnknownPayerOrMissingChainAccountDoesNotOfferGet() throws {
         let asset = try XCTUnwrap(chain.utilityChainAsset())
         let evm = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 42, isEthereumBased: true)

@@ -27,6 +27,7 @@ final class StakingRebondSetupViewFactory {
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
         dataValidatingFactory.feeTokenAsset = state.stakingOption.chainAsset
+        dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerId }
 
         let presenter = StakingRebondSetupPresenter(
             wireframe: wireframe,

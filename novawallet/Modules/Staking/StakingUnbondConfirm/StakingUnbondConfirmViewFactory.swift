@@ -37,7 +37,7 @@ struct StakingUnbondConfirmViewFactory {
     }
 
     private static func createPresenter(
-        from interactor: StakingUnbondConfirmInteractorInputProtocol,
+        from interactor: StakingUnbondConfirmInteractor,
         wireframe: StakingUnbondConfirmWireframeProtocol,
         amount: Decimal,
         chainAsset: ChainAsset,
@@ -54,6 +54,7 @@ struct StakingUnbondConfirmViewFactory {
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
         dataValidatingFactory.feeTokenAsset = chainAsset
+        dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerId }
 
         return StakingUnbondConfirmPresenter(
             interactor: interactor,

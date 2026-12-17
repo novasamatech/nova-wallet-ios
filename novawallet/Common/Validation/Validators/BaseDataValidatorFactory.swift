@@ -6,6 +6,7 @@ protocol BaseDataValidatingFactoryProtocol: AnyObject {
     var view: ControllerBackedProtocol? { get }
     var basePresentable: BaseErrorPresentable { get }
     var feeTokenAsset: ChainAsset? { get }
+    var currentFeeOrigin: (() -> AccountId?)? { get }
 
     func canSpendAmount(
         balance: Decimal?,
@@ -44,7 +45,13 @@ protocol BaseDataValidatingFactoryProtocol: AnyObject {
 extension BaseDataValidatingFactoryProtocol {
     var feeTokenAsset: ChainAsset? { nil }
 
-    func feeTokenOffer(for payerAccountId: AccountId?, locale: Locale?) -> FeeTokenOffer? {
+    var currentFeeOrigin: (() -> AccountId?)? { nil }
+
+    func feeTokenOffer(
+        for payerAccountId: AccountId?,
+        originAccountId: AccountId? = nil,
+        locale: Locale?
+    ) -> FeeTokenOffer? {
         guard let feeAsset = feeTokenAsset else {
             return nil
         }
@@ -52,6 +59,7 @@ extension BaseDataValidatingFactoryProtocol {
         return FeeTokenOffer(
             chainAsset: feeAsset,
             payerAccountId: payerAccountId,
+            origin: currentFeeOrigin.map { (originAccountId, $0) },
             selectedWallet: { SelectedWalletSettings.shared.value },
             handler: { [weak self] in
                 guard let view = self?.view else {
@@ -105,7 +113,11 @@ extension BaseDataValidatingFactoryProtocol {
                 from: view,
                 balance: balanceString,
                 fee: feeString,
-                getToken: feeTokenOffer(for: fee?.payerAccountId, locale: locale),
+                getToken: feeTokenOffer(
+                    for: fee?.payerAccountId,
+                    originAccountId: fee?.originAccountId,
+                    locale: locale
+                ),
                 locale: locale
             )
 
@@ -298,7 +310,11 @@ extension BaseDataValidatingFactoryProtocol {
                 minBalanceForOperation: feeAndMinBalanceString ?? "",
                 currentBalance: totalString ?? "",
                 needToAddBalance: needToAddString ?? "",
-                getToken: feeTokenOffer(for: fee?.payerAccountId, locale: locale),
+                getToken: feeTokenOffer(
+                    for: fee?.payerAccountId,
+                    originAccountId: fee?.originAccountId,
+                    locale: locale
+                ),
                 locale: locale
             )
 
