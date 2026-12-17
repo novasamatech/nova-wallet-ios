@@ -62,26 +62,12 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
             switch result {
             case let .success(hasChanges):
                 self?.completeImmediate(nil)
-                self?.completion?(hasChanges)
+                self?.workQueue.async { [weak self] in
+                    self?.completion?(hasChanges)
+                }
             case let .failure(error):
                 self?.completeImmediate(error)
             }
-        }
-    }
-
-    private func extractBalance(from result: Result<String, Error>) -> BigUInt? {
-        switch result {
-        case let .success(balance):
-            let balanceValue = BigUInt.fromHexString(balance)
-
-            if balanceValue == nil {
-                logger.warning("Unexpected nil balance: \(chainAssetId)")
-            }
-
-            return balanceValue
-        case let .failure(error):
-            logger.error("Unexpected error: \(error)")
-            return nil
         }
     }
 
@@ -97,29 +83,37 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
                     return
                 }
 
-                dispatchInQueueWhenPossible(workQueue, locking: mutex) { [weak self] in
-                    guard let self else {
-                        return
-                    }
+                dispatchInConcurrent(queue: workQueue, locking: mutex) { [weak self] in
+                    guard let self, isActive, queryId != nil else { return }
 
-                    guard let balance = extractBalance(from: result) else {
-                        return
-                    }
+                    queryId = nil
 
-                    handleAndComplete(balance: balance, holder: holder)
+                    do {
+                        let value = try result.get()
+                        guard let balance = BigUInt.fromHexString(value) else {
+                            throw WalletRemoteQueryWrapperFactoryError.unexpectedBalanceValue
+                        }
+
+                        handleAndComplete(balance: balance, holder: holder)
+                    } catch {
+                        completeImmediate(error)
+                    }
                 }
             }
         } catch {
-            complete(error)
+            completeImmediate(error)
         }
     }
 
     override func performSyncUp() {
+        guard isActive else { return }
+
         fetchBalance(for: holder)
     }
 
     override func stopSyncUp() {
         if let queryId = queryId {
+            self.queryId = nil
             connection.cancelForIdentifier(queryId)
         }
 
