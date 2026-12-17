@@ -98,7 +98,7 @@ final class ContractTransactionHistoryUpdater {
                 fee: fee,
                 feeAssetId: nil,
                 blockNumber: receipt.map { _ in UInt64(event.blockNumber) },
-                txIndex: nil,
+                txIndex: Int16(exactly: event.transactionIndex).map { UInt16($0) },
                 callPath: CallCodingPath.erc20Tranfer,
                 call: nil,
                 swap: nil

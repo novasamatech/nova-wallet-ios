@@ -124,16 +124,24 @@ private extension CDTransactionItem {
             return false
         }
 
+        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
         let incomingNonce = try container.decodeIfPresent(String.self, forKey: .nonce)
 
         if isERC20Transfer {
             let payer = try container.decode(String.self, forKey: .sender).lowercased()
 
-            if incoming == .pending {
-                // Receiptless incoming events share the local send's history key across wallets.
-                guard incomingNonce != nil else { return false }
+            if incoming == .pending, incomingNonce == nil {
+                return false
+            }
 
-                if nonce == nil, payer == receiver?.lowercased(), payer != sender?.lowercased() {
+            // Only observed logs have a transaction index. Legacy drafts can also lack a nonce.
+            if let txIndex, nonce == nil, payer == receiver?.lowercased(), payer != sender?.lowercased() {
+                if incoming == .pending {
+                    return true
+                }
+
+                if stored == .pending, incoming == .success,
+                   try container.decodeIfPresent(UInt16.self, forKey: .txIndex) == txIndex.uint16Value {
                     return true
                 }
             }
@@ -146,7 +154,6 @@ private extension CDTransactionItem {
             }
         }
 
-        let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
         let incomingBlock = try container.decodeIfPresent(UInt64.self, forKey: .blockNumber)
 
         if TransactionHistoryStatusRank.isDowngrade(from: stored, to: incoming) ||
