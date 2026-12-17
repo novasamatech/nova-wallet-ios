@@ -3,10 +3,19 @@ import NovaAuth
 import Operation_iOS
 
 protocol ExchangerApiClientProtocol: AnyObject {
-    func createRegionCheckWrapper(intent: NovaAuthDemandIntent) -> CompoundOperationWrapper<ExchangerRegionAnswer>
+    func createRegionCheckWrapper(
+        intent: NovaAuthDemandIntent,
+        sendMark: ExchangerSendMark
+    ) -> CompoundOperationWrapper<ExchangerRegionAnswer>
     func createAssetsWrapper(intent: NovaAuthDemandIntent) -> CompoundOperationWrapper<ExchangerAssetList>
-    func createQuoteWrapper(for request: ExchangerQuoteRequest) -> CompoundOperationWrapper<ExchangerQuoteAnswer>
-    func createOrderWrapper(for request: ExchangerOrderRequest) -> CompoundOperationWrapper<ExchangerCreatedOrder>
+    func createQuoteWrapper(
+        for request: ExchangerQuoteRequest,
+        sendMark: ExchangerSendMark
+    ) -> CompoundOperationWrapper<ExchangerQuoteAnswer>
+    func createOrderWrapper(
+        for request: ExchangerOrderRequest,
+        sendMark: ExchangerSendMark
+    ) -> CompoundOperationWrapper<ExchangerCreatedOrder>
     func createOrderStatusWrapper(
         orderId: String,
         intent: NovaAuthDemandIntent
@@ -43,8 +52,16 @@ final class ExchangerApiClient {
 }
 
 extension ExchangerApiClient: ExchangerApiClientProtocol {
-    func createRegionCheckWrapper(intent: NovaAuthDemandIntent) -> CompoundOperationWrapper<ExchangerRegionAnswer> {
-        let checkWrapper = createWrapper(.regionCheck, path: "/region-check", intent: intent) { response in
+    func createRegionCheckWrapper(
+        intent: NovaAuthDemandIntent,
+        sendMark: ExchangerSendMark = ExchangerSendMark()
+    ) -> CompoundOperationWrapper<ExchangerRegionAnswer> {
+        let checkWrapper = createWrapper(
+            .regionCheck,
+            path: "/region-check",
+            intent: intent,
+            sendMark: sendMark
+        ) { response in
             try ExchangerApi.decode(ExchangerApi.RegionCheck.self, from: response).available
         }
 
@@ -79,7 +96,10 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
     }
 
-    func createQuoteWrapper(for request: ExchangerQuoteRequest) -> CompoundOperationWrapper<ExchangerQuoteAnswer> {
+    func createQuoteWrapper(
+        for request: ExchangerQuoteRequest,
+        sendMark: ExchangerSendMark = ExchangerSendMark()
+    ) -> CompoundOperationWrapper<ExchangerQuoteAnswer> {
         let body: Data
 
         do {
@@ -88,7 +108,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
             return .createWithError(error)
         }
 
-        return createWrapper(.quote, path: "/quotes", body: body) { response in
+        return createWrapper(.quote, path: "/quotes", body: body, sendMark: sendMark) { response in
             try ExchangerQuoteAnswer(
                 answer: ExchangerApi.decode(ExchangerApi.QuoteAnswer.self, from: response),
                 request: request
@@ -96,7 +116,10 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
     }
 
-    func createOrderWrapper(for request: ExchangerOrderRequest) -> CompoundOperationWrapper<ExchangerCreatedOrder> {
+    func createOrderWrapper(
+        for request: ExchangerOrderRequest,
+        sendMark: ExchangerSendMark = ExchangerSendMark()
+    ) -> CompoundOperationWrapper<ExchangerCreatedOrder> {
         let sentPayAmount: ExchangerAmount
         let body: Data
 
@@ -112,7 +135,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
 
         // Order creation is not idempotent: this request is sent once and never retried here.
-        return createWrapper(.order, path: "/orders", body: body) { response in
+        return createWrapper(.order, path: "/orders", body: body, sendMark: sendMark) { response in
             try ExchangerCreatedOrder(
                 order: ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response),
                 sentPayAmount: sentPayAmount,
@@ -135,21 +158,43 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
     }
 }
 
-private final class ExchangerSendMark {
-    private let mutex = NSLock()
+final class ExchangerSendMark {
+    private static let mutex = NSLock()
+    private static var nextNumber: UInt64 = 0
+
     private var sent = false
+    private var number: UInt64
+
+    init() {
+        // Unsent, inconclusive checks still need an ordering relative to later answers.
+        Self.mutex.lock()
+        defer { Self.mutex.unlock() }
+
+        Self.nextNumber += 1
+        number = Self.nextNumber
+    }
 
     var isSent: Bool {
-        mutex.lock()
-        defer { mutex.unlock() }
+        Self.mutex.lock()
+        defer { Self.mutex.unlock() }
 
         return sent
     }
 
+    var requestNumber: UInt64 {
+        Self.mutex.lock()
+        defer { Self.mutex.unlock() }
+
+        return number
+    }
+
     func markSent() {
-        mutex.lock()
+        Self.mutex.lock()
+        defer { Self.mutex.unlock() }
+
+        Self.nextNumber += 1
+        number = Self.nextNumber
         sent = true
-        mutex.unlock()
     }
 }
 
@@ -159,9 +204,9 @@ private extension ExchangerApiClient {
         path: String,
         body: Data? = nil,
         intent: NovaAuthDemandIntent = .userDriven,
+        sendMark: ExchangerSendMark = ExchangerSendMark(),
         decode: @escaping (NovaAuthResponse) throws -> T
     ) -> CompoundOperationWrapper<T> {
-        let sendMark = ExchangerSendMark()
         let responseWrapper = createResponseWrapper(route, path: path, body: body, intent: intent, sendMark: sendMark)
 
         let mapOperation = ClosureOperation<T> { [logger] in
