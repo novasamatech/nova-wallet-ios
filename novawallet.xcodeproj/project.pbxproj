@@ -1415,6 +1415,7 @@
 		0CF193D72A861D7E003F12F6 /* StartStakingInfoConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF193D62A861D7E003F12F6 /* StartStakingInfoConstants.swift */; };
 		0CF3A6C92CE9423000F93C49 /* RouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF3A6C82CE9423000F93C49 /* RouteView.swift */; };
 		0CF3A6CB2CE949ED00F93C49 /* SwapRouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF3A6CA2CE949ED00F93C49 /* SwapRouteView.swift */; };
+		8CE2FED2F29046E983A39DB1 /* SwapTokenIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CE2FED1F29046E983A39DB1 /* SwapTokenIconView.swift */; };
 		0CF4ADF92CEBF71A009C51FA /* AssetExchangeMetaOperationProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF4ADF82CEBF71A009C51FA /* AssetExchangeMetaOperationProtocol.swift */; };
 		0CF4ADFD2CEC0A54009C51FA /* HydraExchangeMetaOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF4ADFC2CEC0A54009C51FA /* HydraExchangeMetaOperation.swift */; };
 		0CF4ADFF2CECACF9009C51FA /* PolkadotRewardParamsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF4ADFE2CECACF9009C51FA /* PolkadotRewardParamsService.swift */; };
@@ -8856,6 +8857,7 @@
 		0CF193D62A861D7E003F12F6 /* StartStakingInfoConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartStakingInfoConstants.swift; sourceTree = "<group>"; };
 		0CF3A6C82CE9423000F93C49 /* RouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteView.swift; sourceTree = "<group>"; };
 		0CF3A6CA2CE949ED00F93C49 /* SwapRouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapRouteView.swift; sourceTree = "<group>"; };
+		8CE2FED1F29046E983A39DB1 /* SwapTokenIconView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapTokenIconView.swift; sourceTree = "<group>"; };
 		0CF4ADF82CEBF71A009C51FA /* AssetExchangeMetaOperationProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetExchangeMetaOperationProtocol.swift; sourceTree = "<group>"; };
 		0CF4ADFC2CEC0A54009C51FA /* HydraExchangeMetaOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraExchangeMetaOperation.swift; sourceTree = "<group>"; };
 		0CF4ADFE2CECACF9009C51FA /* PolkadotRewardParamsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolkadotRewardParamsService.swift; sourceTree = "<group>"; };
@@ -17966,6 +17968,7 @@
 			children = (
 				0CF3A6C82CE9423000F93C49 /* RouteView.swift */,
 				0CF3A6CA2CE949ED00F93C49 /* SwapRouteView.swift */,
+				8CE2FED1F29046E983A39DB1 /* SwapTokenIconView.swift */,
 				0C0387822D0A1878000A2F24 /* AssetAmountRouteItemView.swift */,
 				0C0387842D0A1C0A000A2F24 /* LabelRouteItemView.swift */,
 			);
@@ -38050,6 +38053,7 @@
 				8824D42829032BF60022D778 /* ReferendumStateLocal+Presenter.swift in Sources */,
 				0C1D43782ED9D7DC0023626A /* GraphEdgeProtocol.swift in Sources */,
 				0CF3A6CB2CE949ED00F93C49 /* SwapRouteView.swift in Sources */,
+				8CE2FED2F29046E983A39DB1 /* SwapTokenIconView.swift in Sources */,
 				0C13D2FC2A7D4B220054BB6F /* RelaychainStakingRestrictionsBuilder.swift in Sources */,
 				84EBA4F027AD26A5000AEEAD /* AssetBalanceId.swift in Sources */,
 				2D4F553B2CCC48D700B65B76 /* AssetListModelHelpers+Sorting.swift in Sources */,

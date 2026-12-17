@@ -1,8 +1,8 @@
 import UIKit
 
 final class SwapExchangerRouteInfoViewLayout: ScrollableContainerLayoutView {
-    let payTokenView = SwapExchangerRouteInfoTokenView()
-    let receiveTokenView = SwapExchangerRouteInfoTokenView()
+    let payTokenView = SwapTokenIconView()
+    let receiveTokenView = SwapTokenIconView()
 
     let titleLabel: UILabel = .create { view in
         view.apply(style: .boldTitle2Primary)

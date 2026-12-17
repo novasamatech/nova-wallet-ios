@@ -1,96 +1,21 @@
 import UIKit
 import UIKit_iOS
 
-final class SwapExchangerRouteInfoTokenView: UIView {
-    let tokenIconView: AssetIconView = .create { view in
-        view.backgroundView.cornerRadius = Constants.iconContainerSize / 2
-        view.backgroundView.strokeWidth = Constants.iconBorderWidth
-        view.contentInsets = UIEdgeInsets(
-            top: Constants.iconInset,
-            left: Constants.iconInset,
-            bottom: Constants.iconInset,
-            right: Constants.iconInset
-        )
-    }
-
-    let networkIconView: UIImageView = .create { view in
-        view.contentMode = .scaleAspectFit
-        view.layer.cornerRadius = Constants.badgeCornerRadius
-        view.clipsToBounds = true
-    }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-
-        setupLayout()
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
+extension SwapTokenIconView {
     func bind(chainAsset: ChainAsset) {
-        tokenIconView.bind(
-            viewModel: AssetIconViewModelFactory().createAssetIconViewModel(from: chainAsset.assetDisplayInfo),
-            size: CGSize(width: Constants.iconSize, height: Constants.iconSize)
+        bind(
+            tokenIcon: AssetIconViewModelFactory().createAssetIconViewModel(from: chainAsset.assetDisplayInfo),
+            networkIcon: ImageViewModelFactory.createChainIconOrDefault(from: chainAsset.chain.icon)
         )
-
-        ImageViewModelFactory.createChainIconOrDefault(from: chainAsset.chain.icon).loadImage(
-            on: networkIconView,
-            targetSize: CGSize(width: Constants.badgeSize, height: Constants.badgeSize),
-            animated: false
-        )
-    }
-
-    private func setupLayout() {
-        addSubview(tokenIconView)
-        tokenIconView.snp.makeConstraints { make in
-            make.leading.top.equalToSuperview()
-            make.size.equalTo(Constants.iconContainerSize)
-        }
-
-        addSubview(networkIconView)
-        networkIconView.snp.makeConstraints { make in
-            make.leading.top.equalTo(tokenIconView).offset(Constants.badgeOffset)
-            make.size.equalTo(Constants.badgeSize)
-            make.trailing.bottom.equalToSuperview()
-        }
     }
 }
 
-extension SwapExchangerRouteInfoTokenView {
-    enum Constants {
-        static let iconContainerSize: CGFloat = 42
-        static let iconInset: CGFloat = 1
-        static let iconSize: CGFloat = 40
-        static let iconBorderWidth: CGFloat = 1
-        static let badgeSize: CGFloat = 16
-        static let badgeOffset: CGFloat = 27
-        static let badgeCornerRadius: CGFloat = 5
-    }
-}
-
-final class SwapExchangerRouteInfoCardView: UIView {
-    private let stackView: UIStackView = .create { view in
-        view.axis = .vertical
-        view.alignment = .fill
-    }
-
+final class SwapExchangerRouteInfoCardView: GenericBackgroundView<UIStackView> {
     init(insets: UIEdgeInsets, spacing: CGFloat) {
-        super.init(frame: .zero)
+        super.init(wrappedView: UIView.vStack(spacing: spacing, []))
 
-        let backgroundView: RoundedView = .create { $0.apply(style: .swapReviewCard) }
-        addSubview(backgroundView)
-        backgroundView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
-
-        stackView.spacing = spacing
-        addSubview(stackView)
-        stackView.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(insets)
-        }
+        contentInsets = insets
+        apply(style: .swapReviewCard)
     }
 
     @available(*, unavailable)
@@ -117,8 +42,8 @@ final class SwapExchangerRouteInfoCardView: UIView {
 
 private extension SwapExchangerRouteInfoCardView {
     func setRows(_ rows: [UIView]) {
-        stackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        rows.forEach { stackView.addArrangedSubview($0) }
+        wrappedView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        rows.forEach { wrappedView.addArrangedSubview($0) }
     }
 
     func createStepView(number: Int, text: String) -> UIView {
