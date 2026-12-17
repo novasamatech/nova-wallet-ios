@@ -7,14 +7,17 @@ import Web3Core
 import XCTest
 
 final class EvmHistoryResolutionTests: XCTestCase {
+    fileprivate typealias Log = EthereumTransactionReceipt.Log
     private let storage = SubstrateStorageTestFacade()
     private lazy var repository = SubstrateRepositoryFactory(storageFacade: storage).createTxRepository()
     private let queue = OperationQueue()
     private let contract = Data(repeating: 1, count: 20).toHex(includePrefix: true)
     private let sender = Data(repeating: 2, count: 20).toHex(includePrefix: true)
     private let receiver = Data(repeating: 3, count: 20).toHex(includePrefix: true)
-    private let transactionHash = Data(repeating: 4, count: 32).toHex(includePrefix: true)
-    private let block = Data(repeating: 5, count: 32).toHex(includePrefix: true)
+    private let transactionBytes = Data(repeating: 4, count: 32)
+    private let blockBytes = Data(repeating: 5, count: 32)
+    private var transactionHash: String { transactionBytes.toHex(includePrefix: true) }
+    private var block: String { blockBytes.toHex(includePrefix: true) }
 
     func testLegacyDraftWithoutNonceRejectsAnotherRecipientOrChain() throws {
         var draft = row(.evmAsset)
@@ -25,7 +28,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
         let reverse = try transferLog(sender: receiver, receiver: sender)
         let response = try JSONEncoder().encode(receipt(logs: [reverse]))
         try process(reverse, response: .success(response), subscriber: receiver)
-        try save([row(.evmAsset, status: .success, chainId: "other")])
+        try save([row(.evmAsset, chainId: "other")])
         let stored = try read(draft)
         XCTAssertEqual(stored.status, .pending)
         XCTAssertEqual(stored.receiver, receiver)
@@ -36,21 +39,18 @@ final class EvmHistoryResolutionTests: XCTestCase {
         let token = row(.evmAsset)
         let first = try transferLog(amountHex: "28")
         let second = try transferLog(amountHex: "32")
-        let unavailable = Result<Data, Error>.failure(JSONRPCOperationError.timeout)
-        let missing = Result<Data, Error>.success(Data("null".utf8))
-
-        try process(first, response: unavailable)
+        try process(first, response: .failure(JSONRPCOperationError.timeout))
         try save([token])
         try resolve(.included(inclusion(logs: [first, second])))
         XCTAssertEqual(try read(token).status, .pending)
 
-        try process(second, response: missing)
+        try process(second, response: .success(Data("null".utf8)))
         try process(first, response: .success(JSONEncoder().encode(receipt(logs: [first, second]))))
         XCTAssertEqual(try read(token).status, .pending)
         XCTAssertEqual(try read(token).amountInPlank, "100")
     }
 
-    func testReceivingWalletCannotConfirmAmbiguousPaymentBeforeDraft() throws {
+    func testReceivingWalletCannotConfirmAmbiguousPaymentBeforeOrAfterDraft() throws {
         let token = row(.evmAsset)
         let first = try transferLog(amountHex: "28")
         let second = try transferLog(amountHex: "32")
@@ -58,19 +58,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
         try process(first, response: .failure(JSONRPCOperationError.timeout), subscriber: receiver)
         XCTAssertEqual(try read(token).status, .pending)
         try save([token])
-        try resolve(.included(inclusion(logs: [first, second])))
-
-        let stored = try read(token)
-        XCTAssertEqual(stored.status, .pending)
-        XCTAssertEqual(stored.amountInPlank, "100")
-        XCTAssertEqual(stored.nonce, "7")
-    }
-
-    func testReceivingWalletCannotPromoteDraftOrOverrideReceipt() throws {
-        let token = row(.evmAsset)
-        let first = try transferLog(amountHex: "28")
-        let second = try transferLog(amountHex: "32")
-        try save([token])
+        XCTAssertEqual(try read(token).amountInPlank, "100")
         try process(first, response: .success(Data("null".utf8)), subscriber: receiver)
         try resolve(.included(inclusion(logs: [first, second])))
         try process(second, response: .failure(JSONRPCOperationError.timeout), subscriber: receiver)
@@ -95,16 +83,23 @@ final class EvmHistoryResolutionTests: XCTestCase {
     }
 
     func testVerifiedPaymentReplacesRebateAfterReceiptTimeout() throws {
-        try checkPaymentWithRebate(rebateFirst: true)
+        try checkPaymentWithRebate(transferLog(), matches: true)
     }
 
     func testRebateTimeoutCannotReplaceVerifiedPayment() throws {
-        try checkPaymentWithRebate(rebateFirst: false)
+        try checkPaymentWithRebate(transferLog(), matches: true, rebateFirst: false)
     }
 
-    private func checkPaymentWithRebate(rebateFirst: Bool) throws {
+    func testLateDraftCorrectsObservedRecipient() throws {
+        try checkPaymentWithRebate(transferLog(receiver: contract), matches: false)
+    }
+
+    func testLateDraftCorrectsObservedAsset() throws {
+        try checkPaymentWithRebate(transferLog(contract: receiver), matches: false)
+    }
+
+    private func checkPaymentWithRebate(_ payment: Log, matches: Bool, rebateFirst: Bool = true) throws {
         let token = row(.evmAsset)
-        let payment = try transferLog()
         let rebate = try transferLog(sender: contract, receiver: sender, amountHex: "01")
         let success = Result<Data, Error>.success(try JSONEncoder().encode(receipt(logs: [payment, rebate])))
         let timeout = Result<Data, Error>.failure(JSONRPCOperationError.timeout)
@@ -112,14 +107,24 @@ final class EvmHistoryResolutionTests: XCTestCase {
         try process(rebate, response: rebateFirst ? timeout : success)
         try process(payment, response: success)
         try process(rebate, response: rebateFirst ? success : timeout)
+        let observed = try read(token)
+        XCTAssertEqual(observed.status, .success)
+        XCTAssertEqual(observed.assetId, payment.address == contract ? 1 : 2)
+        XCTAssertEqual(observed.receiver?.lowercased(), "0x" + String(payment.topics[2].suffix(40)))
+        try save([row(.evmAsset, chainId: "other")])
+        XCTAssertNil(try read(token).nonce)
         try save([token])
 
         let stored = try read(token)
-        XCTAssertEqual(stored.status, .success)
-        XCTAssertEqual(stored.amountInPlank, "90")
+        XCTAssertEqual(stored.status, matches ? .success : .pending)
+        XCTAssertEqual(stored.amountInPlank, matches ? "90" : "100")
         XCTAssertEqual(stored.receiver, receiver)
+        XCTAssertEqual(stored.assetId, token.assetId)
+        XCTAssertEqual(stored.blockNumber, 8)
         XCTAssertEqual(stored.fee, "42")
         XCTAssertEqual(stored.nonce, "7")
+        try resolve(.included(inclusion(logs: [payment, rebate])))
+        XCTAssertEqual(try read(token).status, stored.status)
     }
 
     func testIncomingEventIsKeptDuringOutageUntilAnOutgoingDraftIdentifiesThePayment() throws {
@@ -131,6 +136,9 @@ final class EvmHistoryResolutionTests: XCTestCase {
         XCTAssertEqual(try read(token).amountInPlank, "1")
 
         try save([token])
+        XCTAssertEqual(try read(token).receiver, receiver)
+        XCTAssertEqual(try read(token).nonce, "7")
+        XCTAssertEqual(try read(token).status, .pending)
         try resolve(.included(inclusion(logs: [payment, rebate])))
         let stored = try read(token)
         XCTAssertEqual(stored.status, .success)
@@ -218,7 +226,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
             trackers: [tracker],
             logger: Logger.shared
         )
-        let legacy = row(.substrate, chainId: chain.chainId, txHash: block)
+        let legacy = row(.substrate, chainId: chain.chainId, txHash: blockBytes)
         let ignored = row(.substrate, chainId: hybrid.chainId)
         try save([row(.evmAsset), row(.evmNative), legacy, ignored])
 
@@ -237,11 +245,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
 }
 
 private extension EvmHistoryResolutionTests {
-    func process(
-        _ log: EthereumTransactionReceipt.Log,
-        response: Result<Data, Error>,
-        subscriber: AccountAddress? = nil
-    ) throws {
+    func process(_ log: Log, response: Result<Data, Error>, subscriber: AccountAddress? = nil) throws {
         let data = try JSONEncoder().encode(log)
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         object["blockNumber"] = "0x8"
@@ -255,7 +259,8 @@ private extension EvmHistoryResolutionTests {
         let eventCenter = MockEventCenterProtocol()
         stub(eventCenter) { $0.notify(with: any()).thenDoNothing() }
 
-        let asset = EvmAssetContractId(chainAssetId: ChainAssetId(chainId: "chain", assetId: 1), contract: contract)
+        let assetId = ChainAssetId(chainId: "chain", assetId: log.address == contract ? 1 : 2)
+        let asset = EvmAssetContractId(chainAssetId: assetId, contract: log.address)
         let updater = ContractTransactionHistoryUpdater(
             repository: repository,
             chainRegistry: registry,
@@ -300,30 +305,23 @@ private extension EvmHistoryResolutionTests {
 
     func row(
         _ source: TransactionHistoryItemSource,
-        status: TransactionHistoryItem.Status = .pending,
         chainId: String = "chain",
-        txHash: String? = nil
+        txHash: Data? = nil
     ) -> TransactionHistoryItem {
-        let txHash = txHash ?? transactionHash
-        return TransactionHistoryItem(
-            identifier: TransactionHistoryItem.createIdentifier(from: txHash, source: source),
-            source: source,
-            chainId: chainId,
-            assetId: source == .evmAsset ? 1 : 0,
+        let details = PersistTransferDetails(
             sender: sender,
             receiver: receiver,
-            amountInPlank: status == .pending ? "100" : "90",
-            status: status,
-            txHash: txHash,
-            timestamp: 100,
-            fee: status == .pending ? "99" : "42",
-            feeAssetId: nil,
-            blockNumber: status == .pending ? nil : 8,
-            txIndex: nil,
+            amount: 100,
+            txHash: txHash ?? transactionBytes,
             callPath: source == .evmAsset ? .erc20Tranfer : .evmNativeTransaction,
-            call: nil,
-            swap: nil,
-            nonce: status == .pending ? "7" : nil
+            fee: 99,
+            feeAssetId: nil,
+            nonce: 7
+        )
+        return PersistExtrinsicFactory.createTransferItem(
+            source: source,
+            chainAssetId: ChainAssetId(chainId: chainId, assetId: source == .evmAsset ? 1 : 0),
+            details: details
         )
     }
 
@@ -333,10 +331,10 @@ private extension EvmHistoryResolutionTests {
         receiver: String? = nil,
         topic: String? = nil,
         amountHex: String = "5a"
-    ) throws -> EthereumTransactionReceipt.Log {
+    ) throws -> Log {
         let signature = try XCTUnwrap(ERC20TransferEvent.topic)
         let padding = "0x" + String(repeating: "0", count: 24)
-        return EthereumTransactionReceipt.Log(
+        return Log(
             address: contract ?? self.contract,
             topics: [
                 topic ?? signature.toHex(includePrefix: true),
@@ -350,7 +348,7 @@ private extension EvmHistoryResolutionTests {
         )
     }
 
-    func receipt(logs: [EthereumTransactionReceipt.Log]?) -> EthereumTransactionReceipt {
+    func receipt(logs: [Log]?) -> EthereumTransactionReceipt {
         EthereumTransactionReceipt(
             blockHash: block,
             transactionHash: transactionHash,
@@ -362,7 +360,7 @@ private extension EvmHistoryResolutionTests {
         )
     }
 
-    func inclusion(logs: [EthereumTransactionReceipt.Log]? = nil) -> TransactionInclusion {
+    func inclusion(logs: [Log]? = nil) -> TransactionInclusion {
         let receipt = receipt(logs: logs)
         return TransactionInclusion(
             blockHash: block,
