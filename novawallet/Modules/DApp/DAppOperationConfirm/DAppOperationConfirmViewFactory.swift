@@ -108,6 +108,7 @@ private extension DAppOperationConfirmViewFactory {
             chain: chain,
             signAnalyticsContext: signAnalyticsContext,
             localizationManager: LocalizationManager.shared,
+            showsMaximumFee: true,
             logger: Logger.shared
         )
 

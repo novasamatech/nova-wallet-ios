@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "Tokens will be lost";
 "common.refresh.fee" = "Segarkan biaya";
 "evm.transaction.fee.too.high.message" = "Biaya jaringan yang diperkirakan %@ jauh lebih tinggi dari biaya jaringan default (%@). Hal ini mungkin disebabkan oleh kemacetan jaringan sementara. Anda dapat menyegarkan untuk menunggu biaya jaringan yang lebih rendah.";
+"evm.transaction.maximum.fee" = "Biaya jaringan maksimum";
+"evm.dapp.high.fee.message" = "dApp ini meminta biaya jaringan hingga %@. Dengan penetapan biaya otomatis, Nova memperkirakan biayanya sebesar %@.";
 "evm.transaction.fee.too.high.title" = "Biaya jaringan terlalu tinggi";
 "update.token.completion.message" = "%@ token diperbarui";
 "staking.reward.filters.period.custom.month.short" = "%@D";

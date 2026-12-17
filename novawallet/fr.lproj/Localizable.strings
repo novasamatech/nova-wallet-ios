@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "Les tokens seront perdus";
 "common.refresh.fee" = "Actualiser le coût";
 "evm.transaction.fee.too.high.message" = "Le coût estimé du réseau %@ est beaucoup plus élevé que le coût par défaut (%@). Cela pourrait être dû à une congestion temporaire du réseau. Vous pouvez actualiser pour attendre un coût réseau plus bas.";
+"evm.transaction.maximum.fee" = "Frais de réseau maximums";
+"evm.dapp.high.fee.message" = "Cette dApp demande des frais de réseau pouvant atteindre %@. Avec la tarification automatique, Nova estime ces frais à %@.";
 "evm.transaction.fee.too.high.title" = "Le coût du réseau est trop élevé";
 "update.token.completion.message" = "Token %@ mis à jour";
 "staking.reward.filters.period.custom.month.short" = "%@J";

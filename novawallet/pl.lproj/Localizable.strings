@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "Tokeny zostaną utracone";
 "common.refresh.fee" = "Odśwież opłatę";
 "evm.transaction.fee.too.high.message" = "Szacowana opłata sieciowa %@ jest znacznie wyższa niż domyślna opłata sieciowa (%@). Może to być spowodowane przejściowym przeciążeniem sieci. Możesz odświeżyć stronę, aby poczekać na niższą opłatę.";
+"evm.transaction.maximum.fee" = "Maksymalna opłata sieciowa";
+"evm.dapp.high.fee.message" = "Ta aplikacja dApp żąda opłaty sieciowej w wysokości do %@. Przy automatycznym ustalaniu opłat Nova szacuje ją na %@.";
 "evm.transaction.fee.too.high.title" = "Opłata sieciowa jest zbyt wysoka";
 "update.token.completion.message" = "%@ token zaktualizowany";
 "staking.reward.filters.period.custom.month.short" = "%@D";

@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "トークンが失われます";
 "common.refresh.fee" = "手数料を更新";
 "evm.transaction.fee.too.high.message" = "推定ネットワーク手数料%@がデフォルトのネットワーク手数料(%@)よりも大幅に高くなっています。これは一時的なネットワーク渋滞が原因かもしれません。ネットワーク手数料をリフレッシュして、より低い手数料を待つことができます。";
+"evm.transaction.maximum.fee" = "ネットワーク手数料の上限";
+"evm.dapp.high.fee.message" = "このdAppが要求するネットワーク手数料は最大%@です。Novaの自動設定による推定額は%@です。";
 "evm.transaction.fee.too.high.title" = "ネットワーク手数料が高すぎます";
 "update.token.completion.message" = "%@ トークンが更新されました";
 "staking.reward.filters.period.custom.month.short" = "%@日";

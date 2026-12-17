@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "토큰이 소실됩니다";
 "common.refresh.fee" = "갱신 수수료";
 "evm.transaction.fee.too.high.message" = "예상 네트워크 수수료 %@가 기본 네트워크 수수료(%@)보다 훨씬 높습니다. 이는 일시적인 네트워크 혼잡으로 인해 발생할 수 있습니다. 더 낮은 네트워크 수수료를 기다리기 위해 새로 고칠 수 있습니다.";
+"evm.transaction.maximum.fee" = "최대 네트워크 수수료";
+"evm.dapp.high.fee.message" = "이 dApp은 최대 %@의 네트워크 수수료를 요청합니다. Nova의 자동 설정에 따른 예상 수수료는 %@입니다.";
 "evm.transaction.fee.too.high.title" = "네트워크 수수료가 너무 높습니다";
 "update.token.completion.message" = "%@ 토큰 업데이트됨";
 "staking.reward.filters.period.custom.month.short" = "%@D";

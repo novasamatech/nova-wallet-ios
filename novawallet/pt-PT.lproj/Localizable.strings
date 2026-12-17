@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "Os tokens serão perdidos";
 "common.refresh.fee" = "Atualizar taxa";
 "evm.transaction.fee.too.high.message" = "A taxa de rede estimada %@ é muito maior que a taxa de rede padrão (%@). Isso pode ser devido à congestão temporária da rede. Você pode atualizar para esperar por uma taxa de rede menor.";
+"evm.transaction.maximum.fee" = "Taxa máxima da rede";
+"evm.dapp.high.fee.message" = "Esta dApp pede uma taxa de rede de até %@. Com o cálculo automático, a Nova estima uma taxa de %@.";
 "evm.transaction.fee.too.high.title" = "Taxa de rede está muito alta";
 "update.token.completion.message" = "Token %@ atualizado";
 "staking.reward.filters.period.custom.month.short" = "%@D";

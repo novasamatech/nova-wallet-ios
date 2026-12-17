@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "代币将会丢失";
 "common.refresh.fee" = "刷新费用";
 "evm.transaction.fee.too.high.message" = "预估的网络费用%@远高于默认的网络费用(%@)。这可能是由于临时网络拥堵。您可以刷新以等待更低的网络费用。";
+"evm.transaction.maximum.fee" = "最高网络费用";
+"evm.dapp.high.fee.message" = "此 dApp 请求的网络费用最高为 %@。使用自动定价时，Nova 估算的费用为 %@。";
 "evm.transaction.fee.too.high.title" = "网络费用过高";
 "update.token.completion.message" = "%@ 代币已更新";
 "staking.reward.filters.period.custom.month.short" = "%@天";

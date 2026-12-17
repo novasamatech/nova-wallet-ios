@@ -1273,6 +1273,8 @@
 "send.system.account.title" = "I token verranno persi";
 "common.refresh.fee" = "Aggiorna commissioni";
 "evm.transaction.fee.too.high.message" = "La commissione di rete stimata %@ è molto più alta rispetto alla commissione predefinita (%@). Ciò potrebbe essere dovuto a congestione temporanea della rete. Puoi aggiornare per attendere una commissione di rete più bassa.";
+"evm.transaction.maximum.fee" = "Commissione di rete massima";
+"evm.dapp.high.fee.message" = "Questa dApp richiede una commissione di rete fino a %@. Con il calcolo automatico, Nova stima una commissione di %@.";
 "evm.transaction.fee.too.high.title" = "Commissione di rete troppo alta";
 "update.token.completion.message" = "Token %@ aggiornato";
 "staking.reward.filters.period.custom.month.short" = "%@D";
