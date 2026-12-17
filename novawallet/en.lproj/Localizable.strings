@@ -2001,6 +2001,7 @@
 "gift.prepared.title" = "Gift Has Been Prepared.\nShare It Now!";
 "gift.prepared.share.action.title" = "Share Gift Link";
 "gift.share.message" = "Hello! You’ve got a %@ gift waiting for you!\n\nInstall Nova Wallet app, set up your wallet, and claim it via this special link:\n%@";
+"gift.error.claim.fee.message" = "The gift balance can’t cover the current network fee. Reopen the link later to try again.";
 "gift.error.already.claimed.title" = "The gift cannot be received";
 "gift.error.already.claimed.message" = "Oops, the gift has already been claimed";
 "gift.claim.title" = "You’ve got a crypto gift!";

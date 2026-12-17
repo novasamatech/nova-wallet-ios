@@ -6,6 +6,7 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
     let claimDescriptionFactory: EvmClaimableGiftDescriptionFactoryProtocol
     let claimOperationFactory: EvmGiftClaimFactoryProtocol
 
+    private let setupCall = CancellableCallStore()
     var lastFee: EvmFeeModel?
     var transferType: EvmTransferType?
 
@@ -34,9 +35,20 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
         )
     }
 
+    deinit {
+        setupCall.cancel()
+    }
+
     // MARK: - Override
 
     override func performSetup(with wallet: MetaAccountModel?) {
+        setupCall.cancel()
+        lastFee = nil
+        giftedWallet = nil
+        presenter?.didInvalidateClaim { [weak self] in
+            self?.performSetup(with: wallet)
+        }
+
         setupTransferType()
         setupGift(selectedWallet: wallet)
     }
@@ -76,9 +88,10 @@ private extension EvmGiftClaimInteractor {
             selectedWallet: selectedWallet
         )
 
-        execute(
+        executeCancellable(
             wrapper: wrapper,
             inOperationQueue: operationQueue,
+            backingCallIn: setupCall,
             runningCallbackIn: .main
         ) { [weak self] result in
             switch result {

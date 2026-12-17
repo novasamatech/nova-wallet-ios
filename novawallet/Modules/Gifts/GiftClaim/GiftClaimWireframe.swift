@@ -1,6 +1,25 @@
 import Foundation
 
 final class GiftClaimWireframe: GiftClaimWireframeProtocol {
+    func showClaimFeeError(_ model: AlertPresentableViewModel, from view: ControllerBackedProtocol?) {
+        guard let view else { return }
+
+        let show = { [weak self, weak view] in
+            guard let view else { return }
+
+            self?.present(viewModel: model, style: .alert, from: view)
+        }
+
+        let transition = view.controller.transitionCoordinator
+        if transition?.animate(alongsideTransition: nil, completion: { _ in show() }) != true {
+            show()
+        }
+    }
+
+    func dismissClaim(from view: ControllerBackedProtocol?) {
+        view?.controller.navigationController?.presentingViewController?.dismiss(animated: true)
+    }
+
     func showManageWallets(from view: (any ControllerBackedProtocol)?) {
         guard let manageWalletsView = WalletManageViewFactory.createViewForAdding() else {
             return

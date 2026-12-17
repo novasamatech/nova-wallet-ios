@@ -10,6 +10,7 @@ final class GiftClaimPresenter {
 
     var giftDescription: ClaimableGiftDescription?
     var giftedWallet: GiftedWalletType?
+    private var retrySetup: (() -> Void)?
 
     init(
         interactor: GiftClaimInteractorInputProtocol,
@@ -94,12 +95,19 @@ extension GiftClaimPresenter: GiftClaimPresenterProtocol {
 // MARK: - GiftClaimInteractorOutputProtocol
 
 extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
+    func didInvalidateClaim(retry: @escaping () -> Void) {
+        retrySetup = retry
+        giftDescription = nil
+        giftedWallet = nil
+    }
+
     func didClaimSuccessfully() {
         view?.didStopLoading()
         provideUnpackingViewModel()
     }
 
     func didReceive(_ claimSetupResult: GiftClaimInteractor.ClaimSetupResult) {
+        retrySetup = nil
         giftDescription = claimSetupResult.giftDescription
         giftedWallet = claimSetupResult.giftedWallet
 
@@ -138,12 +146,24 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
                 preferredLanguages: localizationManager.selectedLocale.rLanguages
             ).localizable
 
-            wireframe.showError(
-                from: view,
+            giftDescription = nil
+            giftedWallet = nil
+            retrySetup = nil
+
+            let close = AlertPresentableAction(title: localizedStrings.commonGotIt(), style: .cancel) { [weak self] in
+                guard let self else { return }
+
+                wireframe.dismissClaim(from: view)
+            }
+
+            let model = AlertPresentableViewModel(
                 title: localizedStrings.commonNotEnoughFeeTitle(),
-                message: localizedStrings.commonNotEnoughFeeMessage(),
-                actionTitle: localizedStrings.commonGotIt()
+                message: localizedStrings.giftErrorClaimFeeMessage(),
+                actions: [close],
+                closeAction: nil
             )
+
+            wireframe.showClaimFeeError(model, from: view)
         case let .giftClaimFailed(_, monitorError as EvmTransactionMonitorError) where monitorError.mayStillLand:
             wireframe.present(
                 error: monitorError,
@@ -160,7 +180,11 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
             from: view,
             locale: localizationManager.selectedLocale,
             retryAction: { [weak self] in
-                self?.actionClaim()
+                if let retrySetup = self?.retrySetup {
+                    retrySetup()
+                } else {
+                    self?.actionClaim()
+                }
             }
         )
     }

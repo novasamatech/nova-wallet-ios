@@ -1960,6 +1960,7 @@
 "gift.claim.warning.wallet.message" = "Crea una nueva billetera o importa una existente para reclamar el regalo";
 "gift.claim.warning.wallet.manage.action" = "Administrar Billeteras";
 "gift.claim.success.status" = "Has reclamado exitosamente un regalo. Los tokens aparecerán en tu balance en breve.";
+"gift.error.claim.fee.message" = "El saldo del regalo no cubre la comisión de red actual. Vuelve a abrir el enlace más tarde para intentarlo de nuevo.";
 "gift.error.already.claimed.title" = "El regalo no puede ser recibido";
 "gift.error.already.claimed.message" = "Vaya, el regalo ya ha sido reclamado";
 "gift.claim.action.title" = "Reclama el regalo";

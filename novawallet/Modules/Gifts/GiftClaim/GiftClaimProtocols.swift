@@ -22,6 +22,7 @@ protocol GiftClaimInteractorInputProtocol: AnyObject {
 }
 
 protocol GiftClaimInteractorOutputProtocol: AnyObject {
+    func didInvalidateClaim(retry: @escaping () -> Void)
     func didClaimSuccessfully()
     func didReceive(_ claimSetupResult: GiftClaimInteractor.ClaimSetupResult)
     func didReceive(_ error: Error)
@@ -33,6 +34,8 @@ protocol GiftClaimWireframeProtocol: AlertPresentable,
     ModalAlertPresenting,
     CommonRetryable
 {
+    func showClaimFeeError(_ model: AlertPresentableViewModel, from view: ControllerBackedProtocol?)
+    func dismissClaim(from view: ControllerBackedProtocol?)
     func showManageWallets(from view: ControllerBackedProtocol?)
 
     func complete(

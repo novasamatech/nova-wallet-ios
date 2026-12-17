@@ -1960,6 +1960,7 @@
 "gift.claim.warning.wallet.message" = "Stwórz nowy portfel lub zaimportuj istniejący, aby odebrać prezent";
 "gift.claim.warning.wallet.manage.action" = "Zarządzaj portfelami";
 "gift.claim.success.status" = "Pomyślnie odebrano prezent. Tokeny pojawią się wkrótce na twoim saldzie.";
+"gift.error.claim.fee.message" = "Saldo prezentu nie wystarcza na pokrycie bieżącej opłaty sieciowej. Otwórz link ponownie później, aby spróbować jeszcze raz.";
 "gift.error.already.claimed.title" = "Prezent nie może zostać odebrany";
 "gift.error.already.claimed.message" = "Ups, ten prezent został już odebrany";
 "gift.claim.action.title" = "Odbierz prezent";
