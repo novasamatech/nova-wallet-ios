@@ -20,16 +20,6 @@ final class ExchangerAtomicOperation: AnalyticsTracking {
     }
 }
 
-extension ExchangerAtomicOperation {
-    static func stepFailure(for error: Error) -> AssetExchangeOperationFailure {
-        if let failure = error as? AssetExchangeOperationFailure {
-            return failure
-        }
-
-        return AssetExchangeOperationFailure(stage: .notSubmitted, error: error)
-    }
-}
-
 private extension ExchangerAtomicOperation {
     func createDepositHost() throws -> (ExchangerDepositHosting, AccountAddress) {
         let host = try context.depositHostFactory.createHost(for: payAsset)
@@ -234,7 +224,7 @@ extension ExchangerAtomicOperation: AssetExchangeAtomicOperationProtocol {
         do {
             plan = try createPlan(for: swapLimit)
         } catch {
-            return .createWithError(Self.stepFailure(for: error))
+            return .createWithError(AssetExchangeOperationFailure(wrapping: error))
         }
 
         // Funds safety: a deposit is built only from a created order that was verified and stored first.
@@ -251,7 +241,7 @@ extension ExchangerAtomicOperation: AssetExchangeAtomicOperationProtocol {
             do {
                 return try depositWrapper.targetOperation.extractNoCancellableResultData()
             } catch {
-                throw Self.stepFailure(for: error)
+                throw AssetExchangeOperationFailure(wrapping: error)
             }
         }
 

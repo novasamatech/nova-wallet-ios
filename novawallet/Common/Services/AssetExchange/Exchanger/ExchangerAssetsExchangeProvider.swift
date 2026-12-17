@@ -46,8 +46,10 @@ final class ExchangerAssetsExchangeProvider: AssetsExchangeBaseProvider {
             runningInQueue: syncQueue,
             filterStrategy: .enabledChains
         ) { [weak self] changes in
-            self?.apply(chainChanges: changes)
-            self?.updateExchanges()
+            guard let self else { return }
+
+            chains = changes.mergeToDict(chains)
+            updateExchanges()
         }
     }
 
@@ -60,17 +62,6 @@ final class ExchangerAssetsExchangeProvider: AssetsExchangeBaseProvider {
 // MARK: Private
 
 private extension ExchangerAssetsExchangeProvider {
-    func apply(chainChanges: [DataProviderChange<ChainModel>]) {
-        chains = chainChanges.reduce(into: chains) { accum, change in
-            switch change {
-            case let .insert(newItem), let .update(newItem):
-                accum[newItem.chainId] = newItem
-            case let .delete(deletedIdentifier):
-                accum[deletedIdentifier] = nil
-            }
-        }
-    }
-
     func deriveTargetAssets() -> [ChainAssetId: ExchangerAdmittedAsset] {
         guard availabilityState.region == .available, let catalogue = availabilityState.catalogue else {
             return [:]
