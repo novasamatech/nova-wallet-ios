@@ -2445,6 +2445,7 @@ Do you want to continue?";
 "swaps.execution.folded.networks" = "On %1$@ and %2$@";
 "swaps.execution.folded.summary" = "%1$@ → %2$@ · %3$@";
 "swaps.exchange.message.mixed.refunded" = "ChangeNOW could not complete the exchange and returned %1$@ to your account on %2$@. The %3$@ you paid with had already been swapped to %4$@.";
+"swaps.exchange.message.mixed.refunded.unknown" = "ChangeNOW couldn’t complete the exchange and returned %1$@ to your account on %2$@. Your original payment had already been swapped to %1$@.";
 "swaps.exchange.step.refunded.format" = "Refunded: %1$@ on %2$@";
 "swaps.exchange.message.cause.invalid.address" = "ChangeNOW did not accept your %@ address.";
 "swaps.exchange.message.cause.rate.moved" = "The rate changed too much since you reviewed this swap.";

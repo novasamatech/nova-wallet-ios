@@ -103,15 +103,13 @@ extension SwapExecutionPresenter {
                 locale: selectedLocale
             ).amount,
             refundDetails: refundedAmount.map { strings.swapsExchangeStepRefundedFormat($0, depositAsset.chain.name) },
-            refundMessage: mixedExchangeIndex == exchange.operationIndex
-                ? strings.swapsExchangeMessageMixedRefunded(
-                    refundedAmount ?? depositAmount(at: exchange.operationIndex),
-                    depositAsset.chain.name,
-                    operationAmountIn(at: 0),
-                    depositAsset.asset.symbol
-                )
-                : refundedAmount.map { strings.swapsExchangeMessageRefundedFormat($0) }
-                ?? strings.swapsExchangeMessageRefunded(),
+            refundMessage: SwapOrderPresentation.refundMessage(
+                amount: refundedAmount,
+                token: depositAsset.asset.symbol,
+                network: depositAsset.chain.name,
+                originalPayment: mixedExchangeIndex == exchange.operationIndex ? operationAmountIn(at: 0) : nil,
+                locale: selectedLocale
+            ),
             viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil
         )
 
