@@ -44,7 +44,7 @@ final class EvmNativeTransactionHistoryUpdater {
     ) -> BaseOperation<Void> {
         repository.saveOperation({ [weak self] in
             let txHash = transaction.hash.toHex(includePrefix: true)
-            let receipt = try receiptOperation.extractNoCancellableResultData()
+            let receipt = try receiptOperation.extractNoCancellableResultData()?.validated(for: txHash)
 
             self?.logger.debug("Tx receipt \(transaction.hash): \(String(describing: receipt))")
 

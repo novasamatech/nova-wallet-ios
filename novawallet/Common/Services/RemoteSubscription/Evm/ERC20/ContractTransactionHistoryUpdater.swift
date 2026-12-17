@@ -65,7 +65,8 @@ final class ContractTransactionHistoryUpdater {
         )
 
         let saveOperation = repository.saveOperation({
-            let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()
+            let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()?
+                .validated(for: transactionHashString)
 
             logger.debug("Tx receipt \(transactionHashString): \(String(describing: receipt))")
 

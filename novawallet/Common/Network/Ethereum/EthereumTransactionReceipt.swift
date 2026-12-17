@@ -10,7 +10,29 @@ struct EthereumTransactionReceipt: Codable, Equatable {
     let blockNumber: String?
 
     var isSuccess: Bool? {
-        status.map { BigUInt.fromHexString($0) == 1 }
+        switch status {
+        case "0x1": true
+        case "0x0": false
+        default: nil
+        }
+    }
+
+    func validated(for expectedHash: String) -> Self? {
+        guard
+            Self.isHash(transactionHash),
+            transactionHash.lowercased() == expectedHash.lowercased(),
+            Self.isHash(blockHash),
+            blockHash.dropFirst(2).contains(where: { $0 != "0" }),
+            isSuccess != nil else {
+            return nil
+        }
+
+        return self
+    }
+
+    private static func isHash(_ value: String) -> Bool {
+        value.utf8.count == 66 && value.lowercased().hasPrefix("0x") &&
+            value.dropFirst(2).allSatisfy { $0.isASCII && $0.isHexDigit }
     }
 
     var fee: BigUInt? {

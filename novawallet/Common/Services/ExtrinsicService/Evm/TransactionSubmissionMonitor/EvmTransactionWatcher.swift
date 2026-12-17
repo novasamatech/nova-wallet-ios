@@ -47,6 +47,7 @@ extension EvmTransactionWatcher {
         self.transaction = transaction
         self.completion = completion
         state = EvmTransactionMonitorState(
+            transactionHash: transaction.transactionHash,
             nonce: transaction.nonce,
             timing: timing,
             startedAt: submittedAt,
