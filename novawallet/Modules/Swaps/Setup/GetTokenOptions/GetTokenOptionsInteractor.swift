@@ -58,7 +58,6 @@ final class GetTokenOptionsInteractor {
         xcmTransfersSyncService.throttle()
         globalConfigCallStore.cancel()
         swapRouteCallStore.cancel()
-        assetExchangeService?.unsubscribeUpdates(for: self)
     }
 
     private var isNativeTao: Bool {

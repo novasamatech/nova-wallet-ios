@@ -68,7 +68,6 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
 
     deinit {
         swapsCall.cancel()
-        assetExchangeService?.unsubscribeUpdates(for: self)
         swapState.exchangerAvailability.unsubscribe(self)
     }
 }
