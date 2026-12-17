@@ -9,7 +9,7 @@ struct SwapOperationViewModel {
     let time: String
     let status: SwapHistoryDisplayStatus
     let amount: BalanceViewModelProtocol
-    let details: OperationSwapDetailsViewModel
+    let details: OperationSwapViewModel
     let action: Action?
 }
 

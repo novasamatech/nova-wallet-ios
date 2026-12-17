@@ -36,7 +36,7 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
             time: dateFormatter.value(for: locale).string(from: record.createdAt),
             status: context.status,
             amount: createAmount(from: context, locale: locale),
-            details: OperationSwapDetailsViewModel(
+            details: OperationSwapViewModel(
                 assetIn: createAsset(context.payAsset, amount: record.amountIn, context: context, locale: locale),
                 assetOut: createAsset(context.receiveAsset, amount: receiveAmount, context: context, locale: locale)
                     .approximated(!isReceiveFinal),

@@ -96,18 +96,3 @@ struct SwapOrderPresentation {
         }
     }
 }
-
-extension SwapAssetAmountViewModel {
-    func approximated(_ isEstimate: Bool) -> SwapAssetAmountViewModel {
-        guard isEstimate else {
-            return self
-        }
-
-        return SwapAssetAmountViewModel(
-            imageViewModel: imageViewModel,
-            hub: hub,
-            amount: amount.approximatelyEqual(),
-            price: price
-        )
-    }
-}
