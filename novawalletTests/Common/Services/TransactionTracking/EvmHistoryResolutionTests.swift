@@ -3,6 +3,7 @@ import Cuckoo
 @testable import novawallet
 import Operation_iOS
 import SubstrateSdk
+import Web3Core
 import XCTest
 
 final class EvmHistoryResolutionTests: XCTestCase {
@@ -14,6 +15,59 @@ final class EvmHistoryResolutionTests: XCTestCase {
     private let receiver = Data(repeating: 3, count: 20).toHex(includePrefix: true)
     private let transactionHash = Data(repeating: 4, count: 32).toHex(includePrefix: true)
     private let block = Data(repeating: 5, count: 32).toHex(includePrefix: true)
+
+    func testAmbiguousOutgoingEventsCannotPromoteWithoutValidatedReceipt() throws {
+        let token = row(.evmAsset)
+        let first = try transferLog(amountHex: "28")
+        let second = try transferLog(amountHex: "32")
+        let evidence = inclusion(logs: [first, second])
+        let unavailable = Result<Data, Error>.failure(JSONRPCOperationError.timeout)
+        let missing = Result<Data, Error>.success(Data("null".utf8))
+
+        try process(first, response: unavailable)
+        try save([token])
+        try resolve(.included(evidence))
+        XCTAssertEqual(try read(token).status, .pending)
+
+        try process(second, response: missing)
+        try process(first, response: .success(JSONEncoder().encode(receipt(logs: [first, second]))))
+        XCTAssertEqual(try read(token).status, .pending)
+        XCTAssertEqual(try read(token).amountInPlank, "100")
+    }
+
+    func testOutgoingTransferWinsWhenRebateArrivesBeforeDraft() throws {
+        let token = row(.evmAsset)
+        let payment = try transferLog()
+        let rebate = try transferLog(sender: contract, receiver: sender, amountHex: "01")
+        let response = try JSONEncoder().encode(receipt(logs: [payment, rebate]))
+
+        try process(rebate, response: .success(response))
+        try process(payment, response: .success(response))
+        try save([token])
+        try process(rebate, response: .success(response))
+
+        let stored = try read(token)
+        XCTAssertEqual(stored.status, .success)
+        XCTAssertEqual(stored.amountInPlank, "90")
+        XCTAssertEqual(stored.receiver, receiver)
+        XCTAssertEqual(stored.nonce, "7")
+    }
+
+    func testIncomingEventIsKeptDuringOutageUntilAnOutgoingDraftIdentifiesThePayment() throws {
+        let token = row(.evmAsset)
+        let payment = try transferLog()
+        let rebate = try transferLog(sender: contract, receiver: sender, amountHex: "01")
+        try process(rebate, response: .failure(JSONRPCOperationError.timeout))
+        XCTAssertEqual(try read(token).receiver, sender)
+        XCTAssertEqual(try read(token).amountInPlank, "1")
+
+        try save([token])
+        try resolve(.included(inclusion(logs: [payment, rebate])))
+        let stored = try read(token)
+        XCTAssertEqual(stored.status, .success)
+        XCTAssertEqual(stored.amountInPlank, "90")
+        XCTAssertEqual(stored.receiver, receiver)
+    }
 
     func testNativeExecutionDoesNotProveDeliveryAndCannotBeDropped() throws {
         let native = row(.evmNative)
@@ -127,6 +181,38 @@ final class EvmHistoryResolutionTests: XCTestCase {
 }
 
 private extension EvmHistoryResolutionTests {
+    func process(_ log: EthereumTransactionReceipt.Log, response: Result<Data, Error>) throws {
+        let data = try JSONEncoder().encode(log)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["blockNumber"] = "0x8"
+        object["logIndex"] = "0x0"
+        object["transactionIndex"] = "0x0"
+        let event = try JSONDecoder().decode(EventLog.self, from: JSONSerialization.data(withJSONObject: object))
+        let registry = MockChainRegistryProtocol()
+        let engine = EvmTransactionTestEngine()
+        engine.response = response
+        stub(registry) { $0.getOneShotConnection(for: any()).thenReturn(engine) }
+        let eventCenter = MockEventCenterProtocol()
+        stub(eventCenter) { $0.notify(with: any()).thenDoNothing() }
+
+        let asset = EvmAssetContractId(chainAssetId: ChainAssetId(chainId: "chain", assetId: 1), contract: contract)
+        let updater = ContractTransactionHistoryUpdater(
+            repository: repository,
+            chainRegistry: registry,
+            operationQueue: queue,
+            eventCenter: eventCenter,
+            accountId: try sender.toEthereumAccountId(),
+            assetContracts: [asset],
+            logger: Logger.shared
+        )
+
+        let saved = expectation(description: "Subscription write completed")
+        updater.processERC20Transfer(event: event)
+        queue.addBarrierBlock { saved.fulfill() }
+        wait(for: [saved], timeout: Constants.defaultExpectationDuration)
+        XCTAssertEqual(engine.methods, ["eth_getTransactionReceipt"])
+    }
+
     func makeChain() -> ChainModel {
         let token = AssetModel(
             assetId: 1,
@@ -185,7 +271,8 @@ private extension EvmHistoryResolutionTests {
         contract: String? = nil,
         sender: String? = nil,
         receiver: String? = nil,
-        topic: String? = nil
+        topic: String? = nil,
+        amountHex: String = "5a"
     ) throws -> EthereumTransactionReceipt.Log {
         let signature = try XCTUnwrap(ERC20TransferEvent.topic)
         let padding = "0x" + String(repeating: "0", count: 24)
@@ -196,15 +283,15 @@ private extension EvmHistoryResolutionTests {
                 padding + (sender ?? self.sender).dropFirst(2),
                 padding + (receiver ?? self.receiver).dropFirst(2)
             ],
-            data: "0x" + String(repeating: "0", count: 62) + "5a",
+            data: "0x" + String(repeating: "0", count: 62) + amountHex,
             removed: false,
             transactionHash: transactionHash,
             blockHash: block
         )
     }
 
-    func inclusion(logs: [EthereumTransactionReceipt.Log]? = nil) -> TransactionInclusion {
-        let receipt = EthereumTransactionReceipt(
+    func receipt(logs: [EthereumTransactionReceipt.Log]?) -> EthereumTransactionReceipt {
+        EthereumTransactionReceipt(
             blockHash: block,
             transactionHash: transactionHash,
             effectiveGasPrice: "0x2",
@@ -213,7 +300,10 @@ private extension EvmHistoryResolutionTests {
             blockNumber: "0x8",
             logs: logs
         )
+    }
 
+    func inclusion(logs: [EthereumTransactionReceipt.Log]? = nil) -> TransactionInclusion {
+        let receipt = receipt(logs: logs)
         return TransactionInclusion(
             blockHash: block,
             blockNumber: 8,
