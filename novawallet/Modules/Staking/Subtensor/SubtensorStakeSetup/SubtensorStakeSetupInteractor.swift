@@ -22,6 +22,9 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
     let blockTimeOperationFactory: BlockTimeOperationFactoryProtocol
     let directoryOperationFactory: SubtensorValidatorDirectoryOperationFactoryProtocol
 
+    private let makeSwapState: () -> SwapTokensFlowStateProtocol?
+    private var swapState: SwapTokensFlowStateProtocol?
+    private let routeCallStore = CancellableCallStore()
     private let quickPickCallStore = CancellableCallStore()
     private let validatorCallStore = CancellableCallStore()
     private let yieldsCallStore = CancellableCallStore()
@@ -32,9 +35,11 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
     init(
         flowServices: SubtensorFlowServices,
         state: SubtensorSharedStateProtocol,
+        makeSwapState: @escaping () -> SwapTokensFlowStateProtocol?,
         blockTimeOperationFactory: BlockTimeOperationFactoryProtocol,
         logger: LoggerProtocol
     ) {
+        self.makeSwapState = makeSwapState
         presetOperationFactory = state.earnServices.validatorPresetOperationFactory
         yieldOperationFactory = state.earnServices.yieldOperationFactory
         recommendationOperationFactory = state.earnServices.recommendationOperationFactory
@@ -48,6 +53,7 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
     }
 
     deinit {
+        routeCallStore.cancel()
         quickPickCallStore.cancel()
         validatorCallStore.cancel()
         yieldsCallStore.cancel()
@@ -58,6 +64,36 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
 }
 
 private extension SubtensorStakeSetupInteractor {
+    func fetchTaoRoutes() {
+        guard let swapState else { return }
+
+        let service = swapState.setupAssetExchangeService()
+        executeCancellable(
+            wrapper: service.fetchAssetsInWrapper(given: chainAsset.chainAssetId),
+            inOperationQueue: operationQueue,
+            backingCallIn: routeCallStore,
+            runningCallbackIn: .main
+        ) { [weak self] result in
+            guard let self else { return }
+
+            switch result {
+            case let .success(assets):
+                if !assets.isEmpty {
+                    presenter?.didReceiveTaoFunding(.swap(swapState))
+                } else if TokenOperation.checkReceiveOperationAvailable(
+                    walletType: selectedAccount.type,
+                    chainAsset: chainAsset
+                ).available {
+                    presenter?.didReceiveTaoFunding(.receive)
+                } else {
+                    presenter?.didReceiveTaoFunding(nil)
+                }
+            case let .failure(error):
+                logger.error("TAO routes unavailable: \(error)")
+            }
+        }
+    }
+
     func loadRemoteRankingView(keepingExpiredSeed: Bool) {
         let recommendationOperationFactory = recommendationOperationFactory
         let rankingWrapper = recommendationOperationFactory.createRankedSubnetsWrapper()
@@ -117,6 +153,17 @@ private extension SubtensorStakeSetupInteractor {
 }
 
 extension SubtensorStakeSetupInteractor: SubtensorStakeSetupInteractorInputProtocol {
+    func observeTaoFunding() {
+        guard swapState == nil, let state = makeSwapState() else {
+            return
+        }
+
+        swapState = state
+        state.setupAssetExchangeService().subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
+            self?.fetchTaoRoutes()
+        }
+    }
+
     func cancelQuickPickSnapshot() { quickPickCallStore.cancel() }
 
     func loadBlockTime() {

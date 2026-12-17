@@ -78,12 +78,13 @@ private extension ExchangerAtomicOperation {
         for request: ExchangerOrderRequest,
         dependingOn feeWrapper: CompoundOperationWrapper<AssetExchangeOperationFee>
     ) -> CompoundOperationWrapper<ExchangerCreatedOrder> {
+        let sendMark = ExchangerSendMark()
         let creationWrapper = OperationCombiningService<ExchangerCreatedOrder>.compoundNonOptionalWrapper(
             operationQueue: context.operationQueue
         ) { [context] in
             _ = try feeWrapper.targetOperation.extractNoCancellableResultData()
 
-            return context.apiClient.createOrderWrapper(for: request)
+            return context.apiClient.createOrderWrapper(for: request, sendMark: sendMark)
         }
 
         creationWrapper.addDependency(wrapper: feeWrapper)
@@ -94,7 +95,7 @@ private extension ExchangerAtomicOperation {
             } catch let error as ExchangerApiError {
                 switch error {
                 case .regionRefused:
-                    context.availability.refuseRegion()
+                    context.availability.refuseRegion(for: sendMark)
                 case .pairUnavailable:
                     context.availability.refreshCatalogueIfStale()
                 default:

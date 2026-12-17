@@ -168,7 +168,8 @@ private final class ExchangerOperationTestSetup {
 
     private func stubCollaborators(sender: ChainAccountResponse, fee: AssetExchangeOperationFee, storeFails: Bool, resultSaveFailures: Int) {
         stub(apiClient) { stub in
-            when(stub.createOrderWrapper(for: any())).then { [unowned self] request in
+            when(stub.createOrderWrapper(for: any(), sendMark: any())).then { [unowned self] request, mark in
+                mark.markSent()
                 orderRequest = request
                 return log("create", createdOrder)
             }
