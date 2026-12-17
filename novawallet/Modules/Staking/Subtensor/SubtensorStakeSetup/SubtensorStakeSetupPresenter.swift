@@ -25,6 +25,7 @@ final class SubtensorStakeSetupPresenter {
     var isPresetRequested = false
     var presetError: Error?
     var inputResult: AmountInputResult?
+    var taoFunding: SubtensorTaoFunding?
     var balance: AssetBalance?
     var isBalanceLoaded = false
     var price: PriceData?
@@ -344,7 +345,22 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
     }
 
     func getTao() {
-        wireframe.pushSwapFlow(from: view, receiving: chainAsset)
+        switch taoFunding {
+        case let .swap(state):
+            wireframe.pushSwapFlow(
+                from: view, state: state,
+                initState: SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset),
+                source: .getToken
+            )
+        case .receive:
+            wireframe.showGetTokensByReceive(
+                from: view,
+                chainAsset: chainAsset,
+                metaChainAccountResponse: selectedAccount
+            )
+        case nil:
+            break
+        }
     }
 
     func proceed() {
