@@ -67,7 +67,7 @@ final class ContractTransactionHistoryUpdater {
             let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()?
                 .validated(for: transactionHashString)
 
-            guard parser.confirms(transferEvent, in: receipt, for: accountId) else {
+            guard let status = parser.subscriptionStatus(for: transferEvent, in: receipt, account: accountId) else {
                 return []
             }
 
@@ -83,12 +83,12 @@ final class ContractTransactionHistoryUpdater {
                 sender: transferEvent.sender,
                 receiver: transferEvent.receiver,
                 amountInPlank: String(transferEvent.amount),
-                status: .success,
+                status: status,
                 txHash: transactionHashString,
                 timestamp: Int64(Date().timeIntervalSince1970),
                 fee: fee,
                 feeAssetId: nil,
-                blockNumber: UInt64(event.blockNumber),
+                blockNumber: receipt.map { _ in UInt64(event.blockNumber) },
                 txIndex: nil,
                 callPath: CallCodingPath.erc20Tranfer,
                 call: nil,

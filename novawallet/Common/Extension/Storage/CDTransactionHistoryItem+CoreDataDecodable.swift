@@ -124,12 +124,14 @@ private extension CDTransactionItem {
     ) throws -> Bool {
         let stored = TransactionHistoryItem.Status(rawValue: status) ?? .pending
 
-        if isERC20Transfer, nonce == nil, incoming == .pending,
-           try container.decodeIfPresent(String.self, forKey: .nonce) != nil {
-            let payer = try container.decode(String.self, forKey: .sender).lowercased()
+        if isERC20Transfer, incoming == .pending {
+            // A receiptless incoming event shares the sender's history key across wallet switches.
+            guard try container.decodeIfPresent(String.self, forKey: .nonce) != nil else {
+                return true
+            }
 
-            // An incoming rebate may have arrived without a receipt before this local send.
-            if payer == receiver?.lowercased(), payer != sender?.lowercased() {
+            let payer = try container.decode(String.self, forKey: .sender).lowercased()
+            if nonce == nil, payer == receiver?.lowercased(), payer != sender?.lowercased() {
                 return false
             }
         }
@@ -142,7 +144,7 @@ private extension CDTransactionItem {
             return try container.decodeIfPresent(UInt64.self, forKey: .blockNumber) == nil
         }
 
-        guard isERC20Transfer, incoming == .success else {
+        guard isERC20Transfer, incoming == .success, stored != .pending || nonce != nil || blockNumber != nil else {
             return false
         }
 
