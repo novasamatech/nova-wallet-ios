@@ -29,7 +29,7 @@ final class SwapHistoryOnChainRecorderTests: XCTestCase {
         let tracked = ExchangerOrderTrackedState(state: .confirming, pollAfterSeconds: 30, nextCheckAt: Date())
 
         try run(store.createDepositSaveWrapper(for: record.localId, phase: .handedOff, txHash: "0xdeposit"))
-        recorder.recordCompletion(of: record, amountOut: 1)
+        recorder.recordCompletion(of: record, amountIn: nil, amountOut: 1)
         try run(store.createTrackedStateSaveWrapper(for: record.localId, tracked: tracked))
 
         let storedRecord = try fetchRecord(record.localId)

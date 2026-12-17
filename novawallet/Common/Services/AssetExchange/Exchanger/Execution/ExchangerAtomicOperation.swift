@@ -258,7 +258,7 @@ extension ExchangerAtomicOperation: AssetExchangeAtomicOperationProtocol {
     func executeWrapper(
         for _: AssetExchangeSwapLimit,
         hasNextOperation _: Bool
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         .createWithError(ExchangerExecutionError.handOffRequired)
     }
 

@@ -79,9 +79,7 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
 
             switch result {
             case let .success(outcome):
-                if case let .completed(amountOut) = outcome {
-                    historyRecorder.recordCompletion(of: historyRecord, amountOut: amountOut)
-                }
+                historyRecorder.recordOutcome(outcome, of: historyRecord)
 
                 self?.handle(outcome: outcome, for: estimation, initiatingMetaId: initiatingMetaId)
             case let .failure(error):
@@ -114,11 +112,11 @@ private extension SwapExecutionInteractor {
         initiatingMetaId: MetaAccountModel.Id?
     ) {
         switch outcome {
-        case let .completed(amountOut):
+        case let .completed(amountOut, amountIn):
             revealChainAssetOut(for: initiatingMetaId)
             notifyExecutionFinished(for: estimation)
-            presenter?.didCompleteFullExecution(received: amountOut)
-        case let .handedOff(recordId, _):
+            presenter?.didCompleteFullExecution(spent: amountIn, received: amountOut)
+        case let .handedOff(recordId, _, _):
             notifyExecutionFinished(for: estimation)
             presenter?.didHandOff(to: recordId)
             observeOrder(of: recordId, metaId: initiatingMetaId)

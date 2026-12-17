@@ -84,16 +84,16 @@ final class SwapExecutionPresenter {
                 remainedTime: execTimer?.remainedInterval ?? 0,
                 locale: selectedLocale
             )
-        case let .completed(date, receivedAmount):
+        case let .completed(date, _, receivedAmount):
             executionViewModelFactory.createCompletedViewModel(
                 for: date,
                 receivedAmount: detailsViewModelFactory.assetViewModel(
                     chainAsset: chainAssetOut,
-                    amount: receivedAmount,
+                    amount: receivedAmount ?? netAmountOut,
                     priceData: nil,
                     locale: selectedLocale
                 ).amount,
-                isEstimate: false,
+                isEstimate: receivedAmount == nil,
                 viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil,
                 locale: selectedLocale
             )
@@ -231,10 +231,10 @@ final class SwapExecutionPresenter {
         provideStepsViewModel()
     }
 
-    private func updateCompletedStateIfNeeded(receivedAmount: Balance) {
+    private func updateCompletedStateIfNeeded(spentAmount: Balance?, receivedAmount: Balance?) {
         clearTimer()
 
-        state = .completed(date: Date(), receivedAmount: receivedAmount)
+        state = .completed(date: Date(), spentAmount: spentAmount, receivedAmount: receivedAmount)
 
         provideExecutionViewModel()
     }
@@ -335,8 +335,8 @@ extension SwapExecutionPresenter: SwapExecutionInteractorOutputProtocol {
         updateInProgressStateIfNeeded(for: operationIndex)
     }
 
-    func didCompleteFullExecution(received amount: Balance) {
-        updateCompletedStateIfNeeded(receivedAmount: amount)
+    func didCompleteFullExecution(spent amountIn: Balance?, received amountOut: Balance?) {
+        updateCompletedStateIfNeeded(spentAmount: amountIn, receivedAmount: amountOut)
 
         trackSwapCompleted()
     }
