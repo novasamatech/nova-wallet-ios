@@ -8,7 +8,7 @@ enum AssetExchangeExecutionManagerError: Error {
 typealias AssetExchangeOperationExecutionStartClosure = (Int) -> Void
 
 final class AssetExchangeExecutionManager {
-    typealias ResultType = Balance
+    typealias ResultType = AssetExchangeExecutionOutcome
 
     let operations: [AssetExchangeAtomicOperationProtocol]
     let fee: AssetExchangeFee
@@ -20,6 +20,7 @@ final class AssetExchangeExecutionManager {
 
     private var completionClosure: ((Result<ResultType, Error>) -> Void)?
     private let callStore = CancellableCallStore()
+    private var measuredAmountIn: Balance?
     private var isFinished: Bool = false
 
     init(
@@ -71,8 +72,8 @@ final class AssetExchangeExecutionManager {
             shouldReplaceBuyWithSell: shouldReplaceBuyWithSell
         )
 
-        // the next segment spends this one's measured output, so it must come from a block that can't be reverted
-        let wrapper = operations[index].executeWrapper(
+        // the next segment spends this one's output, so it must come from a block that can't be reverted
+        let wrapper = operations[index].executeStepWrapper(
             for: swapLimit,
             hasNextOperation: index < operations.count - 1
         )
@@ -84,9 +85,8 @@ final class AssetExchangeExecutionManager {
             runningCallbackIn: syncQueue
         ) { [weak self] result in
             switch result {
-            case let .success(amountOut):
-                self?.logger.debug("Executed swap \(index): \(String(amountOut))")
-                self?.correctAmountAndExecuteNext(after: index, amountOut: amountOut)
+            case let .success(stepOutcome):
+                self?.handle(stepOutcome: stepOutcome, of: index)
             case let .failure(error):
                 self?.logger.error("Failed swap exec \(index): \(error)")
                 self?.complete(with: .failure(error))
@@ -94,9 +94,34 @@ final class AssetExchangeExecutionManager {
         }
     }
 
-    private func correctAmountAndExecuteNext(after currentSegment: Int, amountOut: Balance) {
+    private func handle(stepOutcome: AssetExchangeStepOutcome, of index: Int) {
+        switch stepOutcome {
+        case let .executed(step):
+            if index == 0 {
+                measuredAmountIn = step.amountIn
+            }
+
+            logger.debug("Executed swap \(index): \(String(step.amountOut))")
+            correctAmountAndExecuteNext(after: index, step: step)
+        case let .handedOff(handoff):
+            logger.debug("Handed off swap \(index)")
+
+            let nextIndex = index + 1
+            let remainingFromOperation = nextIndex < operations.count ? nextIndex : nil
+
+            let outcome = ResultType.handedOff(
+                handoff,
+                remainingFromOperation: remainingFromOperation,
+                amountIn: measuredAmountIn
+            )
+            complete(with: .success(outcome))
+        }
+    }
+
+    private func correctAmountAndExecuteNext(after currentSegment: Int, step: AssetExchangeExecutedStep) {
         if currentSegment == operations.count - 1 {
-            complete(with: .success(amountOut))
+            let received = step.isOutputVerified ? step.amountOut : nil
+            complete(with: .success(.completed(amountOut: received, amountIn: measuredAmountIn)))
             return
         }
 
@@ -109,7 +134,7 @@ final class AssetExchangeExecutionManager {
 
             logger.debug("Amount for fee: \(Balance(leaveOnAccount))")
 
-            let correctedAmount = amountOut.subtractOrZero(leaveOnAccount)
+            let correctedAmount = step.amountOut.subtractOrZero(leaveOnAccount)
 
             executeSegment(at: nextSegment, amountIn: correctedAmount)
         } catch {

@@ -3,13 +3,24 @@ import Foundation
 final class SwapExecutionWireframe: SwapExecutionWireframeProtocol {
     let flowState: SwapTokensFlowStateProtocol
     let flowHandler: SwapExecutionFlowHandling
+    let supportURL: URL
 
     init(
         flowState: SwapTokensFlowStateProtocol,
-        flowHandler: SwapExecutionFlowHandling
+        flowHandler: SwapExecutionFlowHandling,
+        supportURL: URL
     ) {
         self.flowState = flowState
         self.flowHandler = flowHandler
+        self.supportURL = supportURL
+    }
+
+    func showExchangerSupport(from view: ControllerBackedProtocol?) {
+        guard let view else {
+            return
+        }
+
+        showWeb(url: supportURL, from: view, style: .automatic)
     }
 
     func complete(

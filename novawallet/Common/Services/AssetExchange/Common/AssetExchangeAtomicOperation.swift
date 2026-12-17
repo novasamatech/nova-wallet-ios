@@ -7,7 +7,7 @@ protocol AssetExchangeAtomicOperationProtocol {
     func executeWrapper(
         for swapLimit: AssetExchangeSwapLimit,
         hasNextOperation: Bool
-    ) -> CompoundOperationWrapper<Balance>
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep>
 
     func executeStepWrapper(
         for swapLimit: AssetExchangeSwapLimit,
@@ -30,14 +30,14 @@ extension AssetExchangeAtomicOperationProtocol {
         for swapLimit: AssetExchangeSwapLimit,
         hasNextOperation: Bool
     ) -> CompoundOperationWrapper<AssetExchangeStepOutcome> {
-        let amountOutWrapper = executeWrapper(for: swapLimit, hasNextOperation: hasNextOperation)
+        let stepWrapper = executeWrapper(for: swapLimit, hasNextOperation: hasNextOperation)
 
         let mappingOperation = ClosureOperation<AssetExchangeStepOutcome> {
-            .amountOut(try amountOutWrapper.targetOperation.extractNoCancellableResultData())
+            .executed(try stepWrapper.targetOperation.extractNoCancellableResultData())
         }
 
-        mappingOperation.addDependency(amountOutWrapper.targetOperation)
+        mappingOperation.addDependency(stepWrapper.targetOperation)
 
-        return amountOutWrapper.insertingTail(operation: mappingOperation)
+        return stepWrapper.insertingTail(operation: mappingOperation)
     }
 }

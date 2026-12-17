@@ -22,6 +22,8 @@ protocol SwapHistoryStoreProtocol {
 
     func createRunSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
 
+    func createSpentAmountSaveWrapper(for recordId: UUID, amountIn: Balance) -> CompoundOperationWrapper<Void>
+
     func createDepositSaveWrapper(
         for recordId: UUID,
         phase: ExchangerLocalPhase,

@@ -10,9 +10,11 @@ protocol AssetsExchangeOperationFactoryProtocol {
 
     func createExecutionWrapper(
         for fee: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
         operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance>
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func createSingleOperationSubmitWrapper(
         for fee: AssetExchangeFee
@@ -269,15 +271,20 @@ extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol
 
     func createExecutionWrapper(
         for fee: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
         operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         do {
             let atomicOperations = try prepareAtomicOperations(
                 for: fee.route,
                 slippage: fee.slippage,
                 feeAssetId: fee.feeAssetId,
-                commission: fee.commission
+                commission: fee.commission,
+                runEstimation: fee,
+                runNetworkFee: networkFee,
+                runSwapRecordId: runSwapRecordId
             )
 
             let executionManager = AssetExchangeExecutionManager(

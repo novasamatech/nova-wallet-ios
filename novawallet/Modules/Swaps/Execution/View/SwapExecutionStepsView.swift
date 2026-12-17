@@ -1,3 +1,4 @@
+import SnapKit
 import UIKit
 import UIKit_iOS
 
@@ -11,7 +12,23 @@ final class SwapExecutionStepsView: UIView {
         $0.alignment = .fill
     }
 
+    let summaryControl: UIControl = .create {
+        $0.isHidden = true
+    }
+
+    let summaryRowView: SwapExecutionStepRowView = .create {
+        $0.isUserInteractionEnabled = false
+    }
+
+    let chevronView: UIImageView = .create {
+        $0.image = R.image.iconSmallArrowDown()?.tinted(with: R.color.colorIconSecondary()!)
+        $0.contentMode = .scaleAspectFit
+        $0.isUserInteractionEnabled = false
+    }
+
     private(set) var rowViews: [SwapExecutionStepRowView] = []
+
+    private var isExpanded = false
 
     var viewTransactionButton: RoundedButton? {
         rowViews.first { !$0.linkContainer.isHidden }?.viewTransactionButton
@@ -25,6 +42,8 @@ final class SwapExecutionStepsView: UIView {
 
         addSubview(stackView)
         stackView.snp.makeConstraints { $0.edges.equalToSuperview().inset(Constants.contentInsets) }
+
+        setupSummary()
     }
 
     @available(*, unavailable)
@@ -32,7 +51,7 @@ final class SwapExecutionStepsView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func bind(viewModel: [SwapExecutionStepViewModel], locale: Locale) {
+    func bind(viewModel: [SwapExecutionStepViewModel], locale: Locale, summary: SwapExecutionStepViewModel? = nil) {
         rowViews.forEach { $0.removeFromSuperview() }
 
         rowViews = viewModel.enumerated().map { index, stepViewModel in
@@ -42,12 +61,57 @@ final class SwapExecutionStepsView: UIView {
             stackView.addArrangedSubview(rowView)
             return rowView
         }
+
+        summaryControl.isHidden = summary == nil
+
+        if let summary {
+            summaryRowView.bind(viewModel: summary, locale: locale)
+        }
+
+        applyExpansion()
+    }
+}
+
+private extension SwapExecutionStepsView {
+    func setupSummary() {
+        summaryControl.addSubview(summaryRowView)
+        summaryControl.addSubview(chevronView)
+
+        chevronView.snp.makeConstraints {
+            $0.trailing.equalToSuperview()
+            $0.centerY.equalToSuperview()
+            $0.size.equalTo(Constants.chevronSize)
+        }
+
+        summaryRowView.snp.makeConstraints {
+            $0.leading.top.bottom.equalToSuperview()
+            $0.trailing.equalTo(chevronView.snp.leading).offset(-Constants.chevronSpacing)
+        }
+
+        stackView.addArrangedSubview(summaryControl)
+
+        summaryControl.addTarget(self, action: #selector(actionToggle), for: .touchUpInside)
+    }
+
+    @objc func actionToggle() {
+        isExpanded.toggle()
+        applyExpansion()
+    }
+
+    func applyExpansion() {
+        let showsRows = summaryControl.isHidden || isExpanded
+
+        rowViews.forEach { $0.isHidden = !showsRows }
+        summaryRowView.separatorView.isHidden = !showsRows || rowViews.isEmpty
+        chevronView.transform = isExpanded ? CGAffineTransform(rotationAngle: .pi) : .identity
     }
 }
 
 extension SwapExecutionStepsView {
     enum Constants {
         static let contentInsets = UIEdgeInsets(top: 1, left: 13, bottom: 1, right: 13)
+        static let chevronSize: CGFloat = 16
+        static let chevronSpacing: CGFloat = 8
     }
 }
 
@@ -64,8 +128,31 @@ final class SwapExecutionStepRowView: UIView {
         $0.contentInsets = .zero
     }
 
+    let activityIndicator: UIActivityIndicatorView = .create {
+        $0.style = .medium
+        $0.color = R.color.colorIconAccent()
+    }
+
+    let attentionView: BorderedLabelView = .create {
+        $0.titleLabel.apply(style: .semiboldFootnoteWarning)
+        $0.titleLabel.textAlignment = .center
+        $0.titleLabel.text = "!"
+        $0.backgroundView.fillColor = R.color.colorWarningBlockBackground()!
+        $0.backgroundView.highlightedFillColor = R.color.colorWarningBlockBackground()!
+        $0.backgroundView.cornerRadius = Constants.markSize / 2
+        $0.contentInsets = .zero
+    }
+
+    let refundView = UIImageView(image: R.image.iconRefundMark())
+
     let titleLabel: UILabel = .create {
         $0.numberOfLines = 0
+    }
+
+    let timeLabel: UILabel = .create {
+        $0.apply(style: .footnoteSecondary)
+        $0.setContentHuggingPriority(.required, for: .horizontal)
+        $0.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
 
     let detailsLabel: UILabel = .create {
@@ -94,6 +181,9 @@ final class SwapExecutionStepRowView: UIView {
         $0.backgroundColor = R.color.colorContainerBorder()
     }
 
+    private var textTrailingConstraint: Constraint?
+    private var textBeforeTimeConstraint: Constraint?
+
     override init(frame: CGRect) {
         super.init(frame: frame)
 
@@ -107,42 +197,73 @@ final class SwapExecutionStepRowView: UIView {
 
     func bind(viewModel: SwapExecutionStepViewModel, locale: Locale) {
         titleLabel.text = viewModel.title
+        applyTime(viewModel.time)
+        titleLabel.apply(style: .regularSubhedlinePrimary)
+        fundsLocationLabel.isHidden = true
+        linkContainer.isHidden = true
 
         switch viewModel.status {
         case .done:
-            applyMark(isSuccess: true)
-            titleLabel.apply(style: .regularSubhedlinePrimary)
-            detailsLabel.isHidden = true
-            fundsLocationLabel.isHidden = true
-            linkContainer.isHidden = true
+            applyMark(markView)
+            markView.bind(isSuccess: true)
+            applyDetails(viewModel.subtitle)
+        case .inProgress:
+            applyMark(activityIndicator)
+            activityIndicator.startAnimating()
+            applyDetails(viewModel.subtitle)
         case let .failed(details, fundsLocation, canViewTransaction):
-            applyMark(isSuccess: false)
-            titleLabel.apply(style: .regularSubhedlinePrimary)
-            detailsLabel.text = details
-            detailsLabel.isHidden = details == nil
+            applyMark(markView)
+            markView.bind(isSuccess: false)
+            titleLabel.apply(style: .init(textColor: R.color.colorTextNegative(), font: .regularSubheadline))
+            applyDetails(details)
             fundsLocationLabel.text = fundsLocation
             fundsLocationLabel.isHidden = fundsLocation == nil
             linkContainer.isHidden = !canViewTransaction
             viewTransactionButton.imageWithTitleView?.title = R.string(
                 preferredLanguages: locale.rLanguages
             ).localizable.swapsExecutionViewTransaction()
+        case let .attention(details):
+            applyMark(attentionView)
+            applyDetails(details)
+        case let .refunded(details):
+            applyMark(refundView)
+            applyDetails(details)
         case let .notRun(number):
-            markView.isHidden = true
-            numberView.isHidden = false
+            applyMark(numberView)
             numberView.titleLabel.text = number
             titleLabel.apply(style: .regularSubhedlineSecondary)
-            detailsLabel.isHidden = true
-            fundsLocationLabel.isHidden = true
-            linkContainer.isHidden = true
+            applyDetails(viewModel.subtitle)
         }
     }
 }
 
 private extension SwapExecutionStepRowView {
-    func applyMark(isSuccess: Bool) {
-        markView.isHidden = false
-        numberView.isHidden = true
-        markView.bind(isSuccess: isSuccess)
+    var markViews: [UIView] { [markView, numberView, activityIndicator, attentionView, refundView] }
+
+    func applyMark(_ visibleView: UIView) {
+        markViews.forEach { $0.isHidden = $0 !== visibleView }
+
+        if visibleView !== activityIndicator {
+            activityIndicator.stopAnimating()
+        }
+    }
+
+    func applyDetails(_ details: String?) {
+        detailsLabel.text = details
+        detailsLabel.isHidden = details == nil
+    }
+
+    func applyTime(_ time: String?) {
+        timeLabel.text = time
+        timeLabel.isHidden = time == nil
+
+        if time != nil {
+            textTrailingConstraint?.deactivate()
+            textBeforeTimeConstraint?.activate()
+        } else {
+            textBeforeTimeConstraint?.deactivate()
+            textTrailingConstraint?.activate()
+        }
     }
 
     func setupLayout() {
@@ -153,9 +274,9 @@ private extension SwapExecutionStepRowView {
 
         viewTransactionButton.snp.makeConstraints { $0.height.equalTo(Constants.linkHeight) }
 
-        addSubview(markView)
-        addSubview(numberView)
+        markViews.forEach { addSubview($0) }
         addSubview(textStack)
+        addSubview(timeLabel)
         addSubview(separatorView)
 
         markView.snp.makeConstraints {
@@ -163,17 +284,28 @@ private extension SwapExecutionStepRowView {
             $0.centerY.equalTo(textStack)
         }
 
-        numberView.snp.makeConstraints {
-            $0.leading.equalToSuperview()
-            $0.centerY.equalTo(textStack)
-            $0.size.equalTo(Constants.markSize)
+        [numberView, activityIndicator, attentionView, refundView].forEach { view in
+            view.snp.makeConstraints {
+                $0.leading.equalToSuperview()
+                $0.centerY.equalTo(textStack)
+                $0.size.equalTo(Constants.markSize)
+            }
+        }
+
+        timeLabel.snp.makeConstraints {
+            $0.trailing.equalToSuperview()
+            $0.centerY.equalTo(titleLabel)
         }
 
         textStack.snp.makeConstraints {
             $0.leading.equalToSuperview().inset(Constants.markSize + Constants.markSpacing)
-            $0.trailing.equalToSuperview()
+            textTrailingConstraint = $0.trailing.equalToSuperview().constraint
             $0.top.bottom.equalToSuperview().inset(Constants.verticalInset)
         }
+
+        textBeforeTimeConstraint = textStack.snp.prepareConstraints {
+            $0.trailing.equalTo(timeLabel.snp.leading).offset(-Constants.markSpacing)
+        }.first
 
         snp.makeConstraints { $0.height.greaterThanOrEqualTo(Constants.minHeight) }
 

@@ -19,6 +19,7 @@ final class SwapDetailsViewModelFactory: SwapBaseViewModelFactory {
     let walletViewModelFactory = WalletAccountViewModelFactory()
     let networkViewModelFactory: NetworkViewModelFactoryProtocol
     let assetIconViewModelFactory: AssetIconViewModelFactoryProtocol
+    let assetIconAppearance: AppearanceIconsOptions?
 
     init(
         balanceViewModelFactoryFacade: BalanceViewModelFactoryFacadeProtocol,
@@ -26,10 +27,12 @@ final class SwapDetailsViewModelFactory: SwapBaseViewModelFactory {
         networkViewModelFactory: NetworkViewModelFactoryProtocol,
         assetIconViewModelFactory: AssetIconViewModelFactoryProtocol,
         priceDifferenceModelFactory: SwapPriceDifferenceModelFactoryProtocol,
-        percentFormatter: LocalizableResource<NumberFormatter>
+        percentFormatter: LocalizableResource<NumberFormatter>,
+        assetIconAppearance: AppearanceIconsOptions? = nil
     ) {
         self.networkViewModelFactory = networkViewModelFactory
         self.assetIconViewModelFactory = assetIconViewModelFactory
+        self.assetIconAppearance = assetIconAppearance
 
         super.init(
             balanceViewModelFactoryFacade: balanceViewModelFactoryFacade,
@@ -48,7 +51,10 @@ extension SwapDetailsViewModelFactory: SwapDetailsViewModelFactoryProtocol {
         locale: Locale
     ) -> SwapAssetAmountViewModel {
         let networkViewModel = networkViewModelFactory.createViewModel(from: chainAsset.chain)
-        let assetIcon = assetIconViewModelFactory.createAssetIconViewModel(for: chainAsset.asset.icon)
+        let assetIcon = assetIconViewModelFactory.createAssetIconViewModel(
+            for: chainAsset.asset.icon,
+            with: assetIconAppearance
+        )
 
         let amountDecimal = Decimal.fromSubstrateAmount(
             amount,

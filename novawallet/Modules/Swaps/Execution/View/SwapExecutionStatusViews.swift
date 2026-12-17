@@ -43,6 +43,23 @@ final class SwapExecutionStatusMarkView: UIView {
 
         let icon = isSuccess ? R.image.iconCheckmark() : R.image.iconClose()
         iconView.image = icon?.tinted(with: R.color.colorIconPrimary()!)
+        iconView.snp.updateConstraints { $0.size.equalTo(iconSize) }
+    }
+
+    func bind(icon: UIImage?, fillColor: UIColor) {
+        backgroundView.fillColor = fillColor
+        backgroundView.highlightedFillColor = fillColor
+
+        iconView.image = icon
+        iconView.snp.updateConstraints { $0.size.equalTo(iconSize) }
+    }
+
+    func bind(fullImage image: UIImage?) {
+        backgroundView.fillColor = .clear
+        backgroundView.highlightedFillColor = .clear
+
+        iconView.image = image
+        iconView.snp.updateConstraints { $0.size.equalTo(backgroundView.cornerRadius * 2) }
     }
 }
 
@@ -79,6 +96,29 @@ final class SwapExecutionResultTileView: UIView {
         haloView.highlightedFillColor = haloView.fillColor
 
         markView.bind(isSuccess: isSuccess)
+    }
+
+    func bind(outcome: SwapHistoryDisplayStatus) {
+        switch outcome {
+        case .failed, .expired, .pending, .completed, .resultUnknown, .statusUnavailable:
+            bind(isSuccess: false)
+        case .refunded:
+            applyNeutralHalo()
+            markView.bind(fullImage: R.image.iconRefundMark())
+        case .onHold:
+            applyNeutralHalo()
+            markView.bind(
+                icon: R.image.iconWarningFilled()?.tinted(with: R.color.colorIconWarning()!),
+                fillColor: R.color.colorWarningBlockBackground()!
+            )
+        }
+    }
+}
+
+private extension SwapExecutionResultTileView {
+    func applyNeutralHalo() {
+        haloView.fillColor = R.color.colorChipsBackground()!
+        haloView.highlightedFillColor = haloView.fillColor
     }
 }
 

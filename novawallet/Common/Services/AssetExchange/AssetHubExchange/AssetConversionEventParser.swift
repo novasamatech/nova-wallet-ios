@@ -71,25 +71,12 @@ final class AssetConversionEventParser {
         self.logger = logger
     }
 
-    func extractDeposit(
-        from events: [Event],
-        verification: AssetConversionSwapVerification,
-        origin: AccountId,
-        using codingFactory: RuntimeCoderFactoryProtocol
-    ) throws -> Balance {
-        try measure(
-            from: events,
-            verification: verification,
-            origin: origin,
-            using: codingFactory
-        ).netAmountOut
-    }
-
     func measure(
         from events: [Event],
         verification: AssetConversionSwapVerification,
         origin: AccountId,
-        using codingFactory: RuntimeCoderFactoryProtocol
+        using codingFactory: RuntimeCoderFactoryProtocol,
+        onMeasuredInput: (Balance) -> Void = { _ in }
     ) throws -> Measurement {
         guard origin == verification.receiver else {
             throw AssetHubExchangeEventError.unexpectedOrigin
@@ -109,6 +96,8 @@ final class AssetConversionEventParser {
         guard swaps.count == 1, let measured = swaps.first else {
             throw AssetHubExchangeEventError.missingOrAmbiguousSwap
         }
+
+        onMeasuredInput(measured.event.amountIn)
 
         guard let commission = verification.commission else {
             return Measurement(
