@@ -137,6 +137,7 @@ struct SubtensorStakeSetupViewModelInput {
     let target: SubtensorStakeTarget?
     let subnetData: SubtensorStakeSetupSubnetData
     let transferable: Balance?
+    let taoFunding: SubtensorTaoFunding?
     let maxAmount: Balance?
     let amount: Balance?
     let validator: SubtensorStakeSetupValidatorState
