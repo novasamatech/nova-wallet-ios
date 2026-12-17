@@ -53,6 +53,7 @@ final class GiftClaimFactoryFacade {
             chainRegistry: chainRegistry,
             giftSecretsManager: giftSecretsManager,
             balanceQueryFactory: balanceQueryFactory,
+            evmBalanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             assetInfoFactory: assetStorageInfoFactory,
             operationQueue: operationQueue
         )
