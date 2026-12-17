@@ -44,7 +44,9 @@ final class ExchangerEvmDepositHostTests: XCTestCase {
             return XCTFail("Expected rejection before broadcast")
         }
 
+        XCTAssertEqual(checks, 2)
         XCTAssertNil(setup.sentData)
+        XCTAssertEqual(setup.trackedHashes, [])
         XCTAssertNil(setup.watchedHash)
     }
 
@@ -53,29 +55,43 @@ final class ExchangerEvmDepositHostTests: XCTestCase {
         let submissionGuard = TransactionSubmissionGuard(refreshIfNeeded: {
             XCTFail("Unexpected signed transaction")
             return .createWithResult(())
-        }, isValid: { true })
+        }, isValid: {
+            XCTFail("Unexpected authorization check")
+            return false
+        })
 
         guard case .failed(nil, is JSONRPCError) = try setup.deposit(guardedBy: submissionGuard) else {
             return XCTFail("Expected the gas estimation error")
         }
 
+        XCTAssertEqual(setup.gasTransactions.map(\.to), [setup.recipient])
+        let value = try XCTUnwrap(setup.gasTransactions.first?.value)
+        XCTAssertEqual(BigUInt.fromHexString(value), 1_000_000)
         XCTAssertNil(setup.sentData)
+        XCTAssertEqual(setup.trackedHashes, [])
         XCTAssertNil(setup.watchedHash)
     }
 
     func testDepositWatchesTheLocalHashWhenTheNodeAnswersAnother() throws {
         let setup = try EvmDepositHostTestSetup(nodeAnsweredHash: "0x" + String(repeating: "ab", count: 32))
 
-        try setup.deposit()
+        guard case let .sent(txHash) = try setup.deposit() else {
+            return XCTFail("Expected a sent deposit")
+        }
 
         let localHash = try XCTUnwrap(setup.sentData).keccak256().toHex(includePrefix: true)
 
+        XCTAssertEqual(setup.trackedHashes, [localHash])
         XCTAssertEqual(setup.watchedHash, localHash)
+        XCTAssertEqual(txHash, localHash)
     }
 }
 
 private final class EvmDepositHostTestSetup {
+    let recipient = AccountId(repeating: 3, count: 20).toHex(includePrefix: true)
+    private(set) var gasTransactions: [EthereumTransaction] = []
     private(set) var sentData: Data?
+    private(set) var trackedHashes: [String] = []
     private(set) var watchedHash: String?
     private let mutex = NSLock()
     private let queue = OperationQueue()
@@ -93,23 +109,13 @@ private final class EvmDepositHostTestSetup {
 
     init(nodeAnsweredHash: String? = nil, gasReverts: Bool = false) throws {
         let accountId = Data.random(of: 20)!
-        let gasLimitProvider: EvmGasLimitProviderProtocol
-        if gasReverts {
-            let error = JSONRPCError(message: "execution reverted", code: 3, data: nil)
-            stub(operationFactory) { stub in
-                when(stub.createGasLimitOperation(for: any())).thenReturn(.createWithError(error))
-            }
-            gasLimitProvider = EvmDefaultGasLimitProvider(operationFactory: operationFactory)
-        } else {
-            gasLimitProvider = EvmConstantGasLimitProvider(value: 21000)
-        }
 
         let transactionService = EvmTransactionService(
             accountId: accountId,
             operationFactory: operationFactory,
             maxPriorityGasPriceProvider: nil,
             defaultGasPriceProvider: EvmConstantGasPriceProvider(value: 1),
-            gasLimitProvider: gasLimitProvider,
+            gasLimitProvider: EvmDefaultGasLimitProvider(operationFactory: operationFactory),
             nonceProvider: EvmConstantNonceProvider(value: 7),
             chain: chain,
             operationQueue: queue,
@@ -144,10 +150,9 @@ private final class EvmDepositHostTestSetup {
             operationQueue: queue
         )
 
-        stubCollaborators(nodeAnsweredHash: nodeAnsweredHash)
+        stubCollaborators(nodeAnsweredHash: nodeAnsweredHash, gasReverts: gasReverts)
     }
 
-    @discardableResult
     func deposit(
         guardedBy submissionGuard: TransactionSubmissionGuard = .init(
             refreshIfNeeded: { .createWithResult(()) },
@@ -158,7 +163,7 @@ private final class EvmDepositHostTestSetup {
         let request = ExchangerDepositRequest(
             chainAsset: chainAsset,
             amount: 1_000_000,
-            recipient: try Data.random(of: 20)!.toAddress(using: chain.chainFormat),
+            recipient: recipient,
             feeAsset: chainAsset.chainAssetId,
             preservesAccount: false
         )
@@ -170,8 +175,17 @@ private final class EvmDepositHostTestSetup {
         return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 
-    private func stubCollaborators(nodeAnsweredHash: String?) {
+    private func stubCollaborators(nodeAnsweredHash: String?, gasReverts: Bool) {
         stub(operationFactory) { stub in
+            when(stub.createGasLimitOperation(for: any())).then { [unowned self] transaction in
+                record { gasTransactions.append(transaction) }
+
+                if gasReverts, transaction.to == recipient {
+                    return .createWithError(JSONRPCError(message: "execution reverted", code: 3, data: nil))
+                }
+
+                return .createWithResult(HexCodable(wrappedValue: 21_000))
+            }
             when(stub.createSendTransactionOperation(for: any())).then { [unowned self] dataClosure in
                 ClosureOperation<String> {
                     let data = try dataClosure()
@@ -182,8 +196,9 @@ private final class EvmDepositHostTestSetup {
         }
 
         stub(trackingFacade) { stub in
-            when(stub.track(any())).then { request in
-                TransactionTrackingHandle(key: request.key)
+            when(stub.track(any())).then { [unowned self] request in
+                record { trackedHashes.append(request.key.transactionHash) }
+                return TransactionTrackingHandle(key: request.key)
             }
             when(stub.createResultWrapper(for: any(), budget: any())).then { [unowned self] key, _ in
                 record { watchedHash = key.transactionHash }
