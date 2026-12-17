@@ -24,20 +24,21 @@ private enum EvmSendRejectionMarkers {
         "nonce too low",
         "oldnonce",
         "replacement transaction underpriced",
-        "gas price too low to replace"
+        "gas price too low to replace",
+        "underpriced",
+        "less than block base fee",
+        "exceeds block gas limit",
+        "exceeds the configured cap",
+        "only replay-protected",
+        "oversized data"
     ]
 
     static let definitive: [String] = [
-        "underpriced",
-        "less than block base fee",
         "intrinsic gas too low",
-        "exceeds block gas limit",
-        "higher than max fee per gas",
-        "exceeds the configured cap",
+        "priority fee per gas higher than max fee per gas",
+        "priority fee higher than max fee per gas",
         "invalid sender",
         "invalid signature",
-        "invalid chain id",
-        "only replay-protected",
-        "oversized data"
+        "invalid chain id"
     ]
 }

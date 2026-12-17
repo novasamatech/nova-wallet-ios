@@ -13,6 +13,7 @@
 		90EE3C24FF1F1ACBF34CC67C /* TransactionTrackingFacade+Shared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D1DD6DE7E2C604F1EE1DABD /* TransactionTrackingFacade+Shared.swift */; };
 		F50A10B3EAF92B21F4982687 /* SubstrateStorageMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8072CC1C01DB0376DDCFD3B8 /* SubstrateStorageMigrationTests.swift */; };
 		E51B6D47495EB354653CBAA1 /* TransactionTrackingFacadeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5537F9D7571DACC0F5EAB91C /* TransactionTrackingFacadeTests.swift */; };
+		9250B59345AF4B9D8651A882 /* EvmHistoryResolutionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 971D20574D1947FDB46211A5 /* EvmHistoryResolutionTests.swift */; };
 		7EA85305BB2CD5BC5D094261 /* PendingTransactionPickup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 043F56D377C182F4D35FCA6D /* PendingTransactionPickup.swift */; };
 		F26AF33BE559991A0B8D6FF8 /* TransactionHistoryResolutionMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6116E10D066B8CD70A024073 /* TransactionHistoryResolutionMapper.swift */; };
 		DFCED386B8A5801CF38FF179 /* TransactionHistoryResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25B0937DA8EA305BD6260C64 /* TransactionHistoryResolver.swift */; };
@@ -21,6 +22,7 @@
 		FC750E0C720950BBB8E31EFF /* TransactionTrackingProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C16C833DA953763F64B4C8E /* TransactionTrackingProtocols.swift */; };
 		0856834E5056E1E185762910 /* TransactionTrackingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B78A3F29D98AC26164673842 /* TransactionTrackingModels.swift */; };
 		E120DF6E5195BCDDF1CE5871 /* EvmTransactionMonitorStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551BE74F192909264E746D32 /* EvmTransactionMonitorStateTests.swift */; };
+		A7DC47BF012331288755AA62 /* EvmTrackedSubmissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9FA2DA84A634DB890A9EDA1 /* EvmTrackedSubmissionTests.swift */; };
 		F0B92BC315E01630A8BD8273 /* EvmTransactionWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E326D84EECA8CA9F3CD9E0C /* EvmTransactionWatcher.swift */; };
 		0568C055E84E5E3628CA2E00 /* EvmTransactionMonitorState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FDDC4F17BFFCFC488FCA749 /* EvmTransactionMonitorState.swift */; };
 		7A94A5D595D638B0C7FB4EB7 /* HydraAaveCollateralPositionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B947FF9FA14901816D16649A /* HydraAaveCollateralPositionTests.swift */; };
@@ -7351,6 +7353,7 @@
 		1D1DD6DE7E2C604F1EE1DABD /* TransactionTrackingFacade+Shared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TransactionTrackingFacade+Shared.swift"; sourceTree = "<group>"; };
 		8072CC1C01DB0376DDCFD3B8 /* SubstrateStorageMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubstrateStorageMigrationTests.swift; sourceTree = "<group>"; };
 		5537F9D7571DACC0F5EAB91C /* TransactionTrackingFacadeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionTrackingFacadeTests.swift; sourceTree = "<group>"; };
+		971D20574D1947FDB46211A5 /* EvmHistoryResolutionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmHistoryResolutionTests.swift; sourceTree = "<group>"; };
 		043F56D377C182F4D35FCA6D /* PendingTransactionPickup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingTransactionPickup.swift; sourceTree = "<group>"; };
 		6116E10D066B8CD70A024073 /* TransactionHistoryResolutionMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryResolutionMapper.swift; sourceTree = "<group>"; };
 		25B0937DA8EA305BD6260C64 /* TransactionHistoryResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryResolver.swift; sourceTree = "<group>"; };
@@ -7359,6 +7362,7 @@
 		9C16C833DA953763F64B4C8E /* TransactionTrackingProtocols.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionTrackingProtocols.swift; sourceTree = "<group>"; };
 		B78A3F29D98AC26164673842 /* TransactionTrackingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionTrackingModels.swift; sourceTree = "<group>"; };
 		551BE74F192909264E746D32 /* EvmTransactionMonitorStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmTransactionMonitorStateTests.swift; sourceTree = "<group>"; };
+		C9FA2DA84A634DB890A9EDA1 /* EvmTrackedSubmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmTrackedSubmissionTests.swift; sourceTree = "<group>"; };
 		8E326D84EECA8CA9F3CD9E0C /* EvmTransactionWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmTransactionWatcher.swift; sourceTree = "<group>"; };
 		8FDDC4F17BFFCFC488FCA749 /* EvmTransactionMonitorState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmTransactionMonitorState.swift; sourceTree = "<group>"; };
 		B947FF9FA14901816D16649A /* HydraAaveCollateralPositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraAaveCollateralPositionTests.swift; sourceTree = "<group>"; };
@@ -24542,6 +24546,7 @@
 			isa = PBXGroup;
 			children = (
 				5537F9D7571DACC0F5EAB91C /* TransactionTrackingFacadeTests.swift */,
+				971D20574D1947FDB46211A5 /* EvmHistoryResolutionTests.swift */,
 			);
 			path = TransactionTracking;
 			sourceTree = "<group>";
@@ -31260,6 +31265,7 @@
 			isa = PBXGroup;
 			children = (
 				551BE74F192909264E746D32 /* EvmTransactionMonitorStateTests.swift */,
+				C9FA2DA84A634DB890A9EDA1 /* EvmTrackedSubmissionTests.swift */,
 				D7D2D3BAE48B11A6BEFA247C /* EvmFeeModelTests.swift */,
 				235713743B121B7078843877 /* EvmFeeEstimatorTests.swift */,
 				0221107D55F03542838A9980 /* EvmTransactionFeeProxyTests.swift */,
@@ -40565,7 +40571,9 @@
 			files = (
 				F50A10B3EAF92B21F4982687 /* SubstrateStorageMigrationTests.swift in Sources */,
 				E51B6D47495EB354653CBAA1 /* TransactionTrackingFacadeTests.swift in Sources */,
+				9250B59345AF4B9D8651A882 /* EvmHistoryResolutionTests.swift in Sources */,
 				E120DF6E5195BCDDF1CE5871 /* EvmTransactionMonitorStateTests.swift in Sources */,
+				A7DC47BF012331288755AA62 /* EvmTrackedSubmissionTests.swift in Sources */,
 				7A94A5D595D638B0C7FB4EB7 /* HydraAaveCollateralPositionTests.swift in Sources */,
 				6F3B1C8DAE2041F5B7C9D311 /* HydraAaveFlowStateTests.swift in Sources */,
 				A7E5C0DE2292000000000001 /* HydraAaveSwapQuoteFactoryTests.swift in Sources */,

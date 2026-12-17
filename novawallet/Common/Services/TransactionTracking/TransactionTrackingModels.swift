@@ -50,6 +50,7 @@ struct TransactionInclusion {
     let blockHash: String
     let blockNumber: UInt64?
     let actualFee: BigUInt?
+    var transfers: [ERC20TransferEvent]?
 }
 
 enum TransactionTrackingFailureReason {
@@ -74,8 +75,4 @@ enum TransactionWatchResult {
 enum TransactionTrackingResult {
     case resolved(TransactionTrackingOutcome)
     case stillPending
-}
-
-struct TransactionTrackingHandle: TransactionTrackingHandleProtocol {
-    let key: TransactionTrackingKey
 }

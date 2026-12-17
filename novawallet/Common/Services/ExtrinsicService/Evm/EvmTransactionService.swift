@@ -9,23 +9,32 @@ struct EvmSubmittedTransaction {
     let nonce: BigUInt?
 }
 
+enum EvmTrackedSubmissionError: Error {
+    case beforeBroadcast(Error)
+}
+
 private struct EvmSignedTransaction {
     let rawData: Data
     let nonce: BigUInt
+    let transactionHash: String
 
-    func resolveHash(from sendResult: Result<String, Error>?, logger: LoggerProtocol) throws -> String {
+    func checkAcknowledgment(_ sendResult: Result<String, Error>?, logger: LoggerProtocol) throws {
         switch sendResult {
-        case let .success(transactionHash):
-            return transactionHash
-        case let .failure(error as JSONRPCError) where error.isDefinitiveEvmSendRejection:
-            throw error
-        case let .failure(error):
-            logger.warning("Evm send outcome is uncertain, watching local hash: \(error)")
+        case let .success(hash):
+            if hash.lowercased() != transactionHash {
+                logger.warning("Evm send hash mismatch, watching local hash")
+            }
+        case let .failure(error as JSONRPCError):
+            if error.isDefinitiveEvmSendRejection {
+                throw error
+            }
+
+            logger.warning("Evm send uncertain (RPC \(error.code)), watching local hash")
+        case .failure:
+            logger.warning("Evm send uncertain, watching local hash")
         case .none:
             logger.warning("Evm send has no result, watching local hash")
         }
-
-        return try rawData.keccak256().toHex(includePrefix: true)
     }
 }
 
@@ -152,7 +161,11 @@ private extension EvmTransactionService {
                 })
                 .build()
 
-            return EvmSignedTransaction(rawData: rawData, nonce: nonce)
+            return try EvmSignedTransaction(
+                rawData: rawData,
+                nonce: nonce,
+                transactionHash: rawData.keccak256().toHex(includePrefix: true)
+            )
         }
 
         buildOperation.addDependency(nonceWrapper.targetOperation)
@@ -160,6 +173,22 @@ private extension EvmTransactionService {
         let dependencies = nonceWrapper.allOperations
 
         return CompoundOperationWrapper(targetOperation: buildOperation, dependencies: dependencies)
+    }
+
+    func createSendOperations(
+        _ closure: @escaping EvmTransactionBuilderClosure,
+        price: EvmTransactionPrice,
+        signer: SigningWrapperProtocol
+    ) throws -> (CompoundOperationWrapper<EvmSignedTransaction>, BaseOperation<String>) {
+        let signed = try createSignedTransactionWrapper(closure, price: price, signer: signer)
+
+        let send = operationFactory.createSendTransactionOperation {
+            try signed.targetOperation.extractNoCancellableResultData().rawData
+        }
+
+        send.addDependency(signed.targetOperation)
+
+        return (signed, send)
     }
 }
 
@@ -199,17 +228,7 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
         completion completionClosure: @escaping EvmTransactionSubmitClosure
     ) {
         do {
-            let transactionWrapper = try createSignedTransactionWrapper(
-                closure,
-                price: price,
-                signer: signer
-            )
-
-            let sendOperation = operationFactory.createSendTransactionOperation {
-                try transactionWrapper.targetOperation.extractNoCancellableResultData().rawData
-            }
-
-            sendOperation.addDependency(transactionWrapper.targetOperation)
+            let (transactionWrapper, sendOperation) = try createSendOperations(closure, price: price, signer: signer)
 
             sendOperation.completionBlock = {
                 queue.async {
@@ -238,28 +257,18 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
         signer: SigningWrapperProtocol
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         do {
-            let transactionWrapper = try createSignedTransactionWrapper(
-                closure,
-                price: price,
-                signer: signer
-            )
-
-            let sendOperation = operationFactory.createSendTransactionOperation {
-                try transactionWrapper.targetOperation.extractNoCancellableResultData().rawData
-            }
-
-            sendOperation.addDependency(transactionWrapper.targetOperation)
+            let (transactionWrapper, sendOperation) = try createSendOperations(closure, price: price, signer: signer)
 
             let mapOperation = ClosureOperation<EvmSubmittedTransaction> { [accountId, logger] in
-                let signedTransaction = try transactionWrapper.targetOperation.extractNoCancellableResultData()
+                if case let .failure(error) = transactionWrapper.targetOperation.result {
+                    throw EvmTrackedSubmissionError.beforeBroadcast(error)
+                }
 
-                let transactionHash = try signedTransaction.resolveHash(
-                    from: sendOperation.result,
-                    logger: logger
-                )
+                let signedTransaction = try transactionWrapper.targetOperation.extractNoCancellableResultData()
+                try signedTransaction.checkAcknowledgment(sendOperation.result, logger: logger)
 
                 return EvmSubmittedTransaction(
-                    transactionHash: transactionHash,
+                    transactionHash: signedTransaction.transactionHash,
                     sender: accountId,
                     nonce: signedTransaction.nonce
                 )
@@ -272,7 +281,7 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
                 dependencies: transactionWrapper.allOperations + [sendOperation]
             )
         } catch {
-            return .createWithError(error)
+            return .createWithError(EvmTrackedSubmissionError.beforeBroadcast(error))
         }
     }
 
