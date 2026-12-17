@@ -4,14 +4,21 @@ struct StakingControllerFeeState {
     var controllerId: AccountId? {
         didSet {
             if oldValue != controllerId {
-                feeOrigin = nil
                 hasBalance = false
+                if clearsFeeOnControllerChange {
+                    feeOrigin = nil
+                }
             }
         }
     }
 
     var feeOrigin: AccountId?
     private var hasBalance = false
+    private let clearsFeeOnControllerChange: Bool
+
+    init(clearsFeeOnControllerChange: Bool = false) {
+        self.clearsFeeOnControllerChange = clearsFeeOnControllerChange
+    }
 
     var fundingOrigin: AccountId? {
         hasBalance && feeOrigin == controllerId ? controllerId : nil

@@ -16,7 +16,7 @@ final class StakingRebondSetupInteractor: RuntimeConstantFetching, AccountFetchi
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
-    private(set) var controllerFee = StakingControllerFeeState()
+    private(set) var controllerFee = StakingControllerFeeState(clearsFeeOnControllerChange: true)
     var controllerId: AccountId? { controllerFee.controllerId }
 
     private var priceProvider: StreamableProvider<PriceData>?

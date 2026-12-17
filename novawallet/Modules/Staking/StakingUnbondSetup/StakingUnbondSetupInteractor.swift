@@ -21,7 +21,7 @@ final class StakingUnbondSetupInteractor: RuntimeConstantFetching, AccountFetchi
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
-    private(set) var controllerFee = StakingControllerFeeState()
+    private(set) var controllerFee = StakingControllerFeeState(clearsFeeOnControllerChange: true)
     var controllerId: AccountId? { controllerFee.controllerId }
 
     private var stashItemProvider: StreamableProvider<StashItem>?
