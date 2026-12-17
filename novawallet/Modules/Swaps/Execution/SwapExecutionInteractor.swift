@@ -133,7 +133,7 @@ private extension SwapExecutionInteractor {
     func observeOrder(of recordId: UUID, metaId: MetaAccountModel.Id?) {
         if let metaId {
             itemsObserver.start(for: metaId) { [weak self] records in
-                if let record = records.first(where: { $0.localId == recordId }), record.order != nil {
+                if let record = records[recordId.uuidString], record.order != nil {
                     self?.presenter?.didReceive(record: record)
                 }
             }

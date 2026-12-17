@@ -46,8 +46,13 @@ final class SwapHistoryInteractor {
 }
 
 private extension SwapHistoryInteractor {
-    func handle(records allRecords: [SwapHistoryRecord]) {
-        let records = recordId.map { id in allRecords.filter { $0.localId == id } } ?? allRecords
+    func handle(records allRecords: [String: SwapHistoryRecord]) {
+        let records = if let recordId {
+            allRecords[recordId.uuidString].map { [$0] } ?? []
+        } else {
+            allRecords.values.sorted { $0.createdAt > $1.createdAt }
+        }
+
         let chainIds = records.reduce(into: Set<ChainModel.Id>()) { $0.formUnion($1.balanceChainIds) }
         let chains = chainIds.reduce(into: [ChainModel.Id: ChainModel]()) { $0[$1] = chainRegistry.getChain(for: $1) }
 

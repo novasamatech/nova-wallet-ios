@@ -281,7 +281,8 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         }
 
         historyItemsObserver.start(for: selectedWallet.metaId) { [weak self] items in
-            let hasRunningExchange = items.contains { $0.isRunningExchange(at: Date()) }
+            let now = Date()
+            let hasRunningExchange = items.values.contains { $0.isRunningExchange(at: now) }
             self?.presenter?.didReceiveSwapHistory(hasRunningExchange: hasRunningExchange)
         }
     }

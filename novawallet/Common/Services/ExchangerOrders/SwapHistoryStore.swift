@@ -9,11 +9,7 @@ final class SwapHistoryStore {
     init(storageFacade: StorageFacadeProtocol) {
         self.storageFacade = storageFacade
 
-        recordRepository = storageFacade.createRepository(
-            filter: nil,
-            sortDescriptors: [],
-            mapper: AnyCoreDataMapper(SwapHistoryRecordMapper())
-        )
+        recordRepository = storageFacade.createRepository(mapper: AnyCoreDataMapper(SwapHistoryRecordMapper()))
     }
 }
 
@@ -100,11 +96,7 @@ private extension SwapHistoryStore {
         write: SwapHistoryPatchMapper.Write,
         mapper: SwapHistoryPatchMapper = SwapHistoryPatchMapper()
     ) -> CompoundOperationWrapper<Void> {
-        let repository = storageFacade.createRepository(
-            filter: nil,
-            sortDescriptors: [],
-            mapper: AnyCoreDataMapper(mapper)
-        )
+        let repository = storageFacade.createRepository(mapper: AnyCoreDataMapper(mapper))
 
         let patch = SwapHistoryPatchMapper.Model(identifier: recordId.uuidString, write: write)
 
