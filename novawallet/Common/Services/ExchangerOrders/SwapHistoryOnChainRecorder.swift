@@ -84,12 +84,10 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
             return record
         }
 
-        if operationIndex == 0, let amountIn {
-            record.amountIn = amountIn
-        }
-
+        let measuredAmountIn = operationIndex == 0 ? amountIn : nil
+        record.amountIn = measuredAmountIn ?? record.amountIn
         record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex)
-        save(record)
+        save(record, measuredAmountIn: measuredAmountIn)
 
         return record
     }
@@ -148,8 +146,9 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
 }
 
 private extension SwapHistoryOnChainRecorder {
-    func save(_ record: SwapHistoryRecord) {
-        write(store.createRunSaveWrapper(for: record), for: record.localId)
+    func save(_ record: SwapHistoryRecord, measuredAmountIn: Balance? = nil) {
+        let wrapper = store.createRunSaveWrapper(for: record, measuredAmountIn: measuredAmountIn)
+        write(wrapper, for: record.localId)
     }
 
     func write(_ wrapper: CompoundOperationWrapper<Void>, for localId: UUID) {

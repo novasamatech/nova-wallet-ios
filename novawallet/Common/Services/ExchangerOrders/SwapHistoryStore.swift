@@ -26,8 +26,11 @@ extension SwapHistoryStore: SwapHistoryStoreProtocol {
         createPatchWrapper(for: record.localId, write: .attachOrder(record))
     }
 
-    func createRunSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void> {
-        createPatchWrapper(for: record.localId, write: .run(record))
+    func createRunSaveWrapper(
+        for record: SwapHistoryRecord,
+        measuredAmountIn: Balance?
+    ) -> CompoundOperationWrapper<Void> {
+        createPatchWrapper(for: record.localId, write: .run(record, measuredAmountIn: measuredAmountIn))
     }
 
     func createSpentAmountSaveWrapper(for recordId: UUID, amountIn: Balance) -> CompoundOperationWrapper<Void> {
@@ -111,7 +114,7 @@ private extension SwapHistoryStore {
 
 private final class SwapHistoryPatchMapper {
     enum Write {
-        case run(SwapHistoryRecord)
+        case run(SwapHistoryRecord, measuredAmountIn: Balance?)
         case attachOrder(SwapHistoryRecord)
         case spentAmount(Balance)
         case deposit(phase: ExchangerLocalPhase, txHash: String?)
@@ -142,8 +145,8 @@ private final class SwapHistoryPatchMapper {
 
 extension SwapHistoryPatchMapper: CoreDataMapperProtocol {
     func populate(entity: CoreDataEntity, from model: DataProviderModel, using context: NSManagedObjectContext) throws {
-        if case let .run(record) = model.write {
-            try populateRun(entity: entity, from: record, using: context)
+        if case let .run(record, measuredAmountIn) = model.write {
+            try populateRun(entity: entity, from: record, measuredAmountIn: measuredAmountIn, using: context)
             return
         }
 
@@ -213,9 +216,15 @@ private extension SwapHistoryPatchMapper {
     func populateRun(
         entity: CoreDataEntity,
         from record: SwapHistoryRecord,
+        measuredAmountIn: Balance?,
         using context: NSManagedObjectContext
     ) throws {
         guard entity.orderId == nil, entity.status != SwapHistoryStatus.completed.rawValue else {
+            // Order attachment can race first-step progress. The run snapshot may still contain the quote.
+            if entity.orderId != nil, let measuredAmountIn {
+                entity.amountIn = String(measuredAmountIn)
+            }
+
             try mergeCompletedStepTxHashes(into: entity, from: record)
             return
         }
