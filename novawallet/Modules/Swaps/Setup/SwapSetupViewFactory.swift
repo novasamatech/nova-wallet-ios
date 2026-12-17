@@ -45,7 +45,7 @@ struct SwapSetupViewFactory {
         let priceInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
         let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(priceAssetInfoFactory: priceInfoFactory)
 
-        guard let interactor = createInteractor(for: state) else { return nil }
+        let interactor = createInteractor(for: state, selectedWallet: selectedWallet, currencyManager: currencyManager)
 
         let wireframe = createWireframe(state: state, flowHandler: flowHandler, source: source)
 
@@ -131,11 +131,12 @@ struct SwapSetupViewFactory {
         )
     }
 
-    private static func createInteractor(for flowState: SwapTokensFlowStateProtocol) -> SwapSetupInteractor? {
-        guard let currencyManager = CurrencyManager.shared,
-              let selectedWallet = SelectedWalletSettings.shared.value else {
-            return nil
-        }
+    private static func createInteractor(
+        for flowState: SwapTokensFlowStateProtocol,
+        selectedWallet: MetaAccountModel,
+        currencyManager: CurrencyManagerProtocol
+    ) -> SwapSetupInteractor {
+        flowState.updateWallet(selectedWallet)
 
         let chainRegistry = ChainRegistryFacade.sharedRegistry
         let operationQueue = OperationManagerFacade.sharedDefaultQueue
