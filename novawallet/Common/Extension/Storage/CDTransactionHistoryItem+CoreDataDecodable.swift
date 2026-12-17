@@ -184,7 +184,11 @@ private extension CDTransactionItem {
     func populateResult(from container: KeyedDecodingContainer<TransactionHistoryItem.CodingKeys>) throws {
         timestamp = try container.decode(Int64.self, forKey: .timestamp)
 
-        if let fee = try container.decodeIfPresent(String.self, forKey: .fee) {
+        // A receipt can establish the fee without a block number or confirmed token delivery.
+        let isTokenDraft = source == TransactionHistoryItemSource.evmAsset.rawValue &&
+            status == TransactionHistoryItem.Status.pending.rawValue && isERC20Transfer
+
+        if let fee = try container.decodeIfPresent(String.self, forKey: .fee), !isTokenDraft || self.fee == nil {
             self.fee = fee
         }
 
