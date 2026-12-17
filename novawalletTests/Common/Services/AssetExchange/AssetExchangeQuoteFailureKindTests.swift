@@ -3,26 +3,18 @@ import XCTest
 import Operation_iOS
 
 final class AssetExchangeQuoteFailureKindTests: XCTestCase {
-    func testAssetHubQuoteFailureCannotFill() {
-        XCTAssertEqual(kind(of: AssetConversionOperationError.quoteCalcFailed), .cannotFill)
-    }
+    func testKnownLiquidityFailuresCannotFill() {
+        let errors: [Error] = [
+            AssetConversionOperationError.quoteCalcFailed,
+            AssetConversionOperationError.tradeDisabled,
+            HydraOmnipoolApiError.runtimeError("out given in calc failed"),
+            HydraXYKSwapApiError.runtimeError("given in calc out failed"),
+            HydraStableswapApiError.runtimeError("out given in asset broken result")
+        ]
 
-    func testOmnipoolFailuresCannotFill() {
-        XCTAssertEqual(kind(of: AssetConversionOperationError.tradeDisabled), .cannotFill)
-        XCTAssertEqual(kind(of: HydraOmnipoolApiError.runtimeError("out given in calc failed")), .cannotFill)
-    }
-
-    func testXYKFailureCannotFill() {
-        XCTAssertEqual(kind(of: HydraXYKSwapApiError.runtimeError("given in calc out failed")), .cannotFill)
-    }
-
-    func testStableswapFailuresCannotFill() {
-        XCTAssertEqual(kind(of: AssetConversionOperationError.quoteCalcFailed), .cannotFill)
-        XCTAssertEqual(kind(of: HydraStableswapApiError.runtimeError("out given in asset broken result")), .cannotFill)
-    }
-
-    func testAaveFailureCannotFill() {
-        XCTAssertEqual(kind(of: AssetConversionOperationError.quoteCalcFailed), .cannotFill)
+        for error in errors {
+            XCTAssertEqual(kind(of: error), .cannotFill, "\(error)")
+        }
     }
 
     func testUnlistedFailuresAreNotReached() {

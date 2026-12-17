@@ -9,8 +9,14 @@ final class AssetsExchangeQuoteScopeTests: XCTestCase {
             createEdge(from: 2, to: 3, type: .hydraSwap)
         ]
 
-        XCTAssertEqual(fetchExchangerPathTypes(in: createGraph(edges: edges), to: 2), [[.hydraSwap, .exchanger]])
-        XCTAssertEqual(fetchExchangerPathTypes(in: createGraph(edges: edges), to: 3), [])
+        let graph = createGraph(edges: edges)
+        let reachable = graph.fetchAssetsOut(given: CommissionTestFixtures.asset(1))
+
+        XCTAssertEqual(fetchPathTypes(in: graph, to: 2), [[.hydraSwap, .exchanger]])
+        XCTAssertEqual(fetchPathTypes(in: graph, to: 3), [])
+        XCTAssertEqual(reachable, [CommissionTestFixtures.asset(0), CommissionTestFixtures.asset(2)])
+        XCTAssertEqual(fetchPathTypes(in: graph, to: 0, scope: .onChain), [[.hydraSwap]])
+        XCTAssertEqual(fetchPathTypes(in: graph, to: 2, scope: .onChain), [])
     }
 
     func testPalletAssetsOriginHoldsExchangerEdgeAfterAPredecessor() {
@@ -22,8 +28,8 @@ final class AssetsExchangeQuoteScopeTests: XCTestCase {
 
         let graph = createGraph(edges: edges, chain: chain)
 
-        XCTAssertEqual(fetchExchangerPathTypes(in: graph, from: 1, to: 2), [])
-        XCTAssertEqual(fetchExchangerPathTypes(in: graph, from: 0, to: 2), [[.exchanger]])
+        XCTAssertEqual(fetchPathTypes(in: graph, from: 1, to: 2), [])
+        XCTAssertEqual(fetchPathTypes(in: graph, from: 0, to: 2), [[.exchanger]])
     }
 }
 
@@ -62,16 +68,17 @@ private extension AssetsExchangeQuoteScopeTests {
         )
     }
 
-    func fetchExchangerPathTypes(
+    func fetchPathTypes(
         in graph: AssetsExchangeGraph,
         from origin: AssetModel.Id = 1,
-        to destination: AssetModel.Id
+        to destination: AssetModel.Id,
+        scope: AssetExchangePathScope = .exchanger(max: AssetsExchange.maxExchangerQuotePaths)
     ) -> [[AssetExchangeEdgeType]] {
         graph.fetchPaths(
             from: CommissionTestFixtures.asset(origin),
             to: CommissionTestFixtures.asset(destination),
             maxTopPaths: AssetsExchange.maxQuotePaths,
-            scope: .exchanger(max: AssetsExchange.maxExchangerQuotePaths)
+            scope: scope
         ).map { path in path.map(\.type) }
     }
 
@@ -83,7 +90,7 @@ private extension AssetsExchangeQuoteScopeTests {
             selectedWallet: AccountGenerator.generateMetaAccount(),
             chainRegistry: MockChainRegistryProtocol().applyDefault(for: [chain]),
             sufficiencyProvider: AssetExchangeSufficiencyProvider(),
-            feeSupport: CompoundAssetExchangeFeeSupport(supporters: []),
+            feeSupport: AssetExchangeFeeSupport(supportedAssets: [CommissionTestFixtures.asset(2)]),
             delayedCallExecVerifier: WalletDelayedExecVerifier(allWallets: [:])
         )
 

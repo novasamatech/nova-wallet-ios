@@ -134,10 +134,15 @@ final class ExchangerApiClientTests: XCTestCase {
 
     func testOrderExamplesDecodeWithoutRevealingTheOrderId() throws {
         let context = try ExchangerApiTestContext()
-        context.replies = [.success(ExchangerApiExamples.createdOrder), .success(ExchangerApiExamples.orderState)]
+        let request = ExchangerApiExamples.orderRequest
+        let response = ExchangerApiExamples.createdOrder.replacingOccurrences(
+            of: #""payAmount":"100""#,
+            with: #""payAmount":"101""#
+        )
+        context.replies = [.success(response), .success(ExchangerApiExamples.orderState)]
         let client = context.createClient()
 
-        let order = try context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
+        let order = try context.run(client.createOrderWrapper(for: request))
         let status = try context.run(client.createOrderStatusWrapper(orderId: order.orderId, intent: .background))
 
         try assertBody(context.sentRequests.first?.body, fields: [
@@ -145,8 +150,17 @@ final class ExchangerApiClientTests: XCTestCase {
         ])
 
         XCTAssertEqual(order.state, .awaitingDeposit)
-        XCTAssertEqual(order.payAmount, order.sentPayAmount)
+        XCTAssertEqual(order.sentPayAmount, ExchangerAmount(text: "100"))
+        XCTAssertEqual(order.payAmount, ExchangerAmount(text: "101"))
         XCTAssertEqual(order.receiveEstimate, 42_113_900_000_000_000)
+
+        let reviewed = ExchangerRateBand.Amounts(pay: 100_000_000, receive: 42_113_900_000_000_000)
+        XCTAssertThrowsError(
+            try ExchangerOrderVerifier.verify(order, against: request, reviewed: reviewed, band: .standard)
+        ) { error in
+            XCTAssertEqual(error as? ExchangerOrderVerificationError, .payAmountMismatch)
+        }
+
         XCTAssertFalse(String(describing: order).contains(order.orderId))
         XCTAssertEqual(status.state, .confirming)
         XCTAssertEqual(status.payAmount.actual, ExchangerAmount(text: "100"))

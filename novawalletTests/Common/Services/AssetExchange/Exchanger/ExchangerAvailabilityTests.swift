@@ -75,17 +75,25 @@ final class ExchangerAvailabilityTests: XCTestCase {
         XCTAssertEqual(sides, [.pay(100), .receive(200)])
     }
 
-    func testRegionRefusedByARequestRemovesExchangerEdges() {
+    func testQuoteRefusalRemovesPublishedExchangerEdges() throws {
         let context = ExchangerEdgesTestContext(answers: [.available])
-
         context.availability.refresh()
-        let published = context.settle()
-        let mark = ExchangerSendMark()
-        mark.markSent()
-        context.availability.refuseRegion(for: mark)
+        XCTAssertEqual(context.settle(), [0, 2])
+        let edge = try XCTUnwrap(context.edges.first)
+        stub(context.client) { stub in
+            when(stub.createQuoteWrapper(for: any(), sendMark: any())).then { _, mark in
+                mark.markSent()
+                return .createWithError(ExchangerApiError.regionRefused)
+            }
+        }
 
-        XCTAssertEqual(published, [0, 2])
+        let wrapper = edge.quoteWithDetails(amount: 100, direction: .sell)
+        context.operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
+
         XCTAssertEqual(context.settle(), [0, 2, 0])
+        XCTAssertThrowsError(try wrapper.targetOperation.extractNoCancellableResultData()) { error in
+            XCTAssertEqual(error as? ExchangerQuoteError, .regionRefused)
+        }
     }
 
     func testCheckAnsweringNotAvailableRemovesExchangerEdges() {
