@@ -25,10 +25,14 @@ private extension ExchangerExchangeEdge {
         payAsset.chain.isPureEvm
     }
 
-    static func mapError(_ error: ExchangerApiError, availability: ExchangerAvailabilityProtocol) -> Error {
+    static func mapError(
+        _ error: ExchangerApiError,
+        availability: ExchangerAvailabilityProtocol,
+        sendMark: ExchangerSendMark
+    ) -> Error {
         switch error {
         case .regionRefused:
-            availability.refuseRegion()
+            availability.refuseRegion(for: sendMark)
             return ExchangerQuoteError.regionRefused
         case .pairUnavailable:
             availability.refreshCatalogueIfStale()
@@ -76,7 +80,8 @@ extension ExchangerExchangeEdge: AssetExchangableGraphEdge {
             requested: direction == .sell ? .pay(amount) : .receive(amount)
         )
 
-        let quoteWrapper = executionContext.apiClient.createQuoteWrapper(for: request)
+        let sendMark = ExchangerSendMark()
+        let quoteWrapper = executionContext.apiClient.createQuoteWrapper(for: request, sendMark: sendMark)
 
         let mappingOperation = ClosureOperation<AssetExchangeEdgeQuote> { [payAsset, executionContext] in
             let answer: ExchangerQuoteAnswer
@@ -84,7 +89,7 @@ extension ExchangerExchangeEdge: AssetExchangableGraphEdge {
             do {
                 answer = try quoteWrapper.targetOperation.extractNoCancellableResultData()
             } catch let error as ExchangerApiError {
-                throw Self.mapError(error, availability: executionContext.availability)
+                throw Self.mapError(error, availability: executionContext.availability, sendMark: sendMark)
             }
 
             switch answer {

@@ -4,6 +4,27 @@ import XCTest
 final class SwapHistoryRecordDisplayTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testMixedRefundOmitsUnknownAmountAndKeepsReportedPartialAmount() {
+        func message(amount: String?) -> String {
+            SwapOrderPresentation.refundMessage(
+                amount: amount,
+                token: "DOT",
+                network: "Polkadot",
+                originalPayment: "50 USDC",
+                locale: Locale(identifier: "en")
+            )
+        }
+
+        let unknown = message(amount: nil)
+        XCTAssertTrue(unknown.contains("DOT"))
+        XCTAssertTrue(unknown.contains("Polkadot"))
+        XCTAssertFalse(unknown.contains("50"))
+
+        let partial = message(amount: "9.8 DOT")
+        XCTAssertTrue(partial.contains("9.8 DOT"))
+        XCTAssertTrue(partial.contains("50 USDC"))
+    }
+
     func testSigningPhaseNeverReadsFailed() {
         XCTAssertEqual(record(order: order(localPhase: .depositSigning)).displayStatus(at: now), .pending)
     }

@@ -137,10 +137,10 @@ private extension AssetHubExchangeAtomicOperation {
     func createMeasuringWrapper(
         for params: AssetHubExchangeSwapParams,
         submissionWrapper: CompoundOperationWrapper<ExtrinsicMonitorSubmission>
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         let codingFactoryOperation = host.runtimeService.fetchCoderFactoryOperation()
 
-        let mappingOperation = ClosureOperation<Balance> {
+        let mappingOperation = ClosureOperation<AssetExchangeExecutedStep> {
             let submission = try submissionWrapper.targetOperation.extractNoCancellableResultData()
 
             switch submission.status {
@@ -150,17 +150,21 @@ private extension AssetHubExchangeAtomicOperation {
                 let codingFactory = try codingFactoryOperation.extractNoCancellableResultData()
                 let parser = AssetConversionEventParser(logger: self.host.logger)
 
+                var amountIn: Balance?
+
                 do {
-                    let amountOut = try parser.extractDeposit(
+                    let measurement = try parser.measure(
                         from: success.interestedEvents,
                         verification: params.verification,
                         origin: self.extractOrigin(from: submission.extrinsicSubmittedModel.sender),
                         using: codingFactory
+                    ) { amountIn = $0 }
+
+                    return AssetExchangeExecutedStep(
+                        amountOut: measurement.netAmountOut,
+                        txHash: submission.extrinsicSubmittedModel.txHash,
+                        amountIn: measurement.amountIn
                     )
-
-                    self.host.logger.debug("Arrived amount: \(String(amountOut))")
-
-                    return amountOut
                 } catch {
                     guard Self.shouldUseGuaranteedBound(on: error) else {
                         throw error
@@ -172,7 +176,12 @@ private extension AssetHubExchangeAtomicOperation {
                         "Swap executed but output unverified (\(error)), using \(String(guaranteed))"
                     )
 
-                    return guaranteed
+                    return AssetExchangeExecutedStep(
+                        amountOut: guaranteed,
+                        txHash: submission.extrinsicSubmittedModel.txHash,
+                        amountIn: amountIn,
+                        isOutputVerified: false
+                    )
                 }
             }
         }
@@ -237,7 +246,7 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
                 for: params,
                 submissionWrapper: monitor.monitorWrapper
             )
-            .executedStep { monitor.submissionOperation.submittedTxHash }
+            .failingWithSubmissionStage { monitor.submissionOperation.submittedTxHash }
         }
 
         executionWrapper.addDependency(wrapper: paramsWrapper)

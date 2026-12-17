@@ -29,6 +29,14 @@ final class ExchangerAtomicOperationTests: XCTestCase {
         XCTAssertEqual(setup.storedHashes, [nil, "0x01", "0x01"])
     }
 
+    func testFailedFeeEstimateStopsBeforeOrderCreation() {
+        let setup = ExchangerOperationTestSetup()
+        setup.failFeeEstimate()
+
+        XCTAssertThrowsError(try setup.execute())
+        XCTAssertEqual(setup.events, [])
+    }
+
     func testStoreFailureStopsBeforeTheDeposit() {
         let setup = ExchangerOperationTestSetup(storeFails: true)
 
@@ -146,6 +154,12 @@ private final class ExchangerOperationTestSetup {
         stubCollaborators(sender: sender, fee: fee, storeFails: storeFails, resultSaveFailures: resultSaveFailures)
     }
 
+    func failFeeEstimate() {
+        stub(host) { stub in
+            when(stub.createFeeWrapper(for: any())).thenReturn(.createWithError(CommonError.dataCorruption))
+        }
+    }
+
     func execute() throws -> AssetExchangeStepOutcome {
         let wrapper = operation.executeStepWrapper(for: operation.swapLimit, hasNextOperation: false)
         queue.addOperations(wrapper.allOperations, waitUntilFinished: true)
@@ -154,7 +168,8 @@ private final class ExchangerOperationTestSetup {
 
     private func stubCollaborators(sender: ChainAccountResponse, fee: AssetExchangeOperationFee, storeFails: Bool, resultSaveFailures: Int) {
         stub(apiClient) { stub in
-            when(stub.createOrderWrapper(for: any())).then { [unowned self] request in
+            when(stub.createOrderWrapper(for: any(), sendMark: any())).then { [unowned self] request, mark in
+                mark.markSent()
                 orderRequest = request
                 return log("create", createdOrder)
             }
@@ -182,7 +197,7 @@ private final class ExchangerOperationTestSetup {
         stub(host) { stub in
             when(stub.senderAccount.get).thenReturn(sender)
             when(stub.createFeeWrapper(for: any())).thenReturn(.createWithResult(fee))
-            when(stub.createDepositWrapper(for: any())).then { [unowned self] request in
+            when(stub.createDepositWrapper(for: any(), submissionGuard: any())).then { [unowned self] request, _ in
                 depositRequest = request
                 return log("deposit", .sent(txHash: "0x01"))
             }

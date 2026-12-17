@@ -99,11 +99,13 @@ private extension ExchangerSubstrateDepositHost {
 
     func createMonitorOperation(
         for builtWrapper: CompoundOperationWrapper<ExtrinsicBuiltModel>,
-        hashOperation: BaseOperation<ExtrinsicHash>
+        hashOperation: BaseOperation<ExtrinsicHash>,
+        submissionGuard: TransactionSubmissionGuard
     ) -> BaseOperation<ExtrinsicMonitorSubmission> {
         AsyncClosureOperation<ExtrinsicMonitorSubmission> { completion in
             _ = try hashOperation.extractNoCancellableResultData()
-            let builtExtrinsic = try builtWrapper.targetOperation.extractNoCancellableResultData()
+            var builtExtrinsic = try builtWrapper.targetOperation.extractNoCancellableResultData()
+            builtExtrinsic.submissionGuard = submissionGuard
 
             let monitorWrapper = self.submissionMonitorFactory.submitAndMonitorWrapper(
                 builtExtrinsic: builtExtrinsic,
@@ -152,6 +154,8 @@ extension ExchangerSubstrateDepositHost {
             case let .failure(failure):
                 return .failed(txHash: txHash, error: failure.error)
             }
+        case let .failure(error as TransactionSubmissionGuard.Rejected):
+            return .failed(txHash: nil, error: error)
         case let .failure(error):
             return .unconfirmed(txHash: txHash, reason: error)
         case .none:
@@ -189,11 +193,19 @@ extension ExchangerSubstrateDepositHost: ExchangerDepositHosting {
     }
 
     func createDepositWrapper(
-        for request: ExchangerDepositRequest
+        for request: ExchangerDepositRequest,
+        submissionGuard: TransactionSubmissionGuard
     ) -> CompoundOperationWrapper<ExchangerDepositOutcome> {
-        let builtWrapper = createBuiltExtrinsicWrapper(for: request)
+        let builtWrapper = submissionGuard.verifying(
+            createBuiltExtrinsicWrapper(for: request),
+            operationQueue: operationQueue
+        )
         let hashOperation = createHashOperation(for: builtWrapper)
-        let monitorOperation = createMonitorOperation(for: builtWrapper, hashOperation: hashOperation)
+        let monitorOperation = createMonitorOperation(
+            for: builtWrapper,
+            hashOperation: hashOperation,
+            submissionGuard: submissionGuard
+        )
 
         monitorOperation.addDependency(hashOperation)
 

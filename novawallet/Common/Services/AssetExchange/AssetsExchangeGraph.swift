@@ -18,6 +18,7 @@ protocol AssetsExchangeGraphProtocol: AnyObject {
     ) -> [AssetExchangeGraphPath]
 
     func fetchReachability() -> AssetsExchageGraphReachabilityProtocol
+    func exchangerOrigins(for destination: ChainAssetId) -> Set<ChainAssetId>
 
     func fetchAssetsIn(given assetOutId: ChainAssetId?) -> Set<ChainAssetId>
     func fetchAssetsOut(given assetInId: ChainAssetId?) -> Set<ChainAssetId>
@@ -145,6 +146,14 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
 
     func fetchReachability() -> AssetsExchageGraphReachabilityProtocol {
         fetchIfNeededAndCacheReachability()
+    }
+
+    func exchangerOrigins(for destination: ChainAssetId) -> Set<ChainAssetId> {
+        model.connections.reduce(into: Set<ChainAssetId>()) { result, entry in
+            if entry.value.contains(where: { $0.type == .exchanger && $0.destination == destination }) {
+                result.insert(entry.key)
+            }
+        }
     }
 
     func fetchAssetsIn(given assetOutId: ChainAssetId?) -> Set<ChainAssetId> {

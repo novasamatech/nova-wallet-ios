@@ -169,25 +169,32 @@ extension StubAssetExchangeEdge: AssetsHydraExchangeEdgeProtocol {
 final class StubAtomicOperation: AssetExchangeAtomicOperationProtocol {
     let edges: [StubAssetExchangeEdge]
     let args: AssetExchangeAtomicOperationArgs
-    let amountOut: Balance?
+    let result: AssetExchangeExecutedStep?
+    private(set) var executedLimit: AssetExchangeSwapLimit?
 
-    init(edges: [StubAssetExchangeEdge], args: AssetExchangeAtomicOperationArgs, amountOut: Balance? = nil) {
+    init(
+        edges: [StubAssetExchangeEdge],
+        args: AssetExchangeAtomicOperationArgs,
+        result: AssetExchangeExecutedStep? = nil
+    ) {
         self.edges = edges
         self.args = args
-        self.amountOut = amountOut
+        self.result = result
     }
 
     var swapLimit: AssetExchangeSwapLimit { args.swapLimit }
 
     func executeWrapper(
-        for _: AssetExchangeSwapLimit,
+        for swapLimit: AssetExchangeSwapLimit,
         hasNextOperation _: Bool
     ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
-        guard let amountOut else {
+        executedLimit = swapLimit
+
+        guard let result else {
             return .createWithError(StubAssetExchangeEdgeError.notSupported)
         }
 
-        return .createWithResult(AssetExchangeExecutedStep(amountOut: amountOut, txHash: nil))
+        return .createWithResult(result)
     }
 
     func submitWrapper(

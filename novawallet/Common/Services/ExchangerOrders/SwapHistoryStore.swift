@@ -30,6 +30,10 @@ extension SwapHistoryStore: SwapHistoryStoreProtocol {
         createPatchWrapper(for: record.localId, write: .run(record))
     }
 
+    func createSpentAmountSaveWrapper(for recordId: UUID, amountIn: Balance) -> CompoundOperationWrapper<Void> {
+        createPatchWrapper(for: recordId, write: .spentAmount(amountIn))
+    }
+
     func createDepositSaveWrapper(
         for recordId: UUID,
         phase: ExchangerLocalPhase,
@@ -109,6 +113,7 @@ private final class SwapHistoryPatchMapper {
     enum Write {
         case run(SwapHistoryRecord)
         case attachOrder(SwapHistoryRecord)
+        case spentAmount(Balance)
         case deposit(phase: ExchangerLocalPhase, txHash: String?)
         case tracked(ExchangerOrderTrackedState)
         case finalHandled(Date)
@@ -152,6 +157,8 @@ extension SwapHistoryPatchMapper: CoreDataMapperProtocol {
             break
         case let .attachOrder(record):
             try populateAttachedOrder(entity: entity, from: record)
+        case let .spentAmount(amountIn):
+            entity.amountIn = String(amountIn)
         case let .deposit(phase, txHash):
             populateDeposit(entity: entity, phase: phase, txHash: txHash)
         case let .tracked(tracked):
@@ -208,7 +215,7 @@ private extension SwapHistoryPatchMapper {
         from record: SwapHistoryRecord,
         using context: NSManagedObjectContext
     ) throws {
-        guard entity.orderId == nil else {
+        guard entity.orderId == nil, entity.status != SwapHistoryStatus.completed.rawValue else {
             try mergeCompletedStepTxHashes(into: entity, from: record)
             return
         }

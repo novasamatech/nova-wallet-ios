@@ -54,6 +54,27 @@ struct SwapOrderPresentation {
         return isConnectionLost ? strings.connectionErrorMessage_v2_2_0() : nil
     }
 
+    static func refundMessage(
+        amount: String?,
+        token: String,
+        network: String,
+        originalPayment: String?,
+        locale: Locale
+    ) -> String {
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+
+        guard let originalPayment else {
+            return amount.map { strings.swapsExchangeMessageRefundedFormat($0) }
+                ?? strings.swapsExchangeMessageRefunded()
+        }
+
+        guard let amount else {
+            return strings.swapsExchangeMessageMixedRefundedUnknown(token, network)
+        }
+
+        return strings.swapsExchangeMessageMixedRefunded(amount, network, originalPayment, token)
+    }
+
     static func depositFailedMessage(
         amount: String,
         network: String,

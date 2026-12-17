@@ -637,7 +637,7 @@ private final class SwapExecutionOutputSpy: SwapExecutionInteractorOutputProtoco
 
     func didStartExecution(for _: Int) {}
 
-    func didCompleteFullExecution(received _: Balance) {
+    func didCompleteFullExecution(spent _: Balance?, received _: Balance?) {
         expectation.fulfill()
     }
 

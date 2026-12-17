@@ -99,6 +99,13 @@ extension SwapConfirmPresenter {
             return false
         }
 
+        guard exchangerDependencies.settingsManager.exchangerTermsAccepted else {
+            view?.didReceiveStopLoading()
+            exchangerState.showsTerms = true
+            provideExchangerTermsViewModel()
+            return false
+        }
+
         exchangerState.markSubmitted()
 
         return true
@@ -120,6 +127,10 @@ extension SwapConfirmPresenter {
 
     func toggleExchangerTerms() {
         exchangerDependencies.settingsManager.exchangerTermsAccepted.toggle()
+
+        if !exchangerDependencies.settingsManager.exchangerTermsAccepted, invalidateValidation() {
+            view?.didReceiveStopLoading()
+        }
 
         provideExchangerTermsViewModel()
     }

@@ -294,6 +294,7 @@ final class ExtrinsicService {
                 }
             }
 
+            try builtExtrinsic.submissionGuard?.check()
             let subscriptionId = try operationFactory.connection.subscribe(
                 RPCMethod.submitAndWatchExtrinsic,
                 params: [extrinsic],
