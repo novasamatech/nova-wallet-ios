@@ -93,7 +93,8 @@ private extension AssetExchangeOperationFailureTests {
         AssetExchangeAtomicOperationArgs(
             swapLimit: Self.swapLimit,
             feeAsset: CommissionTestFixtures.asset(0),
-            commission: nil
+            commission: nil,
+            isFirst: true
         )
     }
 

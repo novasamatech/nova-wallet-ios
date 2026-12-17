@@ -3,12 +3,22 @@ import Foundation
 enum AssetExchangeMetaOperationLabel: Equatable {
     case swap
     case transfer
+    case exchange
 
     var isTransfer: Bool {
         switch self {
         case .transfer:
             true
-        case .swap:
+        case .swap, .exchange:
+            false
+        }
+    }
+
+    var convertsAsset: Bool {
+        switch self {
+        case .swap, .exchange:
+            true
+        case .transfer:
             false
         }
     }

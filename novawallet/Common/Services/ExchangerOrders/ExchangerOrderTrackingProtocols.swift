@@ -1,0 +1,44 @@
+import Foundation
+import Operation_iOS
+
+protocol ExchangerOrderTracking: AnyObject {
+    var lostConnectionOrders: Observable<Set<UUID>> { get }
+
+    func activate()
+    func register(_ record: SwapHistoryRecord)
+    func observe(_ recordId: UUID, by owner: AnyObject)
+    func stopObserving(by owner: AnyObject)
+}
+
+protocol ExchangerOrderSettling: AnyObject {
+    func settle(_ recordId: UUID)
+}
+
+protocol SwapHistoryStoreProtocol {
+    func createSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
+
+    func createAttachOrderWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
+
+    func createRunSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
+
+    func createDepositSaveWrapper(
+        for recordId: UUID,
+        phase: ExchangerLocalPhase,
+        txHash: String?
+    ) -> CompoundOperationWrapper<Void>
+
+    func createTrackedStateSaveWrapper(
+        for recordId: UUID,
+        tracked: ExchangerOrderTrackedState
+    ) -> CompoundOperationWrapper<Bool>
+
+    func createFinalHandledSaveWrapper(for recordId: UUID, at date: Date) -> CompoundOperationWrapper<Bool>
+
+    func createUnsettledRecordsWrapper() -> CompoundOperationWrapper<[SwapHistoryRecord]>
+
+    func createRecordWrapper(for localId: UUID) -> CompoundOperationWrapper<SwapHistoryRecord?>
+
+    func createRecordDeleteWrapper(for localId: UUID) -> CompoundOperationWrapper<Void>
+
+    func createWalletRecordsDeleteWrapper(for metaIds: Set<MetaAccountModel.Id>) -> CompoundOperationWrapper<Void>
+}

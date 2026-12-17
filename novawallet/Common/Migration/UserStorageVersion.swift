@@ -24,6 +24,7 @@ enum UserStorageVersion: String, CaseIterable {
     case version21 = "MultiassetUserDataModel20"
     case version22 = "MultiassetUserDataModel21"
     case version23 = "MultiassetUserDataModel22"
+    case version24 = "MultiassetUserDataModel23"
 
     static var current: UserStorageVersion {
         guard let currentVersion = allCases.last else {
@@ -57,7 +58,8 @@ enum UserStorageVersion: String, CaseIterable {
         case .version20: .version21
         case .version21: .version22
         case .version22: .version23
-        case .version23: nil
+        case .version23: .version24
+        case .version24: nil
         }
     }
 }

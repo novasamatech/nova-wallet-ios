@@ -19,7 +19,8 @@ final class AssetsExchangeRouteManagerTests: XCTestCase {
                 assetOut: CommissionTestFixtures.asset(1),
                 amount: 1_000_000_000,
                 direction: .buy
-            )
+            ),
+            options: AssetExchangeQuoteOptions()
         )
 
         OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: true)
@@ -131,12 +132,31 @@ final class AssetsExchangeRouteManagerTests: XCTestCase {
 
         XCTAssertEqual(counter.count, 1)
     }
+
+    func testFetchRouteIsNilWhenEveryCandidateFails() throws {
+        let manager = AssetsExchangeRouteManager(
+            possiblePaths: [
+                makeSingleEdgePath(type: .hydraSwap) { _, _ in throw AssetConversionOperationError.quoteCalcFailed },
+                makeSingleEdgePath(type: .assetHubSwap) { _, _ in throw URLError(.timedOut) }
+            ],
+            pathCostEstimator: MockAssetsExchangePathCostEstimator(),
+            commissionPolicy: CommissionTestFixtures.createPolicy(),
+            operationQueue: OperationQueue(),
+            logger: Logger.shared
+        )
+
+        let wrapper = manager.fetchRoute(for: 1_000_000_000, direction: .sell)
+
+        OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: true)
+
+        XCTAssertNil(try wrapper.targetOperation.extractNoCancellableResultData())
+    }
 }
 
 private extension AssetsExchangeRouteManagerTests {
     func makeSingleEdgePath(
         type: AssetExchangeEdgeType,
-        quoteClosure: @escaping (Balance, AssetConversion.Direction) -> Balance
+        quoteClosure: @escaping (Balance, AssetConversion.Direction) throws -> Balance
     ) -> AssetExchangeGraphPath {
         [
             AnyAssetExchangeEdge(

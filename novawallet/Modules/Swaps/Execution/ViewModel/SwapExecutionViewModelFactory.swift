@@ -52,6 +52,10 @@ final class SwapExecutionViewModelFactory {
                 operation.assetOut.asset.symbol,
                 operation.assetOut.chain.name
             )
+        case .exchange:
+            return R.string(
+                preferredLanguages: locale.rLanguages
+            ).localizable.swapsExecutionTransferDetails(operation.assetIn.asset.symbol, ExchangerProviderInfo.name)
         }
     }
 }
