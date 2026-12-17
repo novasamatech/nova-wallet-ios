@@ -49,9 +49,32 @@ private extension GiftPrepareShareViewModelFactory {
 
 extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProtocol {
     func reclaimAmount(_ amount: BigUInt, chainAsset: ChainAsset, locale: Locale) -> String {
-        balanceViewModelFactory.amountFromValue(
-            amount.decimal(assetInfo: chainAsset.assetDisplayInfo)
-        ).value(for: locale)
+        guard chainAsset.asset.isAnyEvm else {
+            return balanceViewModelFactory.amountFromValue(
+                amount.decimal(assetInfo: chainAsset.assetDisplayInfo)
+            ).value(for: locale)
+        }
+
+        return Self.formatReclaimAmount(amount, asset: chainAsset.asset, locale: locale)
+    }
+
+    static func formatReclaimAmount(_ amount: BigUInt, asset: AssetModel, locale: Locale) -> String {
+        let precision = Int(asset.precision)
+        let digits = String(amount)
+        let padded = String(repeating: "0", count: max(0, precision + 1 - digits.count)) + digits
+        var fraction = padded.suffix(precision)
+
+        while fraction.last == "0" {
+            fraction.removeLast()
+        }
+
+        var value = String(padded.dropLast(precision))
+        if !fraction.isEmpty {
+            value += locale.decimalSeparator ?? "."
+            value += fraction
+        }
+
+        return value + asset.displayInfo.symbolValueSeparator + asset.symbol
     }
 
     func createViewModel(
