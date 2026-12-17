@@ -25,6 +25,36 @@ final class SwapHistoryRecordDisplayTests: XCTestCase {
         XCTAssertTrue(partial.contains("50 USDC"))
     }
 
+    func testMixedRefundUsesUpdatedSpendOnlyAfterSettlement() {
+        let refund = order(state: .refunded, localPhase: .handedOff)
+        var mixed = record(order: refund, routeKind: .mixed)
+        var exchange = SwapExecutionState.Exchange(operationIndex: 1, recordId: mixed.localId, record: nil)
+
+        XCTAssertNil(SwapExecutionState.exchanging(exchange).settledAmountIn)
+
+        mixed.status = .refunded
+
+        for amount: Balance in [100, 99, 101] {
+            mixed.amountIn = amount
+            exchange.record = mixed
+
+            XCTAssertEqual(SwapExecutionState.exchanging(exchange).settledAmountIn, amount)
+        }
+    }
+
+    func testDirectRefundAndPendingMixedExchangeKeepQuotedInput() {
+        var direct = record(order: order(state: .refunded, localPhase: .handedOff))
+        direct.status = .refunded
+        let pending = record(order: order(state: .confirming, localPhase: .handedOff), routeKind: .mixed)
+
+        for record in [direct, pending] {
+            let index = record.routeKind == .mixed ? 1 : 0
+            let exchange = SwapExecutionState.Exchange(operationIndex: index, recordId: record.localId, record: record)
+
+            XCTAssertNil(SwapExecutionState.exchanging(exchange).settledAmountIn)
+        }
+    }
+
     func testSigningPhaseNeverReadsFailed() {
         XCTAssertEqual(record(order: order(localPhase: .depositSigning)).displayStatus(at: now), .pending)
     }
@@ -131,7 +161,7 @@ private extension SwapHistoryRecordDisplayTests {
         return ChainAsset(chain: chain, asset: asset)
     }
 
-    func record(order: ExchangerOrderRecord) -> SwapHistoryRecord {
+    func record(order: ExchangerOrderRecord, routeKind: SwapHistoryRouteKind = .exchanger) -> SwapHistoryRecord {
         SwapHistoryRecord(
             localId: UUID(),
             metaId: "wallet",
@@ -141,7 +171,7 @@ private extension SwapHistoryRecordDisplayTests {
             feeChainAssetId: order.payAsset,
             amountIn: 10_000_000_000,
             amountOutEstimate: 1_000_000_000_000_000,
-            routeKind: .exchanger,
+            routeKind: routeKind,
             legs: [],
             order: order
         )
