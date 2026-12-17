@@ -18,30 +18,6 @@ struct SwapExecutionOrderViewModel {
 }
 
 extension SwapExecutionViewModelFactory {
-    func createExchangeDepositViewModel(
-        operationIndex: Int,
-        remainedTime: TimeInterval,
-        amount: String,
-        operationTitle: String?,
-        locale: Locale
-    ) -> SwapExecutionViewModel {
-        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
-
-        return .inProgress(
-            .init(
-                remainedTimeViewModel: CountdownLoadingView.ViewModel(
-                    duration: UInt(remainedTime.rounded(.up)),
-                    units: strings.secTimeUnits()
-                ),
-                currentOperation: operationTitle ?? strings.swapsExecutionTransferDetails(
-                    amount,
-                    ExchangerProviderInfo.name
-                ),
-                details: operationsDetails(stage: 0, of: operationIndex, locale: locale)
-            )
-        )
-    }
-
     func createOrderViewModel(from context: SwapExecutionOrderContext, locale: Locale) -> SwapExecutionOrderViewModel {
         let presentation = context.presentation
 
@@ -132,6 +108,19 @@ extension SwapExecutionViewModelFactory {
             return nil
         }
     }
+
+    func operationsDetails(stage: Int, of exchangeIndex: Int, locale: Locale) -> String {
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+
+        guard exchangeIndex > 0 else {
+            let total = strings.commonOperations(format: SwapOperationStage.allCases.count)
+            return strings.commonOf(String(stage + 1), total)
+        }
+
+        let total = exchangeIndex + 1
+
+        return strings.commonOf(String(total), strings.commonOperations(format: total))
+    }
 }
 
 private extension SwapExecutionViewModelFactory {
@@ -178,18 +167,5 @@ private extension SwapExecutionViewModelFactory {
                 alert: presentation.message(locale: locale) ?? presentation.connectionMessage(locale: locale)
             )
         )
-    }
-
-    func operationsDetails(stage: Int, of exchangeIndex: Int, locale: Locale) -> String {
-        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
-
-        guard exchangeIndex > 0 else {
-            let total = strings.commonOperations(format: SwapOperationStage.allCases.count)
-            return strings.commonOf(String(stage + 1), total)
-        }
-
-        let total = exchangeIndex + 1
-
-        return strings.commonOf(String(total), strings.commonOperations(format: total))
     }
 }

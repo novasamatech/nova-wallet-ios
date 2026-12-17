@@ -53,20 +53,6 @@ extension SwapExecutionPresenter {
         return operationIndex
     }
 
-    func createExchangeDepositViewModel(at operationIndex: Int, remainedTime: TimeInterval) -> SwapExecutionViewModel? {
-        guard let exchangeIndex = exchangeOperationIndex(matching: operationIndex) else {
-            return nil
-        }
-
-        return executionViewModelFactory.createExchangeDepositViewModel(
-            operationIndex: exchangeIndex,
-            remainedTime: remainedTime,
-            amount: depositAmount(at: exchangeIndex),
-            operationTitle: mixedExchangeIndex.map { operationTitles[$0] },
-            locale: selectedLocale
-        )
-    }
-
     func orderPresentation(for exchange: SwapExecutionState.Exchange) -> SwapOrderPresentation {
         SwapOrderPresentation(
             record: exchange.record,

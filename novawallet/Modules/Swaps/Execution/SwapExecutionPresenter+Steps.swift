@@ -12,13 +12,9 @@ extension SwapExecutionPresenter {
     }
 
     var operationTitles: [String] {
-        let amountsIn = mixedExchangeIndex.map { _ in
-            quote.metaOperations.indices.map { operationAmountIn(at: $0) }
-        }
-
-        return executionViewModelFactory.createOperationTitles(
+        executionViewModelFactory.createOperationTitles(
             quote: quote,
-            amountsIn: amountsIn,
+            amountIn: operationAmountIn(at:),
             locale: selectedLocale
         )
     }

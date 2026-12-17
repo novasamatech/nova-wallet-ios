@@ -107,10 +107,7 @@ final class SwapExecutionPresenter {
     func provideExecutionViewModel() {
         let viewModel: SwapExecutionViewModel? = switch state {
         case let .inProgress(operationIndex):
-            createExchangeDepositViewModel(
-                at: operationIndex,
-                remainedTime: execTimer?.remainedInterval ?? 0
-            ) ?? executionViewModelFactory.createInProgressViewModel(
+            executionViewModelFactory.createInProgressViewModel(
                 from: quote,
                 currentOperationIndex: operationIndex,
                 currentOperation: operationTitles[operationIndex],
