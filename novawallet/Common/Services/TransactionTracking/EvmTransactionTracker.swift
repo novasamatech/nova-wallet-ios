@@ -1,7 +1,6 @@
+import BigInt
 import Foundation
 import Operation_iOS
-import SubstrateSdk
-import BigInt
 
 final class EvmTransactionTracker {
     let chainRegistry: ChainRegistryProtocol
@@ -45,7 +44,7 @@ extension EvmTransactionTracker: ChainTransactionTracking {
     ) throws -> TransactionWatching {
         switch request.evidence {
         case let .evm(evidence):
-            return try startWatch(for: request, evidence: evidence, chain: chain, onResult: onResult)
+            return startWatch(for: request, evidence: evidence, chain: chain, onResult: onResult)
         }
     }
 }
@@ -72,18 +71,18 @@ private extension EvmTransactionTracker {
         evidence: EvmTrackingEvidence,
         chain: ChainModel,
         onResult: @escaping (TransactionWatchResult) -> Void
-    ) throws -> TransactionWatching {
-        let oneShotConnection: JSONRPCEngine? = chainRegistry.getOneShotConnection(for: chain.chainId)
-
-        guard let connection = oneShotConnection ?? chainRegistry.getConnection(for: chain.chainId) else {
-            throw ChainRegistryError.connectionUnavailable
-        }
-
+    ) -> TransactionWatching {
         let watcher = EvmTransactionWatcher(
-            queryOperationFactory: EvmWebSocketOperationFactory(
-                connection: connection,
-                timeout: JSONRPCTimeout.withNodeSwitch
-            ),
+            makeQuery: { [chainRegistry, chainId = chain.chainId] in
+                guard let mode = chainRegistry.getChain(for: chainId)?.connectionMode else {
+                    return nil
+                }
+
+                let connection = chainRegistry.getOneShotConnection(for: chainId)
+                    ?? chainRegistry.getConnection(for: chainId)
+
+                return connection.map { EvmTransactionWatcher.Query(connection: $0, mode: mode) }
+            },
             timing: EvmTransactionMonitorTiming(chain: chain),
             processingQueue: processingQueue,
             operationQueue: operationQueue,
