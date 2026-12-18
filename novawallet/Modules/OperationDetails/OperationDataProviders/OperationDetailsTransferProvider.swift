@@ -67,7 +67,27 @@ private extension OperationDetailsTransferProvider {
     }
 }
 
-extension OperationDetailsTransferProvider: OperationDetailsDataProviderProtocol, OperationDetailsTransactionUpdating {
+extension OperationDetailsTransferProvider: OperationDetailsTransactionUpdating {
+    func apply(transaction update: TransactionHistoryItem) -> Bool {
+        // A late draft can replace another transfer under the same history identifier.
+        guard
+            let accountAddress,
+            update.identifier == transaction.identifier,
+            update.sender == accountAddress || update.receiver == accountAddress else {
+            return false
+        }
+
+        let type = update.type(for: accountAddress, chainAssetId: chainAsset.chainAssetId)
+        guard type == .outgoing || type == .incoming else {
+            return false
+        }
+
+        transaction = update
+        return true
+    }
+}
+
+extension OperationDetailsTransferProvider: OperationDetailsDataProviderProtocol {
     func extractOperationData(
         replacingWith newFee: BigUInt?,
         calculatorFactory: PriceHistoryCalculatorFactoryProtocol,

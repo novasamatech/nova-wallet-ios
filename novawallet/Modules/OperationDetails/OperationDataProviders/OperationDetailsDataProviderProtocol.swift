@@ -10,5 +10,7 @@ protocol OperationDetailsDataProviderProtocol {
 }
 
 protocol OperationDetailsTransactionUpdating: AnyObject {
-    var transaction: TransactionHistoryItem { get set }
+    var transaction: TransactionHistoryItem { get }
+
+    func apply(transaction: TransactionHistoryItem) -> Bool
 }

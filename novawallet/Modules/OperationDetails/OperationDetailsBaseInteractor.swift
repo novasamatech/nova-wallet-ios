@@ -55,8 +55,8 @@ class OperationDetailsBaseInteractor: AccountFetching, AnyCancellableCleaning {
     }
 
     private func provideModel(for update: TransactionHistoryItem? = nil) {
-        if let update {
-            updatableProvider?.transaction = update
+        if let update, let updatableProvider, !updatableProvider.apply(transaction: update) {
+            return
         }
 
         let current = updatableProvider?.transaction ?? transaction
