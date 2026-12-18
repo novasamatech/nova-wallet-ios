@@ -29,16 +29,16 @@ private extension SwapRouteDetailsItemView {
 final class SwapRouteDetailsItemContent: GenericMultiValueView<
     GenericPairValueView<
         RouteView<AssetAmountRouteItemView, SwapRouteSeparatorView>,
-        GenericTitleValueView<UILabel, RouteView<LabelRouteItemView, SwapRouteSeparatorView>>
+        GenericPairValueView<UILabel, RouteView<LabelRouteItemView, SwapRouteSeparatorView>>
     >
 > {
     var titleLabel: UILabel { valueTop }
 
     var amountView: RouteView<AssetAmountRouteItemView, SwapRouteSeparatorView> { valueBottom.fView }
 
-    var feeView: UILabel { valueBottom.sView.titleView }
+    var feeView: UILabel { valueBottom.sView.fView }
 
-    var networkView: RouteView<LabelRouteItemView, SwapRouteSeparatorView> { valueBottom.sView.valueView }
+    var networkView: RouteView<LabelRouteItemView, SwapRouteSeparatorView> { valueBottom.sView.sView }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -52,21 +52,23 @@ final class SwapRouteDetailsItemContent: GenericMultiValueView<
         titleLabel.textAlignment = .left
 
         feeView.apply(style: .footnoteSecondary)
+        feeView.numberOfLines = 0
+        feeView.setContentCompressionResistancePriority(.low, for: .horizontal)
 
         spacing = 10
         valueBottom.setVerticalAndSpacing(10)
+        valueBottom.sView.setHorizontalAndSpacing(8)
+        valueBottom.sView.stackView.alignment = .center
     }
 
     private func configureAmountItemsConstraints(_ items: [AssetAmountRouteItemView]) {
-        items.dropLast().forEach { itemView in
-            itemView.amountLabel.setContentHuggingPriority(.high, for: .horizontal)
-            itemView.amountLabel.setContentCompressionResistancePriority(.high, for: .horizontal)
+        items.forEach { item in
+            item.stackView.alignment = .center
+            item.amountLabel.numberOfLines = 0
+            let priority: UILayoutPriority = item === items.last ? .low : .high
+            item.amountLabel.setContentHuggingPriority(priority, for: .horizontal)
+            item.amountLabel.setContentCompressionResistancePriority(priority, for: .horizontal)
         }
-
-        guard let lastView = items.last else { return }
-
-        lastView.amountLabel.setContentHuggingPriority(.low, for: .horizontal)
-        lastView.amountLabel.setContentCompressionResistancePriority(.low, for: .horizontal)
     }
 
     private func configureAmountSeparatorConstraints(_ separators: [SwapRouteSeparatorView]) {
@@ -110,6 +112,10 @@ final class SwapRouteDetailsItemContent: GenericMultiValueView<
 
         configureAmountItemsConstraints(amountView.getItems())
         configureAmountSeparatorConstraints(amountView.getSeparators())
+        networkView.getItems().forEach { item in
+            item.setContentHuggingPriority(.high, for: .horizontal)
+            item.setContentCompressionResistancePriority(.high, for: .horizontal)
+        }
         configureNetworkSeparatorConstraints(networkView.getSeparators())
     }
 }
