@@ -13,7 +13,7 @@ struct NetworkDetailsNodes {
     private let manualNodes: [String: ChainNodeModel]
     private let managementOnly: Set<ChainNodeModel>
 
-    init(chain: ChainModel, novaNode: ChainNodeModel?, activeURL: URL?) {
+    init(chain: ChainModel, novaNode: ChainNodeModel?, activeURL: URL?, lastEditURL: String? = nil) {
         let supportsNova = EvmRpcProxyChains.pathByChainId[chain.chainId] != nil
         enabled = chain.syncMode.enabled()
         let nova = supportsNova ? novaNode : nil
@@ -38,7 +38,13 @@ struct NetworkDetailsNodes {
         case .autoBalanced:
             let sole = !supportsNova && nodes.count == 1 ? nodes.first : nil
             selected = activeURL == nil ? nova ?? sole : active
-            editNode = enabled ? (selected == nova ? nil : selected) : sole
+            if enabled {
+                editNode = selected == nova ? nil : selected
+            } else if let lastEditURL {
+                editNode = rows.manual[lastEditURL]
+            } else {
+                editNode = sole
+            }
         }
 
         selectedNode = enabled ? selected : nil

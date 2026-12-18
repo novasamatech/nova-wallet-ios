@@ -298,31 +298,11 @@ private extension NetworkDetailsPresenter {
     }
 
     func createModalActionsContext() -> ModalActionsContext {
-        let actionViewModels: [LocalizableResource<ActionManageViewModel>] = [
-            LocalizableResource { locale in
-                ActionManageViewModel(
-                    icon: R.image.iconPencil(),
-                    title: R.string(preferredLanguages: locale.rLanguages).localizable.networkManageEdit()
-                )
-            },
-            LocalizableResource { locale in
-                ActionManageViewModel(
-                    icon: R.image.iconDelete(),
-                    title: R.string(preferredLanguages: locale.rLanguages).localizable.networkManageDelete(),
-                    style: .destructive
-                )
-            }
-        ]
-
+        let actions: [ManageAction] = snapshot?.editNode == nil ? [.delete] : [.edit, .delete]
         let context = ModalPickerClosureContext { [weak self] index in
-            guard
-                let self,
-                let manageAction = ManageActions(rawValue: index)
-            else {
-                return
-            }
+            guard let self, let action = actions[safe: index] else { return }
 
-            switch manageAction {
+            switch action {
             case .edit:
                 guard let editNode = snapshot?.editNode else { return }
 
@@ -336,7 +316,7 @@ private extension NetworkDetailsPresenter {
             }
         }
 
-        return (actionViewModels, context)
+        return (actions.map(\.viewModel), context)
     }
 }
 
@@ -363,8 +343,24 @@ extension NetworkDetailsPresenter: Localizable {
 }
 
 private extension NetworkDetailsPresenter {
-    enum ManageActions: Int {
-        case edit = 0
+    enum ManageAction {
+        case edit
         case delete
+
+        var viewModel: LocalizableResource<ActionManageViewModel> {
+            LocalizableResource { locale in
+                let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+                switch self {
+                case .edit:
+                    return ActionManageViewModel(icon: R.image.iconPencil(), title: strings.networkManageEdit())
+                case .delete:
+                    return ActionManageViewModel(
+                        icon: R.image.iconDelete(),
+                        title: strings.networkManageDelete(),
+                        style: .destructive
+                    )
+                }
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ final class NetworkDetailsInteractor {
 
     private weak var previousSave: Operation?
     private var activeURL: URL?
+    private var lastEditURL: String?
     private var chain: ChainModel
     private var nodes: NetworkDetailsNodes?
 
@@ -198,8 +199,12 @@ private extension NetworkDetailsInteractor {
         let snapshot = NetworkDetailsNodes(
             chain: chain,
             novaNode: proxyRouting.route(for: chain.chainId)?.node,
-            activeURL: activeURL
+            activeURL: activeURL,
+            lastEditURL: lastEditURL
         )
+        if let editNode = snapshot.editNode {
+            lastEditURL = editNode.url
+        }
         nodes = snapshot
         presenter?.didReceive(chain, nodes: snapshot)
         return snapshot
