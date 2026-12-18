@@ -21,7 +21,7 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
     }
 
     private func checkTeardown() throws {
-        let engine = DelayedBalanceEngine()
+        let engine = HeldBalanceEngine()
         let holders: [UInt8] = [1, 2]
         let services = holders.map { holder in
             makeService(holder: holder, engine: engine) { _ in XCTFail("Cancelled update for holder \(holder)") }
@@ -30,7 +30,7 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
             $0.setup()
             $0.setup()
         }
-        XCTAssertEqual(engine.callbacks.count, 2)
+        XCTAssertEqual(engine.responses.count, 2)
         services.forEach { $0.throttle() }
         XCTAssertEqual(engine.cancelled, [1, 2])
 
@@ -40,15 +40,15 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
             makeService(holder: holder, engine: engine) { _ in updated.fulfill() }
         }
         replacements.forEach { $0.setup() }
-        XCTAssertEqual(engine.callbacks.count, 4)
+        XCTAssertEqual(engine.responses.count, 4)
 
-        engine.callbacks.prefix(2).forEach { $0("0xff") }
+        engine.responses.prefix(2).forEach { $0("0xff") }
         serial.sync {}
         services.forEach { $0.performSyncUp() }
         XCTAssertTrue(try storedBalances().isEmpty)
-        XCTAssertEqual(engine.callbacks.count, 4)
+        XCTAssertEqual(engine.responses.count, 4)
 
-        for (callback, balance) in zip(engine.callbacks.suffix(2), ["0x11", "0x22"]) {
+        for (callback, balance) in zip(engine.responses.suffix(2), ["0x11", "0x22"]) {
             callback(balance)
         }
         wait(for: [updated], timeout: Constants.defaultExpectationDuration)
@@ -119,9 +119,10 @@ private extension EvmNativeBalanceUpdateServiceTests {
     }
 }
 
-private final class DelayedBalanceEngine: TestJSONRPCEngine {
-    var callbacks: [(String) -> Void] = []
+class HeldBalanceEngine: TestJSONRPCEngine {
+    var responses: [(String) -> Void] = []
     var cancelled: [UInt16] = []
+    var didCancel: (() -> Void)?
 
     override func callMethod<P: Encodable, T: Decodable>(
         _: String,
@@ -129,15 +130,47 @@ private final class DelayedBalanceEngine: TestJSONRPCEngine {
         options _: JSONRPCOptions,
         completion: ((Result<T, Error>) -> Void)?
     ) throws -> UInt16 {
-        callbacks.append { balance in
-            guard let result = balance as? T else { return XCTFail("Expected a balance request") }
-            completion?(.success(result))
+        responses.append { value in
+            guard let balance = value as? T else { return XCTFail("Expected native balance") }
+            completion?(.success(balance))
         }
-        return UInt16(callbacks.count)
+        return UInt16(responses.count)
+    }
+
+    override func submitBatch(
+        for _: JSONRPCBatchId,
+        options _: JSONRPCOptions,
+        completion: (([Result<SubstrateSdk.JSON, Error>]) -> Void)?
+    ) throws -> [UInt16] {
+        responses.append { value in completion?([.success(.stringValue(value))]) }
+        return [UInt16(responses.count)]
     }
 
     override func cancelForIdentifiers(_ identifiers: [UInt16]) {
         cancelled += identifiers
+        didCancel?()
+    }
+}
+
+final class HeldBalanceSocket: HeldBalanceEngine, ChainConnection {
+    let urls: [URL] = []
+    var state: WebSocketEngine.State { .notConnected(url: nil) }
+    var didSubscribe: (() -> Void)?
+    private var subscription: UInt16 = 100
+
+    func changeUrls(_: [URL]) {}
+    func connect() {}
+    func disconnect(_: Bool) {}
+
+    override func subscribe<P: Encodable, T: Decodable>(
+        _: String, params _: P?,
+        unsubscribeMethod _: String,
+        updateClosure _: @escaping (T) -> Void,
+        failureClosure _: @escaping (Error, Bool) -> Void
+    ) throws -> UInt16 {
+        subscription += 1
+        didSubscribe?()
+        return subscription
     }
 }
 
