@@ -309,6 +309,19 @@ extension SwapExecutionPresenter: SwapExecutionPresenterProtocol {
         interactor.submit(using: model.fee, networkFee: model.totalFeeInFeeAsset(priceStore: priceStore))
     }
 
+    func showRateInfo() {
+        if quote.hasExchangeOperation {
+            wireframe.showExchangerRateInfo(from: view)
+        } else {
+            let rate = quote.commission.map { _ in AssetExchangeCommissionConstants.rate }
+            wireframe.showRateInfo(from: view, commissionRate: rate)
+        }
+    }
+
+    func showNetworkFeeInfo() {
+        wireframe.showFeeDetails(from: view, operations: quote.metaOperations, fee: model.fee)
+    }
+
     func showRouteDetails() {
         wireframe.showRouteDetails(
             from: view,

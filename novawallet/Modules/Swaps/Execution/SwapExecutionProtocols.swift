@@ -14,6 +14,8 @@ protocol SwapExecutionViewProtocol: ControllerBackedProtocol {
 
 protocol SwapExecutionPresenterProtocol: AnyObject {
     func setup()
+    func showRateInfo()
+    func showNetworkFeeInfo()
     func showRouteDetails()
     func activateDone()
     func activateViewReceivedAsset()
@@ -37,8 +39,8 @@ protocol SwapExecutionInteractorOutputProtocol: AnyObject {
     func didReceiveStatusConnection(isLost: Bool)
 }
 
-protocol SwapExecutionWireframeProtocol: MessageSheetPresentable, AlertPresentable, ErrorPresentable,
-    ExtrinsicSigningErrorHandling, OperationIdOptionsPresentable, CopyPresentable, WebPresentable {
+protocol SwapExecutionWireframeProtocol: ShortTextInfoPresentable, MessageSheetPresentable, AlertPresentable,
+    ErrorPresentable, ExtrinsicSigningErrorHandling, OperationIdOptionsPresentable, CopyPresentable, WebPresentable {
     var offersReceivedAssetDetails: Bool { get }
 
     func complete(
@@ -60,6 +62,12 @@ protocol SwapExecutionWireframeProtocol: MessageSheetPresentable, AlertPresentab
         payChainAsset: ChainAsset,
         receiveChainAsset: ChainAsset,
         isSwapCompleted: Bool
+    )
+
+    func showFeeDetails(
+        from view: ControllerBackedProtocol?,
+        operations: [AssetExchangeMetaOperationProtocol],
+        fee: AssetExchangeFee
     )
 
     func showRouteDetails(
