@@ -88,7 +88,7 @@ extension ExchangerPersistedOrder {
                 state: createdOrder.state,
                 pollAfterSeconds: createdOrder.pollAfterSeconds,
                 nextCheckAt: now.addingTimeInterval(TimeInterval(createdOrder.pollAfterSeconds)),
-                createdAt: now
+                stageReachedAt: createdOrder.state == .awaitingDeposit ? [createdOrder.state.rawValue: now] : [:]
             )
         )
 
