@@ -3,6 +3,11 @@ import BigInt
 typealias AssetListModelObservable = Observable<NotEqualWrapper<AssetListModel>>
 
 struct AssetListModel {
+    enum VisibilityPreferences {
+        case loaded(walletId: MetaAccountModel.Id, hidden: Set<ChainAssetId>)
+        case unavailable(retry: () -> Void)
+    }
+
     let priceResult: Result<[ChainAssetId: PriceData], Error>?
     let allChains: [ChainModel.Id: ChainModel]
     let balances: [ChainAssetId: Result<AssetBalance, Error>]
@@ -10,6 +15,7 @@ struct AssetListModel {
     let externalBalances: Result<[ChainAssetId: [ExternalAssetBalance]], Error>?
     let chainsIncludingHidden: [ChainModel.Id: ChainModel]
     let visibility: AssetVisibility?
+    let visibilityPreferences: VisibilityPreferences?
 
     init(
         priceResult: Result<[ChainAssetId: PriceData], Error>? = nil,
@@ -18,7 +24,8 @@ struct AssetListModel {
         allChains: [ChainModel.Id: ChainModel] = [:],
         externalBalances: Result<[ChainAssetId: [ExternalAssetBalance]], Error>? = nil,
         chainsIncludingHidden: [ChainModel.Id: ChainModel] = [:],
-        visibility: AssetVisibility? = nil
+        visibility: AssetVisibility? = nil,
+        visibilityPreferences: VisibilityPreferences? = nil
     ) {
         self.priceResult = priceResult
         self.balances = balances
@@ -27,12 +34,14 @@ struct AssetListModel {
         self.externalBalances = externalBalances
         self.chainsIncludingHidden = chainsIncludingHidden
         self.visibility = visibility
+        self.visibilityPreferences = visibilityPreferences
     }
 
     init(
         model: AssetListBuilderResult.Model,
         chainsIncludingHidden: [ChainModel.Id: ChainModel] = [:],
-        visibility: AssetVisibility? = nil
+        visibility: AssetVisibility? = nil,
+        visibilityPreferences: VisibilityPreferences? = nil
     ) {
         priceResult = model.priceResult
         allChains = model.allChains
@@ -41,6 +50,7 @@ struct AssetListModel {
         externalBalances = model.externalBalanceResult
         self.chainsIncludingHidden = chainsIncludingHidden
         self.visibility = visibility
+        self.visibilityPreferences = visibilityPreferences
     }
 }
 

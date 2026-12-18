@@ -165,7 +165,7 @@ private extension SwapExecutionPresenter {
                 originalPayment: mixedExchangeIndex == exchange.operationIndex ? operationAmountIn(at: 0) : nil,
                 locale: selectedLocale
             ),
-            viewedAssetSymbol: wireframe.offersReceivedAssetDetails ? chainAssetOut.asset.symbol : nil
+            viewedAssetSymbol: chainAssetOut.asset.symbol
         )
     }
 }

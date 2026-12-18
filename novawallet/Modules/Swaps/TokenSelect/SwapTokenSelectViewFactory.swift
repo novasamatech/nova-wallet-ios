@@ -45,7 +45,13 @@ enum SwapTokenSelectViewFactory {
             context: context,
             wallet: wallet,
             completion: completion,
-            accountAddedCompletion: accountAddedCompletion,
+            accountAddedCompletion: { result in
+                guard side == .receive || SelectedWalletSettings.shared.value?.metaId == wallet.metaId else {
+                    return
+                }
+
+                accountAddedCompletion(result)
+            },
             localizationManager: LocalizationManager.shared,
             logger: Logger.shared
         )

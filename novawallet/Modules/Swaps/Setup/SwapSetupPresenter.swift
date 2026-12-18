@@ -66,6 +66,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     private(set) lazy var maxBalanceRequoteScheduler = Scheduler(with: self, callbackQueue: .main)
     let payBalanceWaitDebouncer = Debouncer(delay: SwapMaxBalanceRequote.payBalanceTimeout)
     var hasPendingPoolRequote = false
+    private var needsPayAccountCheck = false
     var exchangerRefusal: ExchangerRegionRefusal?
     var exchangerQuoteShownPairs = Set<ExchangerPair>()
     private(set) var receiveAmountInput: Decimal?
@@ -191,6 +192,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     }
 
     override func applySwapMax() {
+        cancelPayAccountCheck()
         payAmountInput = .rate(1)
         providePayAssetViews()
         refreshQuote(direction: .sell)
@@ -260,6 +262,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     }
 
     override func handleNewQuote(_ quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs) {
+        cancelPayAccountCheck()
         logger.debug("New quote: \(quote)")
 
         armQuoteFailureAlert()
@@ -605,6 +608,29 @@ extension SwapSetupPresenter {
         restartMaxFeeEstimate()
     }
 
+    func checkAddedPayAccountIfNeeded() {
+        guard needsPayAccountCheck, let payChainAsset else { return }
+
+        needsPayAccountCheck = false
+        interactor.checkAddedPayAccount { [weak self] in
+            guard let self else { return }
+
+            guard requireFrontmost() else {
+                needsPayAccountCheck = true
+                return
+            }
+
+            clearCounterpartIfNeeded(for: .selectedClearingCounterpart(payChainAsset), pickedSide: .pay)
+            restartMaxForNewPair()
+            provideChartAsset()
+        }
+    }
+
+    private func cancelPayAccountCheck() {
+        needsPayAccountCheck = false
+        interactor.cancelPayAccountCheck()
+    }
+
     private func clearCounterpartIfNeeded(for result: SwapTokenSelectionResult, pickedSide: SwapTokenSelectionSide) {
         guard result.clearsCounterpart else {
             return
@@ -655,6 +681,9 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
             }
         }
 
+        needsPayAccountCheck = initState.checksAddedPayAccount
+        checkAddedPayAccountIfNeeded()
+
         provideInitialFocus()
     }
 
@@ -662,6 +691,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
         invalidateValidation()
         let context = createTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
         wireframe.showPayTokenSelection(from: view, context: context) { [weak self] result in
+            self?.cancelPayAccountCheck()
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .pay)
             let chainAsset = result.chainAsset
             self?.payChainAsset = chainAsset
@@ -699,6 +729,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
         invalidateValidation()
         let context = createTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
         wireframe.showReceiveTokenSelection(from: view, context: context) { [weak self] result in
+            self?.cancelPayAccountCheck()
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .receive)
             let chainAsset = result.chainAsset
             self?.receiveChainAsset = chainAsset
@@ -726,6 +757,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func updatePayAmount(_ amount: Decimal?) {
+        cancelPayAccountCheck()
         payAmountInput = amount.map { .absolute($0) }
         cancelMaxFeeEstimate(onEntering: amount)
         refreshQuote(direction: .sell)
@@ -737,6 +769,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func updateReceiveAmount(_ amount: Decimal?) {
+        cancelPayAccountCheck()
         receiveAmountInput = amount
         cancelMaxFeeEstimate(onEntering: amount)
         refreshQuote(direction: .buy)
@@ -748,6 +781,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func flip(currentFocus: TextFieldFocus?) {
+        cancelPayAccountCheck()
         let payAmount = getSpendingInputAmount()
         let receiveAmount = receiveAmountInput.map { AmountInputResult.absolute($0) }
 

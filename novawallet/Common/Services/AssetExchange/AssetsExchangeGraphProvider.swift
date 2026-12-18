@@ -13,6 +13,7 @@ final class AssetsExchangeGraphProvider {
 
     private let syncQueue: DispatchQueue
     private var edgesRequestPerProvider: [Int: CancellableCallStore]
+    private var xcmTransfers: [ChainAssetId: Set<ChainAssetId>]?
     private var graphPerProvider: [Int: AssetsExchangeGraphModel] = [:]
     private var observableState: Observable<NotEqualWrapper<AssetsExchangeGraphProtocol?>> = .init(
         state: .init(value: nil)
@@ -60,6 +61,7 @@ final class AssetsExchangeGraphProvider {
 
         cancellableStore.cancel()
 
+        let transfers = (exchanges.first as? CrosschainAssetsExchange)?.host.xcmTransfers.getAllTransfers()
         let edgeWrappers = exchanges.map { $0.availableDirectSwapConnections() }
 
         let graphOperation = ClosureOperation<AssetsExchangeGraphModel> {
@@ -96,6 +98,10 @@ final class AssetsExchangeGraphProvider {
             case let .success(graph):
                 logger.debug("Did receive graph for provider \(providerIndex).")
 
+                if let transfers {
+                    xcmTransfers = transfers
+                }
+
                 graphPerProvider[providerIndex] = graph
                 rebuildGraph()
             case let .failure(error):
@@ -119,7 +125,7 @@ final class AssetsExchangeGraphProvider {
             delayedCallExecVerifier: delayedCallExecProvider.getCurrentState()
         )
 
-        let graph = AssetsExchangeGraph(model: graphModel, pathFilter: filter)
+        let graph = AssetsExchangeGraph(model: graphModel, pathFilter: filter, xcmTransfers: xcmTransfers)
 
         supportedExchangeProviders.forEach { $0.inject(graph: graph) }
 

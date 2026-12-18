@@ -1,6 +1,6 @@
 protocol SwapRouteDetailsViewProtocol: ControllerBackedProtocol {
     func didReceive(viewModel: SwapRouteDetailsViewModel)
-    func didReceiveExchangerNote(isVisible: Bool)
+    func didReceiveExchangerDetails(isExchange: Bool, isEstimate: Bool)
 }
 
 protocol SwapRouteDetailsPresenterProtocol: AnyObject {

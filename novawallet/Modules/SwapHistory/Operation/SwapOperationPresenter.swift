@@ -10,6 +10,7 @@ final class SwapOperationPresenter {
     let wallet: MetaAccountModel
     let supportURL: URL
 
+    private weak var routeContext: SwapOperationContextObservable?
     private var record: SwapHistoryRecord?
     private var chains: [ChainModel.Id: ChainModel] = [:]
     private var prices: SwapHistoryPrices?
@@ -73,6 +74,23 @@ private extension SwapOperationPresenter {
         }
 
         view?.didReceive(viewModel: viewModelFactory.createViewModel(from: context, locale: selectedLocale))
+        routeContext?.state = .init(value: context)
+    }
+
+    func showRoute(from view: SwapOperationViewProtocol) {
+        guard let context, context.record.routeGroup == .changeNow else { return }
+
+        let observable = routeContext ?? SwapOperationContextObservable(state: .init(value: context))
+        routeContext = observable
+        wireframe.showRoute(from: view, context: observable)
+    }
+
+    func showRate(from view: SwapOperationViewProtocol) {
+        if record?.routeGroup == .changeNow {
+            wireframe.showExchangerRateInfo(from: view)
+        } else {
+            wireframe.showRateInfo(from: view, commissionRate: nil)
+        }
     }
 
     func repeatOperation(with context: SwapOperationContext) {
@@ -112,10 +130,10 @@ extension SwapOperationPresenter: SwapOperationPresenterProtocol {
         }
 
         switch row {
-        case .rate where record?.routeGroup == .changeNow:
-            wireframe.showExchangerRateInfo(from: view)
+        case .route:
+            showRoute(from: view)
         case .rate:
-            wireframe.showRateInfo(from: view, commissionRate: nil)
+            showRate(from: view)
         case .networkFee:
             wireframe.showFeeInfo(from: view)
         case .exchangeId:
@@ -201,7 +219,7 @@ private extension SwapOperationContext {
             return order.flatMap { order in
                 order.tracked.refundTxHash.map { ($0, chains[order.payAsset.chainId]) }
             }
-        case .rate, .networkFee, .exchangeId:
+        case .rate, .route, .networkFee, .exchangeId:
             return nil
         }
     }

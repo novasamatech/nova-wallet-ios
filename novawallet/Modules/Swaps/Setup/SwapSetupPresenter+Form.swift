@@ -247,6 +247,7 @@ extension SwapSetupPresenter {
     }
 
     func didBecomeFrontmost() {
+        checkAddedPayAccountIfNeeded()
         catchUpMaxBalanceRequote()
         catchUpPoolRequote()
         presentPendingFailures()

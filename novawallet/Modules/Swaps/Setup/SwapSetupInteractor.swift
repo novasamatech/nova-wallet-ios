@@ -18,6 +18,9 @@ final class SwapSetupInteractor: SwapBaseInteractor {
     private var requoteChange = Debouncer(delay: 4)
 
     private var hadExchangerEdges = false
+    private lazy var payAccountCheck = SwapPayAccountRouteCheck(
+        state: flowState, operationQueue: operationQueue, logger: logger
+    )
 
     weak var presenter: SwapSetupInteractorOutputProtocol? {
         basePresenter as? SwapSetupInteractorOutputProtocol
@@ -220,6 +223,7 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         }
 
         provideExchangerRoutesIfAdded()
+        payAccountCheck.refresh()
     }
 
     private func provideExchangerRoutesIfAdded() {
@@ -277,6 +281,7 @@ final class SwapSetupInteractor: SwapBaseInteractor {
                 return
             }
 
+            payAccountCheck.availability = state
             presenter?.didReceive(exchangerRefusal: ExchangerRegionRefusal(state: state, chainRegistry: chainRegistry))
         }
 
@@ -289,6 +294,20 @@ final class SwapSetupInteractor: SwapBaseInteractor {
 }
 
 extension SwapSetupInteractor: SwapSetupInteractorInputProtocol {
+    func checkAddedPayAccount(onUnsupported: @escaping () -> Void) {
+        guard let payChainAsset, let receiveChainAsset else { return }
+
+        payAccountCheck.start(
+            pay: payChainAsset.chainAssetId,
+            receive: receiveChainAsset.chainAssetId,
+            onUnsupported: onUnsupported
+        )
+    }
+
+    func cancelPayAccountCheck() {
+        payAccountCheck.cancel()
+    }
+
     func update(receiveChainAsset: ChainAsset?) {
         guard self.receiveChainAsset?.chainAssetId != receiveChainAsset?.chainAssetId else {
             return
