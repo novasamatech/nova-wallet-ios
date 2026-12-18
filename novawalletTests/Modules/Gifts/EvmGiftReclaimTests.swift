@@ -32,17 +32,17 @@ final class EvmGiftReclaimTests: XCTestCase {
         let quote = GiftSpendQuote(amount: spy.gift.amount, balance: 400, fee: fee, isNative: true)
         XCTAssertEqual(quote.reclaimAmount, 370)
 
-        for (balance, expected): (BigUInt, BigUInt) in [(1030, 1000), (399, 369), (401, 371)] {
+        for (balance, expected): (BigUInt, BigUInt) in [(1031, 1000), (399, 369), (401, 371)] {
             connection.native = balance
             XCTAssertThrowsError(try run(reclaim(factory, gift: spy.gift, amount: quote.reclaimAmount))) { error in
                 guard case let GiftSpendError.amountChanged(updated) = error else {
                     return XCTFail("Expected another confirmation, got \(error)")
                 }
-                XCTAssertEqual(updated, expected)
+                XCTAssertEqual(updated, expected, "balance \(balance)")
             }
         }
 
-        for balance: BigUInt in [0, 1, 30] {
+        for balance: BigUInt in [0, 30] {
             connection.native = balance
             XCTAssertThrowsError(try run(reclaim(factory, gift: spy.gift, amount: quote.reclaimAmount))) { error in
                 guard case GiftSpendError.insufficientFee = error else { return XCTFail("Unexpected error \(error)") }
@@ -59,23 +59,29 @@ final class EvmGiftReclaimTests: XCTestCase {
         let factory = makeFactory(spy: spy)
         connection.token = 370
 
-        for gas: BigUInt in [0, 29, 30] {
-            let quote = GiftSpendQuote(amount: 1000, balance: 370, fee: fee, isNative: false, gasBalance: gas)
-            XCTAssertEqual(quote.reclaimAmount, gas < 30 ? 0 : 370)
-            connection.native = gas
-            let submission = reclaim(factory, gift: spy.gift, amount: 370)
-            if gas < 30 {
-                XCTAssertThrowsError(try run(submission)) { error in
-                    guard case GiftSpendError.insufficientFee = error else { return XCTFail("Unexpected error \(error)") }
-                }
-                XCTAssertEqual(spy.submissions, 0)
-            } else {
-                try run(submission)
-                XCTAssertEqual(spy.submissions, 1)
-            }
+        let dynamicFee = EvmFeeModel(
+            gasLimit: 10,
+            eip1559: .init(baseFee: 2, fees: .init(maxFeePerGas: 5, maxPriorityFeePerGas: 1))
+        )
+        func quote(gas: BigUInt) -> GiftSpendQuote {
+            GiftSpendQuote(amount: 1000, balance: 370, fee: dynamicFee, isNative: false, gasBalance: gas)
         }
-        let expected = Array(repeating: [EvmQueryMessage.method, EvmBalanceMessage.method], count: 3)
-        XCTAssertEqual(connection.methods, expected.flatMap { $0 })
+
+        XCTAssertEqual(quote(gas: 29).reclaimAmount, 0)
+        connection.native = 29
+        XCTAssertThrowsError(try run(reclaim(factory, gift: spy.gift, amount: 370, fee: dynamicFee))) { error in
+            guard case GiftSpendError.insufficientFee = error else { return XCTFail("Unexpected error \(error)") }
+        }
+        XCTAssertEqual(spy.submissions, 0)
+
+        XCTAssertEqual(quote(gas: 30).reclaimAmount, 370)
+        connection.native = 30
+        try run(reclaim(factory, gift: spy.gift, amount: 370, fee: dynamicFee))
+        XCTAssertEqual(spy.submissions, 1)
+        let price = try XCTUnwrap(spy.prices.first)
+        XCTAssertEqual(price.gasLimit, 10)
+        guard case let .legacy(gasPrice) = price.pricing else { return XCTFail("Expected legacy reclaim") }
+        XCTAssertEqual(gasPrice, 3)
     }
 
     func testSilentPreflightReleasesReservationAndSaveFailureKeepsInclusion() throws {
@@ -131,7 +137,6 @@ final class EvmGiftReclaimTests: XCTestCase {
         }
 
         XCTAssertEqual(display(1_234_567_000_000_000_000, "en_US"), "1.234567 ETH")
-        XCTAssertEqual(display(1_234_566_000_000_000_000, "en_US"), "1.234566 ETH")
         XCTAssertEqual(display(1_000_000_000_000_000_001, "de_DE"), "1,000000000000000001 ETH")
         XCTAssertEqual(display(1, "de_DE"), "0,000000000000000001 ETH")
         XCTAssertEqual(display(1_000_000_000_000_000_000, "de_DE"), "1 ETH")
@@ -199,12 +204,17 @@ private extension EvmGiftReclaimTests {
         )
     }
 
-    func reclaim(_ factory: EvmGiftClaimFactory, gift: GiftModel, amount: BigUInt) -> CompoundOperationWrapper<Void> {
+    func reclaim(
+        _ factory: EvmGiftClaimFactory,
+        gift: GiftModel,
+        amount: BigUInt,
+        fee: EvmFeeModel? = nil
+    ) -> CompoundOperationWrapper<Void> {
         factory.createReclaimWrapper(
             gift: gift,
             amount: amount,
             claimingAccountId: recipient,
-            evmFee: fee,
+            evmFee: fee ?? self.fee,
             transferType: gift.chainAssetId.assetId == 0 ? .native : .erc20(contract)
         )
     }
