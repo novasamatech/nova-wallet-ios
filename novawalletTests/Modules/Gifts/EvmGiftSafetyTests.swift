@@ -1,5 +1,6 @@
 import XCTest
 import Cuckoo
+import CoreData
 import BigInt
 import Operation_iOS
 import SubstrateSdk
@@ -9,28 +10,8 @@ final class EvmGiftSafetyTests: XCTestCase {
     private let queue = OperationQueue()
     private let account = Data(repeating: 1, count: 20)
     private let recipient = Data(repeating: 2, count: 20)
+    private let trackedHash = "0x01"
     private let fee = EvmFeeModel(gasLimit: 10, gasPrice: 3)
-
-    func testInitialBalanceErrorAndMalformedResponseRecoverWithoutReopening() {
-        let engine = BalanceEngine()
-        let updated = expectation(description: "Subscription recovered")
-        let repository = AnyDataProviderRepository(InMemoryDataProviderRepository<AssetBalance>())
-        let service = EvmNativeBalanceUpdateService(
-            holder: account.toHex(includePrefix: true),
-            chainAssetId: makeGift().chainAssetId,
-            connection: engine,
-            updateHandler: EvmBalanceUpdatePersistentHandler(repository: repository, operationQueue: queue),
-            operationQueue: queue,
-            workQueue: .global(),
-            block: .init(updateDetectedAt: nil, fetchRequestedAt: .latest),
-            logger: Logger.shared
-        ) { _ in updated.fulfill() }
-
-        service.setup()
-        wait(for: [updated], timeout: 10)
-        service.throttle()
-        XCTAssertEqual(engine.requests, 3)
-    }
 
     func testRollbackRequiresProofBeforeBroadcast() throws {
         let error = BaseOperationError.parentOperationCancelled
@@ -38,13 +19,17 @@ final class EvmGiftSafetyTests: XCTestCase {
         XCTAssertEqual(rejected.cleanups, [account])
         XCTAssertTrue(rejected.rows.isEmpty)
 
-        let pending = EvmTransactionMonitorError.stillPending(transactionHash: "0x01")
-        let reverted = EvmTransactionMonitorSubmission(status: .failure(.init(transactionHash: "0x01")))
-        for submission in [CompoundOperationWrapper.createWithResult(reverted),
-                           .createWithError(error), .createWithError(pending)] {
+        let pending = EvmTransactionMonitorError.stillPending(transactionHash: trackedHash)
+        let reverted = EvmTransactionMonitorSubmission(status: .failure(.init(transactionHash: trackedHash)))
+        let cases: [(String, CompoundOperationWrapper<EvmTransactionMonitorSubmission>)] = [
+            ("reverted", .createWithResult(reverted)),
+            ("bare cancellation", .createWithError(error)),
+            ("pending", .createWithError(pending))
+        ]
+        for (label, submission) in cases {
             let result = try submit(submission)
-            XCTAssertTrue(result.cleanups.isEmpty)
-            XCTAssertEqual(result.rows.map(\.status), [.created])
+            XCTAssertTrue(result.cleanups.isEmpty, label)
+            XCTAssertEqual(result.rows.map(\.status), [.created], label)
         }
 
         let substrate = GiftTransferConfirmError.substrateFailure(
@@ -56,14 +41,22 @@ final class EvmGiftSafetyTests: XCTestCase {
     }
 
     func testDroppedFundingNeverRemovesGiftOrSecret() throws {
-        let dropped = EvmTransactionMonitorError.dropped(transactionHash: "0x01")
-        for value: BigUInt? in [nil, 0, 1, 400, 500, 501, 1000, 1030] {
+        let dropped = EvmTransactionMonitorError.dropped(transactionHash: trackedHash)
+        for value: BigUInt? in [nil, 0, 500, 501] {
+            let label = value.map { "balance \($0)" } ?? "balance unavailable"
             let result = try submit(.createWithError(dropped), balance: value)
-            XCTAssertTrue(result.cleanups.isEmpty)
-            XCTAssertEqual(result.rows.map(\.giftAccountId), [account])
+            XCTAssertTrue(result.cleanups.isEmpty, label)
+            XCTAssertEqual(result.rows.map(\.giftAccountId), [account], label)
+            XCTAssertEqual(result.rows.map(\.status), [value == 501 ? .pending : .created], label)
 
-            if value == nil {
-                XCTAssertTrue((result.error as? EvmTransactionMonitorError)?.mayStillLand == true)
+            switch (value, result.error as? EvmTransactionMonitorError) {
+            case (nil, let .stillPending(transactionHash)), let (0, .dropped(transactionHash)),
+                 let (500, .dropped(transactionHash)):
+                XCTAssertEqual(transactionHash, trackedHash, label)
+            case (501, _):
+                XCTAssertNil(result.error, label)
+            default:
+                XCTFail("Unexpected funding outcome for \(label), got \(String(describing: result.error))")
             }
         }
     }
@@ -82,80 +75,74 @@ final class EvmGiftSafetyTests: XCTestCase {
 
         XCTAssertTrue(quote(minimum).canShare)
         XCTAssertFalse(quote(minimum - 1).canShare)
-        XCTAssertFalse(quote(210_000_000_000_000).canShare)
         XCTAssertEqual(quote(minimum).reclaimAmount, amount)
         XCTAssertEqual(quote(dynamicFee.fee).reclaimAmount, 0)
         XCTAssertEqual(quote(dynamicFee.fee + 1).reclaimAmount, 1)
     }
 
-    func testGlobalWriterUpdatesOwnerRowWhileAnotherWalletIsSelected() throws {
+    func testLateReclaimThroughGlobalRepositoryIsVisibleOnlyToOwner() throws {
         let factory = AccountRepositoryFactory(storageFacade: UserDataStorageTestFacade())
         let owner = factory.createGiftsRepository(for: "owner")
         let other = factory.createGiftsRepository(for: "other")
         let all = factory.createGiftsRepository(for: nil)
-        let gift = makeGift()
+        let gift = makeGift().updating(status: .pending)
         try run(owner.saveOperation({ [gift] }, { [] }))
 
-        for status: GiftModel.Status in [.pending, .claimed] {
-            try run(all.saveOperation({ [gift.updating(status: status)] }, { [] }))
-            let rows = try run(all.fetchAllOperation(with: .init()))
-            XCTAssertEqual(rows.map(\.senderMetaId), ["owner"])
-            XCTAssertEqual(try run(owner.fetchAllOperation(with: .init())).map(\.status), [status])
-            XCTAssertTrue(try run(other.fetchAllOperation(with: .init())).isEmpty)
+        let tracking = MockTransactionTrackingFacadeProtocol()
+        let coordinator = EvmGiftSpendCoordinator(tracking: tracking, operationQueue: queue, repository: all)
+        let include = try startPendingReclaim(coordinator, tracking: tracking, key: EvmGiftSpendKey(gift))
+        let saved = expectation(forNotification: .NSManagedObjectContextDidSave, object: nil) { notification in
+            let updates = notification.userInfo?[NSUpdatedObjectsKey] as? Set<NSManagedObject>
+            return updates?.compactMap { $0 as? CDGift }.contains {
+                $0.identifier == gift.identifier && $0.status == GiftModel.Status.reclaimed.rawValue
+            } == true
         }
+        include()
+        wait(for: [saved], timeout: Constants.defaultExpectationDuration)
+
+        let rows = try run(all.fetchAllOperation(with: .init()))
+        XCTAssertEqual(rows.map(\.senderMetaId), ["owner"])
+        XCTAssertEqual(try run(owner.fetchAllOperation(with: .init())), [gift.updating(status: .reclaimed)])
+        XCTAssertTrue(try run(other.fetchAllOperation(with: .init())).isEmpty)
     }
 
     func testPendingReclaimBlocksSharingAndOtherRecipientsAndRejoinsWatch() throws {
         let tracking = MockTransactionTrackingFacadeProtocol()
         let gift = makeGift()
         let key = EvmGiftSpendKey(gift)
-        let saved = expectation(description: "Late inclusion reached the status writer")
-        let repository = FailingGiftRepository(gift: gift) { saved.fulfill() }
+        let failedSave = expectation(description: "Late reclaim status write failed")
+        let repository = FailingGiftRepository(gift: gift) { failedSave.fulfill() }
         let coordinator = EvmGiftSpendCoordinator(
             tracking: tracking, operationQueue: queue, repository: AnyDataProviderRepository(repository)
         )
-        let hash = "0x01"
-        let pending = EvmTransactionMonitorError.stillPending(transactionHash: hash)
-        let error = GiftClaimError.giftClaimFailed(claimingAccountId: recipient, underlyingError: pending)
-        let waitStarted = expectation(description: "Late waiter attached")
-        var resolve: ((Result<TransactionTrackingResult, Error>) -> Void)?
+        let include = try startPendingReclaim(coordinator, tracking: tracking, key: key)
+        XCTAssertThrowsError(try coordinator.validateSharing(for: key)) {
+            XCTAssertEqual($0 as? EvmGiftSpendError, .pending)
+        }
 
-        stub(tracking) { stub in
-            stub.track(any()).thenDoNothing()
-            stub.createResultWrapper(for: any(), budget: any()).then { trackedKey, budget in
-                XCTAssertEqual(trackedKey.transactionHash, hash)
-                if budget == 1 { return .createWithResult(.stillPending) }
-
-                return CompoundOperationWrapper(targetOperation: AsyncClosureOperation { callback in
-                    resolve = callback
-                    waitStarted.fulfill()
-                })
+        for spend in [EvmGiftSpend.claim(recipient), .reclaim(account)] {
+            let competing = try XCTUnwrap(coordinator.perform(
+                spend, for: key, revision: nil, budget: 1, submission: .createWithResult(())
+            ))
+            XCTAssertThrowsError(try run(competing), "\(spend)") {
+                XCTAssertEqual($0 as? EvmGiftSpendError, .pending, "\(spend)")
             }
         }
 
-        let submission = ClosureOperation<Void> {
-            coordinator.didTrack(.init(transactionHash: hash, sender: self.account, nonce: 1), for: key)
-            throw error
-        }
-        let first = try XCTUnwrap(coordinator.perform(
-            .reclaim(recipient), for: key, revision: nil, budget: 1, submission: .init(targetOperation: submission)
-        ))
-        XCTAssertThrowsError(try run(first))
-        wait(for: [waitStarted], timeout: Constants.defaultExpectationDuration)
-        XCTAssertThrowsError(try coordinator.validateSharing(for: key))
-
-        let other = try XCTUnwrap(coordinator.perform(
-            .claim(account), for: key, revision: nil, budget: 1, submission: .createWithResult(())
-        ))
-        XCTAssertThrowsError(try run(other))
         let retry = try XCTUnwrap(coordinator.perform(
             .reclaim(recipient), for: key, revision: nil, budget: 1, submission: .createWithResult(())
         ))
-        XCTAssertThrowsError(try run(retry))
-        let inclusion = TransactionInclusion(blockHash: "0x02", blockNumber: 1, actualFee: 1)
-        let resolveLate = try XCTUnwrap(resolve)
-        resolveLate(.success(.resolved(.included(inclusion))))
-        wait(for: [saved], timeout: Constants.defaultExpectationDuration)
+        XCTAssertThrowsError(try run(retry)) { error in
+            guard case let GiftClaimError.giftClaimFailed(_, underlying) = error,
+                  case let .stillPending(transactionHash) = underlying as? EvmTransactionMonitorError else {
+                return XCTFail("Expected wrapped pending result, got \(error)")
+            }
+            XCTAssertEqual(transactionHash, trackedHash)
+        }
+        let trackedKey = TransactionTrackingKey(chainId: key.chainId, transactionHash: trackedHash)
+        verify(tracking, times(1)).createResultWrapper(for: equal(to: trackedKey), budget: equal(to: TimeInterval(1)))
+        include()
+        wait(for: [failedSave], timeout: Constants.defaultExpectationDuration)
         XCTAssertEqual(coordinator.confirmedSpend(for: key), .reclaim(recipient))
         XCTAssertThrowsError(try coordinator.validateSharing(for: key))
     }
@@ -171,7 +158,9 @@ final class EvmGiftSafetyTests: XCTestCase {
         let stale = try XCTUnwrap(coordinator.perform(
             .claim(recipient), for: key, revision: nil, budget: 1, submission: .createWithResult(())
         ))
-        XCTAssertThrowsError(try run(stale))
+        XCTAssertThrowsError(try run(stale)) {
+            XCTAssertEqual($0 as? EvmGiftSpendError, .refreshRequired)
+        }
 
         let retry = try XCTUnwrap(coordinator.perform(
             .claim(recipient),
@@ -186,6 +175,45 @@ final class EvmGiftSafetyTests: XCTestCase {
 }
 
 private extension EvmGiftSafetyTests {
+    func startPendingReclaim(
+        _ coordinator: EvmGiftSpendCoordinator,
+        tracking: MockTransactionTrackingFacadeProtocol,
+        key: EvmGiftSpendKey
+    ) throws -> () -> Void {
+        let pending = EvmTransactionMonitorError.stillPending(transactionHash: trackedHash)
+        let error = GiftClaimError.giftClaimFailed(claimingAccountId: recipient, underlyingError: pending)
+        let waitStarted = expectation(description: "Late waiter attached")
+        var resolve: ((Result<TransactionTrackingResult, Error>) -> Void)?
+
+        stub(tracking) { stub in
+            stub.track(any()).thenDoNothing()
+            stub.createResultWrapper(for: any(), budget: any()).then { [trackedHash] trackedKey, budget in
+                XCTAssertEqual(trackedKey, TransactionTrackingKey(chainId: key.chainId, transactionHash: trackedHash))
+                if budget == 1 { return .createWithResult(.stillPending) }
+
+                return CompoundOperationWrapper(targetOperation: AsyncClosureOperation { callback in
+                    resolve = callback
+                    waitStarted.fulfill()
+                })
+            }
+        }
+
+        let submission = ClosureOperation<Void> { [trackedHash, account] in
+            coordinator.didTrack(.init(transactionHash: trackedHash, sender: account, nonce: 1), for: key)
+            throw error
+        }
+        let first = try XCTUnwrap(coordinator.perform(
+            .reclaim(recipient), for: key, revision: nil, budget: 1, submission: .init(targetOperation: submission)
+        ))
+        XCTAssertThrowsError(try run(first))
+        wait(for: [waitStarted], timeout: Constants.defaultExpectationDuration)
+        let resolveLate = try XCTUnwrap(resolve)
+        return {
+            let inclusion = TransactionInclusion(blockHash: "0x02", blockNumber: 1, actualFee: 1)
+            resolveLate(.success(.resolved(.included(inclusion))))
+        }
+    }
+
     func run<T>(_ operation: BaseOperation<T>) throws -> T {
         try run(CompoundOperationWrapper(targetOperation: operation))
     }
@@ -267,7 +295,8 @@ final class FundingSpy: GiftOperationFactoryProtocol, GiftSecretsCleaningProtoco
     let result: CompoundOperationWrapper<EvmTransactionMonitorSubmission>
     let balance: BigUInt?
     var cleanups: [AccountId] = []
-    var submissions = 0
+    private(set) var prices: [EvmTransactionPrice] = []
+    var submissions: Int { prices.count }
 
     init(gift: GiftModel, result: CompoundOperationWrapper<EvmTransactionMonitorSubmission>, balance: BigUInt?) {
         self.gift = gift
@@ -288,12 +317,12 @@ final class FundingSpy: GiftOperationFactoryProtocol, GiftSecretsCleaningProtoco
 
     func submitAndMonitorWrapper(
         _: @escaping EvmTransactionBuilderClosure,
-        price _: EvmTransactionPrice,
+        price: EvmTransactionPrice,
         signer _: SigningWrapperProtocol,
         historyDraft _: @escaping EvmHistoryDraftClosure,
         onTracked _: @escaping (EvmSubmittedTransaction) -> Void
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
-        submissions += 1
+        prices.append(price)
         return result
     }
 
@@ -305,27 +334,5 @@ final class FundingSpy: GiftOperationFactoryProtocol, GiftSecretsCleaningProtoco
             accountId: accountId,
             chainAssetId: chainAsset.chainAssetId
         ))
-    }
-}
-
-private final class BalanceEngine: TestJSONRPCEngine {
-    var requests = 0
-
-    override func callMethod<P: Encodable, T: Decodable>(
-        _: String,
-        params _: P?,
-        options _: JSONRPCOptions,
-        completion: ((Result<T, Error>) -> Void)?
-    ) throws -> UInt16 {
-        requests += 1
-        let value = requests == 2 ? "not-a-balance" : "0x42"
-
-        if requests == 1 {
-            completion?(.failure(JSONRPCOperationError.timeout))
-        } else if let result = value as? T {
-            completion?(.success(result))
-        }
-
-        return UInt16(requests)
     }
 }

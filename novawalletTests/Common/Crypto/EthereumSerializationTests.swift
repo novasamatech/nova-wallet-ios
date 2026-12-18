@@ -13,12 +13,24 @@ final class EthereumSerializationTests: XCTestCase {
         try assertSignedEip1559MatchesVector(named: "eip1559Erc20Transfer")
     }
 
-    func testUnsignedEip1559MatchesVector() throws {
+    func testBuilderPassesUnsignedEip1559VectorToSigner() throws {
         let vector = try TransactionVector.load(named: "eip1559Unsigned")
+        let fees = try XCTUnwrap(vector.eip1559Fees())
+        let builder = try EvmTransactionBuilder(address: "", chainId: vector.chainIdHex())
+            .toAddress(vector.to)
+            .usingNonce(XCTUnwrap(BigUInt(vector.nonce, radix: 10)))
+            .usingGasLimit(XCTUnwrap(BigUInt(vector.gasLimit, radix: 10)))
+            .usingEip1559(maxFeePerGas: fees.maxFeePerGas, maxPriorityFeePerGas: fees.maxPriorityFeePerGas)
+            .sendingValue(XCTUnwrap(BigUInt(vector.value, radix: 10)))
+            .usingTransactionData(Data(hexString: vector.data))
 
-        let encoded = try vector.serialize(signature: nil)
+        var preimages: [String] = []
+        _ = try builder.signing { preimage in
+            preimages.append(preimage.toHex())
+            return Data(repeating: 1, count: 65)
+        }
 
-        XCTAssertEqual(encoded.toHex(), vector.raw)
+        XCTAssertEqual(preimages, [vector.raw])
     }
 
     func testLegacyWithExternalSignatureMatchesVector() throws {
@@ -43,39 +55,40 @@ final class EthereumSerializationTests: XCTestCase {
                 signature: nil,
                 eip1559Fees: fees
             )
-        )
+        ) { error in
+            guard case let EthereumSerializationFactoryError.transactionBadField(name) = error else {
+                return XCTFail("Unexpected invalid-tip error \(error)")
+            }
+            XCTAssertEqual(name, "maxPriorityFeePerGas")
+        }
     }
 
     func testEip1559SignatureWithRecoveryIdOffsetBy27EncodesAsYParity() throws {
         let vector = try TransactionVector.load(named: "eip1559NativeTransfer")
-        let signature = try sign(vector)
+        let digest = try vector.serialize(signature: nil).keccak256()
+        let signature = try sign(digest, using: vector)
+        let even = try vector.serialize(signature: signature.replacingRecoveryId(with: 0))
+        let odd = try vector.serialize(signature: signature.replacingRecoveryId(with: 1))
 
-        XCTAssertEqual(
-            try vector.serialize(signature: signature.replacingRecoveryId(with: 27)),
-            try vector.serialize(signature: signature.replacingRecoveryId(with: 0))
-        )
-        XCTAssertEqual(
-            try vector.serialize(signature: signature.replacingRecoveryId(with: 28)),
-            try vector.serialize(signature: signature.replacingRecoveryId(with: 1))
-        )
+        XCTAssertEqual(try vector.serialize(signature: signature.replacingRecoveryId(with: 27)), even)
+        XCTAssertEqual(try vector.serialize(signature: signature.replacingRecoveryId(with: 28)), odd)
+        XCTAssertNotEqual(even, odd)
     }
 }
 
 private extension EthereumSerializationTests {
     func assertSignedEip1559MatchesVector(named name: String) throws {
         let vector = try TransactionVector.load(named: name)
+        let digest = try vector.serialize(signature: nil).keccak256()
+        let raw = try vector.serialize(signature: sign(digest, using: vector))
 
-        let preimage = try vector.serialize(signature: nil)
-        let raw = try vector.serialize(signature: sign(vector))
-
-        XCTAssertEqual(try preimage.keccak256().toHex(), vector.preHash)
-        XCTAssertEqual(raw.toHex(), vector.raw)
+        XCTAssertEqual(digest.toHex(), vector.preHash, name)
+        XCTAssertEqual(raw.toHex(), vector.raw, name)
     }
 
-    func sign(_ vector: TransactionVector) throws -> EthereumSignature {
+    func sign(_ digest: Data, using vector: TransactionVector) throws -> EthereumSignature {
         let privateKey = try SECPrivateKey(rawData: Data(hexString: XCTUnwrap(vector.privateKey)))
-        let preimage = try vector.serialize(signature: nil)
-        let rawSignature = try SECSigner(privateKey: privateKey).sign(preimage.keccak256()).rawData()
+        let rawSignature = try SECSigner(privateKey: privateKey).sign(digest).rawData()
 
         return try XCTUnwrap(EthereumSignature(rawValue: rawSignature))
     }
