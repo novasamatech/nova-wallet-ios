@@ -50,8 +50,8 @@ final class EvmGiftSafetyTests: XCTestCase {
             XCTAssertEqual(result.rows.map(\.status), [value == 501 ? .pending : .created], label)
 
             switch (value, result.error as? EvmTransactionMonitorError) {
-            case (nil, .stillPending(let transactionHash)), (0, .dropped(let transactionHash)),
-                 (500, .dropped(let transactionHash)):
+            case (nil, let .stillPending(transactionHash)), let (0, .dropped(transactionHash)),
+                 let (500, .dropped(transactionHash)):
                 XCTAssertEqual(transactionHash, trackedHash, label)
             case (501, _):
                 XCTAssertNil(result.error, label)
@@ -110,8 +110,8 @@ final class EvmGiftSafetyTests: XCTestCase {
         let tracking = MockTransactionTrackingFacadeProtocol()
         let gift = makeGift()
         let key = EvmGiftSpendKey(gift)
-        let saved = expectation(description: "Late inclusion reached the status writer")
-        let repository = FailingGiftRepository(gift: gift) { saved.fulfill() }
+        let failedSave = expectation(description: "Late reclaim status write failed")
+        let repository = FailingGiftRepository(gift: gift) { failedSave.fulfill() }
         let coordinator = EvmGiftSpendCoordinator(
             tracking: tracking, operationQueue: queue, repository: AnyDataProviderRepository(repository)
         )
@@ -142,7 +142,7 @@ final class EvmGiftSafetyTests: XCTestCase {
         let trackedKey = TransactionTrackingKey(chainId: key.chainId, transactionHash: trackedHash)
         verify(tracking, times(1)).createResultWrapper(for: equal(to: trackedKey), budget: equal(to: TimeInterval(1)))
         include()
-        wait(for: [saved], timeout: Constants.defaultExpectationDuration)
+        wait(for: [failedSave], timeout: Constants.defaultExpectationDuration)
         XCTAssertEqual(coordinator.confirmedSpend(for: key), .reclaim(recipient))
         XCTAssertThrowsError(try coordinator.validateSharing(for: key))
     }

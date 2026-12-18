@@ -279,11 +279,17 @@ final class FailingGiftRepository: DataProviderRepositoryProtocol {
         _ update: @escaping () throws -> [GiftModel],
         _: @escaping () throws -> [String]
     ) -> BaseOperation<Void> {
-        ClosureOperation {
+        let save = ClosureOperation<Void> {
             XCTAssertEqual(try update().map(\.status), [.reclaimed])
-            self.onSave()
             throw InMemoryDataProviderRepositoryError.unsupported
         }
+        save.completionBlock = { [onSave] in
+            defer { onSave() }
+            guard case .failure(InMemoryDataProviderRepositoryError.unsupported) = save.result else {
+                return XCTFail("Expected a failed reclaim status write")
+            }
+        }
+        return save
     }
 
     func fetchAllOperation(with _: RepositoryFetchOptions) -> BaseOperation<[GiftModel]> {

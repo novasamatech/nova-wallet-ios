@@ -126,7 +126,7 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         watcher.stop()
     }
 
-    func testStopDetachesOutstandingCheckAndAnotherWatchCanFinish() {
+    func testStopDetachesOutstandingCheckAndAnotherWatchCanFinish() throws {
         let dispatched = expectation(description: "Receipt dispatched")
         let finished = expectation(description: "Second watch ended")
         engine.onHold = { dispatched.fulfill() }
@@ -137,6 +137,16 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         first.stop()
         processingQueue.sync {}
         XCTAssertEqual(engine.cancelCount, 0)
+
+        // The held receipt keeps the first check pending. Its completion enqueues the watcher's callback.
+        let check = try XCTUnwrap(queue.operations.first { $0 is BaseOperation<EvmTransactionMonitorState.Check> })
+        let complete = try XCTUnwrap(check.completionBlock)
+        let drained = expectation(description: "Late response drained")
+        check.completionBlock = { [processingQueue] in
+            complete()
+            processingQueue.async { drained.fulfill() }
+        }
+
         engine.onHold = nil
         let blockHash = Data(repeating: 3, count: 32).toHex(includePrefix: true)
         engine.response = .success(Data("""
@@ -150,10 +160,9 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         }
         wait(for: [finished], timeout: Constants.defaultExpectationDuration)
 
-        engine.release?()
+        let release = try XCTUnwrap(engine.release)
         engine.release = nil
-        let drained = expectation(description: "Late response drained")
-        queue.addBarrierBlock { self.processingQueue.async { drained.fulfill() } }
+        release()
         wait(for: [drained], timeout: Constants.defaultExpectationDuration)
         withExtendedLifetime(first) {}
         XCTAssertEqual(engine.methods, ["eth_getTransactionReceipt", "eth_getTransactionReceipt"])
@@ -260,6 +269,7 @@ final class EvmTransactionTestEngine: TestJSONRPCEngine {
         completion: ((Result<T, Error>) -> Void)?
     ) throws -> UInt16 {
         methods.append(method)
+        let requestId = UInt16(methods.count)
         if let argument = (params as? [String])?.first {
             payload = try Data(hexString: argument)
         }
@@ -276,7 +286,7 @@ final class EvmTransactionTestEngine: TestJSONRPCEngine {
             deliver()
         }
 
-        return UInt16(methods.count)
+        return requestId
     }
 
     override func cancelForIdentifiers(_: [UInt16]) {

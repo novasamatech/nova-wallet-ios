@@ -13,6 +13,7 @@ final class EvmHistoryResolutionTests: XCTestCase {
     private var repository: AnyDataProviderRepository<TransactionHistoryItem> {
         SubstrateRepositoryFactory(storageFacade: storage).createTxRepository()
     }
+
     private let queue = OperationQueue()
     private let contract = Data(repeating: 1, count: 20).toHex(includePrefix: true)
     private let sender = Data(repeating: 2, count: 20).toHex(includePrefix: true)
