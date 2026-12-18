@@ -44,7 +44,7 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
                 steps: order.map {
                     stepsFactory.createSteps(
                         for: $0,
-                        directSwapCreatedAt: record.routeKind == .exchanger ? record.createdAt : nil,
+                        directSwapCreatedAt: context.presentation.directSwapCreatedAt,
                         refundDetails: refund,
                         locale: locale
                     )
