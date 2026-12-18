@@ -31,10 +31,10 @@ final class SwapRouteDetailsPresenter {
     private func provideViewModel() {
         switch source {
         case let .history(context):
-            view?.didReceiveExchangerNote(isVisible: true)
+            view?.didReceiveExchangerDetails(isExchange: true, isEstimate: context.receivedAmount == nil)
             view?.didReceive(viewModel: viewModelFactory.createHistoryViewModel(from: context, locale: selectedLocale))
         case let .quote(quote, fee, recipient):
-            view?.didReceiveExchangerNote(isVisible: quote.hasExchangeOperation)
+            view?.didReceiveExchangerDetails(isExchange: quote.hasExchangeOperation, isEstimate: true)
             provideQuote(quote, fee: fee, recipient: recipient)
         }
     }

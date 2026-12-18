@@ -212,7 +212,7 @@ extension SwapRouteDetailsViewModelFactory: SwapRouteDetailsViewModelFactoryProt
 
         return legs.enumerated().flatMap { index, leg -> SwapRouteDetailsViewModel in
             guard let input = assets[index], let output = assets[index + 1] else {
-                return []
+                return partialHistoryLeg(at: index, assets: assets, context: context, locale: locale)
             }
 
             let amountIn = historyAmount(at: index, context: context)
@@ -256,6 +256,36 @@ private extension SwapRouteDetailsViewModelFactory {
         let isEstimate: Bool
         let fee: String
         let recipient: AccountAddress?
+    }
+
+    func partialHistoryLeg(
+        at index: Int,
+        assets: [ChainAsset?],
+        context: SwapOperationContext,
+        locale: Locale
+    ) -> SwapRouteDetailsViewModel {
+        let isInput = assets[index] != nil
+        let position = isInput ? index : index + 1
+        guard let asset = assets[position] else { return [] }
+
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+        let leg = context.record.legs[index]
+        let item = createAmountItem(
+            from: asset,
+            amount: historyAmount(at: position, context: context),
+            isEstimate: position == context.record.legs.count && context.receivedAmount == nil,
+            locale: locale
+        )
+        let provider = ExchangerProviderInfo.name
+        let transfer = isInput ? [asset.chain.name, provider] : [provider, asset.chain.name]
+        let isPayout = leg.label == .exchange && !isInput
+
+        return [.init(
+            type: leg.label == .swap ? strings.swapsLabelSwap() : strings.swapsLabelTransfer(),
+            amountItems: [item],
+            fee: isPayout ? recipientDetails(context.order?.payoutAddress, locale: locale) : "",
+            networkItems: leg.label == .exchange ? transfer : [asset.chain.name]
+        )]
     }
 
     func historyAmount(at index: Int, context: SwapOperationContext) -> Balance? {
@@ -307,6 +337,14 @@ private extension SwapRouteDetailsViewModelFactory {
         )
     }
 
+    func recipientDetails(_ recipient: AccountAddress?, locale: Locale) -> String {
+        guard let recipient else { return "" }
+
+        return R.string(preferredLanguages: locale.rLanguages).localizable.swapsExchangerRouteRecipient(
+            recipient.truncated(prefix: Constants.recipientPrefix, suffix: Constants.recipientSuffix)
+        )
+    }
+
     func exchangeRows(_ exchange: Exchange, locale: Locale) -> SwapRouteDetailsViewModel {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let provider = ExchangerProviderInfo.name
@@ -317,12 +355,6 @@ private extension SwapRouteDetailsViewModelFactory {
             isEstimate: exchange.isEstimate,
             locale: locale
         )
-
-        let recipientDetails = exchange.recipient.map {
-            strings.swapsExchangerRouteRecipient(
-                $0.truncated(prefix: Constants.recipientPrefix, suffix: Constants.recipientSuffix)
-            )
-        }
 
         return [
             SwapRouteDetailsItemContent.ViewModel(
@@ -340,7 +372,7 @@ private extension SwapRouteDetailsViewModelFactory {
             SwapRouteDetailsItemContent.ViewModel(
                 type: strings.swapsLabelTransfer(),
                 amountItems: [amountOut],
-                fee: recipientDetails ?? "",
+                fee: recipientDetails(exchange.recipient, locale: locale),
                 networkItems: [provider, exchange.assetOut.chain.name]
             )
         ]
