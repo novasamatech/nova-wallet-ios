@@ -34,12 +34,20 @@ final class EvmBalanceRead {
     private let chainId: ChainModel.Id
     private let registry: ChainRegistryProtocol?
     private let observer = NSObject()
+    private let now: () -> ContinuousClock.Instant
+    private var socketDeadline: ContinuousClock.Instant?
     private var connection: JSONRPCEngine
     private var generation: UUID?
     private var identifiers: [UInt16] = []
     private weak var callback: Callback?
 
-    init(connection: JSONRPCEngine, chainId: ChainModel.Id, registry: ChainRegistryProtocol) {
+    init(
+        connection: JSONRPCEngine,
+        chainId: ChainModel.Id,
+        registry: ChainRegistryProtocol,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
+        self.now = now
         self.connection = connection
         self.chainId = chainId
         self.registry = chainId == KnowChainId.ethereum ? registry : nil
@@ -94,6 +102,9 @@ final class EvmBalanceRead {
 
         let token = Callback { receive(.failure(JSONRPCEngineError.emptyResult)) }
         callback = token
+        if connection is ChainConnection {
+            socketDeadline = now().advanced(by: .seconds(JSONRPCTimeout.singleNode))
+        }
 
         do {
             identifiers = try request(connection) { result in
@@ -105,6 +116,13 @@ final class EvmBalanceRead {
             clear()
             completion(.failure(error))
         }
+    }
+
+    func cancelOverdueSocketRead() -> Bool {
+        guard let socketDeadline, now() >= socketDeadline, callback?.isPending == true else { return false }
+
+        cancel()
+        return true
     }
 
     func cancel() {
@@ -121,6 +139,7 @@ final class EvmBalanceRead {
     private func clear() {
         guard generation != nil else { return }
         generation = nil
+        socketDeadline = nil
         identifiers = []
         registry?.chainsUnsubscribe(observer)
     }

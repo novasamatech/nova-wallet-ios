@@ -7,6 +7,10 @@ import BigInt
 
 typealias EvmNativeUpdateServiceCompletionClosure = (Bool?) -> Void
 
+protocol EvmNativeHeadUpdateProtocol: ApplicationServiceProtocol {
+    func expireUnansweredReadIfNeeded()
+}
+
 final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     let chainAssetId: ChainAssetId
     let holder: AccountAddress
@@ -129,5 +133,15 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     override func stopSyncUp() {
         read.cancel()
         callStore.cancel()
+    }
+}
+
+extension EvmNativeBalanceUpdateService: EvmNativeHeadUpdateProtocol {
+    func expireUnansweredReadIfNeeded() {
+        mutex.withLock {
+            guard isActive, isSyncing, isCoalescedHeadUpdate, read.cancelOverdueSocketRead() else { return }
+
+            didFail(JSONRPCOperationError.timeout)
+        }
     }
 }

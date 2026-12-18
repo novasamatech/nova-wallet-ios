@@ -141,11 +141,8 @@ private extension EvmNativeSubscriptionManager {
     func didReceiveHead(_ blockNumber: BigUInt, session: UUID) {
         mutex.lock()
 
-        defer {
-            mutex.unlock()
-        }
-
         guard self.session == session else {
+            mutex.unlock()
             return
         }
 
@@ -155,13 +152,29 @@ private extension EvmNativeSubscriptionManager {
         if coalescesHeads, activeUpdate != nil {
             pendingBlockNumber = blockNumber
             recordHistoryHead(blockNumber)
+            let activeService = syncService as? EvmNativeHeadUpdateProtocol
+            mutex.unlock()
+
+            activeService?.expireUnansweredReadIfNeeded()
             return
         }
 
-        syncService?.throttle()
-        syncService = nil
+        if let previousService = syncService {
+            activeUpdate = nil
+            syncService = nil
+            mutex.unlock()
+
+            previousService.throttle()
+
+            mutex.lock()
+            guard self.session == session, activeUpdate == nil else {
+                mutex.unlock()
+                return
+            }
+        }
 
         startUpdate(for: blockNumber)
+        mutex.unlock()
     }
 
     func performSubscription(session: UUID) {
