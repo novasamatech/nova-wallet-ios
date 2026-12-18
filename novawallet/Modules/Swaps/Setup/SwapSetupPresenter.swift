@@ -191,6 +191,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     }
 
     override func applySwapMax() {
+        interactor.cancelPayAccountCheck()
         payAmountInput = .rate(1)
         providePayAssetViews()
         refreshQuote(direction: .sell)
@@ -260,6 +261,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     }
 
     override func handleNewQuote(_ quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs) {
+        interactor.cancelPayAccountCheck()
         logger.debug("New quote: \(quote)")
 
         armQuoteFailureAlert()
@@ -655,10 +657,19 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
             }
         }
 
+        if initState.checksAddedPayAccount, let payChainAsset {
+            interactor.checkAddedPayAccount { [weak self] in
+                self?.clearCounterpartIfNeeded(for: .selectedClearingCounterpart(payChainAsset), pickedSide: .pay)
+                self?.restartMaxForNewPair()
+                self?.provideChartAsset()
+            }
+        }
+
         provideInitialFocus()
     }
 
     func selectPayToken() {
+        interactor.cancelPayAccountCheck()
         invalidateValidation()
         let context = createTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
         wireframe.showPayTokenSelection(from: view, context: context) { [weak self] result in
@@ -696,6 +707,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func selectReceiveToken() {
+        interactor.cancelPayAccountCheck()
         invalidateValidation()
         let context = createTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
         wireframe.showReceiveTokenSelection(from: view, context: context) { [weak self] result in
@@ -726,6 +738,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func updatePayAmount(_ amount: Decimal?) {
+        interactor.cancelPayAccountCheck()
         payAmountInput = amount.map { .absolute($0) }
         cancelMaxFeeEstimate(onEntering: amount)
         refreshQuote(direction: .sell)
@@ -737,6 +750,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func updateReceiveAmount(_ amount: Decimal?) {
+        interactor.cancelPayAccountCheck()
         receiveAmountInput = amount
         cancelMaxFeeEstimate(onEntering: amount)
         refreshQuote(direction: .buy)
@@ -748,6 +762,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func flip(currentFocus: TextFieldFocus?) {
+        interactor.cancelPayAccountCheck()
         let payAmount = getSpendingInputAmount()
         let receiveAmount = receiveAmountInput.map { AmountInputResult.absolute($0) }
 

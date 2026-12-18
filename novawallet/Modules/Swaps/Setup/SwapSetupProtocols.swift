@@ -68,6 +68,8 @@ protocol SwapSetupModuleInputOwnerProtocol: AnyObject {
 
 protocol SwapSetupInteractorInputProtocol: SwapBaseInteractorInputProtocol {
     func setup()
+    func checkAddedPayAccount(onUnsupported: @escaping () -> Void)
+    func cancelPayAccountCheck()
     func update(receiveChainAsset: ChainAsset?)
     func update(payChainAsset: ChainAsset?)
     func update(feeChainAsset: ChainAsset?)
