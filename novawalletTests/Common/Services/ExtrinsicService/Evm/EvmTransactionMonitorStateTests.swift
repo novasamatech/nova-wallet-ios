@@ -51,7 +51,7 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
 
     func testConsumedNonceVerifiesOnlyAfterFourChecksAndWindow() {
         var fastChecksState = makeState()
-        var slowChecksState = makeState()
+        var slowChecksState = makeState(nonce: nonce, deadline: 86400)
 
         let fastChecks = decideConsumed(&fastChecksState, at: [4, 8, 12, 16, 40])
         let slowChecks = decideConsumed(&slowChecksState, at: [4, 40, 44, 48])

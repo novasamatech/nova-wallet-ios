@@ -155,6 +155,7 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         let drained = expectation(description: "Late response drained")
         queue.addBarrierBlock { self.processingQueue.async { drained.fulfill() } }
         wait(for: [drained], timeout: Constants.defaultExpectationDuration)
+        withExtendedLifetime(first) {}
         XCTAssertEqual(engine.methods, ["eth_getTransactionReceipt", "eth_getTransactionReceipt"])
         second.stop()
     }
