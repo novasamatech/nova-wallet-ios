@@ -60,7 +60,12 @@ final class WalletHistoryFilterViewController: UIViewController, ViewHolder {
             action: #selector(actionReset)
         )
 
-        resetItem.setupDefaultTitleStyle(with: .regularBody)
+        if usesSwapBackground {
+            navigationItem.leftBarButtonItem = .swapCloseButton(for: self)
+            resetItem.applyNoLiquidGlassStyle()
+        }
+
+        resetItem.setupDefaultTitleStyle(with: usesSwapBackground ? .regularSubheadline : .regularBody)
 
         navigationItem.rightBarButtonItem = resetItem
     }

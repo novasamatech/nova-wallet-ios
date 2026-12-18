@@ -32,6 +32,7 @@ final class SwapOperationViewController: UIViewController, ViewHolder {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        navigationItem.leftBarButtonItem = .swapCloseButton(for: self)
         setupDetailsView()
 
         presenter.setup()

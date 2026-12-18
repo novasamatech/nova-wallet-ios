@@ -2,14 +2,7 @@ import UIKit
 import UIKit_iOS
 
 final class SwapExecutionViewLayout: ScrollableContainerLayoutView {
-    let closeButton: RoundedButton = .create {
-        $0.applyIconStyle()
-        $0.imageWithTitleView?.iconImage = R.image.iconClose()?.tinted(with: R.color.colorIconPrimary()!)
-        $0.roundedBackgroundView?.fillColor = R.color.colorChipsBackground()!
-        $0.roundedBackgroundView?.highlightedFillColor = R.color.colorChipsBackground()!
-        $0.roundedBackgroundView?.cornerRadius = SwapExecutionViewLayout.Constants.closeSize / 2
-        $0.isHidden = true
-    }
+    let closeButton = RoundedButton.swapCloseButton()
 
     let titleLabel: UILabel = .create {
         $0.apply(style: .semiboldBodyPrimary)
@@ -141,11 +134,11 @@ final class SwapExecutionViewLayout: ScrollableContainerLayoutView {
         addArrangedSubview(stepsView, spacingAfter: Constants.sectionSpacing)
         addArrangedSubview(detailsView)
 
+        closeButton.isHidden = true
         addSubview(closeButton)
         closeButton.snp.makeConstraints { make in
             make.top.equalTo(safeAreaLayoutGuide).inset(Constants.closeTopInset)
             make.leading.equalToSuperview().inset(UIConstants.horizontalInset)
-            make.size.equalTo(Constants.closeSize)
         }
 
         addSubview(titleLabel)
@@ -203,13 +196,12 @@ private extension SwapExecutionViewLayout {
 
 extension SwapExecutionViewLayout {
     enum Constants {
-        static let headerHeight = closeSize + closeTopInset
+        static let headerHeight = SwapCloseButtonConstants.size + closeTopInset
         static let contentInsets = UIEdgeInsets(top: 14, left: 16, bottom: 0, right: 16)
         static let failedTopInset: CGFloat = 6
         static let statusSpacing: CGFloat = 16
         static let sectionSpacing: CGFloat = 12
         static let closeTopInset: CGFloat = 7
-        static let closeSize: CGFloat = 44
         static let actionsSpacing: CGFloat = 12
         static let footerSpacing: CGFloat = 16
         static let footerReservedHeight: CGFloat = 40
