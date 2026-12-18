@@ -6,27 +6,17 @@ protocol GraphQuotableEdge: GraphWeightableEdgeProtocol where Node == ChainAsset
 
     func quoteWithDetails(
         amount: Balance,
-        direction: AssetConversion.Direction,
-        context: AssetExchangeQuoteOptions
+        direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote>
 }
 
 extension GraphQuotableEdge {
     func quoteWithDetails(
         amount: Balance,
-        direction: AssetConversion.Direction,
-        context _: AssetExchangeQuoteOptions
+        direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote> {
-        let quoteWrapper = quote(amount: amount, direction: direction)
-
-        let mappingOperation = ClosureOperation<AssetExchangeEdgeQuote> {
-            let amount = try quoteWrapper.targetOperation.extractNoCancellableResultData()
-
-            return AssetExchangeEdgeQuote(amount: amount, details: nil)
+        quote(amount: amount, direction: direction).mapped { amount in
+            AssetExchangeEdgeQuote(amount: amount, details: nil)
         }
-
-        mappingOperation.addDependency(quoteWrapper.targetOperation)
-
-        return quoteWrapper.insertingTail(operation: mappingOperation)
     }
 }

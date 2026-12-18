@@ -36,7 +36,7 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
             time: dateFormatter.value(for: locale).string(from: record.createdAt),
             status: context.status,
             amount: createAmount(from: context, locale: locale),
-            details: OperationSwapDetailsViewModel(
+            details: OperationSwapViewModel(
                 assetIn: createAsset(context.payAsset, amount: record.amountIn, context: context, locale: locale),
                 assetOut: createAsset(context.receiveAsset, amount: receiveAmount, context: context, locale: locale)
                     .approximated(!isReceiveFinal),
@@ -61,7 +61,7 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
                 recipient: order.map { createRecipient(for: $0, context: context) },
                 exchangeId: context.presentation.exchangeId,
                 depositAddress: order?.depositAddress,
-                transactionHash: context.depositTxHash,
+                transactionHash: context.depositTxHash?.hash,
                 payoutHash: order?.tracked.payoutTxHash,
                 refundHash: order?.tracked.refundTxHash
             ),

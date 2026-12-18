@@ -26,7 +26,7 @@ extension TransactionTrackingFacade {
 
         return TransactionTrackingFacade(
             trackers: trackers,
-            resolver: TransactionHistoryResolver(storageFacade: storageFacade),
+            resolver: TransactionHistoryResolver(storageFacade: storageFacade, chainRegistry: chainRegistry),
             pickup: pickup,
             chainRegistry: chainRegistry,
             applicationHandler: ApplicationHandler(),

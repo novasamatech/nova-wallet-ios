@@ -199,6 +199,16 @@ extension NSPredicate {
         )
     }
 
+    static func pendingEvmTransactions(pureEvmChainIds: [ChainModel.Id]) -> NSPredicate {
+        let eligible = NSCompoundPredicate(orPredicateWithSubpredicates: [
+            filterTransactionsBySource(.evmAsset),
+            filterTransactionsBySource(.evmNative),
+            NSPredicate(format: "%K IN %@", #keyPath(CDTransactionItem.chainId), pureEvmChainIds)
+        ])
+
+        return NSCompoundPredicate(andPredicateWithSubpredicates: [filterTransactionsBy(status: .pending), eligible])
+    }
+
     static func filterTransactionsBy(status: TransactionHistoryItem.Status) -> NSPredicate {
         NSPredicate(format: "%K == %d", #keyPath(CDTransactionItem.status), status.rawValue)
     }

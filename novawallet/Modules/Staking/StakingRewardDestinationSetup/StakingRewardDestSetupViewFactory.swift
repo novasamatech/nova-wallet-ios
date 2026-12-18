@@ -16,6 +16,7 @@ struct StakingRewardDestSetupViewFactory {
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
         dataValidatingFactory.feeTokenAsset = chainAsset
+        dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerFee.fundingOrigin }
 
         let assetInfo = chainAsset.assetDisplayInfo
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)

@@ -24,19 +24,6 @@ extension SwapConfirmPresenter {
         provideExchangerRefusalViewModel()
     }
 
-    func estimatingExchangerAmount(_ viewModel: SwapAssetAmountViewModel) -> SwapAssetAmountViewModel {
-        guard quote?.hasExchangeOperation == true else {
-            return viewModel
-        }
-
-        return SwapAssetAmountViewModel(
-            imageViewModel: viewModel.imageViewModel,
-            hub: viewModel.hub,
-            amount: viewModel.amount.approximatelyEqual(),
-            price: viewModel.price
-        )
-    }
-
     func adoptsReviewRequote(_ result: Result<AssetExchangeQuote, Error>) -> Bool {
         guard let reviewedPair = quote?.exchangerPair else {
             return true

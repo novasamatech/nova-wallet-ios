@@ -320,9 +320,7 @@ extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
             locale: locale
         )
     }
-}
 
-private extension BaseErrorPresentable where Self: AlertPresentable & ErrorPresentable {
     func presentFeeAlert(
         title: String,
         message: String,

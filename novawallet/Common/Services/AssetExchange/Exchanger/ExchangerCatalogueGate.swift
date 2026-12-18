@@ -79,8 +79,16 @@ extension ExchangerCatalogueGate {
             }
         }
         let assets = admittedAssets(in: catalogue, chains: chains)
-        let expected = admittedPairs(in: assets).filter { $0.receive == destination }.map(\.pay)
+        guard assets[destination]?.canReceive == true else {
+            return origins.isEmpty
+        }
 
-        return origins == Set(expected)
+        let expected = assets.reduce(into: Set<ChainAssetId>()) { result, entry in
+            if entry.key != destination, entry.value.canSend {
+                result.insert(entry.key)
+            }
+        }
+
+        return origins == expected
     }
 }

@@ -18,6 +18,7 @@ final class StakingRedeemViewFactory {
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
         dataValidatingFactory.feeTokenAsset = chainAsset
+        dataValidatingFactory.currentFeeOrigin = { [weak interactor] in interactor?.controllerFee.fundingOrigin }
 
         let presenter = createPresenter(
             from: interactor,

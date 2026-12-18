@@ -4,20 +4,20 @@ import Operation_iOS
 extension AssetsExchangeOperationFactory {
     func createRouteWrapper(
         for args: AssetConversion.QuoteArgs,
-        options: AssetExchangeQuoteOptions
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeRoute?> {
-        let onChainWrapper = createRouteOutcomeWrapper(for: args, pathScope: .onChain, options: options)
+        let onChainWrapper = createRouteOutcomeWrapper(for: args, pathScope: .onChain)
 
         let routeWrapper = OperationCombiningService<AssetExchangeRoute?>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
         ) {
             let outcome = try onChainWrapper.targetOperation.extractNoCancellableResultData()
 
-            guard options.scope == .automatic, outcome.everyCandidateCannotFill else {
+            guard scope == .automatic, outcome.everyCandidateCannotFill else {
                 return .createWithResult(outcome.route)
             }
 
-            return self.createExchangerRouteWrapper(for: args, options: options)
+            return self.createExchangerRouteWrapper(for: args)
         }
 
         routeWrapper.addDependency(wrapper: onChainWrapper)
@@ -29,8 +29,7 @@ extension AssetsExchangeOperationFactory {
 private extension AssetsExchangeOperationFactory {
     func createRouteOutcomeWrapper(
         for args: AssetConversion.QuoteArgs,
-        pathScope: AssetExchangePathScope,
-        options: AssetExchangeQuoteOptions
+        pathScope: AssetExchangePathScope
     ) -> CompoundOperationWrapper<AssetExchangeRouteOutcome> {
         OperationCombiningService<AssetExchangeRouteOutcome>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
@@ -50,7 +49,6 @@ private extension AssetsExchangeOperationFactory {
                 possiblePaths: paths,
                 pathCostEstimator: self.pathCostEstimator,
                 commissionPolicy: self.commissionPolicy,
-                quoteOptions: options,
                 operationQueue: self.operationQueue,
                 logger: self.logger
             ).fetchRouteOutcome(for: args.amount, direction: args.direction)
@@ -58,28 +56,20 @@ private extension AssetsExchangeOperationFactory {
     }
 
     func createExchangerRouteWrapper(
-        for args: AssetConversion.QuoteArgs,
-        options: AssetExchangeQuoteOptions
+        for args: AssetConversion.QuoteArgs
     ) -> CompoundOperationWrapper<AssetExchangeRoute?> {
         let outcomeWrapper = createRouteOutcomeWrapper(
             for: args,
-            pathScope: .exchanger(max: AssetsExchange.maxExchangerQuotePaths),
-            options: options
+            pathScope: .exchanger(max: AssetsExchange.maxExchangerQuotePaths)
         )
 
-        let mappingOperation = ClosureOperation<AssetExchangeRoute?> {
-            let outcome = try outcomeWrapper.targetOperation.extractNoCancellableResultData()
-
+        return outcomeWrapper.mapped { outcome in
             if let blockingError = outcome.blockingError {
                 throw blockingError
             }
 
             return outcome.route
         }
-
-        mappingOperation.addDependency(outcomeWrapper.targetOperation)
-
-        return outcomeWrapper.insertingTail(operation: mappingOperation)
     }
 }
 

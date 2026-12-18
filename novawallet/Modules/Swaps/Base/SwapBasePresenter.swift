@@ -452,11 +452,20 @@ extension SwapBasePresenter {
         interactor: SwapBaseInteractorInputProtocol,
         locale: Locale
     ) -> DataValidating {
-        dataValidatingFactory.noPoolTradeLimitExceeded(
+        let isValidationCurrent = { [weak self, validationId] in
+            validationId != nil && self?.validationId == validationId
+        }
+
+        return dataValidatingFactory.noPoolTradeLimitExceeded(
             params: swapModel,
-            remoteValidatingClosure: { [weak self, validationId] route, completion in
+            isValidationCurrent: isValidationCurrent,
+            remoteValidatingClosure: { [weak self] route, completion in
+                guard isValidationCurrent() else {
+                    return
+                }
+
                 interactor.requestValidatingPoolTradeLimits(for: route, slippage: swapModel.slippage) { check in
-                    guard let validationId, self?.validationId == validationId else {
+                    guard isValidationCurrent() else {
                         return
                     }
 
@@ -471,6 +480,10 @@ extension SwapBasePresenter {
             },
             poolTradeLimitAction: canApplyPoolTradeLimit()
                 ? { [weak self] amount, direction in
+                    guard isValidationCurrent() else {
+                        return
+                    }
+
                     self?.applyPoolTradeLimit(amount: amount, direction: direction)
                 }
                 : nil,

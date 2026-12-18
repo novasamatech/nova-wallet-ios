@@ -15,6 +15,7 @@ protocol GiftClaimFactoryProtocol {
 
     func reclaimGift(
         _ gift: GiftModel,
+        validateBalance: ((BigUInt) throws -> Void)?,
         claimWrapperProvider: GiftClaimWrapperProvider
     ) -> CompoundOperationWrapper<Void>
 }
@@ -67,15 +68,18 @@ private extension GiftClaimFactory {
 
     func reclaimableGiftWrapper(
         gift: GiftModel,
+        validateBalance: ((BigUInt) throws -> Void)?,
         basedOn claimAvailabilityWrapper: CompoundOperationWrapper<GiftClaimAvailabilty>
     ) -> CompoundOperationWrapper<GiftModel> {
         .init(targetOperation: ClosureOperation {
             let claimCheckResult = try claimAvailabilityWrapper.targetOperation.extractNoCancellableResultData()
 
             switch claimCheckResult {
-            case .claimable:
+            case let .claimable(balance):
+                try validateBalance?(balance)
                 return gift
             case .claimed:
+                try validateBalance?(0)
                 throw GiftClaimError.alreadyClaimed
             }
         })
@@ -114,6 +118,7 @@ extension GiftClaimFactory: GiftClaimFactoryProtocol {
 
     func reclaimGift(
         _ gift: GiftModel,
+        validateBalance: ((BigUInt) throws -> Void)?,
         claimWrapperProvider: GiftClaimWrapperProvider
     ) -> CompoundOperationWrapper<Void> {
         do {
@@ -125,7 +130,11 @@ extension GiftClaimFactory: GiftClaimFactoryProtocol {
                 chainAssetId: gift.chainAssetId
             )
 
-            let giftWrapper = reclaimableGiftWrapper(gift: gift, basedOn: claimAvailabilityWrapper)
+            let giftWrapper = reclaimableGiftWrapper(
+                gift: gift,
+                validateBalance: validateBalance,
+                basedOn: claimAvailabilityWrapper
+            )
 
             let claimWrapper = claimWrapperProvider(
                 giftWrapper,

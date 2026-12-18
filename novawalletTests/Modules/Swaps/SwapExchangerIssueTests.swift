@@ -10,8 +10,8 @@ final class SwapExchangerIssueTests: XCTestCase {
     )
 
     private let ethereum = ChainModelGenerator.generateChain(
+        assets: [ChainModelGenerator.generateAssetWithId(0, type: .evmNative)],
         defaultChainId: KnowChainId.ethereum,
-        generatingAssets: 1,
         addressPrefix: 0,
         hasSubstrateRuntime: false,
         isEthereumBased: true
@@ -30,17 +30,18 @@ final class SwapExchangerIssueTests: XCTestCase {
         XCTAssertEqual(issues, [.exchangerLimit(text)])
     }
 
-    func testNoRouteForRefusedPairShowsRegionIssue() throws {
-        let refusal = try XCTUnwrap(createRefusal())
+    func testNoRouteShowsRegionIssueOnlyWhenTheRefusedPairCanExchange() throws {
+        for canReceive in [true, false] {
+            let refusal = try XCTUnwrap(createRefusal(destinationCanReceive: canReceive))
+            let issues = try detectIssues(quoteError: AssetsExchangeOperationFactoryError.noRoute, refusal: refusal)
 
-        let issues = try detectIssues(quoteError: AssetsExchangeOperationFactoryError.noRoute, refusal: refusal)
-
-        XCTAssertEqual(issues, [.exchangerRegionRefused])
+            XCTAssertEqual(issues, [canReceive ? .exchangerRegionRefused : .quoteUnavailable])
+        }
     }
 }
 
 private extension SwapExchangerIssueTests {
-    func createRefusal() -> ExchangerRegionRefusal? {
+    func createRefusal(destinationCanReceive: Bool) -> ExchangerRegionRefusal? {
         let chains = [assetHub, ethereum].reduce(into: [ChainModel.Id: ChainModel]()) { $0[$1.chainId] = $1 }
 
         let catalogue = ExchangerAssetList(
@@ -48,7 +49,7 @@ private extension SwapExchangerIssueTests {
                 ExchangerListedAsset(
                     chainAssetId: ChainAssetId(chainId: $0.chainId, assetId: 0),
                     canSend: true,
-                    canReceive: true
+                    canReceive: $0.chainId == ethereum.chainId ? destinationCanReceive : true
                 )
             },
             freshUntil: 60

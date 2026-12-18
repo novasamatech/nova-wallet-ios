@@ -12,55 +12,52 @@ extension SwapExecutionPresenter {
     }
 
     var operationTitles: [String] {
-        let amountsIn = mixedExchangeIndex.map { _ in
-            quote.metaOperations.indices.map { operationAmountIn(at: $0) }
-        }
-
-        return executionViewModelFactory.createOperationTitles(
+        executionViewModelFactory.createOperationTitles(
             quote: quote,
-            amountsIn: amountsIn,
+            amountIn: operationAmountIn(at:),
             locale: selectedLocale
         )
     }
 
     func operationAmountIn(at operationIndex: Int) -> String {
         let operation = quote.metaOperations[operationIndex]
+        let settledInput = operationIndex == 0 ? state?.settledAmountIn : nil
 
         return detailsViewModelFactory.assetViewModel(
             chainAsset: operation.assetIn,
-            amount: operation.amountIn,
+            amount: settledInput ?? operation.amountIn,
             priceData: nil,
             locale: selectedLocale
         ).amount
     }
 
-    func provideStepsViewModel() {
-        let steps: [SwapExecutionStepViewModel] = switch state {
-        case let .inProgress(operationIndex):
-            if let exchangeIndex = mixedExchangeIndex, operationIndex < exchangeIndex {
-                executionViewModelFactory.createRunningStepsViewModel(
-                    titles: operationTitles,
-                    currentIndex: operationIndex
-                )
-            } else if exchangeOperationIndex(matching: operationIndex) != nil {
-                executionViewModelFactory.createExchangeStepsViewModel(for: nil, locale: selectedLocale)
-            } else {
-                []
-            }
-        case let .failed(failure) where exchangeOperationIndex(matching: failure.operationIndex) != 0:
+    func provideRunningSteps(at operationIndex: Int, titles: [String]) {
+        let exchangeIndex = mixedExchangeIndex
+        let steps: [SwapExecutionStepViewModel] = if let exchangeIndex, operationIndex < exchangeIndex {
+            executionViewModelFactory.createRunningStepsViewModel(titles: titles, currentIndex: operationIndex)
+        } else if exchangeOperationIndex(matching: operationIndex) != nil {
+            executionViewModelFactory.createExchangeStepsViewModel(for: nil, locale: selectedLocale)
+        } else {
+            []
+        }
+
+        let folded = operationIndex == exchangeIndex ? createFoldedStepsViewModel(titles: titles) : nil
+        view?.didReceiveSteps(viewModel: .init(folded: folded, steps: steps))
+    }
+
+    func provideFailedSteps(for failure: SwapExecutionState.Failure) {
+        let steps: [SwapExecutionStepViewModel] = if exchangeOperationIndex(matching: failure.operationIndex) == 0 {
+            []
+        } else {
             executionViewModelFactory.createStepsViewModel(
                 quote: quote,
                 titles: operationTitles,
                 failure: failure,
                 locale: selectedLocale
             )
-        case let .exchanging(exchange):
-            createOrderViewModel(for: exchange).steps
-        case .failed, .completed, nil:
-            []
         }
 
-        view?.didReceiveSteps(viewModel: .init(folded: createFoldedStepsViewModel(), steps: steps))
+        view?.didReceiveSteps(viewModel: .init(folded: nil, steps: steps))
     }
 
     func showFailedTransaction() {
@@ -80,30 +77,15 @@ extension SwapExecutionPresenter {
             locale: selectedLocale
         )
     }
-}
 
-private extension SwapExecutionPresenter {
-    func createFoldedStepsViewModel() -> SwapExecutionFoldedStepsViewModel? {
+    func createFoldedStepsViewModel(titles: [String]) -> SwapExecutionFoldedStepsViewModel? {
         guard let exchangeIndex = mixedExchangeIndex else {
-            return nil
-        }
-
-        let isExchangeRunning = switch state {
-        case let .inProgress(operationIndex):
-            operationIndex == exchangeIndex
-        case let .exchanging(exchange):
-            orderPresentation(for: exchange).isRunning
-        case .failed, .completed, nil:
-            false
-        }
-
-        guard isExchangeRunning else {
             return nil
         }
 
         return executionViewModelFactory.createFoldedStepsViewModel(
             quote: quote,
-            titles: operationTitles,
+            titles: titles,
             summary: SwapExecutionFoldedSummary(
                 payAmount: operationAmountIn(at: 0),
                 depositAmount: operationAmountIn(at: exchangeIndex),

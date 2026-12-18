@@ -12,7 +12,7 @@ final class SwapOperationPresenter {
 
     private var record: SwapHistoryRecord?
     private var chains: [ChainModel.Id: ChainModel] = [:]
-    private var prices: [AssetModel.PriceId: PriceData] = [:]
+    private var prices: SwapHistoryPrices?
     private var isStatusConnectionLost = false
 
     init(
@@ -123,7 +123,7 @@ extension SwapOperationPresenter: SwapOperationPresenterProtocol {
                 wireframe.copyValue(from: view, value: orderId, locale: selectedLocale)
             }
         case .account, .recipient, .depositAddress:
-            if case let (address, chain)? = context?.target(for: row) {
+            if case let (address, chain?)? = context?.target(for: row) {
                 wireframe.presentAccountOptions(from: view, address: address, chain: chain, locale: selectedLocale)
             }
         case .depositHash, .payoutHash, .refundHash:
@@ -131,7 +131,7 @@ extension SwapOperationPresenter: SwapOperationPresenterProtocol {
                 wireframe.presentTransactionHashOptions(
                     from: view,
                     transactionHash: hash,
-                    explorers: chain.explorers,
+                    explorers: chain?.explorers,
                     locale: selectedLocale
                 )
             }
@@ -165,7 +165,7 @@ extension SwapOperationPresenter: SwapHistoryInteractorOutputProtocol {
         updateView()
     }
 
-    func didReceive(prices: [AssetModel.PriceId: PriceData]) {
+    func didReceive(prices: SwapHistoryPrices) {
         self.prices = prices
         updateView()
     }
@@ -185,7 +185,7 @@ extension SwapOperationPresenter: Localizable {
 }
 
 private extension SwapOperationContext {
-    func target(for row: SwapOperationRow) -> (String, ChainModel)? {
+    func target(for row: SwapOperationRow) -> (String, ChainModel?)? {
         switch row {
         case .account:
             return wallet.fetch(for: payAsset.chain.accountRequest())?.toAddress().map { ($0, payAsset.chain) }
@@ -194,11 +194,13 @@ private extension SwapOperationContext {
         case .depositAddress:
             return order.map { ($0.depositAddress, depositAsset.chain) }
         case .depositHash:
-            return depositTxHash.map { ($0, depositAsset.chain) }
+            return depositTxHash.map { ($0.hash, chains[$0.chainId]) }
         case .payoutHash:
             return order?.tracked.payoutTxHash.map { ($0, receiveAsset.chain) }
         case .refundHash:
-            return order?.tracked.refundTxHash.map { ($0, depositAsset.chain) }
+            return order.flatMap { order in
+                order.tracked.refundTxHash.map { ($0, chains[order.payAsset.chainId]) }
+            }
         case .rate, .networkFee, .exchangeId:
             return nil
         }

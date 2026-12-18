@@ -11,6 +11,12 @@ final class ExchangerOrderTrackerTests: XCTestCase {
     private let storageFacade = UserDataStorageTestFacade()
     private let apiClient = MockExchangerApiClientProtocol()
     private let eventCenter = MockEventCenterProtocol().applyingDefaultStub()
+    private lazy var historyStore = SwapHistoryStore(storageFacade: storageFacade)
+    private lazy var historyFactory = SwapHistorySubscriptionFactory(
+        storageFacade: storageFacade,
+        operationQueue: operationQueue,
+        logger: Logger.shared
+    )
 
     func testUnsettledFinalOrderFiresHookOnceOnActivation() throws {
         var tracked = pendingState()
@@ -48,6 +54,86 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         XCTAssertEqual(lostAfterFourFailures, [])
         XCTAssertEqual(lostAfterFiveFailures, [record.localId])
         XCTAssertEqual(tracker.lostConnectionOrders.state, [])
+    }
+
+    func testHistoryListAndDetailsShareChangesButOnlyListSortsSameSecondSwaps() throws {
+        let earlier = try saveSwap(tracked: pendingState())
+        now.addTimeInterval(0.5)
+        let later = try saveSwap(tracked: pendingState(), metaId: earlier.metaId)
+        let tracker = makeTracker()
+        tracker.lostConnectionOrders.state = [earlier.localId, later.localId]
+
+        let list = HistoryOutput()
+        let details = HistoryOutput()
+        let listInteractor = makeHistory(for: earlier.metaId, tracker: tracker, output: list)
+        let detailsInteractor = makeHistory(
+            for: earlier.metaId,
+            recordId: earlier.localId,
+            tracker: tracker,
+            output: details
+        )
+
+        let loaded = [list.expectRecords([later, earlier]), details.expectRecords([earlier])]
+        listInteractor.setup()
+        detailsInteractor.setup()
+        wait(for: loaded, timeout: 5)
+        XCTAssertEqual(list.lostOrderIds, [earlier.localId, later.localId])
+        XCTAssertEqual(details.lostOrderIds, [earlier.localId])
+
+        let removed = [list.expectRecords([later]), details.expectRecords([])]
+        try run(historyStore.createRecordDeleteWrapper(for: earlier.localId))
+        withExtendedLifetime((listInteractor, detailsInteractor)) {
+            wait(for: removed, timeout: 5)
+        }
+        XCTAssertEqual(list.lostOrderIds, [later.localId])
+        XCTAssertEqual(details.lostOrderIds, [])
+    }
+
+    func testHistoryObserverResetsOnWalletChangeAndStopsReceivingUpdates() throws {
+        let observer = SwapHistoryItemsObserver(subscriptionFactory: historyFactory, logger: Logger.shared)
+        let first = try saveSwap(tracked: pendingState())
+        let loaded = expectation(description: "populated wallet")
+        observer.start(for: first.metaId) { records in
+            XCTAssertEqual(records, [first.identifier: first])
+            loaded.fulfill()
+        }
+        wait(for: [loaded], timeout: 5)
+
+        let walletId = AccountGenerator.generateMetaAccount().metaId
+        var next = expectation(description: "empty wallet")
+        var snapshot: [String: SwapHistoryRecord] = [:]
+        observer.start(for: walletId) { records in
+            XCTAssertTrue(Thread.isMainThread)
+            snapshot = records
+            next.fulfill()
+        }
+        wait(for: [next], timeout: 5)
+        XCTAssertTrue(snapshot.isEmpty)
+
+        next = expectation(description: "insert")
+        var inserted = try saveSwap(tracked: pendingState(), metaId: walletId)
+        wait(for: [next], timeout: 5)
+        XCTAssertEqual(snapshot, [inserted.identifier: inserted])
+
+        next = expectation(description: "update")
+        inserted.amountIn = 99
+        try run(historyStore.createSpentAmountSaveWrapper(for: inserted.localId, amountIn: inserted.amountIn))
+        wait(for: [next], timeout: 5)
+        XCTAssertEqual(snapshot, [inserted.identifier: inserted])
+
+        let peer = SwapHistoryItemsObserver(subscriptionFactory: historyFactory, logger: Logger.shared)
+        let ready = expectation(description: "second observer")
+        let cleared = expectation(description: "wallet removed")
+        peer.start(for: walletId) { records in
+            (records.isEmpty ? cleared : ready).fulfill()
+        }
+        wait(for: [ready], timeout: 5)
+        observer.stop()
+        try run(historyStore.createWalletRecordsDeleteWrapper(for: [walletId]))
+        wait(for: [cleared], timeout: 5)
+        peer.stop()
+        XCTAssertEqual(snapshot, [inserted.identifier: inserted])
+        XCTAssertEqual(try fetchRecord(first.localId), first)
     }
 
     func testUninterruptedSigningDoesNotRequestStatus() throws {
@@ -207,19 +293,41 @@ private extension ExchangerOrderTrackerTests {
         }
     }
 
-    func saveSwap(tracked: ExchangerOrderTrackedState) throws -> SwapHistoryRecord {
-        let record = makeRecord(metaId: AccountGenerator.generateMetaAccount().metaId, tracked: tracked)
-        let wrapper = SwapHistoryStore(storageFacade: storageFacade).createSaveWrapper(for: record)
-        operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: true)
-        try wrapper.targetOperation.extractNoCancellableResultData()
+    func makeHistory(
+        for metaId: MetaAccountModel.Id,
+        recordId: UUID? = nil,
+        tracker: ExchangerOrderTracker,
+        output: HistoryOutput
+    ) -> SwapHistoryInteractor {
+        let interactor = SwapHistoryInteractor(
+            recordId: recordId,
+            itemsObserver: SwapHistoryItemsObserver(subscriptionFactory: historyFactory, logger: Logger.shared),
+            orderTracker: tracker,
+            chainRegistry: MockChainRegistryProtocol().applyDefault(for: []),
+            priceLocalSubscriptionFactory: PriceProviderFactoryStub(),
+            metaId: metaId,
+            currencyManager: CurrencyManagerStub()
+        )
+        interactor.presenter = output
+        return interactor
+    }
+
+    func saveSwap(
+        tracked: ExchangerOrderTrackedState,
+        metaId: MetaAccountModel.Id = AccountGenerator.generateMetaAccount().metaId
+    ) throws -> SwapHistoryRecord {
+        let record = makeRecord(metaId: metaId, tracked: tracked)
+        try run(historyStore.createSaveWrapper(for: record))
 
         return record
     }
 
     func fetchRecord(_ localId: UUID) throws -> SwapHistoryRecord? {
-        let wrapper = SwapHistoryStore(storageFacade: storageFacade).createRecordWrapper(for: localId)
-        operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: true)
+        try run(historyStore.createRecordWrapper(for: localId))
+    }
 
+    func run<T>(_ wrapper: CompoundOperationWrapper<T>) throws -> T {
+        operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: true)
         return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 
@@ -277,5 +385,30 @@ private extension ExchangerOrderTrackerTests {
             createdAt: nil,
             updatedAt: nil
         )
+    }
+}
+
+private final class HistoryOutput: SwapHistoryInteractorOutputProtocol {
+    private var onRecords: (([SwapHistoryRecord]) -> Void)?
+    private(set) var lostOrderIds = Set<UUID>()
+
+    func expectRecords(_ expected: [SwapHistoryRecord]) -> XCTestExpectation {
+        let expectation = XCTestExpectation(description: "history records")
+        onRecords = { records in
+            XCTAssertTrue(Thread.isMainThread)
+            XCTAssertEqual(records, expected)
+            expectation.fulfill()
+        }
+        return expectation
+    }
+
+    func didReceive(model: SwapHistoryModel) {
+        onRecords?(model.records)
+    }
+
+    func didReceive(prices _: SwapHistoryPrices) {}
+
+    func didReceive(lostOrderIds: Set<UUID>) {
+        self.lostOrderIds = lostOrderIds
     }
 }

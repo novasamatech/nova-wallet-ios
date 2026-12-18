@@ -20,6 +20,11 @@ enum AssetExchangeStepOutcome: Equatable {
     case handedOff(UUID)
 }
 
+enum AssetExchangeExecutionProgress: Equatable {
+    case started(operationIndex: Int)
+    case executed(operationIndex: Int, txHash: ExtrinsicHash, amountIn: Balance? = nil)
+}
+
 enum AssetExchangeExecutionOutcome: Equatable {
     case completed(amountOut: Balance?, amountIn: Balance? = nil)
     case handedOff(UUID, remainingFromOperation: Int?, amountIn: Balance? = nil)
@@ -29,17 +34,8 @@ extension CompoundOperationWrapper where ResultType == Balance {
     func executedStep(
         submittedTxHash: @escaping () -> ExtrinsicHash?
     ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
-        let amountOutOperation = targetOperation
-
-        let stepOperation = ClosureOperation<AssetExchangeExecutedStep> {
-            AssetExchangeExecutedStep(
-                amountOut: try amountOutOperation.extractNoCancellableResultData(),
-                txHash: submittedTxHash()
-            )
-        }
-
-        stepOperation.addDependency(amountOutOperation)
-
-        return insertingTail(operation: stepOperation).failingWithSubmissionStage(submittedTxHash)
+        mapped { amountOut in
+            AssetExchangeExecutedStep(amountOut: amountOut, txHash: submittedTxHash())
+        }.failingWithSubmissionStage(submittedTxHash)
     }
 }

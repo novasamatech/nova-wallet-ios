@@ -21,6 +21,7 @@ final class ExchangerApiTestContext {
     let authClient = MockNovaAuthClientProtocol()
     let provider = MockNovaAuthProvidingProtocol()
     var replies: [ExchangerApiReply] = []
+    var onSend: (() -> Void)?
     private(set) var sentRequests: [NovaAuthRequest] = []
 
     var sentPaths: [String] { sentRequests.map(\.path) }
@@ -73,6 +74,7 @@ final class ExchangerApiTestContext {
 
     private func reply(to request: NovaAuthRequest) -> CompoundOperationWrapper<NovaAuthResponse> {
         sentRequests.append(request)
+        onSend?()
 
         guard !replies.isEmpty else {
             return .createWithError(NovaAuthError.transport(.notConnectedToInternet))

@@ -281,7 +281,8 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         }
 
         historyItemsObserver.start(for: selectedWallet.metaId) { [weak self] items in
-            let hasRunningExchange = items.contains { $0.isRunningExchange(at: Date()) }
+            let now = Date()
+            let hasRunningExchange = items.values.contains { $0.isRunningExchange(at: now) }
             self?.presenter?.didReceiveSwapHistory(hasRunningExchange: hasRunningExchange)
         }
     }
@@ -335,7 +336,7 @@ extension SwapSetupInteractor: SwapSetupInteractorInputProtocol {
     func estimateMaxFee(for quoteArgs: AssetConversion.QuoteArgs, slippage: BigRational, feeAsset: ChainAsset) {
         maxFeeEstimateCall.cancel()
 
-        let quoteWrapper = assetsExchangeService.fetchQuoteWrapper(for: quoteArgs)
+        let quoteWrapper = assetsExchangeService.fetchQuoteWrapper(for: quoteArgs, scope: .automatic)
 
         let feeWrapper = OperationCombiningService<AssetExchangeFee>.compoundNonOptionalWrapper(
             operationQueue: operationQueue

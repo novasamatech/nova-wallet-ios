@@ -1,15 +1,10 @@
 import Foundation
 import Operation_iOS
 
-protocol TransactionTrackingHandleProtocol {
-    var key: TransactionTrackingKey { get }
-}
-
 protocol TransactionTrackingFacadeProtocol: AnyObject {
     func activate()
 
-    @discardableResult
-    func track(_ request: TransactionTrackingRequest) -> TransactionTrackingHandleProtocol
+    func track(_ request: TransactionTrackingRequest)
 
     func createResultWrapper(
         for key: TransactionTrackingKey,

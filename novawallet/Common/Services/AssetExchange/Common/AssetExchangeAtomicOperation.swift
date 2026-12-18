@@ -30,14 +30,6 @@ extension AssetExchangeAtomicOperationProtocol {
         for swapLimit: AssetExchangeSwapLimit,
         hasNextOperation: Bool
     ) -> CompoundOperationWrapper<AssetExchangeStepOutcome> {
-        let stepWrapper = executeWrapper(for: swapLimit, hasNextOperation: hasNextOperation)
-
-        let mappingOperation = ClosureOperation<AssetExchangeStepOutcome> {
-            .executed(try stepWrapper.targetOperation.extractNoCancellableResultData())
-        }
-
-        mappingOperation.addDependency(stepWrapper.targetOperation)
-
-        return stepWrapper.insertingTail(operation: mappingOperation)
+        executeWrapper(for: swapLimit, hasNextOperation: hasNextOperation).mapped { .executed($0) }
     }
 }

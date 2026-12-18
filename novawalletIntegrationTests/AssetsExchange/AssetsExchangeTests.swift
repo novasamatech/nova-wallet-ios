@@ -537,7 +537,7 @@ final class AssetsExchangeTests: XCTestCase {
         )
 
         do {
-            let routeWrapper = chargingFactory.createQuoteWrapper(args: quoteArgs, options: AssetExchangeQuoteOptions())
+            let routeWrapper = chargingFactory.createQuoteWrapper(args: quoteArgs, scope: .automatic)
             params.operationQueue.addOperations(routeWrapper.allOperations, waitUntilFinished: true)
             let quote = try routeWrapper.targetOperation.extractNoCancellableResultData()
 
@@ -599,7 +599,7 @@ final class AssetsExchangeTests: XCTestCase {
             throw CommonError.undefined
         }
 
-        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs, options: AssetExchangeQuoteOptions())
+        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs, scope: .automatic)
 
         params.operationQueue.addOperations(routeWrapper.allOperations, waitUntilFinished: true)
 
@@ -626,7 +626,7 @@ final class AssetsExchangeTests: XCTestCase {
             return nil
         }
 
-        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs, options: AssetExchangeQuoteOptions())
+        let routeWrapper = factory.createQuoteWrapper(args: quoteArgs, scope: .automatic)
 
         params.operationQueue.addOperations(routeWrapper.allOperations, waitUntilFinished: true)
 

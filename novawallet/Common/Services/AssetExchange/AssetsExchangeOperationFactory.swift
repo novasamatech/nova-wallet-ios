@@ -4,7 +4,7 @@ import Operation_iOS
 protocol AssetsExchangeOperationFactoryProtocol {
     func createQuoteWrapper(
         args: AssetConversion.QuoteArgs,
-        options: AssetExchangeQuoteOptions
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote>
     func createFeeWrapper(for args: AssetExchangeFeeArgs) -> CompoundOperationWrapper<AssetExchangeFee>
 
@@ -13,7 +13,7 @@ protocol AssetsExchangeOperationFactoryProtocol {
         networkFee: Balance?,
         runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func createSingleOperationSubmitWrapper(
@@ -221,9 +221,9 @@ final class AssetsExchangeOperationFactory {
 extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol {
     func createQuoteWrapper(
         args: AssetConversion.QuoteArgs,
-        options: AssetExchangeQuoteOptions
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote> {
-        let routeWrapper = createRouteWrapper(for: args, options: options)
+        let routeWrapper = createRouteWrapper(for: args, scope: scope)
 
         let executionTimesWrapper = OperationCombiningService<[TimeInterval]>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
@@ -274,7 +274,7 @@ extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol
         networkFee: Balance?,
         runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
     ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         do {
             let atomicOperations = try prepareAtomicOperations(
@@ -291,7 +291,7 @@ extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol
                 operations: atomicOperations,
                 fee: fee,
                 operationQueue: operationQueue,
-                operationStartClosure: operationStartClosure,
+                progressClosure: progressClosure,
                 notificationQueue: queue,
                 logger: logger
             )

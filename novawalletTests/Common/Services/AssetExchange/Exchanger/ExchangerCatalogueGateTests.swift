@@ -33,7 +33,7 @@ final class ExchangerCatalogueGateTests: XCTestCase {
         }
 
         XCTAssertFalse(matches(.init(region: .available, catalogue: nil, isRefreshing: true), []))
-        XCTAssertFalse(matches(.init(region: .none, catalogue: catalogue, isRefreshing: true), [pay]))
+        XCTAssertFalse(matches(.init(region: .none, catalogue: catalogue), [pay]))
         XCTAssertFalse(matches(.init(region: .available, catalogue: catalogue, isRefreshing: true), [pay]))
         XCTAssertFalse(matches(.init(region: .available, catalogue: catalogue), []))
         XCTAssertTrue(matches(.init(region: .available, catalogue: catalogue), [pay]))
@@ -41,6 +41,41 @@ final class ExchangerCatalogueGateTests: XCTestCase {
         XCTAssertTrue(matches(.init(region: .refused, catalogue: catalogue), []))
         XCTAssertTrue(matches(.init(region: .available, catalogue: nil), []))
         XCTAssertTrue(matches(.init(region: .available, catalogue: .init(assets: [], freshUntil: 60)), []))
+    }
+
+    func testFundingOriginsMatchOnlySendersForAnEligibleDestination() {
+        let chain = ChainModelGenerator.generateChain(generatingAssets: 3, addressPrefix: 42)
+        let registry = MockChainRegistryProtocol().applyDefault(for: [chain])
+        let sender = ChainAssetId(chainId: chain.chainId, assetId: 0)
+        let both = ChainAssetId(chainId: chain.chainId, assetId: 1)
+        let receiver = ChainAssetId(chainId: chain.chainId, assetId: 2)
+        let list = ExchangerAssetList(assets: [
+            .init(chainAssetId: sender, canSend: true, canReceive: false),
+            .init(chainAssetId: both, canSend: true, canReceive: true),
+            .init(chainAssetId: receiver, canSend: false, canReceive: true)
+        ], freshUntil: 60)
+
+        func matches(_ destination: ChainAssetId, _ origins: Set<ChainAssetId>) -> Bool {
+            let graph = MockAssetsExchangeGraphProtocol()
+            stub(graph) { stub in
+                stub.exchangerOrigins(for: equal(to: destination)).thenReturn(origins)
+            }
+
+            return ExchangerCatalogueGate().matchesFundingRoutes(
+                to: destination,
+                in: graph,
+                availability: .init(region: .available, catalogue: list),
+                chainRegistry: registry
+            )
+        }
+
+        XCTAssertTrue(matches(sender, []))
+        XCTAssertFalse(matches(sender, [both]))
+        XCTAssertTrue(matches(both, [sender]))
+        XCTAssertFalse(matches(both, [sender, both]))
+        XCTAssertFalse(matches(both, [sender, receiver]))
+        XCTAssertTrue(matches(receiver, [sender, both]))
+        XCTAssertFalse(matches(receiver, [sender]))
     }
 
     func testGateAdmitsBittensorAndDropsUnknownChains() {

@@ -23,6 +23,7 @@ struct CrossChainValidationOriginKeepAlive {
 
 protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
     var feeTokenAsset: ChainAsset? { get set }
+    var onInsufficientEvmReserve: ((String, FeeTokenOffer?, Locale) -> Void)? { get }
 
     func willBeReaped(
         amount: Decimal?,
@@ -93,6 +94,7 @@ protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol
 final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
     weak var view: ControllerBackedProtocol?
     var feeTokenAsset: ChainAsset?
+    var onInsufficientEvmReserve: ((String, FeeTokenOffer?, Locale) -> Void)?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let assetDisplayInfo: AssetBalanceDisplayInfo
@@ -305,7 +307,8 @@ final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
                 from: view,
                 balance: balanceString,
                 fee: feeString,
-                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                // Delivery is charged to the origin even if a delegate pays the network fee.
+                getToken: feeTokenOffer(for: networkFee?.originAccountId, locale: locale),
                 locale: locale
             )
 

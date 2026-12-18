@@ -17,33 +17,32 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
         idlePollInterval: 120
     )
 
-    func testReceiptWithStatusOneIsSuccess() {
-        var state = makeState()
+    func testReceiptValidationForPollingAndDropVerification() {
+        let success = makeReceipt(status: "0x1")
+        let revert = makeReceipt(status: "0x0", transaction: txHash.uppercased())
+        let zeroBlock = "0x" + String(repeating: "0", count: 64)
+        let nonHexBlock = "0x" + String(repeating: "z", count: 64)
+        let cases: [(String, EthereumTransactionReceipt, EvmTransactionMonitorState.Decision)] = [
+            ("success", success, .success(success)),
+            ("mixed-case revert", revert, .failure(revert)),
+            ("missing status", makeReceipt(status: nil), .wait),
+            ("unknown status", makeReceipt(status: "0x2"), .wait),
+            ("foreign transaction", makeReceipt(status: "0x1", transaction: blockHash), .wait),
+            ("missing block hash", makeReceipt(status: "0x1", block: ""), .wait),
+            ("non-hex block hash", makeReceipt(status: "0x1", block: nonHexBlock), .wait),
+            ("zero block hash", makeReceipt(status: "0x1", block: zeroBlock), .wait)
+        ]
 
-        let decision = state.decide(on: .receipt(makeReceipt(status: "0x1")), at: time(4))
-
-        XCTAssertEqual(decision, .success(makeReceipt(status: "0x1")))
-    }
-
-    func testReceiptWithStatusZeroIsFailure() {
-        var state = makeState()
-
-        let decision = state.decide(on: .receipt(makeReceipt(status: "0x0")), at: time(4))
-
-        XCTAssertEqual(decision, .failure(makeReceipt(status: "0x0")))
-    }
-
-    func testReceiptWithoutStatusIsSuccess() {
-        var state = makeState()
-
-        let decision = state.decide(on: .receipt(makeReceipt(status: nil)), at: time(4))
-
-        XCTAssertEqual(decision, .success(makeReceipt(status: nil)))
+        for (label, receipt, expected) in cases {
+            var state = makeState()
+            XCTAssertEqual(state.decide(on: .receipt(receipt), at: time(4)), expected, label)
+            XCTAssertEqual(state.decideVerification(.success(receipt)), expected, label)
+        }
     }
 
     func testReceiptWinsOverConsumedNonce() {
         var state = makeState()
-        _ = decideConsumed(&state, at: [4, 8, 12, 16, 20, 24, 28, 32, 36])
+        XCTAssertEqual(decideConsumed(&state, at: [4, 8, 12, 16]), [.wait, .wait, .wait, .wait])
 
         let decision = state.decide(on: .receipt(makeReceipt(status: "0x1")), at: time(40))
 
@@ -52,7 +51,7 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
 
     func testConsumedNonceVerifiesOnlyAfterFourChecksAndWindow() {
         var fastChecksState = makeState()
-        var slowChecksState = makeState()
+        var slowChecksState = makeState(nonce: nonce, deadline: 86400)
 
         let fastChecks = decideConsumed(&fastChecksState, at: [4, 8, 12, 16, 40])
         let slowChecks = decideConsumed(&slowChecksState, at: [4, 40, 44, 48])
@@ -64,7 +63,7 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
     func testNonceNotConsumedResetsStreak() {
         var resetState = makeState()
         _ = decideConsumed(&resetState, at: [4, 8, 12, 16])
-        _ = resetState.decide(on: .noReceipt(latestNonce: nonce), at: time(20))
+        XCTAssertEqual(resetState.decide(on: .noReceipt(latestNonce: nonce), at: time(20)), .wait)
         var fewChecksState = resetState
         var shortWindowState = resetState
 
@@ -79,68 +78,27 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
         var state = makeState()
         _ = decideConsumed(&state, at: [4, 8])
 
-        let unavailable = [12, 16, 20, 24, 28, 32, 36, 40].map { state.decide(on: .unavailable, at: time($0)) }
-        let consumed = decideConsumed(&state, at: [44, 48])
-
-        XCTAssertEqual(unavailable, Array(repeating: .wait, count: 8))
-        XCTAssertEqual(consumed, [.wait, .verifyDropped])
+        XCTAssertEqual(state.decide(on: .unavailable, at: time(40)), .wait)
+        XCTAssertEqual(decideConsumed(&state, at: [44, 48]), [.wait, .verifyDropped])
     }
 
-    func testConsumedNonceFinishesDroppedRuleAfterDeadline() {
-        var state = EvmTransactionMonitorState(nonce: nonce, timing: timing, startedAt: startedAt, deadline: 86400)
-
-        let decisions = decideConsumed(&state, at: [90000, 90040, 90080, 90120])
-
-        XCTAssertEqual(decisions, [.wait, .wait, .wait, .verifyDropped])
-    }
-
-    func testOnlyRecoveredRowsYoungerThanADayAreDecidedDropped() {
-        let oldNonce = EvmTransactionTracker.watchedNonce(from: nonce, mode: .recovered(rowAge: 86400))
-        let youngNonce = EvmTransactionTracker.watchedNonce(from: nonce, mode: .recovered(rowAge: 60))
-        var oldRow = EvmTransactionMonitorState(nonce: oldNonce, timing: timing, startedAt: startedAt, deadline: 86400)
-        var youngRow = EvmTransactionMonitorState(nonce: youngNonce, timing: timing, startedAt: startedAt, deadline: 86400)
-
-        let oldDecisions = decideConsumed(&oldRow, at: [86400, 86440, 86480, 86520])
-        let youngDecisions = decideConsumed(&youngRow, at: [60, 100, 140, 180])
-
-        XCTAssertEqual(oldDecisions, Array(repeating: .stillPending, count: 4))
-        XCTAssertEqual(youngDecisions, [.wait, .wait, .wait, .verifyDropped])
-    }
-
-    func testVerificationWithStatusOneIsSuccess() {
-        let decision = makeState().decideVerification(.success(makeReceipt(status: "0x1")))
-
-        XCTAssertEqual(decision, .success(makeReceipt(status: "0x1")))
-    }
-
-    func testVerificationWithStatusZeroIsFailure() {
-        let decision = makeState().decideVerification(.success(makeReceipt(status: "0x0")))
-
-        XCTAssertEqual(decision, .failure(makeReceipt(status: "0x0")))
-    }
-
-    func testVerificationWithoutReceiptIsDropped() {
-        XCTAssertEqual(makeState().decideVerification(.success(nil)), .dropped)
-    }
-
-    func testVerificationErrorKeepsWaiting() {
-        XCTAssertEqual(makeState().decideVerification(.failure(CommonError.undefined)), .wait)
-    }
-
-    func testBudgetEndsAsStillPending() {
+    func testFreshWatchCanVerifyDropAfterWaiterBudgetExpires() {
         var state = makeState()
 
-        let decision = state.decide(on: .noReceipt(latestNonce: nonce), at: time(120))
-
-        XCTAssertEqual(decision, .stillPending)
+        XCTAssertEqual(state.decide(on: .noReceipt(latestNonce: nonce), at: time(121)), .wait)
+        XCTAssertEqual(decideConsumed(&state, at: [124, 128, 132, 160]), [.wait, .wait, .wait, .verifyDropped])
     }
 
-    func testReceiptWinsOverBudget() {
-        var state = makeState()
+    func testRecoveredWatchDiscardsNonceAtOneDay() {
+        XCTAssertEqual(EvmTransactionTracker.watchedNonce(from: nonce, mode: .recovered(rowAge: 86399)), nonce)
+        XCTAssertNil(EvmTransactionTracker.watchedNonce(from: nonce, mode: .recovered(rowAge: 86400)))
+    }
 
-        let decision = state.decide(on: .receipt(makeReceipt(status: "0x1")), at: time(130))
+    func testDropVerificationRequiresExplicitNull() {
+        let state = makeState()
 
-        XCTAssertEqual(decision, .success(makeReceipt(status: "0x1")))
+        XCTAssertEqual(state.decideVerification(.success(nil)), .dropped)
+        XCTAssertEqual(state.decideVerification(.failure(CommonError.undefined)), .wait)
     }
 
     func testTimingFallsBackToTwelveSecondBlocks() {
@@ -148,50 +106,72 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
 
         let timing = EvmTransactionMonitorTiming(chain: chain)
 
-        XCTAssertEqual(timing.pollInterval, 4)
+        XCTAssertEqual(timing.interval(forAge: 119), 4)
+        XCTAssertEqual(timing.interval(forAge: 120), 36)
+        XCTAssertEqual(timing.interval(forAge: 3599), 36)
+        XCTAssertEqual(timing.interval(forAge: 3600), 120)
         XCTAssertEqual(timing.waitBudget, 120)
         XCTAssertEqual(timing.droppedWindow, 36)
         XCTAssertEqual(timing.minHeadCheckSpacing, 2)
     }
 
-    func testAlreadyKnownIsNotDefinitive() throws {
-        XCTAssertFalse(try decodeError(message: "already known").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
+    func testReceiptOnlyRecoveryAtDeadlineDistinguishesNullFromUnavailableEvidence() {
+        var state = makeState(nonce: nil, deadline: 86400)
+        XCTAssertEqual(state.decide(on: .noReceipt(latestNonce: nil), at: time(86399)), .wait)
+
+        var missing = state
+        var included = state
+        let receipt = makeReceipt(status: "0x1")
+        XCTAssertEqual(missing.decide(on: .noReceipt(latestNonce: nil), at: time(86400)), .stillPending)
+        XCTAssertEqual(included.decide(on: .receipt(receipt), at: time(86400)), .success(receipt))
+
+        XCTAssertEqual(state.decide(on: .unavailable, at: time(86400)), .wait)
+        XCTAssertEqual(state.decide(on: .receipt(makeReceipt(status: nil)), at: time(86401)), .wait)
+        XCTAssertEqual(state.decide(on: .noReceipt(latestNonce: nil), at: time(86402)), .stillPending)
     }
 
-    func testReplacementUnderpricedIsNotDefinitive() throws {
-        XCTAssertFalse(try decodeError(message: "replacement transaction underpriced").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
-    }
+    func testDefinitiveSendRejectionRequiresUnambiguousEvidence() throws {
+        let cases = [
+            ("transaction underpriced", false),
+            ("exceeds block gas limit", false),
+            ("max fee per gas less than block base fee", false),
+            ("base fee higher than max fee per gas", false),
+            ("exceeds the configured cap", false),
+            ("oversized data", false),
+            ("already known", false),
+            ("replacement transaction underpriced", false),
+            ("insufficient funds for gas * price + value: balance 0, tx cost 21000", false),
+            ("request timed out upstream", false),
+            ("already known: invalid signature", false),
+            ("invalid signature", true),
+            ("max priority fee per gas higher than max fee per gas", true)
+        ]
 
-    func testInsufficientFundsIsNotDefinitive() throws {
-        let message = "insufficient funds for gas * price + value: balance 0, tx cost 21000"
-
-        XCTAssertFalse(try decodeError(message: message).isDefinitiveEvmSendRejection(trustsNodePolicy: true))
-    }
-
-    func testUnknownMessageIsNotDefinitive() throws {
-        XCTAssertFalse(try decodeError(message: "request timed out upstream").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
-    }
-
-    func testUnderpricedAnswerIsDefinitiveWhenTrustingNodePolicy() throws {
-        XCTAssertTrue(try decodeError(message: "transaction underpriced").isDefinitiveEvmSendRejection(trustsNodePolicy: true))
-    }
-
-    func testNodePolicyAnswerIsNotDefinitiveWithoutTrustingNodePolicy() throws {
-        let error = try decodeError(message: "max fee per gas less than block base fee")
-
-        XCTAssertFalse(error.isDefinitiveEvmSendRejection(trustsNodePolicy: false))
+        for (message, isDefinitive) in cases {
+            XCTAssertEqual(try decodeError(message: message).isDefinitiveEvmSendRejection, isDefinitive, message)
+        }
     }
 }
 
 private extension EvmTransactionMonitorStateTests {
     func makeState() -> EvmTransactionMonitorState {
-        EvmTransactionMonitorState(nonce: nonce, timing: timing, startedAt: startedAt, deadline: timing.waitBudget)
+        makeState(nonce: nonce, deadline: nil)
     }
 
-    func makeReceipt(status: String?) -> EthereumTransactionReceipt {
-        EthereumTransactionReceipt(
-            blockHash: blockHash,
+    func makeState(nonce: BigUInt?, deadline: TimeInterval?) -> EvmTransactionMonitorState {
+        EvmTransactionMonitorState(
             transactionHash: txHash,
+            nonce: nonce,
+            timing: timing,
+            startedAt: startedAt,
+            deadline: deadline
+        )
+    }
+
+    func makeReceipt(status: String?, transaction: String? = nil, block: String? = nil) -> EthereumTransactionReceipt {
+        EthereumTransactionReceipt(
+            blockHash: block ?? blockHash,
+            transactionHash: transaction ?? txHash,
             effectiveGasPrice: "0x3b9aca00",
             gasUsed: "0x5208",
             status: status,

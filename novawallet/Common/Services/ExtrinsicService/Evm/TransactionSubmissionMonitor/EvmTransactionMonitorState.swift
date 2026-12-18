@@ -55,7 +55,7 @@ extension EvmTransactionMonitorTiming {
 struct EvmTransactionMonitorState {
     enum Check {
         case receipt(EthereumTransactionReceipt)
-        case noReceipt(latestNonce: BigUInt)
+        case noReceipt(latestNonce: BigUInt?)
         case unavailable
     }
 
@@ -68,6 +68,7 @@ struct EvmTransactionMonitorState {
         case stillPending
     }
 
+    let transactionHash: String
     let nonce: BigUInt?
     let timing: EvmTransactionMonitorTiming
     let startedAt: Date
@@ -76,7 +77,14 @@ struct EvmTransactionMonitorState {
     private(set) var consumedChecks: Int = 0
     private(set) var consumedSince: Date?
 
-    init(nonce: BigUInt?, timing: EvmTransactionMonitorTiming, startedAt: Date, deadline: TimeInterval?) {
+    init(
+        transactionHash: String,
+        nonce: BigUInt?,
+        timing: EvmTransactionMonitorTiming,
+        startedAt: Date,
+        deadline: TimeInterval?
+    ) {
+        self.transactionHash = transactionHash
         self.nonce = nonce
         self.timing = timing
         self.startedAt = startedAt
@@ -85,14 +93,14 @@ struct EvmTransactionMonitorState {
 
     mutating func decide(on check: Check, at date: Date) -> Decision {
         if case let .receipt(receipt) = check {
-            return Self.decide(on: receipt)
+            return decide(on: receipt)
         }
 
         guard case let .noReceipt(latestNonce) = check else {
             return .wait
         }
 
-        if let nonce, latestNonce > nonce {
+        if let nonce, let latestNonce, latestNonce > nonce {
             return decideConsumedNonce(at: date)
         }
 
@@ -109,7 +117,7 @@ struct EvmTransactionMonitorState {
     func decideVerification(_ result: Result<EthereumTransactionReceipt?, Error>) -> Decision {
         switch result {
         case let .success(receipt?):
-            return Self.decide(on: receipt)
+            return decide(on: receipt)
         case .success(nil):
             return .dropped
         case .failure:
@@ -135,11 +143,11 @@ private extension EvmTransactionMonitorState {
         return isDroppedCandidate ? .verifyDropped : .wait
     }
 
-    static func decide(on receipt: EthereumTransactionReceipt) -> Decision {
-        if receipt.isSuccess ?? true {
-            return .success(receipt)
-        } else {
-            return .failure(receipt)
+    func decide(on receipt: EthereumTransactionReceipt) -> Decision {
+        guard let success = receipt.validated(for: transactionHash)?.isSuccess else {
+            return .wait
         }
+
+        return success ? .success(receipt) : .failure(receipt)
     }
 }

@@ -12,6 +12,7 @@ protocol GiftClaimAvailabilityCheckFactoryProtocol {
 final class GiftClaimAvailabilityCheckFactory {
     private let chainRegistry: ChainRegistryProtocol
     private let giftSecretsManager: GiftSecretsManagerProtocol
+    private let evmBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol?
     private let balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol
     private let assetInfoFactory: AssetStorageInfoOperationFactoryProtocol
     private let operationQueue: OperationQueue
@@ -20,12 +21,14 @@ final class GiftClaimAvailabilityCheckFactory {
         chainRegistry: ChainRegistryProtocol,
         giftSecretsManager: GiftSecretsManagerProtocol,
         balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol,
+        evmBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol? = nil,
         assetInfoFactory: AssetStorageInfoOperationFactoryProtocol,
         operationQueue: OperationQueue
     ) {
         self.chainRegistry = chainRegistry
         self.giftSecretsManager = giftSecretsManager
         self.balanceQueryFactory = balanceQueryFactory
+        self.evmBalanceQueryFactory = evmBalanceQueryFactory
         self.assetInfoFactory = assetInfoFactory
         self.operationQueue = operationQueue
     }
@@ -74,7 +77,10 @@ extension GiftClaimAvailabilityCheckFactory: GiftClaimAvailabilityCheckFactoryPr
             let chain = try chainRegistry.getChainOrError(for: chainAssetId.chainId)
             let chainAsset = try chain.chainAssetOrError(for: chainAssetId.assetId)
 
-            let transferableBalanceWrapper = balanceQueryFactory.queryBalance(
+            let queryFactory = chainAsset.asset.isAnyEvm
+                ? evmBalanceQueryFactory ?? balanceQueryFactory
+                : balanceQueryFactory
+            let transferableBalanceWrapper = queryFactory.queryBalance(
                 for: giftAccountId,
                 chainAsset: chainAsset
             )

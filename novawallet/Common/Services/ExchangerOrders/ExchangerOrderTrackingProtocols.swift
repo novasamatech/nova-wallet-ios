@@ -20,7 +20,10 @@ protocol SwapHistoryStoreProtocol {
 
     func createAttachOrderWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
 
-    func createRunSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void>
+    func createRunSaveWrapper(
+        for record: SwapHistoryRecord,
+        measuredAmountIn: Balance?
+    ) -> CompoundOperationWrapper<Void>
 
     func createSpentAmountSaveWrapper(for recordId: UUID, amountIn: Balance) -> CompoundOperationWrapper<Void>
 

@@ -8,24 +8,14 @@ struct SwapSetupViewFactory {
         state: SwapTokensFlowStateProtocol,
         initState: SwapSetupInitState,
         source: SwapSource,
-        swapCompletionClosure: SwapCompletionClosure?
+        swapCompletionClosure: SwapCompletionClosure?,
+        pushedFrom originView: ControllerBackedProtocol? = nil
     ) -> SwapSetupViewProtocol? {
-        let flowHandler = SwapExecutionPresentedFlowHandler(
+        SwapExecutionPresentedFlowHandler(
             flowState: state,
-            completionClosure: swapCompletionClosure
-        )
-
-        let view = createView(
-            state: state,
-            initState: initState,
-            source: source,
-            placement: .flow,
-            flowHandler: flowHandler
-        )
-
-        flowHandler.formView = view
-
-        return view
+            completionClosure: swapCompletionClosure,
+            originView: originView
+        ).createForm(initState: initState, source: source)
     }
 
     static func createView(

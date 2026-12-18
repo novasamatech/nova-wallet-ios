@@ -26,7 +26,7 @@ protocol SwapExecutionViewModelFactoryProtocol {
 
     func createOperationTitles(
         quote: AssetExchangeQuote,
-        amountsIn: [String]?,
+        amountIn: (Int) -> String,
         locale: Locale
     ) -> [String]
 
@@ -45,14 +45,6 @@ protocol SwapExecutionViewModelFactoryProtocol {
         summary: SwapExecutionFoldedSummary,
         locale: Locale
     ) -> SwapExecutionFoldedStepsViewModel
-
-    func createExchangeDepositViewModel(
-        operationIndex: Int,
-        remainedTime: TimeInterval,
-        amount: String,
-        operationTitle: String?,
-        locale: Locale
-    ) -> SwapExecutionViewModel
 
     func createOrderViewModel(from context: SwapExecutionOrderContext, locale: Locale) -> SwapExecutionOrderViewModel
 
@@ -73,30 +65,6 @@ final class SwapExecutionViewModelFactory {
     init(dateFormatter: LocalizableResource<DateFormatter> = DateFormatter.shortDateAndTime) {
         self.dateFormatter = dateFormatter
     }
-
-    func createOperationDetails(
-        _ operation: AssetExchangeMetaOperationProtocol,
-        locale: Locale
-    ) -> String {
-        switch operation.label {
-        case .transfer:
-            return R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.swapsExecutionTransferDetails(operation.assetIn.asset.symbol, operation.assetOut.chain.name)
-        case .swap:
-            return R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.swapsExecutionSwapDetails(
-                operation.assetIn.asset.symbol,
-                operation.assetOut.asset.symbol,
-                operation.assetOut.chain.name
-            )
-        case .exchange:
-            return R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.swapsExecutionTransferDetails(operation.assetIn.asset.symbol, ExchangerProviderInfo.name)
-        }
-    }
 }
 
 extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
@@ -107,21 +75,20 @@ extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
         remainedTime: TimeInterval,
         locale: Locale
     ) -> SwapExecutionViewModel {
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let remainedTimeViewModel = CountdownLoadingView.ViewModel(
             duration: UInt(remainedTime.rounded(.up)),
-            units: R.string(preferredLanguages: locale.rLanguages).localizable.secTimeUnits()
+            units: strings.secTimeUnits()
         )
 
-        let totalOperations = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonOperations(format: quote.metaOperations.count)
-
-        let details = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonOf(
-            String(currentOperationIndex + 1),
-            totalOperations
-        )
+        let details = if quote.metaOperations[currentOperationIndex].label == .exchange {
+            operationsDetails(stage: 0, of: currentOperationIndex, locale: locale)
+        } else {
+            strings.commonOf(
+                String(currentOperationIndex + 1),
+                strings.commonOperations(format: quote.metaOperations.count)
+            )
+        }
 
         return .inProgress(
             .init(

@@ -90,19 +90,6 @@ extension AccountCreateViewFactory: AccountCreateViewFactoryProtocol {
     static func createViewForReplaceChainAccount(
         metaAccountModel: MetaAccountModel,
         chainModelId: ChainModel.Id,
-        isEthereumBased: Bool
-    ) -> AccountCreateViewProtocol? {
-        createViewForReplaceChainAccount(
-            metaAccountModel: metaAccountModel,
-            chainModelId: chainModelId,
-            isEthereumBased: isEthereumBased,
-            completion: nil
-        )
-    }
-
-    static func createViewForReplaceChainAccount(
-        metaAccountModel: MetaAccountModel,
-        chainModelId: ChainModel.Id,
         isEthereumBased: Bool,
         completion: (() -> Void)?
     ) -> AccountCreateViewProtocol? {

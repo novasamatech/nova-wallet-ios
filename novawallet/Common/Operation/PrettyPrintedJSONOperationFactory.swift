@@ -9,9 +9,9 @@ protocol PrettyPrintedJSONOperationFactoryProtocol {
 }
 
 final class PrettyPrintedJSONOperationFactory: PrettyPrintedJSONOperationFactoryProtocol {
-    let preprocessor: JSONPrettyPrinting
+    let preprocessor: JSONPrettyPrinting?
 
-    init(preprocessor: JSONPrettyPrinting) {
+    init(preprocessor: JSONPrettyPrinting?) {
         self.preprocessor = preprocessor
     }
 
@@ -22,7 +22,7 @@ final class PrettyPrintedJSONOperationFactory: PrettyPrintedJSONOperationFactory
             guard let self = self else {
                 return ""
             }
-            let prettyPrintedJson = self.preprocessor.prettyPrinted(from: json)
+            let prettyPrintedJson = self.preprocessor?.prettyPrinted(from: json) ?? json
 
             if case let .stringValue(value) = prettyPrintedJson {
                 return value

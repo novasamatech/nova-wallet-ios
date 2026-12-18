@@ -2,11 +2,11 @@ import Foundation
 import Operation_iOS
 
 protocol SwapHistoryItemsObserving: AnyObject {
-    func start(for metaId: MetaAccountModel.Id, onChange: @escaping ([SwapHistoryRecord]) -> Void)
+    func start(for metaId: MetaAccountModel.Id, onChange: @escaping ([String: SwapHistoryRecord]) -> Void)
     func stop()
 }
 
-final class SwapHistoryItemsObserver {
+final class SwapHistoryItemsObserver: LocalStorageProviderObserving, AnyProviderAutoCleaning {
     let subscriptionFactory: SwapHistorySubscriptionFactoryProtocol
     let logger: LoggerProtocol
 
@@ -20,40 +20,30 @@ final class SwapHistoryItemsObserver {
 }
 
 extension SwapHistoryItemsObserver: SwapHistoryItemsObserving {
-    func start(for metaId: MetaAccountModel.Id, onChange: @escaping ([SwapHistoryRecord]) -> Void) {
+    func start(for metaId: MetaAccountModel.Id, onChange: @escaping ([String: SwapHistoryRecord]) -> Void) {
         stop()
 
         let provider = subscriptionFactory.getRecordsProvider(for: metaId)
         self.provider = provider
 
-        let options = StreamableProviderObserverOptions(
-            alwaysNotifyOnRefresh: false,
-            waitsInProgressSyncOnAdd: false,
-            initialSize: 0,
-            refreshWhenEmpty: true
-        )
-
-        provider.addObserver(
-            self,
-            deliverOn: .main,
-            executing: { [weak self] changes in
-                guard let self else {
+        addStreamableProviderObserver(
+            for: provider,
+            updateClosure: { [weak self, weak provider] changes in
+                guard let self, let provider, self.provider === provider else {
                     return
                 }
 
                 records = changes.mergeToDict(records)
-                onChange(records.values.sorted { $0.createdAt > $1.createdAt })
+                onChange(records)
             },
-            failing: { [weak self] error in
+            failureClosure: { [weak self] error in
                 self?.logger.error("Swap history subscription failed: \(error)")
-            },
-            options: options
+            }
         )
     }
 
     func stop() {
-        provider?.removeObserver(self)
-        provider = nil
+        clear(streamableProvider: &provider)
         records = [:]
     }
 }

@@ -117,10 +117,7 @@ extension GiftSubmissionFactoryFacade {
             chain: chainAsset.chain,
             transactionMonitorFactory: transactionMonitorFactory,
             transferCommandFactory: EvmTransferCommandFactory(),
-            balanceQueryFactory: WalletRemoteQueryWrapperFactory(
-                chainRegistry: ChainRegistryFacade.sharedRegistry,
-                operationQueue: operationQueue
-            ),
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: ChainRegistryFacade.sharedRegistry),
             persistsHistory: persistenceFilter.canPersistExtrinsic(for: selectedAccount),
             operationQueue: operationQueue
         )

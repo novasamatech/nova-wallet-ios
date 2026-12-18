@@ -115,26 +115,52 @@ final class ExchangerApiClientTests: XCTestCase {
             warning: nil
         )))
 
-        let body = try XCTUnwrap(context.sentRequests.first?.body)
-        let sentJson = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? NSDictionary)
-        XCTAssertEqual(sentJson, [
-            "from": ["chainId": usdt.chainAssetId.chainId, "assetId": 1],
-            "to": ["chainId": "eip155:1", "assetId": 0],
-            "payAmount": "100"
-        ])
+        try assertBody(context.sentRequests.first?.body, fields: ["payAmount": "100"])
+    }
+
+    func testBuyQuoteSendsOnlyTheReceiveAmount() throws {
+        let context = try ExchangerApiTestContext()
+        context.replies = [.success(ExchangerApiExamples.quote)]
+        let request = ExchangerQuoteRequest(
+            payAsset: usdt,
+            receiveAsset: eth,
+            requested: .receive(42_113_900_000_000_000)
+        )
+
+        _ = try context.run(context.createClient().createQuoteWrapper(for: request))
+
+        try assertBody(context.sentRequests.first?.body, fields: ["receiveAmount": "0.0421139"])
     }
 
     func testOrderExamplesDecodeWithoutRevealingTheOrderId() throws {
         let context = try ExchangerApiTestContext()
-        context.replies = [.success(ExchangerApiExamples.createdOrder), .success(ExchangerApiExamples.orderState)]
+        let request = ExchangerApiExamples.orderRequest
+        let response = ExchangerApiExamples.createdOrder.replacingOccurrences(
+            of: #""payAmount":"100""#,
+            with: #""payAmount":"101""#
+        )
+        context.replies = [.success(response), .success(ExchangerApiExamples.orderState)]
         let client = context.createClient()
 
-        let order = try context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
+        let order = try context.run(client.createOrderWrapper(for: request))
         let status = try context.run(client.createOrderStatusWrapper(orderId: order.orderId, intent: .background))
 
+        try assertBody(context.sentRequests.first?.body, fields: [
+            "payAmount": "100", "payoutAddress": "0x…", "refundAddress": "14Gj…"
+        ])
+
         XCTAssertEqual(order.state, .awaitingDeposit)
-        XCTAssertEqual(order.payAmount, order.sentPayAmount)
+        XCTAssertEqual(order.sentPayAmount, ExchangerAmount(text: "100"))
+        XCTAssertEqual(order.payAmount, ExchangerAmount(text: "101"))
         XCTAssertEqual(order.receiveEstimate, 42_113_900_000_000_000)
+
+        let reviewed = ExchangerRateBand.Amounts(pay: 100_000_000, receive: 42_113_900_000_000_000)
+        XCTAssertThrowsError(
+            try ExchangerOrderVerifier.verify(order, against: request, reviewed: reviewed, band: .standard)
+        ) { error in
+            XCTAssertEqual(error as? ExchangerOrderVerificationError, .payAmountMismatch)
+        }
+
         XCTAssertFalse(String(describing: order).contains(order.orderId))
         XCTAssertEqual(status.state, .confirming)
         XCTAssertEqual(status.payAmount.actual, ExchangerAmount(text: "100"))
@@ -149,6 +175,20 @@ final class ExchangerApiClientTests: XCTestCase {
         try assertOrderSentOnce(answering: .failure(NovaAuthError.transport(.timedOut)), fails: .orderMayExist)
         try assertOrderSentOnce(answering: .envelope(503, "client_address_unavailable"), fails: .notCreated)
         try assertOrderSentOnce(answering: .failure(NovaAuthError.authorizationDenied(requestID: nil)), fails: .notCreated)
+    }
+
+    private func assertBody(_ body: Data?, fields: [String: String], line: UInt = #line) throws {
+        var expected: [String: Any] = fields
+        expected["from"] = ["chainId": usdt.chainAssetId.chainId, "assetId": 1] as [String: Any]
+        expected["to"] = ["chainId": "eip155:1", "assetId": 0] as [String: Any]
+
+        // Compare sorted JSON so 0 and 1 cannot pass as false and true via NSNumber equality.
+        let actual = try JSONSerialization.jsonObject(with: XCTUnwrap(body))
+        XCTAssertEqual(
+            try JSONSerialization.data(withJSONObject: actual, options: .sortedKeys),
+            try JSONSerialization.data(withJSONObject: expected, options: .sortedKeys),
+            line: line
+        )
     }
 
     private func assertOrderSentOnce(answering reply: ExchangerApiReply, fails expectedError: ExchangerApiError, line: UInt = #line) throws {

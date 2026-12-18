@@ -9,11 +9,7 @@ final class SwapHistoryStore {
     init(storageFacade: StorageFacadeProtocol) {
         self.storageFacade = storageFacade
 
-        recordRepository = storageFacade.createRepository(
-            filter: nil,
-            sortDescriptors: [],
-            mapper: AnyCoreDataMapper(SwapHistoryRecordMapper())
-        )
+        recordRepository = storageFacade.createRepository(mapper: AnyCoreDataMapper(SwapHistoryRecordMapper()))
     }
 }
 
@@ -26,8 +22,11 @@ extension SwapHistoryStore: SwapHistoryStoreProtocol {
         createPatchWrapper(for: record.localId, write: .attachOrder(record))
     }
 
-    func createRunSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void> {
-        createPatchWrapper(for: record.localId, write: .run(record))
+    func createRunSaveWrapper(
+        for record: SwapHistoryRecord,
+        measuredAmountIn: Balance?
+    ) -> CompoundOperationWrapper<Void> {
+        createPatchWrapper(for: record.localId, write: .run(record, measuredAmountIn: measuredAmountIn))
     }
 
     func createSpentAmountSaveWrapper(for recordId: UUID, amountIn: Balance) -> CompoundOperationWrapper<Void> {
@@ -97,11 +96,7 @@ private extension SwapHistoryStore {
         write: SwapHistoryPatchMapper.Write,
         mapper: SwapHistoryPatchMapper = SwapHistoryPatchMapper()
     ) -> CompoundOperationWrapper<Void> {
-        let repository = storageFacade.createRepository(
-            filter: nil,
-            sortDescriptors: [],
-            mapper: AnyCoreDataMapper(mapper)
-        )
+        let repository = storageFacade.createRepository(mapper: AnyCoreDataMapper(mapper))
 
         let patch = SwapHistoryPatchMapper.Model(identifier: recordId.uuidString, write: write)
 
@@ -111,7 +106,7 @@ private extension SwapHistoryStore {
 
 private final class SwapHistoryPatchMapper {
     enum Write {
-        case run(SwapHistoryRecord)
+        case run(SwapHistoryRecord, measuredAmountIn: Balance?)
         case attachOrder(SwapHistoryRecord)
         case spentAmount(Balance)
         case deposit(phase: ExchangerLocalPhase, txHash: String?)
@@ -142,8 +137,8 @@ private final class SwapHistoryPatchMapper {
 
 extension SwapHistoryPatchMapper: CoreDataMapperProtocol {
     func populate(entity: CoreDataEntity, from model: DataProviderModel, using context: NSManagedObjectContext) throws {
-        if case let .run(record) = model.write {
-            try populateRun(entity: entity, from: record, using: context)
+        if case let .run(record, measuredAmountIn) = model.write {
+            try populateRun(entity: entity, from: record, measuredAmountIn: measuredAmountIn, using: context)
             return
         }
 
@@ -213,9 +208,16 @@ private extension SwapHistoryPatchMapper {
     func populateRun(
         entity: CoreDataEntity,
         from record: SwapHistoryRecord,
+        measuredAmountIn: Balance?,
         using context: NSManagedObjectContext
     ) throws {
-        guard entity.orderId == nil else {
+        guard entity.orderId == nil, entity.status != SwapHistoryStatus.completed.rawValue else {
+            // Order attachment can race first-step progress. The run snapshot may still contain the quote.
+            if entity.orderId != nil, let measuredAmountIn {
+                entity.amountIn = String(measuredAmountIn)
+            }
+
+            try mergeCompletedStepTxHashes(into: entity, from: record)
             return
         }
 
@@ -231,6 +233,17 @@ private extension SwapHistoryPatchMapper {
         if let storedStatus, SwapHistoryStatus(rawValue: storedStatus)?.isFinal == true {
             entity.status = storedStatus
         }
+    }
+
+    func mergeCompletedStepTxHashes(into entity: CoreDataEntity, from record: SwapHistoryRecord) throws {
+        let stored = SwapHistoryRecordMapper.txHashes(of: entity)
+        let missing = record.txHashes.filter { $0.kind == nil && !stored.contains($0) }
+
+        guard !missing.isEmpty else {
+            return
+        }
+
+        entity.txHashes = try JSONEncoder().encode(stored + missing)
     }
 
     func populateTracked(entity: CoreDataEntity, from tracked: ExchangerOrderTrackedState) throws {

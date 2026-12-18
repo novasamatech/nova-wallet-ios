@@ -47,6 +47,7 @@ extension EvmTransactionWatcher {
         self.transaction = transaction
         self.completion = completion
         state = EvmTransactionMonitorState(
+            transactionHash: transaction.transactionHash,
             nonce: transaction.nonce,
             timing: timing,
             startedAt: submittedAt,
@@ -134,16 +135,17 @@ private extension EvmTransactionWatcher {
     func createCheckWrapper(
         for transaction: EvmSubmittedTransaction
     ) -> CompoundOperationWrapper<EvmTransactionMonitorState.Check> {
-        let nonceOperation = queryOperationFactory.createTransactionsCountOperation(
-            for: transaction.sender,
-            block: .latest
-        )
+        let nonceOperation = transaction.nonce.map { _ in
+            queryOperationFactory.createTransactionsCountOperation(for: transaction.sender, block: .latest)
+        }
 
         let receiptOperation = queryOperationFactory.createTransactionReceiptOperation(
             for: transaction.transactionHash
         )
 
-        receiptOperation.addDependency(nonceOperation)
+        if let nonceOperation {
+            receiptOperation.addDependency(nonceOperation)
+        }
 
         let mapOperation = ClosureOperation<EvmTransactionMonitorState.Check> {
             guard case let .success(receipt) = receiptOperation.result else {
@@ -152,6 +154,10 @@ private extension EvmTransactionWatcher {
 
             if let receipt {
                 return .receipt(receipt)
+            }
+
+            guard let nonceOperation else {
+                return .noReceipt(latestNonce: nil)
             }
 
             guard case let .success(latestNonce) = nonceOperation.result else {
@@ -165,7 +171,7 @@ private extension EvmTransactionWatcher {
 
         return CompoundOperationWrapper(
             targetOperation: mapOperation,
-            dependencies: [nonceOperation, receiptOperation]
+            dependencies: [nonceOperation, receiptOperation].compactMap { $0 }
         )
     }
 
@@ -175,7 +181,7 @@ private extension EvmTransactionWatcher {
         let decision = state.decide(on: check, at: Date())
         self.state = state
 
-        logger.debug("EVM monitor: \(trigger.rawValue) check \(check) -> \(decision)")
+        logger.debug("EVM monitor: \(trigger.rawValue) check completed")
 
         apply(decision)
     }
@@ -197,7 +203,7 @@ private extension EvmTransactionWatcher {
 
             let decision = state.decideVerification(result)
 
-            logger.debug("EVM monitor: dropped verification \(result) -> \(decision)")
+            logger.debug("EVM monitor: drop verification completed")
 
             apply(decision)
         }
@@ -228,7 +234,8 @@ private extension EvmTransactionWatcher {
         TransactionInclusion(
             blockHash: receipt.blockHash,
             blockNumber: receipt.blockNumberValue,
-            actualFee: receipt.fee
+            actualFee: receipt.fee,
+            transfers: EvmEventParser().transfers(in: receipt)
         )
     }
 
@@ -240,7 +247,7 @@ private extension EvmTransactionWatcher {
         let completion = completion
         self.completion = nil
 
-        logger.debug("EVM monitor: decided \(result)")
+        logger.debug("EVM monitor: finished \(transaction?.transactionHash ?? "")")
 
         completion?(result)
     }
@@ -250,7 +257,8 @@ private extension EvmTransactionWatcher {
 
         pollScheduler.cancel()
         deadlineScheduler.cancel()
-        callStore.cancel()
+        // A late SDK response can hold the RPC lock. Detach and let bounded requests finish.
+        callStore.clear()
     }
 }
 

@@ -1,24 +1,5 @@
 import UIKit
 
-struct OperationSwapDetailsViewModel {
-    let assetIn: SwapAssetAmountViewModel
-    let assetOut: SwapAssetAmountViewModel
-    var isReceiveFinal = true
-    var steps: [SwapExecutionStepViewModel] = []
-    var connectionMessage: String?
-    var message: String?
-    let rate: String
-    var route: [SwapRouteItemView.ItemViewModel] = []
-    let fee: BalanceViewModelProtocol?
-    let wallet: WalletAccountViewModel?
-    var recipient: SwapOperationRecipientViewModel?
-    var exchangeId: String?
-    var depositAddress: String?
-    let transactionHash: String?
-    var payoutHash: String?
-    var refundHash: String?
-}
-
 final class OperationDetailsSwapView: LocalizableView {
     let pairsView = SwapPairView()
     let stepsView = SwapExecutionStepsView()
@@ -78,7 +59,7 @@ final class OperationDetailsSwapView: LocalizableView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func bind(viewModel: OperationSwapDetailsViewModel) {
+    func bind(viewModel: OperationSwapViewModel) {
         pairsView.leftAssetView.bind(viewModel: viewModel.assetIn)
         pairsView.rigthAssetView.bind(viewModel: viewModel.assetOut)
         pairsView.leftAssetView.valueLabel.textColor = R.color.colorTextPrimary()
@@ -102,7 +83,7 @@ final class OperationDetailsSwapView: LocalizableView {
 }
 
 private extension OperationDetailsSwapView {
-    func bindDetails(_ viewModel: OperationSwapDetailsViewModel) {
+    func bindDetails(_ viewModel: OperationSwapViewModel) {
         rateCell.bind(loadableViewModel: .loaded(value: viewModel.rate))
         routeCell.bind(loadableRouteViewModel: .loaded(value: viewModel.route))
 
@@ -117,7 +98,7 @@ private extension OperationDetailsSwapView {
         ])
     }
 
-    func bindWallet(_ viewModel: OperationSwapDetailsViewModel) {
+    func bindWallet(_ viewModel: OperationSwapViewModel) {
         if let wallet = viewModel.wallet {
             walletCell.bind(viewModel: .init(details: wallet.walletName ?? "", imageViewModel: wallet.walletIcon))
             accountCell.bind(viewModel: .init(details: wallet.address, imageViewModel: wallet.addressIcon))
@@ -134,7 +115,7 @@ private extension OperationDetailsSwapView {
         ])
     }
 
-    func bindTransactions(_ viewModel: OperationSwapDetailsViewModel) {
+    func bindTransactions(_ viewModel: OperationSwapViewModel) {
         let rows: [(StackInfoTableCell, String?)] = [
             (exchangeIdCell, viewModel.exchangeId),
             (depositAddressCell, viewModel.depositAddress),

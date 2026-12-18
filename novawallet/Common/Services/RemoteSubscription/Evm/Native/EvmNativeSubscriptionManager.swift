@@ -11,7 +11,7 @@ final class EvmNativeSubscriptionManager {
     let eventCenter: EventCenterProtocol?
 
     private let mutex = NSLock()
-    private var syncService: SyncServiceProtocol?
+    private var syncService: ApplicationServiceProtocol?
     private var subscriptionId: UInt16?
     private var session: UUID?
     private var activeUpdate: UUID?
@@ -158,7 +158,7 @@ private extension EvmNativeSubscriptionManager {
             return
         }
 
-        syncService?.stopSyncUp()
+        syncService?.throttle()
         syncService = nil
 
         startUpdate(for: blockNumber)
@@ -216,11 +216,7 @@ private extension EvmNativeSubscriptionManager {
 
         mutex.unlock()
 
-        if coalescesHeads, let applicationService = previousService as? ApplicationServiceProtocol {
-            applicationService.throttle()
-        } else {
-            previousService?.stopSyncUp()
-        }
+        previousService?.throttle()
 
         if let previousSubscriptionId {
             connection.cancelForIdentifier(previousSubscriptionId)

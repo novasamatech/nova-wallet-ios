@@ -56,6 +56,7 @@ struct AccumulatedFeeBuilder {
             amount: totalAmount,
             displayAmount: totalDisplayAmount,
             payer: extrinsicFees.first?.payer,
+            originAccountId: ExtrinsicFee.commonOriginAccountId(for: extrinsicFees),
             weight: totalWeight
         )
     }

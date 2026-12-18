@@ -4,6 +4,38 @@ import Operation_iOS
 import BigInt
 
 final class AssetExchangeExecutionManagerTests: XCTestCase {
+    func testExecutedStepReadsTheHashOnlyAfterTheAmountIsReady() throws {
+        var hash: ExtrinsicHash?
+        let source = ClosureOperation<Balance> {
+            hash = "0x12"
+            return 500
+        }
+        let wrapper = CompoundOperationWrapper(targetOperation: source).executedStep { hash }
+        let completed = expectation(description: "Executed step")
+        wrapper.targetOperation.completionBlock = { completed.fulfill() }
+        OperationQueue().addOperations(wrapper.allOperations, waitUntilFinished: false)
+        wait(for: [completed], timeout: Constants.defaultExpectationDuration)
+
+        XCTAssertEqual(
+            try wrapper.targetOperation.extractNoCancellableResultData(),
+            AssetExchangeExecutedStep(amountOut: 500, txHash: "0x12")
+        )
+    }
+
+    func testCancelledSourceSkipsTheSuccessTransform() {
+        let source = ClosureOperation<Balance> { 500 }
+        let wrapper = CompoundOperationWrapper(targetOperation: source).mapped { amount in
+            XCTFail("Cancelled amount reached the transform")
+            return amount
+        }
+        source.cancel()
+        wrapper.targetOperation.start()
+
+        XCTAssertThrowsError(try wrapper.targetOperation.extractNoCancellableResultData()) { error in
+            XCTAssertEqual(error as? BaseOperationError, .parentOperationCancelled)
+        }
+    }
+
     func testOnChainOperationsCompleteWithLastMeasuredAmount() throws {
         let outcome = try execute(
             first: .init(amountOut: 990_000, txHash: nil),
@@ -68,7 +100,7 @@ final class AssetExchangeExecutionManagerTests: XCTestCase {
             operations: operations,
             fee: fee,
             operationQueue: OperationQueue(),
-            operationStartClosure: { _ in },
+            progressClosure: { _ in },
             notificationQueue: .global(),
             logger: Logger.shared
         )

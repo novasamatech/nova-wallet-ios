@@ -36,27 +36,28 @@ extension SwapExecutionViewModelFactory {
 
     func createOperationTitles(
         quote: AssetExchangeQuote,
-        amountsIn: [String]?,
+        amountIn: (Int) -> String,
         locale: Locale
     ) -> [String] {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+        let showsAmounts = quote.hasExchangeOperation
 
-        guard let amountsIn else {
-            return quote.metaOperations.map { createOperationDetails($0, locale: locale) }
-        }
+        return quote.metaOperations.enumerated().map { index, operation in
+            let input = showsAmounts ? amountIn(index) : operation.assetIn.asset.symbol
 
-        return zip(quote.metaOperations, amountsIn).map { operation, amountIn in
             switch operation.label {
             case .swap:
-                strings.swapsExecutionSwapDetails(
-                    amountIn,
+                return strings.swapsExecutionSwapDetails(
+                    input,
                     operation.assetOut.asset.symbol,
                     operation.assetOut.chain.name
                 )
             case .transfer:
-                strings.swapsExecutionTransferDetails(amountIn, operation.assetOut.chain.name)
+                return strings.swapsExecutionTransferDetails(input, operation.assetOut.chain.name)
+            case .exchange where index == 0:
+                return strings.swapsExecutionTransferDetails(input, ExchangerProviderInfo.name)
             case .exchange:
-                strings.swapsExecutionExchangeDetails(amountIn, operation.assetOut.asset.symbol)
+                return strings.swapsExecutionExchangeDetails(input, operation.assetOut.asset.symbol)
             }
         }
     }

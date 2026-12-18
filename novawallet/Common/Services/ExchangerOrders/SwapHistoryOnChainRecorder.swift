@@ -7,13 +7,19 @@ protocol SwapHistoryOnChainRecording: AnyObject {
         networkFee: Balance?,
         metaId: MetaAccountModel.Id?
     ) -> SwapHistoryRecord?
+    func recordProgress(
+        _ progress: AssetExchangeExecutionProgress,
+        of record: SwapHistoryRecord?,
+        fee: AssetExchangeFee
+    ) -> SwapHistoryRecord?
     func recordCompletion(of record: SwapHistoryRecord?, amountIn: Balance?, amountOut: Balance?)
     func recordSpend(of recordId: UUID, amountIn: Balance)
-    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: String)
+    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: ExtrinsicHash)
     func recordFailure(
         of record: SwapHistoryRecord?,
         failure: AssetExchangeOperationFailure,
-        afterSubmittedSteps: Bool
+        fee: AssetExchangeFee,
+        operationIndex: Int
     )
 }
 
@@ -69,6 +75,23 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
         return record
     }
 
+    func recordProgress(
+        _ progress: AssetExchangeExecutionProgress,
+        of record: SwapHistoryRecord?,
+        fee: AssetExchangeFee
+    ) -> SwapHistoryRecord? {
+        guard var record, case let .executed(operationIndex, txHash, amountIn) = progress else {
+            return record
+        }
+
+        let measuredAmountIn = operationIndex == 0 ? amountIn : nil
+        record.amountIn = measuredAmountIn ?? record.amountIn
+        record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex)
+        save(record, measuredAmountIn: measuredAmountIn)
+
+        return record
+    }
+
     func recordSpend(of recordId: UUID, amountIn: Balance) {
         write(store.createSpentAmountSaveWrapper(for: recordId, amountIn: amountIn), for: recordId)
     }
@@ -84,19 +107,22 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
         save(record)
     }
 
-    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: String) {
+    func recordDelayedSubmission(of record: SwapHistoryRecord?, txHash: ExtrinsicHash) {
         guard var record else {
             return
         }
 
-        record.txHashes = [txHash]
+        record.txHashes.append(
+            SwapHistoryTxHash(chainId: record.payChainAssetId.chainId, hash: txHash, kind: .delayed)
+        )
         save(record)
     }
 
     func recordFailure(
         of record: SwapHistoryRecord?,
         failure: AssetExchangeOperationFailure,
-        afterSubmittedSteps: Bool
+        fee: AssetExchangeFee,
+        operationIndex: Int
     ) {
         guard var record else {
             return
@@ -104,20 +130,25 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
 
         let txHash = failure.submittedTxHash
 
-        if txHash == nil, !afterSubmittedSteps, failure.error.leavesSwapUnsigned {
+        if txHash == nil, operationIndex == 0, failure.error.leavesSwapUnsigned {
             write(store.createRecordDeleteWrapper(for: record.localId), for: record.localId)
             return
         }
 
         record.status = .failed
-        record.txHashes = txHash.map { [$0] } ?? []
+
+        if let txHash {
+            record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex, kind: .failed)
+        }
+
         save(record)
     }
 }
 
 private extension SwapHistoryOnChainRecorder {
-    func save(_ record: SwapHistoryRecord) {
-        write(store.createRunSaveWrapper(for: record), for: record.localId)
+    func save(_ record: SwapHistoryRecord, measuredAmountIn: Balance? = nil) {
+        let wrapper = store.createRunSaveWrapper(for: record, measuredAmountIn: measuredAmountIn)
+        write(wrapper, for: record.localId)
     }
 
     func write(_ wrapper: CompoundOperationWrapper<Void>, for localId: UUID) {
@@ -170,16 +201,34 @@ extension SwapHistoryRecord {
     }
 }
 
+private extension SwapHistoryRecord {
+    mutating func appendTxHash(
+        _ txHash: ExtrinsicHash,
+        fee: AssetExchangeFee,
+        operationIndex: Int,
+        kind: SwapHistoryTxHash.Kind? = nil
+    ) {
+        guard let chainId = fee.firstEdge(ofOperation: operationIndex)?.origin.chainId else {
+            return
+        }
+
+        txHashes.append(SwapHistoryTxHash(chainId: chainId, hash: txHash, kind: kind))
+    }
+}
+
 extension AssetExchangeFee {
+    fileprivate func firstEdge(ofOperation operationIndex: Int) -> AnyAssetExchangeEdge? {
+        let indexByEdge = try? AssetExchangeMetaOperationFactory().createMetaOperations(for: route).indexByEdge
+
+        return indexByEdge?.firstIndex(of: operationIndex).map { route.items[$0].edge }
+    }
+
     func assetsToReveal(after failure: AssetExchangeOperationFailure, at operationIndex: Int) -> Set<ChainAssetId> {
         guard
             failure.submittedTxHash != nil || operationIndex > 0,
-            let result = try? AssetExchangeMetaOperationFactory().createMetaOperations(for: route),
-            let edgeIndex = result.indexByEdge.firstIndex(of: operationIndex) else {
+            let edge = firstEdge(ofOperation: operationIndex) else {
             return []
         }
-
-        let edge = route.items[edgeIndex].edge
 
         if
             edge.type == .crossChain,

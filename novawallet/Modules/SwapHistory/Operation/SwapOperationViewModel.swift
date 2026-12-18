@@ -9,7 +9,7 @@ struct SwapOperationViewModel {
     let time: String
     let status: SwapHistoryDisplayStatus
     let amount: BalanceViewModelProtocol
-    let details: OperationSwapDetailsViewModel
+    let details: OperationSwapViewModel
     let action: Action?
 }
 
@@ -25,7 +25,7 @@ struct SwapOperationContext {
     let feeAsset: ChainAsset?
     let depositAsset: ChainAsset
     let chains: [ChainModel.Id: ChainModel]
-    let prices: [AssetModel.PriceId: PriceData]
+    let prices: SwapHistoryPrices?
     let wallet: MetaAccountModel
     let presentation: SwapOrderPresentation
 
@@ -34,16 +34,10 @@ struct SwapOperationContext {
     var receivedAmount: Balance? { presentation.receivedAmount }
     var refundedAmount: Balance? { presentation.refundedAmount }
 
-    var depositTxHash: String? {
-        guard let order else {
-            return record.txHashes.first
-        }
-
-        return order.depositTxHash
-    }
+    var depositTxHash: SwapHistoryTxHash? { record.displayTxHash }
 
     func price(for chainAsset: ChainAsset) -> PriceData? {
-        chainAsset.asset.priceId.flatMap { prices[$0] }
+        prices?.price(for: chainAsset, at: record.createdAt)
     }
 }
 

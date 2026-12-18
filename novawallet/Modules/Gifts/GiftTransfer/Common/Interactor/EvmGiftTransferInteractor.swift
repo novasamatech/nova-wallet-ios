@@ -52,6 +52,8 @@ class EvmGiftTransferInteractor: GiftTransferBaseInteractor {
     ) {
         guard let transferType else { return }
 
+        pendingFees = pendingFees.filter { $0.key == transactionId.rawValue }
+
         do {
             let recepientAddress = try recepientAccountId.toAddress(using: chain.chainFormat)
 
@@ -102,7 +104,12 @@ private extension EvmGiftTransferInteractor {
         guard let giftTransactionFeeId = GiftTransactionFeeId(rawValue: transactionFeeId) else { return }
 
         // We take buffer to account possible fee fluctuations
-        let feeValue = ExtrinsicFee(amount: feeModel.fee * 2, payer: nil, weight: .zero)
+        let feeValue = ExtrinsicFee(
+            amount: feeModel.fee * 2,
+            payer: nil,
+            originAccountId: selectedAccount.accountId,
+            weight: .zero
+        )
 
         let amount = giftTransactionFeeId.amount.map { $0 + feeValue.amount }
         let newBuilder = giftFeeDescriptionBuilder.with(claimFee: feeValue)
@@ -115,7 +122,13 @@ private extension EvmGiftTransferInteractor {
     ) {
         lastFeeModel = feeModel
 
-        let feeValue = ExtrinsicFee(amount: feeModel.reserve, displayAmount: feeModel.fee, payer: nil, weight: .zero)
+        let feeValue = ExtrinsicFee(
+            amount: feeModel.reserve,
+            displayAmount: feeModel.fee,
+            payer: nil,
+            originAccountId: selectedAccount.accountId,
+            weight: .zero
+        )
 
         guard let giftFeeDescription = giftFeeDescriptionBuilder
             .with(createFee: feeValue)

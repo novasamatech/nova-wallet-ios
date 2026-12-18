@@ -60,17 +60,24 @@ extension TransactionTrackingFacade: TransactionTrackingFacadeProtocol {
 
         applicationHandler.delegate = self
 
-        chainRegistry.chainsSubscribe(self, runningInQueue: .global(qos: .utility)) { [weak self] changes in
-            guard changes.contains(where: { if case .insert = $0 { true } else { false } }) else {
-                return
+        let queue = DispatchQueue(label: "io.novawallet.transaction.tracking.chains", qos: .utility)
+        chainRegistry.chainsSubscribe(self, runningInQueue: queue) { [weak self] changes in
+            var hasInsert = false
+            for change in changes {
+                switch change {
+                case let .delete(chainId): self?.removeWatches(for: chainId)
+                case .insert: hasInsert = true
+                case .update: break
+                }
             }
 
-            self?.runPickup()
+            if hasInsert {
+                self?.runPickup()
+            }
         }
     }
 
-    @discardableResult
-    func track(_ request: TransactionTrackingRequest) -> TransactionTrackingHandleProtocol {
+    func track(_ request: TransactionTrackingRequest) {
         mutex.lock()
         let replacedWatch = register(request)
         let backgroundUntil = entries[request.key]?.backgroundUntil
@@ -81,8 +88,6 @@ extension TransactionTrackingFacade: TransactionTrackingFacadeProtocol {
         if let backgroundUntil {
             backgroundTimeKeeper?.keepAwakeIfInBackground(until: backgroundUntil)
         }
-
-        return TransactionTrackingHandle(key: request.key)
     }
 
     func createResultWrapper(
@@ -129,23 +134,30 @@ private extension TransactionTrackingFacade {
         static let recentlyResolvedLifetime: TimeInterval = 30 * 60
     }
 
+    func removeWatches(for chainId: ChainModel.Id) {
+        mutex.lock()
+        let removed = entries.filter { $0.key.chainId == chainId }
+        let pending = removed.keys.compactMap { waiters.removeValue(forKey: $0) }
+        removed.keys.forEach { entries[$0] = nil }
+        recentlyResolved = recentlyResolved.filter { $0.key.chainId != chainId }
+        mutex.unlock()
+
+        removed.values.filter { !$0.isResolving }.forEach { $0.watch.stop() }
+        pending.forEach { $0.values.forEach { $0(.stillPending) } }
+        releaseBackgroundTimeIfIdle()
+    }
+
     func register(_ request: TransactionTrackingRequest) -> TransactionWatching? {
         let key = request.key
-
         pruneRecentlyResolved(now: Date())
 
         if let entry = entries[key] {
             guard case .fresh = request.mode, entry.request.mode.isRecovered, !entry.isResolving else {
                 return nil
             }
-
-            return replaceWatch(of: entry, with: request)
         }
 
-        guard recentlyResolved[key] == nil else {
-            logger.debug("Tracking: \(key) ignored, recently resolved")
-            return nil
-        }
+        guard recentlyResolved[key] == nil else { return nil }
 
         do {
             guard let entry = try makeEntry(for: request) else {
@@ -153,29 +165,10 @@ private extension TransactionTrackingFacade {
                 return nil
             }
 
-            entries[key] = entry
-
             logger.debug("Tracking: \(request.mode) \(key) started")
+            return entries.updateValue(entry, forKey: key)?.watch
         } catch {
             logger.warning("Tracking: \(key) start failed \(error)")
-        }
-
-        return nil
-    }
-
-    func replaceWatch(of entry: Entry, with request: TransactionTrackingRequest) -> TransactionWatching? {
-        do {
-            guard let newEntry = try makeEntry(for: request) else {
-                return nil
-            }
-
-            entries[request.key] = newEntry
-
-            logger.debug("Tracking: \(request.key) upgraded")
-
-            return entry.watch
-        } catch {
-            logger.warning("Tracking: \(request.key) upgrade failed \(error)")
             return nil
         }
     }
@@ -206,57 +199,49 @@ private extension TransactionTrackingFacade {
 
     func handle(_ result: TransactionWatchResult, for key: TransactionTrackingKey, watchId: UUID) {
         mutex.lock()
-        let acceptedWatch = accept(result, for: key, watchId: watchId)
-        mutex.unlock()
-
-        releaseBackgroundTimeIfIdle()
-
-        guard let acceptedWatch, case let .decided(outcome) = result else {
+        guard var entry = entries[key], entry.watchId == watchId, !entry.isResolving else {
+            mutex.unlock()
             return
         }
 
-        acceptedWatch.stop()
+        guard case let .decided(outcome) = result else {
+            entries[key] = nil
+            let pending = waiters.removeValue(forKey: key)
+            mutex.unlock()
+
+            pending?.values.forEach { $0(.stillPending) }
+            releaseBackgroundTimeIfIdle()
+            return
+        }
+
+        entry.isResolving = true
+        entries[key] = entry
+        mutex.unlock()
+
+        entry.watch.stop()
+        releaseBackgroundTimeIfIdle()
 
         execute(
             wrapper: resolver.createResolutionWrapper(for: key, outcome: outcome),
             inOperationQueue: operationQueue,
             runningCallbackIn: nil
         ) { [weak self] result in
-            self?.completeResolution(for: key, outcome: outcome, result: result)
-        }
-    }
-
-    func accept(
-        _ result: TransactionWatchResult,
-        for key: TransactionTrackingKey,
-        watchId: UUID
-    ) -> TransactionWatching? {
-        guard var entry = entries[key], !entry.isResolving else {
-            return nil
-        }
-
-        switch result {
-        case .undecided:
-            if entry.watchId == watchId {
-                entries[key] = nil
-                logger.debug("Tracking: \(key) ended undecided")
-            }
-
-            return nil
-        case .decided:
-            entry.isResolving = true
-            entries[key] = entry
-
-            return entry.watch
+            self?.completeResolution(for: key, watchId: watchId, outcome: outcome, result: result)
         }
     }
 
     func completeResolution(
         for key: TransactionTrackingKey,
+        watchId: UUID,
         outcome: TransactionTrackingOutcome,
         result: Result<Void, Error>
     ) {
         mutex.lock()
+        guard entries[key]?.watchId == watchId else {
+            mutex.unlock()
+            return
+        }
+
         entries[key] = nil
         recentlyResolved[key] = RecentResolution(resolvedAt: Date(), outcome: outcome)
         pruneRecentlyResolved(now: Date())
@@ -270,7 +255,7 @@ private extension TransactionTrackingFacade {
         switch result {
         case .success:
             eventCenter.notify(with: WalletTransactionListUpdated())
-            logger.debug("Tracking: \(key) resolved \(outcome)")
+            logger.debug("Tracking: \(key) resolved")
         case let .failure(error):
             logger.error("Tracking: \(key) resolution failed \(error)")
         }

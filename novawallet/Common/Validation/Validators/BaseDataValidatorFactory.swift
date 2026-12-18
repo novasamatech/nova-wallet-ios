@@ -6,6 +6,7 @@ protocol BaseDataValidatingFactoryProtocol: AnyObject {
     var view: ControllerBackedProtocol? { get }
     var basePresentable: BaseErrorPresentable { get }
     var feeTokenAsset: ChainAsset? { get }
+    var currentFeeOrigin: (() -> AccountId?)? { get }
 
     func canSpendAmount(
         balance: Decimal?,
@@ -44,18 +45,30 @@ protocol BaseDataValidatingFactoryProtocol: AnyObject {
 extension BaseDataValidatingFactoryProtocol {
     var feeTokenAsset: ChainAsset? { nil }
 
-    func feeTokenOffer(for feeAsset: ChainAsset?, locale: Locale?) -> FeeTokenOffer? {
-        guard let feeAsset else {
+    var currentFeeOrigin: (() -> AccountId?)? { nil }
+
+    func feeTokenOffer(
+        for payerAccountId: AccountId?,
+        originAccountId: AccountId? = nil,
+        locale: Locale?
+    ) -> FeeTokenOffer? {
+        guard let feeAsset = feeTokenAsset else {
             return nil
         }
 
-        return FeeTokenOffer(symbol: feeAsset.asset.symbol) { [weak self] in
-            guard let view = self?.view else {
-                return
-            }
+        return FeeTokenOffer(
+            chainAsset: feeAsset,
+            payerAccountId: payerAccountId,
+            origin: currentFeeOrigin.map { (originAccountId, $0) },
+            selectedWallet: { SelectedWalletSettings.shared.value },
+            handler: { [weak self] in
+                guard let view = self?.view else {
+                    return
+                }
 
-            FeeTokenRouter.shared.showGetToken(from: view, chainAsset: feeAsset, locale: locale ?? Locale.current)
-        }
+                FeeTokenRouter.shared.showGetToken(from: view, chainAsset: feeAsset, locale: locale ?? Locale.current)
+            }
+        )
     }
 
     func canSpendAmount(
@@ -100,7 +113,11 @@ extension BaseDataValidatingFactoryProtocol {
                 from: view,
                 balance: balanceString,
                 fee: feeString,
-                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                getToken: feeTokenOffer(
+                    for: fee?.payerAccountId,
+                    originAccountId: fee?.originAccountId,
+                    locale: locale
+                ),
                 locale: locale
             )
 
@@ -293,7 +310,11 @@ extension BaseDataValidatingFactoryProtocol {
                 minBalanceForOperation: feeAndMinBalanceString ?? "",
                 currentBalance: totalString ?? "",
                 needToAddBalance: needToAddString ?? "",
-                getToken: feeTokenOffer(for: feeTokenAsset, locale: locale),
+                getToken: feeTokenOffer(
+                    for: fee?.payerAccountId,
+                    originAccountId: fee?.originAccountId,
+                    locale: locale
+                ),
                 locale: locale
             )
 

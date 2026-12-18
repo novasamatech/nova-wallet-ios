@@ -77,9 +77,8 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
     ) -> CompoundOperationWrapper<Bool?> {
         guard let currentGraphProvider else { return .createWithResult(nil) }
 
-        let graphWrapper = currentGraphProvider.asyncWaitGraphWrapper()
-        let operation = ClosureOperation<Bool?> { [chainRegistry = assetExchangeParams.chainRegistry] in
-            let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+        let chainRegistry = assetExchangeParams.chainRegistry
+        return currentGraphProvider.asyncWaitGraphWrapper().mapped { graph in
             guard ExchangerCatalogueGate().matchesFundingRoutes(
                 to: destination, in: graph, availability: availability, chainRegistry: chainRegistry
             ) else {
@@ -88,9 +87,6 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
 
             return !graph.fetchAssetsIn(given: destination).isEmpty
         }
-
-        operation.addDependency(graphWrapper.targetOperation)
-        return graphWrapper.insertingTail(operation: operation)
     }
 
     func updateWallet(_ wallet: MetaAccountModel) {

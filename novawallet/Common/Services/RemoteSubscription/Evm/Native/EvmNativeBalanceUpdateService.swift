@@ -64,7 +64,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
         chainAssetId.chainId == KnowChainId.ethereum && block.updateDetectedAt != nil
     }
 
-    private func completeHeadUpdate(hasChanges: Bool?) {
+    private func finishUpdate(hasChanges: Bool?) {
         completeImmediate(nil)
 
         workQueue.async { [weak self] in
@@ -79,7 +79,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     private func didFail(_ error: Error) {
         if isCoalescedHeadUpdate {
             logger.error("Native balance update failed: \(error)")
-            completeHeadUpdate(hasChanges: nil)
+            finishUpdate(hasChanges: nil)
         } else {
             completeImmediate(error)
         }
@@ -107,31 +107,10 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
 
             switch result {
             case let .success(hasChanges):
-                if isCoalescedHeadUpdate {
-                    completeHeadUpdate(hasChanges: hasChanges)
-                } else {
-                    completeImmediate(nil)
-                    completion?(hasChanges)
-                }
+                finishUpdate(hasChanges: hasChanges)
             case let .failure(error):
                 didFail(error)
             }
-        }
-    }
-
-    private func extractBalance(from result: Result<String, Error>) -> BigUInt? {
-        switch result {
-        case let .success(balance):
-            let balanceValue = BigUInt.fromHexString(balance)
-
-            if balanceValue == nil {
-                logger.warning("Unexpected nil balance: \(chainAssetId)")
-            }
-
-            return balanceValue
-        case let .failure(error):
-            logger.error("Unexpected error: \(error)")
-            return nil
         }
     }
 
@@ -141,7 +120,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
         }
 
         return HeadCompletionGuard { [weak self, workQueue, mutex] in
-            dispatchInQueueWhenPossible(workQueue, locking: mutex) { [weak self] in
+            dispatchInConcurrent(queue: workQueue, locking: mutex) { [weak self] in
                 guard let self, isActive, isSyncing, queryId != nil, pendingHead == nil else {
                     return
                 }
@@ -168,27 +147,21 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
                     return
                 }
 
-                dispatchInQueueWhenPossible(workQueue, locking: mutex) { [weak self] in
-                    guard let self else {
-                        return
-                    }
+                dispatchInConcurrent(queue: workQueue, locking: mutex) { [weak self] in
+                    guard let self, isActive, isSyncing, queryId != nil else { return }
 
-                    if chainAssetId.chainId == KnowChainId.ethereum {
-                        guard isActive, isSyncing, queryId != nil else {
-                            return
+                    queryId = nil
+
+                    do {
+                        let value = try result.get()
+                        guard let balance = BigUInt.fromHexString(value) else {
+                            throw WalletRemoteQueryWrapperFactoryError.unexpectedBalanceValue
                         }
 
-                        queryId = nil
+                        handleAndComplete(balance: balance, holder: holder)
+                    } catch {
+                        didFail(error)
                     }
-
-                    guard let balance = extractBalance(from: result) else {
-                        if isCoalescedHeadUpdate {
-                            completeHeadUpdate(hasChanges: nil)
-                        }
-                        return
-                    }
-
-                    handleAndComplete(balance: balance, holder: holder)
                 }
             }
         } catch {
@@ -197,6 +170,8 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     }
 
     override func performSyncUp() {
+        guard isActive else { return }
+
         fetchBalance(for: holder)
     }
 

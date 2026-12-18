@@ -9,44 +9,34 @@ struct EvmSubmittedTransaction {
     let nonce: BigUInt?
 }
 
+enum EvmTrackedSubmissionError: Error {
+    case beforeBroadcast(Error)
+}
+
 private struct EvmSignedTransaction {
     let rawData: Data
     let nonce: BigUInt
+    let transactionHash: String
 
-    func resolveHash(
-        from sendResult: Result<String, Error>?,
-        trustsNodeAnswers: Bool,
-        logger: LoggerProtocol
-    ) throws -> String {
+    func checkAcknowledgment(_ sendResult: Result<String, Error>?, logger: LoggerProtocol) throws {
         switch sendResult {
-        case let .success(transactionHash) where trustsNodeAnswers:
-            return transactionHash
-        case let .success(transactionHash):
-            return localHash(replacing: transactionHash, logger: logger)
+        case let .success(hash):
+            if hash.lowercased() != transactionHash {
+                logger.warning("Evm send hash mismatch, watching local hash")
+            }
         case let .failure(error as TransactionSubmissionGuard.Rejected):
-            throw error
-        case let .failure(error as JSONRPCError)
-            where error.isDefinitiveEvmSendRejection(trustsNodePolicy: trustsNodeAnswers):
-            throw error
-        case let .failure(error):
-            logger.warning("Evm send outcome is uncertain, watching local hash: \(error)")
+            throw EvmTrackedSubmissionError.beforeBroadcast(error)
+        case let .failure(error as JSONRPCError):
+            if error.isDefinitiveEvmSendRejection {
+                throw error
+            }
+
+            logger.warning("Evm send uncertain (RPC \(error.code)), watching local hash")
+        case .failure:
+            logger.warning("Evm send uncertain, watching local hash")
         case .none:
             logger.warning("Evm send has no result, watching local hash")
         }
-
-        return try rawData.keccak256().toHex(includePrefix: true)
-    }
-
-    func localHash(replacing nodeHash: String, logger: LoggerProtocol) -> String {
-        guard let localHash = try? rawData.keccak256().toHex(includePrefix: true) else {
-            return nodeHash
-        }
-
-        if localHash.lowercased() != nodeHash.lowercased() {
-            logger.warning("Evm send answered a hash other than the local one, watching local hash")
-        }
-
-        return localHash
     }
 }
 
@@ -99,7 +89,6 @@ final class EvmTransactionService {
     let chainFormat: ChainFormat
     let evmChainId: String
     let operationQueue: OperationQueue
-    let trustsNodeAnswers: Bool
     let logger: LoggerProtocol
 
     init(
@@ -111,7 +100,6 @@ final class EvmTransactionService {
         nonceProvider: EvmNonceProviderProtocol,
         chain: ChainModel,
         operationQueue: OperationQueue,
-        trustsNodeAnswers: Bool = true,
         logger: LoggerProtocol = Logger.shared
     ) {
         self.accountId = accountId
@@ -123,7 +111,6 @@ final class EvmTransactionService {
         chainFormat = chain.chainFormat
         evmChainId = chain.evmChainId
         self.operationQueue = operationQueue
-        self.trustsNodeAnswers = trustsNodeAnswers
         self.logger = logger
     }
 
@@ -137,7 +124,6 @@ final class EvmTransactionService {
         chainFormat: ChainFormat,
         evmChainId: String,
         operationQueue: OperationQueue,
-        trustsNodeAnswers: Bool = true,
         logger: LoggerProtocol = Logger.shared
     ) {
         self.accountId = accountId
@@ -149,7 +135,6 @@ final class EvmTransactionService {
         self.chainFormat = chainFormat
         self.evmChainId = evmChainId
         self.operationQueue = operationQueue
-        self.trustsNodeAnswers = trustsNodeAnswers
         self.logger = logger
     }
 }
@@ -179,7 +164,11 @@ private extension EvmTransactionService {
                 })
                 .build()
 
-            return EvmSignedTransaction(rawData: rawData, nonce: nonce)
+            return try EvmSignedTransaction(
+                rawData: rawData,
+                nonce: nonce,
+                transactionHash: rawData.keccak256().toHex(includePrefix: true)
+            )
         }
 
         buildOperation.addDependency(nonceWrapper.targetOperation)
@@ -187,6 +176,26 @@ private extension EvmTransactionService {
         let dependencies = nonceWrapper.allOperations
 
         return CompoundOperationWrapper(targetOperation: buildOperation, dependencies: dependencies)
+    }
+
+    func createSendOperations(
+        _ closure: @escaping EvmTransactionBuilderClosure,
+        price: EvmTransactionPrice,
+        signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard? = nil
+    ) throws -> (CompoundOperationWrapper<EvmSignedTransaction>, BaseOperation<String>) {
+        let signed = try createSignedTransactionWrapper(closure, price: price, signer: signer)
+        let verified = submissionGuard?.verifying(signed, operationQueue: operationQueue) ?? signed
+
+        let send = operationFactory.createSendTransactionOperation {
+            let transaction = try verified.targetOperation.extractNoCancellableResultData()
+            try submissionGuard?.check()
+            return transaction.rawData
+        }
+
+        send.addDependency(verified.targetOperation)
+
+        return (verified, send)
     }
 }
 
@@ -203,44 +212,14 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
             let builder = EvmTransactionBuilder(address: address, chainId: evmChainId)
             let transaction = (try closure(builder)).buildTransaction()
 
-            let gasEstimationWrapper = gasLimitProvider.getGasLimitWrapper(for: transaction)
-            let defaultGasPriceWrapper = defaultGasPriceProvider.getGasPriceWrapper()
-            let eip1559PriceWrapper = maxPriorityGasPriceProvider?.getEip1559PriceWrapper()
+            let estimator = EvmFeeEstimator(
+                gasLimitProvider: gasLimitProvider,
+                dynamicProvider: maxPriorityGasPriceProvider,
+                legacyProvider: defaultGasPriceProvider,
+                operationQueue: operationQueue
+            )
 
-            let mapOperation = ClosureOperation<EvmFeeModel> {
-                let gasLimit = try gasEstimationWrapper.targetOperation.extractNoCancellableResultData()
-                let defaultGasPrice = try defaultGasPriceWrapper.targetOperation.extractNoCancellableResultData()
-                let eip1559 = try? eip1559PriceWrapper?.targetOperation.extractNoCancellableResultData()
-
-                return EvmFeeModel(
-                    gasLimit: gasLimit,
-                    defaultGasPrice: defaultGasPrice,
-                    eip1559: eip1559
-                )
-            }
-
-            mapOperation.addDependency(gasEstimationWrapper.targetOperation)
-            mapOperation.addDependency(defaultGasPriceWrapper.targetOperation)
-
-            if let eip1559PriceWrapper {
-                mapOperation.addDependency(eip1559PriceWrapper.targetOperation)
-            }
-
-            mapOperation.completionBlock = {
-                queue.async {
-                    do {
-                        let fee = try mapOperation.extractNoCancellableResultData()
-                        completionClosure(.success(fee))
-                    } catch {
-                        completionClosure(.failure(error))
-                    }
-                }
-            }
-
-            let operations = gasEstimationWrapper.allOperations + defaultGasPriceWrapper.allOperations +
-                (eip1559PriceWrapper?.allOperations ?? []) + [mapOperation]
-
-            operationQueue.addOperations(operations, waitUntilFinished: false)
+            estimator.estimate(for: transaction, runningIn: queue, completion: completionClosure)
         } catch {
             dispatchInQueueWhenPossible(queue) {
                 completionClosure(.failure(error))
@@ -256,17 +235,7 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
         completion completionClosure: @escaping EvmTransactionSubmitClosure
     ) {
         do {
-            let transactionWrapper = try createSignedTransactionWrapper(
-                closure,
-                price: price,
-                signer: signer
-            )
-
-            let sendOperation = operationFactory.createSendTransactionOperation {
-                try transactionWrapper.targetOperation.extractNoCancellableResultData().rawData
-            }
-
-            sendOperation.addDependency(transactionWrapper.targetOperation)
+            let (transactionWrapper, sendOperation) = try createSendOperations(closure, price: price, signer: signer)
 
             sendOperation.completionBlock = {
                 queue.async {
@@ -296,28 +265,23 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
         submissionGuard: TransactionSubmissionGuard?
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         do {
-            let signed = try createSignedTransactionWrapper(closure, price: price, signer: signer)
-            let transactionWrapper = submissionGuard?.verifying(signed, operationQueue: operationQueue) ?? signed
+            let (transactionWrapper, sendOperation) = try createSendOperations(
+                closure,
+                price: price,
+                signer: signer,
+                submissionGuard: submissionGuard
+            )
 
-            let sendOperation = operationFactory.createSendTransactionOperation {
-                let transaction = try transactionWrapper.targetOperation.extractNoCancellableResultData()
-                try submissionGuard?.check()
-                return transaction.rawData
-            }
+            let mapOperation = ClosureOperation<EvmSubmittedTransaction> { [accountId, logger] in
+                if case let .failure(error) = transactionWrapper.targetOperation.result {
+                    throw EvmTrackedSubmissionError.beforeBroadcast(error)
+                }
 
-            sendOperation.addDependency(transactionWrapper.targetOperation)
-
-            let mapOperation = ClosureOperation<EvmSubmittedTransaction> { [accountId, logger, trustsNodeAnswers] in
                 let signedTransaction = try transactionWrapper.targetOperation.extractNoCancellableResultData()
-
-                let transactionHash = try signedTransaction.resolveHash(
-                    from: sendOperation.result,
-                    trustsNodeAnswers: trustsNodeAnswers,
-                    logger: logger
-                )
+                try signedTransaction.checkAcknowledgment(sendOperation.result, logger: logger)
 
                 return EvmSubmittedTransaction(
-                    transactionHash: transactionHash,
+                    transactionHash: signedTransaction.transactionHash,
                     sender: accountId,
                     nonce: signedTransaction.nonce
                 )
@@ -330,7 +294,7 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
                 dependencies: transactionWrapper.allOperations + [sendOperation]
             )
         } catch {
-            return .createWithError(error)
+            return .createWithError(EvmTrackedSubmissionError.beforeBroadcast(error))
         }
     }
 

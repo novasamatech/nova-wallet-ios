@@ -8,7 +8,3 @@ enum AssetExchangeQuoteScope: Equatable {
         quote?.hasExchangeOperation == true ? .automatic : .onChain
     }
 }
-
-struct AssetExchangeQuoteOptions: Equatable {
-    var scope: AssetExchangeQuoteScope = .automatic
-}

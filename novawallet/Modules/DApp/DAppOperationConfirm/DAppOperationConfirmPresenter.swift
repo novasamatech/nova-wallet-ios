@@ -16,6 +16,8 @@ final class DAppOperationConfirmPresenter {
     let balanceViewModelFacade: BalanceViewModelFactoryFacadeProtocol
     let signAnalyticsContext: DAppSignAnalyticsContext?
 
+    private let showsMaximumFee: Bool
+    private var feeRevision = UUID()
     private var confirmationModel: DAppOperationConfirmModel?
     private var feeModel: FeeOutputModel?
     private var priceData: PriceData?
@@ -30,6 +32,7 @@ final class DAppOperationConfirmPresenter {
         chain: DAppEitherChain,
         signAnalyticsContext: DAppSignAnalyticsContext?,
         localizationManager: LocalizationManagerProtocol,
+        showsMaximumFee: Bool = false,
         logger: LoggerProtocol? = nil
     ) {
         self.interactor = interactor
@@ -39,6 +42,7 @@ final class DAppOperationConfirmPresenter {
         self.balanceViewModelFacade = balanceViewModelFacade
         self.chain = chain
         self.signAnalyticsContext = signAnalyticsContext
+        self.showsMaximumFee = showsMaximumFee
         self.logger = logger
 
         self.localizationManager = localizationManager
@@ -62,13 +66,13 @@ final class DAppOperationConfirmPresenter {
 
     private func provideFeeViewModel() {
         guard let feeModel = feeModel else {
-            view?.didReceive(feeViewModel: .loading)
+            view?.didReceive(feeViewModel: .loading(blocksConfirmation: showsMaximumFee))
             return
         }
 
         let assetInfo = confirmationModel?.feeAsset?.assetDisplayInfo ?? chain.utilityAssetBalanceInfo
 
-        guard feeModel.value.displayAmount > 0, let assetInfo else {
+        guard feeModel.value.amount > 0, let assetInfo else {
             view?.didReceive(feeViewModel: .empty)
             return
         }
@@ -81,7 +85,13 @@ final class DAppOperationConfirmPresenter {
             priceData: priceData
         ).value(for: selectedLocale)
 
-        view?.didReceive(feeViewModel: .loaded(value: viewModel))
+        let maximum = showsMaximumFee ? balanceViewModelFacade.amountFromValue(
+            targetAssetInfo: assetInfo,
+            value: feeModel.value.amount.decimal(assetInfo: assetInfo),
+            roundingMode: .up
+        ).value(for: selectedLocale) : nil
+
+        view?.didReceive(feeViewModel: .loaded(value: viewModel, maximum: maximum))
     }
 
     private func showConfirmationError(_ error: ErrorContentConvertible) {
@@ -115,17 +125,25 @@ extension DAppOperationConfirmPresenter: DAppOperationConfirmPresenterProtocol {
     }
 
     func confirm() {
+        guard !showsMaximumFee || feeModel != nil else {
+            return
+        }
+
         let optValidation = feeModel?.validationProvider?.getValidations(
             for: view,
             onRefresh: { [weak self] in
-                self?.interactor.estimateFee()
+                self?.refreshFee()
             },
             locale: selectedLocale
         )
 
         if let validation = optValidation {
-            DataValidationRunner(validators: [validation]).runValidation { [weak self] in
-                self?.interactor.confirm()
+            DataValidationRunner(validators: [validation]).runValidation { [weak self, feeRevision] in
+                guard let self, self.feeRevision == feeRevision, self.feeModel != nil else {
+                    return
+                }
+
+                self.interactor.confirm()
             }
         } else {
             interactor.confirm()
@@ -177,6 +195,8 @@ extension DAppOperationConfirmPresenter: DAppOperationConfirmInteractorOutputPro
     }
 
     func didReceive(feeResult: Result<FeeOutputModel, Error>) {
+        feeRevision = UUID()
+
         switch feeResult {
         case let .success(fee):
             feeModel = fee

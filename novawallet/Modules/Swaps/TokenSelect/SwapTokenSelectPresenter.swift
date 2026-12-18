@@ -23,7 +23,7 @@ final class SwapTokenSelectPresenter {
     private var selectedNetworks: Set<ChainModel.Id> = []
     private var query: String = ""
     private var list: SwapTokenSelectList?
-    private var pendingSelection: ChainAsset?
+    private var pendingChainAssetId: ChainAssetId?
     private var isFinished = false
     private var needsRoutesRefresh = false
     private var isRoutesRetryShown = false
@@ -106,7 +106,7 @@ private extension SwapTokenSelectPresenter {
     func provideList() {
         let params = SwapTokenSelectListViewModelParams(
             currentChainAssetId: context.current?.chainAssetId,
-            pendingChainAssetId: pendingSelection?.chainAssetId,
+            pendingChainAssetId: pendingChainAssetId,
             counterpartSymbol: context.counterpart?.asset.symbol,
             isSearching: !query.isEmpty,
             isFiltering: !selectedNetworks.isEmpty
@@ -168,6 +168,13 @@ private extension SwapTokenSelectPresenter {
         return items.first { $0.chainAsset.chainAssetId == chainAssetId }?.chainAsset
     }
 
+    func clearPendingSelection() {
+        if pendingChainAssetId != nil {
+            pendingChainAssetId = nil
+            provideList()
+        }
+    }
+
     func completeSelectionIfPossible(of chainAsset: ChainAsset) {
         guard context.counterpart != nil else {
             complete(with: .selected(chainAsset))
@@ -175,7 +182,7 @@ private extension SwapTokenSelectPresenter {
         }
 
         guard let swappable else {
-            pendingSelection = chainAsset
+            pendingChainAssetId = chainAsset.chainAssetId
             provideList()
             refreshRoutesIfFailed()
             return
@@ -199,7 +206,7 @@ private extension SwapTokenSelectPresenter {
 
     func finish() {
         isFinished = true
-        pendingSelection = nil
+        pendingChainAssetId = nil
         wireframe.close(view: view)
     }
 
@@ -267,6 +274,8 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
     }
 
     func selectToken(with chainAssetId: ChainAssetId) {
+        clearPendingSelection()
+
         guard !isFinished, let chainAsset = findChainAsset(for: chainAssetId) else {
             return
         }
@@ -310,11 +319,13 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
     }
 
     func didReceive(swappable: Set<ChainAssetId>) {
+        let pendingId = pendingChainAssetId
+        pendingChainAssetId = nil
         self.swappable = swappable
         rebuildList()
 
-        if let pendingSelection {
-            completeSelectionIfPossible(of: pendingSelection)
+        if let pendingId {
+            selectToken(with: pendingId)
         }
     }
 
@@ -337,10 +348,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
 
         needsRoutesRefresh = true
 
-        if pendingSelection != nil {
-            pendingSelection = nil
-            provideList()
-        }
+        clearPendingSelection()
 
         guard !isRoutesRetryShown else {
             return
