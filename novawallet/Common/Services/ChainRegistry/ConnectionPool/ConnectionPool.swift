@@ -109,10 +109,7 @@ extension ConnectionPool: ConnectionPoolProtocol {
 
     func setupConnection(for chain: ChainModel) throws -> ChainConnection {
         mutex.lock()
-
-        defer {
-            mutex.unlock()
-        }
+        defer { mutex.unlock() }
 
         clearUnusedConnections()
 
