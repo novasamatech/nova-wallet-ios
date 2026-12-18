@@ -166,9 +166,17 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
             return false
         }
 
-        // Allow every in-chain swap and every configured transfer, even while pools or metadata are loading.
+        // Keep unresolved transfers and all possible in-chain swaps while metadata or pools are loading.
         let connections = xcmTransfers.reduce(into: [ChainModel.Id: Set<ChainModel.Id>]()) { result, entry in
-            result[entry.key.chainId, default: []].formUnion(entry.value.map(\.chainId))
+            var targets = entry.value
+            if entry.key.chainId != origin.chainId, let edges = model.connections[entry.key] {
+                let firstHopOnly = edges.filter {
+                    $0.type == .crossChain && $0.requiresOriginKeepAliveOnIntermediatePosition()
+                }
+                targets.subtract(firstHopOnly.map(\.destination))
+            }
+
+            result[entry.key.chainId, default: []].formUnion(targets.map(\.chainId))
         }
         let graph = GraphModelFactory.createFromConnections([connections])
 
