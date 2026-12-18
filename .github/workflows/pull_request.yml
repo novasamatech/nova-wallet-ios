@@ -26,13 +26,14 @@ env:
 jobs:
   build:
     name: Build app
+    # The signed device archive duplicates the compile the test job already does, and
+    # "Distribute to Firebase" archives every develop push. Keep it for release PRs only.
+    if: github.base_ref == 'main'
     runs-on: macos-26
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup iOS Environment
         uses: ./.github/actions/install
