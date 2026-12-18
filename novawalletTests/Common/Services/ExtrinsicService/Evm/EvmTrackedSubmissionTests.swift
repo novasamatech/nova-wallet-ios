@@ -269,6 +269,7 @@ final class EvmTransactionTestEngine: TestJSONRPCEngine {
         completion: ((Result<T, Error>) -> Void)?
     ) throws -> UInt16 {
         methods.append(method)
+        let requestId = UInt16(methods.count)
         if let argument = (params as? [String])?.first {
             payload = try Data(hexString: argument)
         }
@@ -285,7 +286,7 @@ final class EvmTransactionTestEngine: TestJSONRPCEngine {
             deliver()
         }
 
-        return UInt16(methods.count)
+        return requestId
     }
 
     override func cancelForIdentifiers(_: [UInt16]) {
