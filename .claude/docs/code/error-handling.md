@@ -21,6 +21,8 @@ protocol AssetReceiveInteractorOutputProtocol: AnyObject {
   not as a catch-all for domain problems.
 - Never surface a raw `Error` to the Presenter when the module can distinguish causes — the
   distinction is what lets the UI offer the right recovery.
+- A failure that is one kind carrying fields the UI uses to offer a fix is a `struct …: Error`
+  (e.g. `AssetExchangeTradeLimitFailure`); distinct kinds stay enum cases.
 
 ## Presenting Errors
 
@@ -82,10 +84,14 @@ flows.
 ## Failure Policy
 
 1. **Throw instead of force-unwrapping.** `guard let … else { throw SomeError.x }`. Force unwraps in
-   non-test code are a review blocker; the only accepted `fatalError`s are the
+   non-test code are a review blocker, except R.swift asset lookups where the API needs a
+   non-optional (`R.color.colorX()!`); the only accepted `fatalError`s are the
    `init?(coder:)` stubs and `ViewHolder.rootView`'s type assertion.
 2. **No silent fallbacks.** Never `try?` a decode into a default value, never `?? 0` a balance, never
-   swallow an error in a completion handler. If data is missing, propagate it.
+   swallow an error in a completion handler. If required data is missing, propagate it. Only an
+   optional input (enrichment the flow can do without) may fall back, and visibly: a
+   `logger.warning(…)` (e.g. `SwapSetupPrefillResolver` without the config's default pair) or a
+   named state (e.g. `SwapPoolTradeLimitCheck.minBalanceUnavailable`).
 3. **Errors propagate through operations** via `extractNoCancellableResultData()`; do not convert a
    failed wrapper into an empty result.
 4. **Cancellation is not an error.** `CancellableCallStore` drops late callbacks; don't report a
@@ -116,7 +122,8 @@ and chain ids are fine.
 
 1. Typed error enums per domain; `CommonError` only for infrastructure.
 2. `ErrorPresentable` + `ErrorContentConvertible` for anything the user sees; localized copy always.
-3. No force unwraps, no silent fallbacks, no `try?`-to-default.
+3. No force unwraps (R.swift asset lookups aside), no silent fallbacks, no `try?`-to-default; an
+   optional input falls back only with a warning log or a named state.
 4. Preconditions on user actions are `DataValidating` validators.
 5. Logger is injected, never `Logger.shared` inside a method body.
 6. No secrets in logs or error messages.
