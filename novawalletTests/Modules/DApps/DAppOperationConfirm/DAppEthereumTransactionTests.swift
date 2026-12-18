@@ -11,16 +11,23 @@ final class DAppEthereumTransactionTests: XCTestCase {
         eip1559: .nova(baseFee: 10_000_000_000, nodeTip: 1_000_000_000)
     )
 
-    func testBrowserAndWalletConnectUseTheSameSignedTerms() throws {
-        for tip in ["0x0", "0x3b9aca00"] {
-            let json = request([
-                "type": .unsignedIntValue(2),
-                "gasLimit": .stringValue("0x5208"),
-                "maxFeePerGas": .stringValue("0x2cb417800"),
-                "maxPriorityFeePerGas": .stringValue(tip)
-            ])
+    func testParserAndWalletConnectPreserveDynamicTerms() throws {
+        let cases: [(tip: String, accessList: JSON?, fee: BigUInt)] = [
+            ("0x0", nil, 250_000_000_000_000),
+            ("0x3b9aca00", nil, 275_000_000_000_000),
+            // 10 gwei base + 3 gwei tip exceeds the 12 gwei cap.
+            ("0xb2d05e00", .arrayValue([]), 300_000_000_000_000)
+        ]
 
-            try checkDynamic(json, tip: tip)
+        for row in cases {
+            var fields: [String: JSON] = [
+                "type": .unsignedIntValue(2),
+                "gasLimit": .stringValue("0x61a8"),
+                "maxFeePerGas": .stringValue("0x2cb417800"),
+                "maxPriorityFeePerGas": .stringValue(row.tip)
+            ]
+            fields["accessList"] = row.accessList
+            let json = request(fields)
 
             for method in [WalletConnectMethod.ethSignTransaction, .ethSendTransaction] {
                 let operation = try WalletConnectSignModelFactory.createOperationData(
@@ -30,48 +37,44 @@ final class DAppEthereumTransactionTests: XCTestCase {
                     method: method
                 )
 
-                XCTAssertEqual(operation, json)
-                try checkDynamic(operation, tip: tip)
+                XCTAssertEqual(operation, json, "\(method) with tip \(row.tip)")
             }
+
+            try checkDynamic(json, tip: row.tip, expectedFee: row.fee)
         }
     }
 
-    func testAutomaticAndExplicitLegacy() throws {
-        let automaticTx = try parse([:])
-        let quote = try automaticTx.resolveFee(using: automatic)
-        XCTAssertEqual(quote.reserve, automatic.reserve)
-
-        let legacy = try parse(["gasPrice": .stringValue("0x28fa6ae00"), "gas": .stringValue("0x5208")])
-        let price = try legacy.resolveFee(using: automatic).transactionPrice
-        let details = try rendered(legacy.details(for: price))
-        XCTAssertNil(details.maxFeePerGas)
-        XCTAssertEqual(details.gasPrice?.stringValue, "0x28fa6ae00")
-        let bytes = try signed(legacy, price: price)
-        let fields = try XCTUnwrap(RLP.decode(bytes)?[0])
-        XCTAssertEqual(fields.count, 9)
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[1]?.data)), 11_000_000_000)
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), 21000)
-    }
-
     func testLegacyEnvelopeUsesTheSameReferenceAsAnImplicitLegacyRequest() throws {
-        let gasPrice = JSON.unsignedIntValue(17_000_000_000)
-        let explicit = try parse(["type": .stringValue("0x0"), "gasPrice": gasPrice])
-        let implicit = try parse(["gasPrice": gasPrice])
+        let gasPrice = JSON.stringValue("0x3f5476a00")
+        let gas = JSON.stringValue("0x61a8")
+        let explicit = try parse(["type": .stringValue("0x0"), "gasPrice": gasPrice, "gas": gas])
+        let implicit = try parse(["gasPrice": gasPrice, "gas": gas])
         let explicitQuote = try explicit.resolveFee(using: automatic)
         let implicitQuote = try implicit.resolveFee(using: automatic)
 
         XCTAssertEqual(explicitQuote.highFeeReference(comparedTo: automatic), automatic.fee)
         XCTAssertEqual(implicitQuote.highFeeReference(comparedTo: automatic), automatic.fee)
-        XCTAssertEqual(
-            try signed(explicit, price: explicitQuote.transactionPrice),
-            try signed(implicit, price: implicitQuote.transactionPrice)
-        )
+
+        let details = try rendered(implicit.details(for: implicitQuote.transactionPrice))
+        XCTAssertNil(details.maxFeePerGas)
+        XCTAssertEqual(details.gasPrice, gasPrice)
+        XCTAssertEqual(details.gas, gas)
+
+        let bytes = try signed(implicit, price: implicitQuote.transactionPrice)
+        XCTAssertEqual(try signed(explicit, price: explicitQuote.transactionPrice), bytes)
+        let fields = try XCTUnwrap(RLP.decode(bytes)?[0])
+        XCTAssertEqual(fields.count, 9)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[1]?.data)), 17_000_000_000)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), 25_000)
 
         let low = try parse(["type": .unsignedIntValue(0), "gasPrice": .unsignedIntValue(9_000_000_000)])
-        XCTAssertThrowsError(try low.resolveFee(using: automatic))
+        assertBadField("gasPrice", try low.resolveFee(using: automatic))
     }
 
     func testLegacyEnvelopeWithoutPricingUsesAutomaticExpectedPrice() throws {
+        let untyped = try parse([:]).resolveFee(using: automatic)
+        XCTAssertEqual(untyped.reserve, automatic.reserve)
+
         let transaction = try parse(["type": .unsignedIntValue(0)])
         let quote = try transaction.resolveFee(using: automatic)
         XCTAssertNil(quote.eip1559)
@@ -95,26 +98,31 @@ final class DAppEthereumTransactionTests: XCTestCase {
     }
 
     func testRejectsUnsupportedAndInconsistentRequests() throws {
-        let fields: [[String: JSON]] = [
-            ["type": .unsignedIntValue(1)], ["chainId": .stringValue("0x2")],
-            ["gas": .stringValue("0x1"), "gasLimit": .stringValue("0x2")],
-            ["gasPrice": .null], ["gasPrice": .stringValue("0x0")],
-            ["maxFeePerGas": .stringValue("0x1")], ["maxPriorityFeePerGas": .stringValue("0x0")],
-            ["gasPrice": .stringValue("0x1"), "maxFeePerGas": .stringValue("0x1")],
-            ["type": .unsignedIntValue(2), "gasPrice": .stringValue("0x1")],
-            ["accessList": .arrayValue([.dictionaryValue([:])])], ["authorizationList": .arrayValue([])],
-            ["maxFeePerGas": .stringValue("0x1"), "maxPriorityFeePerGas": .stringValue("0x2")]
+        let cases: [(rejected: String, fields: [String: JSON])] = [
+            ("type", ["type": .unsignedIntValue(1)]),
+            ("chainId", ["chainId": .stringValue("0x2")]),
+            ("gas", ["gas": .stringValue("0x1"), "gasLimit": .stringValue("0x2")]),
+            ("input", ["data": .stringValue("0x01"), "input": .stringValue("0x02")]),
+            ("gasPrice", ["gasPrice": .null]),
+            ("gasPrice", ["gasPrice": .stringValue("0x0")]),
+            ("maxFeePerGas", ["maxFeePerGas": .stringValue("0x1")]),
+            ("maxFeePerGas", ["maxPriorityFeePerGas": .stringValue("0x0")]),
+            ("gasPrice", ["gasPrice": .stringValue("0x1"), "maxFeePerGas": .stringValue("0x1")]),
+            ("type", ["type": .unsignedIntValue(2), "gasPrice": .stringValue("0x1")]),
+            ("accessList", ["accessList": .arrayValue([.dictionaryValue([:])])]),
+            ("root", ["authorizationList": .arrayValue([])]),
+            ("maxFeePerGas", ["maxFeePerGas": .stringValue("0x1"), "maxPriorityFeePerGas": .stringValue("0x2")])
         ]
 
-        for field in fields {
-            XCTAssertThrowsError(try parse(field))
+        for row in cases {
+            assertBadField(row.rejected, try parse(row.fields), "\(row.fields)")
         }
 
         let low: [String: JSON] = ["maxFeePerGas": .stringValue("0x1"), "maxPriorityFeePerGas": .stringValue("0x0")]
-        XCTAssertThrowsError(try DAppEthereumTransaction(json: request(low), chainId: "0x1", forcesLegacy: true))
+        assertBadField("type", try DAppEthereumTransaction(json: request(low), chainId: "0x1", forcesLegacy: true))
         let transaction = try parse(low)
-        XCTAssertThrowsError(try transaction.resolveFee(using: automatic))
-        XCTAssertThrowsError(try transaction.resolveFee(using: automatic.forcingLegacy()))
+        assertBadField("maxFeePerGas", try transaction.resolveFee(using: automatic))
+        assertBadField("maxFeePerGas", try transaction.resolveFee(using: automatic.forcingLegacy()))
     }
 
     func testWarnsAtExactlyOneAndAHalfTimesEitherTotal() throws {
@@ -166,27 +174,45 @@ private extension DAppEthereumTransactionTests {
             .build()
     }
 
-    func checkDynamic(_ json: JSON, tip: String) throws {
+    func assertBadField<T>(
+        _ field: String,
+        _ expression: @autoclosure () throws -> T,
+        _ message: String = "",
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let label = "Expected rejection of \(field) \(message)"
+        XCTAssertThrowsError(try expression(), label, file: file, line: line) { error in
+            guard case let DAppOperationConfirmInteractorError.extrinsicBadField(name) = error else {
+                return XCTFail("Expected bad field \(field), got \(error) \(message)", file: file, line: line)
+            }
+            XCTAssertEqual(name, field, message, file: file, line: line)
+        }
+    }
+
+    func checkDynamic(_ json: JSON, tip: String, expectedFee: BigUInt) throws {
+        let label = "Priority fee \(tip)"
         let transaction = try DAppEthereumTransaction(json: json, chainId: "0x1", forcesLegacy: false)
         let quote = try transaction.resolveFee(using: automatic)
         let details = try rendered(transaction.details(for: quote.transactionPrice))
-        XCTAssertEqual(details.maxPriorityFeePerGas?.stringValue, tip)
-        XCTAssertEqual(details.maxFeePerGas?.stringValue, "0x2cb417800")
-        XCTAssertEqual(quote.reserve, 252_000_000_000_000)
-        XCTAssertNil(details.gasPrice)
+        XCTAssertEqual(details.maxPriorityFeePerGas?.stringValue, tip, label)
+        XCTAssertEqual(details.maxFeePerGas?.stringValue, "0x2cb417800", label)
+        XCTAssertEqual(details.gas?.stringValue, "0x61a8", label)
+        XCTAssertEqual(quote.fee, expectedFee, label)
+        XCTAssertEqual(quote.reserve, 300_000_000_000_000, label)
+        XCTAssertNil(details.gasPrice, label)
 
         let bytes = try signed(transaction, price: quote.transactionPrice)
-        XCTAssertEqual(bytes.first, 2)
-        let fields = try XCTUnwrap(RLP.decode(Data(bytes.dropFirst()))?[0])
-        XCTAssertEqual(fields.count, 12)
-        XCTAssertEqual(details.accessList, .arrayValue([]))
-        guard case .noItem = try XCTUnwrap(fields[8]).content else {
-            return XCTFail("Expected an empty signed access list")
+        XCTAssertEqual(bytes.first, 2, label)
+        let fields = try XCTUnwrap(RLP.decode(Data(bytes.dropFirst()))?[0], label)
+        XCTAssertEqual(fields.count, 12, label)
+        XCTAssertEqual(details.accessList, .arrayValue([]), label)
+        guard case .noItem = try XCTUnwrap(fields[8], label).content else {
+            return XCTFail("Expected an empty signed access list for tip \(tip)")
         }
 
-        XCTAssertEqual(details.gas?.stringValue, BigUInt(try XCTUnwrap(fields[4]?.data)).toHexString())
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), BigUInt.fromHexString(tip))
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[3]?.data)), 12_000_000_000)
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[4]?.data)), 21000)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), BigUInt.fromHexString(tip), label)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[3]?.data)), 12_000_000_000, label)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[4]?.data)), 25_000, label)
     }
 }

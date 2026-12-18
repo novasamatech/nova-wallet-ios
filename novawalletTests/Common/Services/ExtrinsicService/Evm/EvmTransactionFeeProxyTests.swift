@@ -14,52 +14,43 @@ final class EvmTransactionFeeProxyTests: XCTestCase {
 
     private var received: [BigUInt] = []
 
-    func testInvalidatingRequotesTheSameInputInBothDirections() {
+    func testInvalidatingDropsInFlightCreateAndRequotesCachedClaim() throws {
         XCTAssertEqual(dynamic.fee, legacy.fee)
-        estimate("max")
-        service.requests[0](.success(legacy))
-        estimate("max")
+        estimate("claim")
+        let claim = try XCTUnwrap(service.requests[safe: 0])
+        claim(.success(legacy))
+        estimate("claim")
         XCTAssertEqual(service.requests.count, 1)
         XCTAssertEqual(received, [legacy.reserve, legacy.reserve])
 
+        estimate("create")
+        let create = try XCTUnwrap(service.requests[safe: 1])
         proxy.invalidate()
-        estimate("max")
-        service.requests[1](.success(dynamic))
+        create(.success(legacy))
+        XCTAssertEqual(received, [legacy.reserve, legacy.reserve], "Invalidated create delivered a quote")
 
-        proxy.invalidate()
-        estimate("max")
-        service.requests[2](.success(legacy))
-        XCTAssertEqual(received, [legacy.reserve, legacy.reserve, dynamic.reserve, legacy.reserve])
+        estimate("claim")
+        let refreshedClaim = try XCTUnwrap(service.requests[safe: 2])
+        refreshedClaim(.success(dynamic))
+        XCTAssertEqual(received, [legacy.reserve, legacy.reserve, dynamic.reserve])
     }
 
-    func testLateResultsAreIgnoredEvenWhenTheInputIsReused() {
+    func testLateResultsAreIgnoredEvenWhenTheInputIsReused() throws {
         estimate("max")
+        let firstMax = try XCTUnwrap(service.requests[safe: 0])
         estimate("half")
+        let half = try XCTUnwrap(service.requests[safe: 1])
         estimate("max")
+        let currentMax = try XCTUnwrap(service.requests[safe: 2])
         estimate("max")
         XCTAssertEqual(service.requests.count, 3)
 
-        service.requests[2](.success(dynamic))
-        service.requests[1](.failure(CommonError.dataCorruption))
-        service.requests[0](.success(legacy))
+        currentMax(.success(dynamic))
+        half(.failure(CommonError.dataCorruption))
+        firstMax(.success(legacy))
         estimate("max")
 
         XCTAssertEqual(received, [dynamic.reserve, dynamic.reserve])
-    }
-
-    func testInvalidatingIgnoresBothStagesOfTheOldGiftQuote() {
-        estimate("claim")
-        service.requests[0](.success(legacy))
-        estimate("create")
-        proxy.invalidate()
-
-        estimate("claim")
-        service.requests[2](.success(dynamic))
-        estimate("create")
-        service.requests[1](.success(legacy))
-        service.requests[3](.success(dynamic))
-
-        XCTAssertEqual(received, [legacy.reserve, dynamic.reserve, dynamic.reserve])
     }
 
     private func estimate(_ key: String) {
