@@ -48,6 +48,7 @@ private extension SwapOperationViewController {
 
         rowControls = [
             (detailsView.rateCell, .rate),
+            (detailsView.routeCell, .route),
             (detailsView.networkFeeCell, .networkFee),
             (detailsView.accountCell, .account),
             (detailsView.recipientCell, .recipient),

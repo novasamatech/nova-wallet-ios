@@ -7,6 +7,15 @@ final class SwapOperationWireframe: SwapOperationWireframeProtocol {
         self.flowState = flowState
     }
 
+    func showRoute(from view: SwapOperationViewProtocol, context: SwapOperationContext) {
+        guard let route = SwapRouteDetailsViewFactory.createView(source: .history(context), state: flowState) else {
+            return
+        }
+
+        let navigationController = NovaNavigationController(rootViewController: route.controller)
+        view.controller.presentWithCardLayout(navigationController, animated: true)
+    }
+
     func showSwapSetup(from view: SwapOperationViewProtocol?, state: SwapSetupInitState) {
         guard let swapView = SwapSetupViewFactory.createView(
             state: flowState,

@@ -12,10 +12,12 @@ protocol SwapOperationPresenterProtocol: AnyObject {
 
 protocol SwapOperationWireframeProtocol: AlertPresentable, ErrorPresentable, AddressOptionsPresentable,
     OperationIdOptionsPresentable, ShortTextInfoPresentable, CopyPresentable, WebPresentable {
+    func showRoute(from view: SwapOperationViewProtocol, context: SwapOperationContext)
     func showSwapSetup(from view: SwapOperationViewProtocol?, state: SwapSetupInitState)
 }
 
 enum SwapOperationRow {
+    case route
     case rate
     case networkFee
     case account

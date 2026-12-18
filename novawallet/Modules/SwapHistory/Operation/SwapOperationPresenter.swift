@@ -75,6 +75,20 @@ private extension SwapOperationPresenter {
         view?.didReceive(viewModel: viewModelFactory.createViewModel(from: context, locale: selectedLocale))
     }
 
+    func showRoute(from view: SwapOperationViewProtocol) {
+        guard let context, context.record.routeGroup == .changeNow else { return }
+
+        wireframe.showRoute(from: view, context: context)
+    }
+
+    func showRate(from view: SwapOperationViewProtocol) {
+        if record?.routeGroup == .changeNow {
+            wireframe.showExchangerRateInfo(from: view)
+        } else {
+            wireframe.showRateInfo(from: view, commissionRate: nil)
+        }
+    }
+
     func repeatOperation(with context: SwapOperationContext) {
         let prefill = SwapRepeatPrefill.resolve(
             routeKind: context.record.routeKind,
@@ -112,10 +126,10 @@ extension SwapOperationPresenter: SwapOperationPresenterProtocol {
         }
 
         switch row {
-        case .rate where record?.routeGroup == .changeNow:
-            wireframe.showExchangerRateInfo(from: view)
+        case .route:
+            showRoute(from: view)
         case .rate:
-            wireframe.showRateInfo(from: view, commissionRate: nil)
+            showRate(from: view)
         case .networkFee:
             wireframe.showFeeInfo(from: view)
         case .exchangeId:
@@ -201,7 +215,7 @@ private extension SwapOperationContext {
             return order.flatMap { order in
                 order.tracked.refundTxHash.map { ($0, chains[order.payAsset.chainId]) }
             }
-        case .rate, .networkFee, .exchangeId:
+        case .rate, .route, .networkFee, .exchangeId:
             return nil
         }
     }

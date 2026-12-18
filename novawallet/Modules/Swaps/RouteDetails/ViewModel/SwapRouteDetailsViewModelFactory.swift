@@ -2,6 +2,8 @@ import Foundation
 import Foundation_iOS
 
 protocol SwapRouteDetailsViewModelFactoryProtocol {
+    func createHistoryViewModel(from context: SwapOperationContext, locale: Locale) -> SwapRouteDetailsViewModel
+
     func createViewModel(
         for operation: AssetExchangeMetaOperationProtocol,
         fee: AssetExchangeOperationFee?,
@@ -62,7 +64,7 @@ private extension SwapRouteDetailsViewModelFactory {
 
     func createAmountItem(
         from chainAsset: ChainAsset,
-        amount: Balance,
+        amount: Balance?,
         isEstimate: Bool = false,
         locale: Locale
     ) -> AssetAmountRouteItemView.ViewModel {
@@ -72,14 +74,18 @@ private extension SwapRouteDetailsViewModelFactory {
             from: assetDisplayInfo
         )
 
-        let amount = balanceViewModelFacade.amountFromValue(
+        guard let amount else {
+            return .init(imageViewModel: imageViewModel, amount: chainAsset.asset.symbol)
+        }
+
+        let formatted = balanceViewModelFacade.amountFromValue(
             targetAssetInfo: assetDisplayInfo,
             value: amount.decimal(assetInfo: assetDisplayInfo)
         ).value(for: locale)
 
         return AssetAmountRouteItemView.ViewModel(
             imageViewModel: imageViewModel,
-            amount: isEstimate ? amount.approximatelyEqual() : amount
+            amount: isEstimate ? formatted.approximatelyEqual() : formatted
         )
     }
 
@@ -184,21 +190,135 @@ extension SwapRouteDetailsViewModelFactory: SwapRouteDetailsViewModelFactoryProt
         recipient: AccountAddress?,
         locale: Locale
     ) -> [SwapRouteDetailsItemContent.ViewModel] {
+        let exchange = Exchange(
+            assetIn: params.operation.assetIn,
+            assetOut: params.operation.assetOut,
+            amountIn: params.netAmountIn,
+            amountOut: params.netAmountOut,
+            isEstimate: true,
+            fee: createFee(from: params.fee, chain: params.operation.assetIn.chain, locale: locale),
+            recipient: recipient
+        )
+
+        return exchangeRows(exchange, locale: locale)
+    }
+
+    func createHistoryViewModel(from context: SwapOperationContext, locale: Locale) -> SwapRouteDetailsViewModel {
+        let record = context.record
+        let legs = record.legs
+        let assets = [context.payAsset] + legs.map {
+            context.chains[$0.assetOut.chainId]?.chainAsset(for: $0.assetOut.assetId)
+        }
+
+        return legs.enumerated().flatMap { index, leg -> SwapRouteDetailsViewModel in
+            guard let input = assets[index], let output = assets[index + 1] else {
+                return []
+            }
+
+            let amountIn = historyAmount(at: index, context: context)
+            let amountOut = historyAmount(at: index + 1, context: context)
+
+            if leg.label == .exchange {
+                let exchange = Exchange(
+                    assetIn: input,
+                    assetOut: output,
+                    amountIn: amountIn,
+                    amountOut: amountOut,
+                    isEstimate: context.receivedAmount == nil,
+                    fee: historyFee(context, locale: locale),
+                    recipient: context.order?.payoutAddress
+                )
+
+                return exchangeRows(exchange, locale: locale)
+            }
+
+            let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+            let pay = createAmountItem(from: input, amount: amountIn, locale: locale)
+            let receive = createAmountItem(from: output, amount: amountOut, locale: locale)
+            let isSwap = leg.label == .swap
+
+            return [.init(
+                type: isSwap ? strings.swapsLabelSwap() : strings.swapsLabelTransfer(),
+                amountItems: isSwap ? [pay, receive] : [amountOut != nil ? receive : pay],
+                fee: "",
+                networkItems: isSwap ? [input.chain.name] : [input.chain.name, output.chain.name]
+            )]
+        }
+    }
+}
+
+private extension SwapRouteDetailsViewModelFactory {
+    struct Exchange {
+        let assetIn: ChainAsset
+        let assetOut: ChainAsset
+        let amountIn: Balance?
+        let amountOut: Balance?
+        let isEstimate: Bool
+        let fee: String
+        let recipient: AccountAddress?
+    }
+
+    func historyAmount(at index: Int, context: SwapOperationContext) -> Balance? {
+        let record = context.record
+        if index == 0 {
+            return record.amountIn
+        } else if index == record.legs.count {
+            return context.receivedAmount ?? record.amountOutEstimate
+        } else if record.legs[index].label == .exchange {
+            return context.order?.payAmount.balance(precision: context.depositAsset.asset.precision, rounding: .floor)
+        }
+
+        return nil
+    }
+
+    func historyFee(_ context: SwapOperationContext, locale: Locale) -> String {
+        guard
+            context.record.legs.count == 1,
+            let fee = context.record.networkFee,
+            let feeAsset = context.feeAsset else {
+            return ""
+        }
+
+        let amount = balanceViewModelFacade.balanceFromPrice(
+            targetAssetInfo: feeAsset.assetDisplayInfo,
+            amount: fee.decimal(assetInfo: feeAsset.assetDisplayInfo),
+            priceData: context.price(for: feeAsset)
+        ).value(for: locale)
+
+        return R.string(preferredLanguages: locale.rLanguages).localizable.commonFeeAmountPrefixed(
+            amount.price ?? amount.amount
+        )
+    }
+
+    func rate(for exchange: Exchange, locale: Locale) -> String {
+        guard let amountIn = exchange.amountIn, let amountOut = exchange.amountOut else {
+            return ""
+        }
+
+        return SwapBaseViewModelFactory.rateViewModel(
+            from: RateParams(
+                assetDisplayInfoIn: exchange.assetIn.assetDisplayInfo,
+                assetDisplayInfoOut: exchange.assetOut.assetDisplayInfo,
+                amountIn: amountIn,
+                amountOut: amountOut
+            ),
+            facade: balanceViewModelFacade,
+            locale: locale
+        )
+    }
+
+    func exchangeRows(_ exchange: Exchange, locale: Locale) -> SwapRouteDetailsViewModel {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let provider = ExchangerProviderInfo.name
-        let operation = params.operation
-        let netAmountIn = params.netAmountIn
-        let netAmountOut = params.netAmountOut
-
-        let amountIn = createAmountItem(from: operation.assetIn, amount: netAmountIn, locale: locale)
+        let amountIn = createAmountItem(from: exchange.assetIn, amount: exchange.amountIn, locale: locale)
         let amountOut = createAmountItem(
-            from: operation.assetOut,
-            amount: netAmountOut,
-            isEstimate: true,
+            from: exchange.assetOut,
+            amount: exchange.amountOut,
+            isEstimate: exchange.isEstimate,
             locale: locale
         )
 
-        let recipientDetails = recipient.map {
+        let recipientDetails = exchange.recipient.map {
             strings.swapsExchangerRouteRecipient(
                 $0.truncated(prefix: Constants.recipientPrefix, suffix: Constants.recipientSuffix)
             )
@@ -208,29 +328,20 @@ extension SwapRouteDetailsViewModelFactory: SwapRouteDetailsViewModelFactoryProt
             SwapRouteDetailsItemContent.ViewModel(
                 type: strings.swapsLabelTransfer(),
                 amountItems: [amountIn],
-                fee: createFee(from: params.fee, chain: operation.assetIn.chain, locale: locale),
-                networkItems: [operation.assetIn.chain.name, provider]
+                fee: exchange.fee,
+                networkItems: [exchange.assetIn.chain.name, provider]
             ),
             SwapRouteDetailsItemContent.ViewModel(
                 type: strings.swapsLabelSwap(),
                 amountItems: [amountIn, amountOut],
-                fee: SwapBaseViewModelFactory.rateViewModel(
-                    from: RateParams(
-                        assetDisplayInfoIn: operation.assetIn.assetDisplayInfo,
-                        assetDisplayInfoOut: operation.assetOut.assetDisplayInfo,
-                        amountIn: netAmountIn,
-                        amountOut: netAmountOut
-                    ),
-                    facade: balanceViewModelFacade,
-                    locale: locale
-                ),
+                fee: rate(for: exchange, locale: locale),
                 networkItems: [provider]
             ),
             SwapRouteDetailsItemContent.ViewModel(
                 type: strings.swapsLabelTransfer(),
                 amountItems: [amountOut],
                 fee: recipientDetails ?? "",
-                networkItems: [provider, operation.assetOut.chain.name]
+                networkItems: [provider, exchange.assetOut.chain.name]
             )
         ]
     }

@@ -2,37 +2,44 @@ import Foundation
 import Foundation_iOS
 
 final class SwapRouteDetailsPresenter {
+    enum Source {
+        case quote(AssetExchangeQuote, fee: AssetExchangeFee?, recipient: AccountAddress?)
+        case history(SwapOperationContext)
+    }
+
     weak var view: SwapRouteDetailsViewProtocol?
 
     let wireframe: SwapRouteDetailsWireframeProtocol
-    let quote: AssetExchangeQuote
-    let fee: AssetExchangeFee?
-    let prices: [ChainAssetId: PriceData]
-    let exchangerRecipient: AccountAddress?
+    let source: Source
     let exchangerTermsURL: URL
     let viewModelFactory: SwapRouteDetailsViewModelFactoryProtocol
 
     init(
         wireframe: SwapRouteDetailsWireframeProtocol,
-        quote: AssetExchangeQuote,
-        fee: AssetExchangeFee?,
-        prices: [ChainAssetId: PriceData],
-        exchangerRecipient: AccountAddress?,
+        source: Source,
         exchangerTermsURL: URL,
         viewModelFactory: SwapRouteDetailsViewModelFactoryProtocol,
         localizationManager: LocalizationManagerProtocol
     ) {
         self.wireframe = wireframe
-        self.quote = quote
-        self.fee = fee
-        self.prices = prices
-        self.exchangerRecipient = exchangerRecipient
+        self.source = source
         self.exchangerTermsURL = exchangerTermsURL
         self.viewModelFactory = viewModelFactory
         self.localizationManager = localizationManager
     }
 
     private func provideViewModel() {
+        switch source {
+        case let .history(context):
+            view?.didReceiveExchangerNote(isVisible: true)
+            view?.didReceive(viewModel: viewModelFactory.createHistoryViewModel(from: context, locale: selectedLocale))
+        case let .quote(quote, fee, recipient):
+            view?.didReceiveExchangerNote(isVisible: quote.hasExchangeOperation)
+            provideQuote(quote, fee: fee, recipient: recipient)
+        }
+    }
+
+    private func provideQuote(_ quote: AssetExchangeQuote, fee: AssetExchangeFee?, recipient: AccountAddress?) {
         let netFlow = quote.commissionNetFlow()
 
         let viewModel = quote.metaOperations.enumerated().flatMap { index, operation in
@@ -50,7 +57,7 @@ final class SwapRouteDetailsPresenter {
 
                 return viewModelFactory.createExchangerViewModels(
                     for: params,
-                    recipient: exchangerRecipient,
+                    recipient: recipient,
                     locale: selectedLocale
                 )
             }
@@ -72,7 +79,6 @@ final class SwapRouteDetailsPresenter {
 
 extension SwapRouteDetailsPresenter: SwapRouteDetailsPresenterProtocol {
     func setup() {
-        view?.didReceiveExchangerNote(isVisible: quote.hasExchangeOperation)
         provideViewModel()
     }
 
