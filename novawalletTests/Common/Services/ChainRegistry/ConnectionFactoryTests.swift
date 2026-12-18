@@ -100,25 +100,36 @@ final class ConnectionFactoryTests: XCTestCase {
 
     func testRoutePublicationUpdatesBothRetainedConnections() throws {
         let (factory, route) = try makeFactory()
-        published = nil
-        let chain = makeChain().updatingConnectionMode(for: .novaRpc)
         let wss = try XCTUnwrap(wssNode.getUrl())
         let https = try XCTUnwrap(httpsNode.getUrl())
-        let pool = makePool(factory: factory, chain: chain)
-        let socket = try pool.setupConnection(for: chain)
-        let retained = try XCTUnwrap(pool.getOneShotConnection(for: chain) as? OneShotConnection)
-        XCTAssertEqual(socket.urls, [wss])
-        XCTAssertEqual(retained.urls, [https])
+        let extra = makeNode("https://backup.example", order: 2)
+        let backup = try XCTUnwrap(extra.getUrl())
 
-        published = route
-        pool.evmRpcProxyRoutesDidChange()
-        XCTAssertEqual(socket.urls, [route.wssUrl])
-        XCTAssertEqual(retained.urls, [route.httpsUrl])
+        for mode in [ChainModel.ConnectionMode.autoBalanced, .novaRpc] {
+            published = nil
+            let chain = makeChain().updatingConnectionMode(for: mode)
+            let pool = makePool(factory: factory, chain: chain)
+            let socket = try pool.setupConnection(for: chain)
+            let retained = try XCTUnwrap(pool.getOneShotConnection(for: chain) as? OneShotConnection)
+            XCTAssertEqual(socket.urls, [wss])
+            XCTAssertEqual(retained.urls, [https])
+
+            _ = try pool.setupConnection(for: chain.adding(node: extra))
+            published = route
+            pool.evmRpcProxyRoutesDidChange()
+            XCTAssertEqual(socket.urls, mode == .novaRpc ? [route.wssUrl] : [route.wssUrl, wss])
+            XCTAssertEqual(retained.urls, mode == .novaRpc ? [route.httpsUrl] : [route.httpsUrl, https, backup])
+        }
 
         published = nil
+        let manual = makeChain().updatingConnectionMode(for: .manual(httpsNode))
+        let pool = makePool(factory: factory, chain: manual)
+        let retained = try XCTUnwrap(pool.getOneShotConnection(for: manual) as? OneShotConnection)
+        published = route
         pool.evmRpcProxyRoutesDidChange()
-        XCTAssertEqual(socket.urls, [wss])
         XCTAssertEqual(retained.urls, [https])
+        let forwarding = try XCTUnwrap(pool.connectionFactory as? MockConnectionFactoryProtocol)
+        verify(forwarding, never()).updateOneShotConnection(any(), chain: any())
     }
 
     func testManualSocketPinEvictsCachedHTTPSInEitherLookupOrder() throws {
@@ -158,6 +169,26 @@ final class ConnectionFactoryTests: XCTestCase {
             _ = try pool.setupConnection(for: manual)
             XCTAssertTrue(pool.getOneShotConnection(for: manual) === socket)
         }
+    }
+
+    func testDisabledCustomNetworkOnlyRetainsAConfiguredEditTarget() throws {
+        let first = makeNode("wss://first.example", order: 0, source: .user)
+        let active = makeNode("wss://second.example", order: 1, source: .user)
+        let chain = makeChain(chainId: "custom", nodes: [first, active], source: .user)
+        let rows = NetworkDetailsNodes(chain: chain, novaNode: nil, activeURL: active.getUrl())
+        let lastEditURL = try XCTUnwrap(rows.editNode?.url)
+
+        let renamed = active.updating(nil, "Renamed")
+        let disabled = chain.replacing(active, with: renamed).updatingSyncMode(for: .disabled)
+        let retained = NetworkDetailsNodes(chain: disabled, novaNode: nil, activeURL: nil, lastEditURL: lastEditURL)
+        XCTAssertEqual(retained.editNode, renamed)
+        XCTAssertNil(retained.selectedNode)
+        XCTAssertTrue(retained.monitorableNodes.isEmpty)
+
+        let reopened = NetworkDetailsNodes(chain: disabled, novaNode: nil, activeURL: nil)
+        XCTAssertNil(reopened.editNode)
+        let removed = disabled.removing(node: renamed)
+        XCTAssertNil(NetworkDetailsNodes(chain: removed, novaNode: nil, activeURL: nil, lastEditURL: lastEditURL).editNode)
     }
 
     func testNovaRowsAllowSecurePinsAndKeepUserWSForManagementOnly() throws {
@@ -208,7 +239,8 @@ private extension ConnectionFactoryTests {
     func makeChain(
         chainId: ChainModel.Id = KnowChainId.ethereum,
         strategy: ChainModel.NodeSwitchStrategy = .roundRobin,
-        nodes: [ChainNodeModel]? = nil
+        nodes: [ChainNodeModel]? = nil,
+        source: ChainModel.Source = .remote
     ) -> ChainModel {
         ChainModel(
             chainId: chainId,
@@ -227,7 +259,7 @@ private extension ConnectionFactoryTests {
             order: 0,
             additional: nil,
             syncMode: .full,
-            source: .remote,
+            source: source,
             connectionMode: .autoBalanced
         )
     }

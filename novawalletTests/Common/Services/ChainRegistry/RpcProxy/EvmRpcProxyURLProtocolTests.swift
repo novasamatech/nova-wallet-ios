@@ -2,15 +2,106 @@ import XCTest
 import Cuckoo
 import NovaAuth
 import Operation_iOS
+import SubstrateSdk
 @testable import novawallet
 
 final class EvmRpcProxyURLProtocolTests: XCTestCase {
+    func testWarmSharedSessionDeliversEngineResultAndRPCErrorThroughNovaAuth() throws {
+        let warm = expectation(description: "Shared session used before bridge registration")
+        let url = try XCTUnwrap(URL(string: "data:text/plain,warmup"))
+        URLSession.shared.dataTask(with: url) { data, _, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(data, Data("warmup".utf8))
+            warm.fulfill()
+        }.resume()
+        wait(for: [warm], timeout: 5)
+
+        try assertRPC(reply: #""result":"0x42""#) { result in
+            XCTAssertEqual(try? result.get(), "0x42")
+        }
+
+        try assertRPC(reply: #""error":{"code":-32603,"message":"Upstream error","data":"0xdeadbeef"}"#) { result in
+            guard case let .failure(error as JSONRPCError) = result else {
+                return XCTFail("Expected JSON-RPC error, received \(result)")
+            }
+            XCTAssertEqual(error.code, -32603)
+            XCTAssertEqual(error.message, "Upstream error")
+            XCTAssertEqual(error.data, "0xdeadbeef")
+        }
+    }
+
+    func testSharedSessionMapsAuthCancellationToConnectionFailure() throws {
+        let authClient = MockNovaAuthClientProtocol()
+        stub(authClient) { stub in
+            when(stub.createResponseWrapper(for: any(), beforeSend: any()))
+                .thenReturn(.createWithError(NovaAuthError.cancelled))
+        }
+
+        var request = try URLRequest(url: install(authClient))
+        request.httpMethod = HttpMethod.post.rawValue
+        request.httpBody = Data("{}".utf8)
+        let completed = expectation(description: "Session receives a connection failure")
+        let task = URLSession.shared.dataTask(with: request) { _, _, error in
+            XCTAssertEqual((error as? URLError)?.code, .cannotConnectToHost)
+            completed.fulfill()
+        }
+        task.resume()
+        defer { task.cancel() }
+        wait(for: [completed], timeout: 5)
+        verify(authClient, times(1)).createResponseWrapper(for: any(), beforeSend: any())
+    }
+
     func testStopDuringSubmissionCancelsWithoutDelivery() throws {
         try assertCancellationDuringSubmission(stop: true)
     }
 
     func testDeadlineDuringSubmissionDeliversOneTimeout() throws {
         try assertCancellationDuringSubmission(stop: false)
+    }
+
+    private func install(_ authClient: MockNovaAuthClientProtocol) throws -> URL {
+        let context = try NovaAuthContext(origin: NovaAuthOrigin("https://infra.test"), generation: 0)
+        let endpoint = NovaAuthEndpoint(context: context, client: authClient)
+        let queue = OperationQueue()
+        EvmRpcProxyURLProtocol.install(endpoint: endpoint, operationQueue: queue)
+        addTeardownBlock { EvmRpcProxyURLProtocol.install(endpoint: nil, operationQueue: queue) }
+        return context.origin.url.appendingPathComponent("/v1/erpc/evm/1")
+    }
+
+    private func assertRPC(reply: String, check: @escaping (Result<String, Error>) -> Void) throws {
+        struct Request: Decodable {
+            let id: UInt16
+        }
+
+        let authClient = MockNovaAuthClientProtocol()
+        let url = try install(authClient)
+        let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+        stub(authClient) { stub in
+            when(stub.createResponseWrapper(for: any(), beforeSend: any())).then { request, beforeSend in
+                do {
+                    try beforeSend()
+                    let payload = try JSONDecoder().decode(Request.self, from: XCTUnwrap(request.body))
+                    let body = Data(#"{"jsonrpc":"2.0","id":\#(payload.id),\#(reply)}"#.utf8)
+                    return .createWithResult(NovaAuthResponse(response: response, body: body))
+                } catch {
+                    return .createWithError(error)
+                }
+            }
+        }
+
+        let engine = try XCTUnwrap(HTTPEngine(urls: [url], operationQueue: OperationQueue()))
+        let completed = expectation(description: "Engine delivers \(reply)")
+        let identifier = try engine.callMethod("eth_blockNumber", params: [String]()) { (result: Result<String, Error>) in
+            check(result)
+            completed.fulfill()
+        }
+        defer { engine.cancelForIdentifiers([identifier]) }
+
+        wait(for: [completed], timeout: 5)
+        let requests = ArgumentCaptor<NovaAuthRequest>()
+        verify(authClient, times(1)).createResponseWrapper(for: requests.capture(), beforeSend: any())
+        let body = try XCTUnwrap(requests.value?.body)
+        XCTAssertEqual(try JSONDecoder().decode(Request.self, from: body).id, identifier)
     }
 
     private func assertCancellationDuringSubmission(stop: Bool) throws {
