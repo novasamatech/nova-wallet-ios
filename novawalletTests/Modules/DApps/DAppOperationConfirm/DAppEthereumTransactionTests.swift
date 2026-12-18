@@ -65,7 +65,7 @@ final class DAppEthereumTransactionTests: XCTestCase {
         let fields = try XCTUnwrap(RLP.decode(bytes)?[0])
         XCTAssertEqual(fields.count, 9)
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[1]?.data)), 17_000_000_000)
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), 25_000)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), 25000)
 
         let low = try parse(["type": .unsignedIntValue(0), "gasPrice": .unsignedIntValue(9_000_000_000)])
         assertBadField("gasPrice", try low.resolveFee(using: automatic))
@@ -213,6 +213,6 @@ private extension DAppEthereumTransactionTests {
 
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[2]?.data)), BigUInt.fromHexString(tip), label)
         XCTAssertEqual(BigUInt(try XCTUnwrap(fields[3]?.data)), 12_000_000_000, label)
-        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[4]?.data)), 25_000, label)
+        XCTAssertEqual(BigUInt(try XCTUnwrap(fields[4]?.data)), 25000, label)
     }
 }

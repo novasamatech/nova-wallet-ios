@@ -33,6 +33,10 @@ final class EvmTransactionFeeProxyTests: XCTestCase {
         let refreshedClaim = try XCTUnwrap(service.requests[safe: 2])
         refreshedClaim(.success(dynamic))
         XCTAssertEqual(received, [legacy.reserve, legacy.reserve, dynamic.reserve])
+
+        proxy.invalidate()
+        estimate("claim")
+        XCTAssertEqual(service.requests.count, 4, "Idle invalidation must discard the refreshed claim")
     }
 
     func testLateResultsAreIgnoredEvenWhenTheInputIsReused() throws {
@@ -45,9 +49,11 @@ final class EvmTransactionFeeProxyTests: XCTestCase {
         estimate("max")
         XCTAssertEqual(service.requests.count, 3)
 
+        firstMax(.success(legacy))
+        XCTAssertTrue(received.isEmpty, "A stale max quote arrived while the new max was loading")
+
         currentMax(.success(dynamic))
         half(.failure(CommonError.dataCorruption))
-        firstMax(.success(legacy))
         estimate("max")
 
         XCTAssertEqual(received, [dynamic.reserve, dynamic.reserve])
