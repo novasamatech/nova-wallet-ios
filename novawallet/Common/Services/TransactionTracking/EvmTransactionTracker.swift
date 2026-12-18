@@ -1,10 +1,10 @@
+import BigInt
 import Foundation
 import Operation_iOS
-import SubstrateSdk
-import BigInt
 
 final class EvmTransactionTracker {
     let chainRegistry: ChainRegistryProtocol
+    let proxyRouting: EvmRpcProxyRoutingProtocol
     let eventCenter: EventCenterProtocol
     let operationQueue: OperationQueue
     let processingQueue = DispatchQueue(label: "io.novawallet.transaction.tracking.evm")
@@ -14,11 +14,13 @@ final class EvmTransactionTracker {
 
     init(
         chainRegistry: ChainRegistryProtocol,
+        proxyRouting: EvmRpcProxyRoutingProtocol,
         eventCenter: EventCenterProtocol,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
         self.chainRegistry = chainRegistry
+        self.proxyRouting = proxyRouting
         self.eventCenter = eventCenter
         self.operationQueue = operationQueue
         self.logger = logger
@@ -45,12 +47,40 @@ extension EvmTransactionTracker: ChainTransactionTracking {
     ) throws -> TransactionWatching {
         switch request.evidence {
         case let .evm(evidence):
-            return try startWatch(for: request, evidence: evidence, chain: chain, onResult: onResult)
+            return startWatch(for: request, evidence: evidence, chain: chain, onResult: onResult)
         }
     }
 }
 
 extension EvmTransactionTracker {
+    func makeQuery(for chainId: ChainModel.Id) -> EvmTransactionWatcher.Query? {
+        guard let chain = chainRegistry.getChain(for: chainId) else {
+            return nil
+        }
+
+        // The pool can replace endpoints on the same engine, so snapshot candidates before lookup.
+        let mode = chain.connectionMode
+        let proxyURL: URL?
+        let usesConfiguredNodes: Bool
+        switch mode {
+        case let .manual(node):
+            proxyURL = nil
+            usesConfiguredNodes = node.resolvedConnectionURL(for: chainId) == nil
+        case .novaRpc, .autoBalanced:
+            proxyURL = proxyRouting.route(for: chainId)?.httpsUrl
+            usesConfiguredNodes = mode == .autoBalanced || proxyURL == nil
+        }
+
+        let configuredURLs = usesConfiguredNodes ? Set(chain.nodes.map(\.url)) : []
+
+        let connection = chainRegistry.getOneShotConnection(for: chainId)
+            ?? chainRegistry.getConnection(for: chainId)
+
+        return connection.map {
+            EvmTransactionWatcher.Query(connection: $0, mode: mode, proxyURL: proxyURL, configuredURLs: configuredURLs)
+        }
+    }
+
     static func watchedNonce(from nonce: BigUInt?, mode: TransactionTrackingMode) -> BigUInt? {
         guard case let .recovered(rowAge) = mode, rowAge >= Constants.recoveredWatchLimit else {
             return nonce
@@ -72,18 +102,11 @@ private extension EvmTransactionTracker {
         evidence: EvmTrackingEvidence,
         chain: ChainModel,
         onResult: @escaping (TransactionWatchResult) -> Void
-    ) throws -> TransactionWatching {
-        let oneShotConnection: JSONRPCEngine? = chainRegistry.getOneShotConnection(for: chain.chainId)
-
-        guard let connection = oneShotConnection ?? chainRegistry.getConnection(for: chain.chainId) else {
-            throw ChainRegistryError.connectionUnavailable
-        }
-
+    ) -> TransactionWatching {
         let watcher = EvmTransactionWatcher(
-            queryOperationFactory: EvmWebSocketOperationFactory(
-                connection: connection,
-                timeout: JSONRPCTimeout.withNodeSwitch
-            ),
+            makeQuery: { [weak self, chainId = chain.chainId] in
+                self?.makeQuery(for: chainId)
+            },
             timing: EvmTransactionMonitorTiming(chain: chain),
             processingQueue: processingQueue,
             operationQueue: operationQueue,

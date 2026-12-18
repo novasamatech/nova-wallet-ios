@@ -73,6 +73,7 @@ extension NetworkDetailsViewLayout {
         let connectionState: ConnectionState
         let selected: Bool
         let dimmed: Bool
+        let managementOnly: Bool
         let custom: Bool
         let accessory: Accessory
 

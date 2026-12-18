@@ -10,6 +10,7 @@ final class EvmTrackedSubmissionTests: XCTestCase {
     private let processingQueue = DispatchQueue(label: "tracking.tests")
     private let sender = Data(repeating: 1, count: 20)
     private let transactionHash = Data(repeating: 2, count: 32).toHex(includePrefix: true)
+    private let blockHash = Data(repeating: 3, count: 32).toHex(includePrefix: true)
     private let engine = EvmTransactionTestEngine()
     private let logger = SubmissionLogger()
 
@@ -114,6 +115,63 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         XCTAssertTrue(logger.warnings.isEmpty)
     }
 
+    func testFreshWatchResolvesOnceOnReplacementAfterPendingAndUnavailableChecks() throws {
+        // given
+        let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
+        let replacement = EvmTransactionTestEngine()
+        replacement.response = .success(includedReceipt())
+        let registry = MockChainRegistryProtocol()
+        stub(registry) { stub in
+            stub.getChain(for: chain.chainId).thenReturn(chain)
+            stub.getOneShotConnection(for: chain.chainId).thenReturn(engine, nil, replacement)
+            stub.getConnection(for: chain.chainId).thenReturn(nil)
+        }
+        let routing = MockEvmRpcProxyRoutingProtocol()
+        stub(routing) { $0.route(for: chain.chainId).thenReturn(nil) }
+        let tracker = EvmTransactionTracker(
+            chainRegistry: registry,
+            proxyRouting: routing,
+            eventCenter: MockEventCenterProtocol().applyingDefaultStub(),
+            operationQueue: queue,
+            logger: logger
+        )
+        let request = TransactionTrackingRequest(
+            key: TransactionTrackingKey(chainId: chain.chainId, transactionHash: transactionHash),
+            evidence: .evm(.init(sender: sender, nonce: 7)),
+            mode: .fresh
+        )
+        let finished = expectation(description: "Original watch included once")
+        finished.assertForOverFulfill = true
+        let watch = try tracker.startWatch(for: request, chain: chain) { [blockHash] result in
+            defer { finished.fulfill() }
+            guard case let .decided(.included(inclusion)) = result else { return XCTFail("Missed inclusion") }
+            XCTAssertEqual(inclusion.blockHash, blockHash)
+        }
+
+        // when
+        // Keep the first check in flight while an extra refresh arrives.
+        queue.isSuspended = true
+        defer { queue.isSuspended = false }
+        watch.checkNow()
+        watch.checkNow()
+        tracker.processingQueue.sync {}
+        let pending = try observeCheckCompletion(on: tracker.processingQueue)
+        queue.isSuspended = false
+        wait(for: [pending], timeout: Constants.defaultExpectationDuration)
+        watch.checkNow()
+        watch.checkNow()
+        wait(for: [finished], timeout: Constants.defaultExpectationDuration)
+
+        // then
+        watch.checkNow()
+        tracker.processingQueue.sync {}
+        verify(registry, times(3)).getOneShotConnection(for: chain.chainId)
+        verify(registry, times(1)).getConnection(for: chain.chainId)
+        XCTAssertEqual(engine.methods, ["eth_getTransactionCount", "eth_getTransactionReceipt"])
+        XCTAssertEqual(replacement.methods, engine.methods)
+        XCTAssertEqual(engine.cancelCount, 0)
+    }
+
     func testOldReceiptOnlyWatchEndsUndecidedOnExplicitNull() {
         let finished = expectation(description: "Old watch ended")
         engine.response = .success(Data("null".utf8))
@@ -139,22 +197,10 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         processingQueue.sync {}
         XCTAssertEqual(engine.cancelCount, 0)
 
-        // The held receipt keeps the first check pending. Its completion enqueues the watcher's callback.
-        let check = try XCTUnwrap(queue.operations.first { $0 is BaseOperation<EvmTransactionMonitorState.Check> })
-        let complete = try XCTUnwrap(check.completionBlock)
-        let drained = expectation(description: "Late response drained")
-        check.completionBlock = { [processingQueue] in
-            complete()
-            processingQueue.async { drained.fulfill() }
-        }
-
+        let drained = try observeCheckCompletion(on: processingQueue)
         engine.onHold = nil
-        let blockHash = Data(repeating: 3, count: 32).toHex(includePrefix: true)
-        engine.response = .success(Data("""
-        {"transactionHash":"\(transactionHash)","blockHash":"\(blockHash)",
-        "gasUsed":"0x1","effectiveGasPrice":"0x1","status":"0x1"}
-        """.utf8))
-        let second = startWatcher { outcome in
+        engine.response = .success(includedReceipt())
+        let second = startWatcher { [blockHash] outcome in
             defer { finished.fulfill() }
             guard case let .decided(.included(inclusion)) = outcome else { return XCTFail("Missed inclusion") }
             XCTAssertEqual(inclusion.blockHash, blockHash)
@@ -172,6 +218,25 @@ final class EvmTrackedSubmissionTests: XCTestCase {
 }
 
 private extension EvmTrackedSubmissionTests {
+    func includedReceipt() -> Data {
+        Data("""
+        {"transactionHash":"\(transactionHash)","blockHash":"\(blockHash)",
+        "gasUsed":"0x1","effectiveGasPrice":"0x1","status":"0x1"}
+        """.utf8)
+    }
+
+    func observeCheckCompletion(on processingQueue: DispatchQueue) throws -> XCTestExpectation {
+        let check = try XCTUnwrap(queue.operations.first { $0 is BaseOperation<EvmTransactionMonitorState.Check> })
+        let complete = try XCTUnwrap(check.completionBlock)
+        let drained = expectation(description: "Check callback drained")
+        check.completionBlock = {
+            complete()
+            processingQueue.async { drained.fulfill() }
+        }
+
+        return drained
+    }
+
     func makeService() -> EvmTransactionService {
         let factory = EvmWebSocketOperationFactory(connection: engine)
 
@@ -231,7 +296,7 @@ private extension EvmTrackedSubmissionTests {
     func startWatcher(completion: @escaping EvmTransactionWatcher.Completion) -> EvmTransactionWatcher {
         let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
         let watcher = EvmTransactionWatcher(
-            queryOperationFactory: EvmWebSocketOperationFactory(connection: engine),
+            makeQuery: { [engine] in EvmTransactionWatcher.Query(connection: engine, mode: .autoBalanced) },
             timing: EvmTransactionMonitorTiming(chain: chain),
             processingQueue: processingQueue,
             operationQueue: queue,
@@ -276,6 +341,8 @@ final class EvmTransactionTestEngine: TestJSONRPCEngine {
             payload = try Data(hexString: argument)
         }
 
+        let response: Result<Data, Error> = method == "eth_getTransactionCount"
+            ? .success(Data("\"0x8\"".utf8)) : self.response
         let deliver = { [response] in
             DispatchQueue.global().async {
                 completion?(Result { try JSONDecoder().decode(T.self, from: response.get()) })

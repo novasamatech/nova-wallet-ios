@@ -1,4 +1,6 @@
 import BigInt
+import Cuckoo
+import NovaAuth
 @testable import novawallet
 import SubstrateSdk
 import XCTest
@@ -94,6 +96,78 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
         XCTAssertNil(EvmTransactionTracker.watchedNonce(from: nonce, mode: .recovered(rowAge: 86400)))
     }
 
+    func testChangeToManualNodeBeforeVerificationRequiresAnotherNonceOnSameEngine() throws {
+        let engine = EvmTransactionTestEngine()
+        let node = try XCTUnwrap(ChainModelGenerator.generate(count: 1).first?.nodes.first)
+        let check = ["eth_getTransactionCount", "eth_getTransactionReceipt"]
+        let evidence = Array(repeating: check, count: 4).flatMap { $0 }
+
+        assertDropAfterSwitch {
+            let mode: ChainModel.ConnectionMode = engine.methods.count < evidence.count ? .autoBalanced : .manual(node)
+            return EvmTransactionWatcher.Query(connection: engine, mode: mode)
+        }
+
+        XCTAssertEqual(engine.methods, evidence + check + ["eth_getTransactionReceipt"])
+    }
+
+    func testNovaPublicationBeforeVerificationRequiresFreshNonceOnRetainedEngine() throws {
+        // given
+        let chain = ChainModelGenerator.generateChain(
+            defaultChainId: KnowChainId.ethereum,
+            generatingAssets: 1,
+            addressPrefix: 0,
+            isEthereumBased: true
+        ).updatingConnectionMode(for: .novaRpc)
+        let engine = EvmTransactionTestEngine()
+        let registry = MockChainRegistryProtocol()
+        stub(registry) { stub in
+            stub.getChain(for: chain.chainId).thenReturn(chain)
+            stub.getOneShotConnection(for: chain.chainId).thenReturn(engine)
+        }
+
+        let route = try EvmRpcProxyRoute(
+            context: NovaAuthContext(origin: NovaAuthOrigin("https://proxy.example"), generation: 1),
+            socketClient: MockNovaAuthSocketClientProtocol(),
+            path: "/v1/erpc/evm/1"
+        )
+        let check = ["eth_getTransactionCount", "eth_getTransactionReceipt"]
+        let fallbackChecks = Array(repeating: check, count: 4).flatMap { $0 }
+        let routing = MockEvmRpcProxyRoutingProtocol()
+        stub(routing) { stub in
+            stub.route(for: chain.chainId).then { _ in
+                engine.methods.count < fallbackChecks.count ? nil : route
+            }
+        }
+        let tracker = EvmTransactionTracker(
+            chainRegistry: registry,
+            proxyRouting: routing,
+            eventCenter: MockEventCenterProtocol().applyingDefaultStub(),
+            operationQueue: OperationQueue(),
+            logger: Logger.shared
+        )
+
+        // when
+        assertDropAfterSwitch { tracker.makeQuery(for: chain.chainId) }
+
+        // then
+        XCTAssertEqual(engine.methods, fallbackChecks + check + ["eth_getTransactionReceipt"])
+    }
+
+    func testEngineChangeDuringNullVerificationRequiresFreshEvidenceBeforeDrop() {
+        let original = EvmTransactionTestEngine()
+        let replacement = EvmTransactionTestEngine()
+        let check = ["eth_getTransactionCount", "eth_getTransactionReceipt"]
+        let verification = Array(repeating: check, count: 4).flatMap { $0 } + ["eth_getTransactionReceipt"]
+
+        assertDropAfterSwitch {
+            let engine = original.methods.count < verification.count ? original : replacement
+            return EvmTransactionWatcher.Query(connection: engine, mode: .autoBalanced)
+        }
+
+        XCTAssertEqual(original.methods, verification)
+        XCTAssertEqual(replacement.methods, check + ["eth_getTransactionReceipt"])
+    }
+
     func testDropVerificationRequiresExplicitNull() {
         let state = makeState()
 
@@ -154,6 +228,38 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
 }
 
 private extension EvmTransactionMonitorStateTests {
+    func assertDropAfterSwitch(makeQuery: @escaping () -> EvmTransactionWatcher.Query?) {
+        let queue = DispatchQueue(label: "tracking.drop.tests")
+        let watcher = EvmTransactionWatcher(
+            makeQuery: makeQuery,
+            timing: EvmTransactionMonitorTiming(
+                pollInterval: 0,
+                waitBudget: 120,
+                droppedWindow: 0,
+                minHeadCheckSpacing: 0,
+                slowPollInterval: 0,
+                idlePollInterval: 0
+            ),
+            processingQueue: queue,
+            operationQueue: OperationQueue(),
+            logger: Logger.shared
+        )
+        let transaction = EvmSubmittedTransaction(
+            transactionHash: txHash,
+            sender: Data(repeating: 1, count: 20),
+            nonce: nonce
+        )
+        let dropped = expectation(description: "Drop confirmed by current provider")
+        queue.sync {
+            watcher.start(watching: transaction, deadline: nil) { outcome in
+                defer { dropped.fulfill() }
+                guard case .decided(.dropped(.nonceConsumed)) = outcome else { return XCTFail("Unexpected result") }
+            }
+        }
+        wait(for: [dropped], timeout: Constants.defaultExpectationDuration)
+        watcher.stop()
+    }
+
     func makeState() -> EvmTransactionMonitorState {
         makeState(nonce: nonce, deadline: nil)
     }

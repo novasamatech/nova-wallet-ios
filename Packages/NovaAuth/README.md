@@ -8,7 +8,8 @@ and one persisted current bearer serve every protected consumer; renewal replace
 usable bearer before a store miss is fetched, while `createResponseWrapper` checks again before
 network access. One origin/API-major bearer authorizes ordinary protected paths:
 GET and HEAD reads and POST requests. Auth validates transport syntax
-and the selected HTTPS origin; each consumer and the server own business route/payload validation.
+and the selected HTTPS origin. Consumers and the server validate routes and payloads
+for authorized requests.
 Only conclusive pre-backend `invalid_token` allows a single replay: expected-origin 401 and
 exact `WWW-Authenticate: Bearer error="invalid_token"`, plus a valid `invalid_token` envelope
 for GET/POST. HEAD uses the status and header without a response body. A credential rejected by
@@ -17,7 +18,8 @@ changes the POST body or allows more than two actual sends. Caller `beforeSend` 
 each send, including an authorized retry; its errors are returned unchanged.
 
 The main host supplies AppIdentifierPrefix + bundle identifier, the app version, the Keychain
-service name, settings and separate owner/bootstrap/business queues. Keychain holds one atomic
+service name, settings and separate queues for the owner, bootstrap and authorized requests.
+Keychain holds one atomic
 bearer record per installed host app under that service in the app's default Keychain access
 group, with continuous-clock/boot metadata; preferences hold no bearer. Auth requires no shared
 container, shared access group or Info.plist namespace; each signed app variant owns its own
@@ -38,7 +40,7 @@ The package has no explicit reset API. A consumer's own opt-out or data deletion
 the host's user account do not reset the shared identity. Requests carry a demand intent that
 only gates re-registration after a refusal.
 
-NovaAuth has no HTTP cache: its single ephemeral session stores nothing, refuses redirects and
+NovaAuth has no HTTP cache. Its ephemeral HTTP session stores nothing, refuses redirects and
 sends each authorized request to the network as one Operation-iOS `NetworkOperation`. Fresh, complete 200 reads carry `public, max-age=N,
 must-revalidate`; POSTs and bootstrap use `no-store`.
 Issuance commits to the canonical origin and API major 1 without a flow or scope. Renewal
@@ -54,8 +56,8 @@ the same permission to try again after the short protocol cooldown. Concurrent d
 one issuance flight, which attempts at most one new key generation. Retirement fails that
 flight, except that a key created on an earlier boot found invalid at attestation, or a key found invalid at
 assertion time (for example after a backup restore), is replaced by one fresh UUID/key within the
-same flight. Bearer replay preserves its original client binding and cannot turn the same business
-operation into identity replacement.
+same flight. Bearer replay preserves its original client binding and cannot replace the client
+identity during the same authorized request.
 
 Each request carries a `NovaAuthDemandIntent`: `.userDriven` (the default: screen loads, domain
 retries, pull to refresh; admission is always user-driven) or `.background` (scheduled uploads,
@@ -109,10 +111,11 @@ that key stays busy until process restart. Irreversible commitment remains stick
 Short auth issuance and persisted pending-probe backoff use 1/2/4/8/16/30 seconds plus up to
 one second of jitter. Numeric Retry-After is clamped to 1–905 seconds; 429 defaults to 30.
 The pending probe reservation is saved before send, and a failed send does not charge it twice.
-Ordinary business 5xx and transport failures pass to the caller's retry policy. Only 429 and
-explicit `503 attestation_unavailable` protect the shared auth origin; generic business success
-does not clear an active deadline. Usable bearer delivery precedes issuance waits, while each
-actual business send checks origin protection. No timer automatically retries a refusal.
+Only `429 rate_limited` and `503 attestation_unavailable` responses to authorized requests start the
+shared origin cooldown. Other 429s pass through to the caller. Other 5xx responses and
+transport failures pass to the caller's retry policy. Successful requests leave active
+deadlines in place. Usable bearer delivery precedes issuance waits. NovaAuth checks origin protection before
+each authorized request and WebSocket upgrade. A later caller operation can try again after the cooldown.
 
 Installation storage keeps its current key/version and validates surviving security fields.
 Removed optional legacy policy fields are ignored, even if malformed; the next existing write
@@ -159,12 +162,21 @@ and [iOS 18 release notes](https://developer.apple.com/documentation/ios-ipados-
 
 ## Protected requests
 
-Ingress authenticates before protected business handlers execute. A conclusive token denial
+Ingress authenticates before protected route handlers execute. A conclusive token denial
 therefore permits one replay preserving the original method, path, query and body. Other
 401/403, 429, 5xx and uncertain transport outcomes do not authorize replay or reset identity.
-Consumers grade business responses through `NovaAuthResponse.serverError` and `requestID`, the
-package's own envelope parser: status, lowercase code up to 64 characters, sanitized
+Consumers classify responses to authorized requests using `NovaAuthResponse.serverError`
+and `requestID`. The package parses the status, lowercase code up to 64 characters, sanitized
 `X-Request-ID` and numeric Retry-After clamped to 905 seconds.
+
+## Sockets
+
+`NovaAuthSocketClientProtocol.createSocketWrapper(for:)` admits each GET on the selected HTTPS
+origin and upgrades it over a dedicated WSS session. The bearer is sent only on the upgrade.
+Frames carry no authentication, and an open socket can outlive the bearer's `exp`.
+Same-origin 401 refusals use the HEAD rule: the exact Bearer `invalid_token` header permits one
+readmission and replay without a response body. Upgrade refusals leave the origin cooldown alone.
+The caller owns closing and reconnecting the socket. Dropping the handle closes it with 1001.
 
 ## Validation
 

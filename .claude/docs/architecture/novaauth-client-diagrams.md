@@ -98,7 +98,7 @@ Sources: [registration service](../../../Packages/NovaAuth/Sources/NovaAuth/Life
 
 ## 3. What the App Attest proof binds
 
-Registration and issuance use different semantic commitments. Each commitment is hashed and included in an outer frame that binds the challenge to the exact bootstrap request. Ordinary Bittensor and analytics requests carry the bearer; they do not get an App Attest assertion for each business payload.
+Registration and issuance use different semantic commitments. Each commitment is hashed and included in an outer frame that binds the challenge to the exact bootstrap request. Authorized Bittensor and analytics requests carry the bearer without a separate App Attest assertion for each payload.
 
 ```mermaid
 flowchart TB
@@ -199,7 +199,7 @@ flowchart TB
 
 `local token-POST send time + (expires_at − issued_at) − 5 seconds`
 
-Early refresh begins on demand when effective remaining time reaches a stored, randomized threshold of approximately **20–26.67% of the original lifetime**. There is no scheduled refresh timer. Main-owner admission returns a valid bearer before origin, issuance, recovery or pending waits; refresh respects its applicable waits. Without a valid bearer, an existing flight is joined before starting a new one. Business sending separately checks shared-origin cooldowns, even when admission already returned a bearer.
+Early refresh begins on demand when effective remaining time reaches a stored, randomized threshold of approximately **20–26.67% of the original lifetime**. There is no scheduled refresh timer. Main-owner admission returns a valid bearer before origin, issuance, recovery or pending waits; refresh respects its applicable waits. Without a valid bearer, an existing flight is joined before starting a new one. NovaAuth checks the shared origin cooldown before sending each authorized request, even when admission already returned a bearer.
 
 Ordinary issuance Retry-After is in memory and restarting the owner loses that delay: this is an accepted limitation. Pending-registration probe cooldown is persisted. Boot discontinuity ends boot-scoped waits; no replacement quota or optional long-delay ladder survives.
 
@@ -208,7 +208,7 @@ Ordinary issuance Retry-After is in memory and restarting the owner loses that d
 | Feature queues | Compose wrappers and await results without blocking the owner’s work. |
 | `nova.auth.owner` · serial | Credential demand, issuance coordination, state transitions and delivery; state also guarded by `NSLock`. |
 | `nova.auth.bootstrap` · maximum 4 operations | Independently runnable Apple and bootstrap HTTP child operations. One logical issuance flight is coordinated above this queue. |
-| `nova.auth.requests` · default concurrency | Parallel protected business requests. |
+| `nova.auth.requests` · default concurrency | Parallel authorized requests. |
 | Analytics persistence queue · serial | Event enqueue/trim/count and erasure; upload peek/drop execute on the configured general upload queue. |
 
 Cancelling a consumer removes only its waiter. The last waiter cancels an issuance child only when the flight is **neither sponsored nor irreversible**. Irreversibility begins before key generation, Apple attestation or assertion. A cancelled analytics upload therefore does not abort another consumer’s issuance. Origin replacement detaches the old flight immediately; its late callback cannot affect the new context. Platform calls already started cannot be cancelled at the Apple API level; wrappers settle once, but the same key stays reserved until the actual callback. If Apple never calls back, that key remains busy until process restart.
@@ -243,9 +243,10 @@ A credential rejected before an unsent request permits one bounded readmission. 
 preserves the original client binding; retirement fails the original operation. The caller's
 consent/cancellation guard runs before every actual send, including replay.
 
-Only 429 (Retry-After or fallback 30 seconds) and explicit `503 attestation_unavailable` apply shared
-auth-origin protection. Other business 5xx/transport failures pass to domain handling. Generic
-business success does not clear a shared deadline. Short auth backoff is 1/2/4/8/16/30 seconds plus
+For authorized requests, only `429 rate_limited` (Retry-After or a 30-second fallback) and
+`503 attestation_unavailable` start the shared origin cooldown. Consumers handle other 429s,
+other 5xx responses and transport failures. Successful requests leave the shared deadline in place.
+Short auth backoff is 1/2/4/8/16/30 seconds plus
 up to one second of jitter; Retry-After is clamped to 1–905 seconds. Nothing schedules an auth retry.
 
 Sources: [exchange](../../../Packages/NovaAuth/Sources/NovaAuth/Authorization/NovaAuthAuthorizedOperationFactory.swift) · [send fences and protection](../../../Packages/NovaAuth/Sources/NovaAuth/Authorization/NovaAuth+Authorization.swift) · [denial](../../../Packages/NovaAuth/Sources/NovaAuth/Authorization/NovaAuthBearerDenial.swift)
@@ -327,16 +328,16 @@ sequenceDiagram
 - Recommendation dataset ordering uses `(asOf, sourceBlockNumber)`. It is distinct from the authentication generation. An older dataset response returns `generationStale` without overwriting the newer seed.
 - Admissions carry the auth scope (origin + generation). The decoded cache keeps seeds per scope and clears all of them, including the cost-basis pages, when a different scope is admitted; the endpoint is memoised once per process, so nothing observes config or context changes.
 - Cost basis/P&L reads **`GET /v1/bittensor/operations/search`** and computes the ledger locally. It is a history read, not transaction submission.
-- Errors are graded into Bittensor types. Raw network and malformed-protocol failures retain retryable availability meaning; generic business 401/403 are server errors after the scope-specific case below. Presentation depends on the consumer: portfolio catalogue failure supplies no catalogue and can show rates unavailable; validator flows use the typed device/retry properties. Live chain balances do not prove successful backend authentication.
+- Errors are graded into Bittensor types. Raw network and malformed-protocol failures retain retryable availability meaning; generic 401/403 responses to authorized requests are server errors, except for the cases below. Presentation depends on the consumer: portfolio catalogue failure supplies no catalogue and can show rates unavailable; validator flows use the typed device/retry properties. Live chain balances do not prove successful backend authentication.
 
 | Response/error | Bittensor type | Device-bound | User retry |
 | --- | --- | --- | --- |
 | Bootstrap `401 attestation_failed`, `403 app_not_allowed` or `403 binding_not_allowed`; final bearer denial; unsupported device or invalid auth configuration | `deviceBound` | Yes | No |
-| `409 client_already_registered` or `403 insufficient_scope`, bootstrap or business | `rejected` (generic presentation) | No | No |
+| `409 client_already_registered` or `403 insufficient_scope`, on bootstrap or authorized requests | `rejected` (generic presentation) | No | No |
 | Bootstrap `401 invalid_challenge`, 503 or another server failure | `unavailable` | No | Yes |
 | Transport failure | `transport` | No | Yes |
 
-These presentation mappings and later retries belong to Bittensor; NovaAuth returns ordinary business failures.
+These presentation mappings and later retries belong to Bittensor; NovaAuth passes through ordinary failures from authorized requests.
 
 The max-APY burst has no retry, spacing or memo. A netuid whose yields fail is skipped; the burst fails with the first error only when no rate is left, and no result is kept between requests.
 

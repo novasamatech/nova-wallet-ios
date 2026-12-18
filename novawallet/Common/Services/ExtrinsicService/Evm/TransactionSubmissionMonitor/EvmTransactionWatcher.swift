@@ -1,10 +1,41 @@
 import Foundation
 import Operation_iOS
+import SubstrateSdk
 
 final class EvmTransactionWatcher {
     typealias Completion = (TransactionWatchResult) -> Void
 
-    let queryOperationFactory: EthereumOperationFactoryProtocol
+    struct Provider: Equatable {
+        let connectionId: ObjectIdentifier
+        let mode: ChainModel.ConnectionMode
+        let proxyURL: URL?
+        let configuredURLs: Set<String>
+    }
+
+    struct Query {
+        let operationFactory: EthereumOperationFactoryProtocol
+        let provider: Provider
+
+        init(
+            connection: JSONRPCEngine,
+            mode: ChainModel.ConnectionMode,
+            proxyURL: URL? = nil,
+            configuredURLs: Set<String> = []
+        ) {
+            operationFactory = EvmWebSocketOperationFactory(
+                connection: connection,
+                timeout: JSONRPCTimeout.withNodeSwitch
+            )
+            provider = Provider(
+                connectionId: ObjectIdentifier(connection),
+                mode: mode,
+                proxyURL: proxyURL,
+                configuredURLs: configuredURLs
+            )
+        }
+    }
+
+    let makeQuery: () -> Query?
     let timing: EvmTransactionMonitorTiming
     let processingQueue: DispatchQueue
     let operationQueue: OperationQueue
@@ -21,13 +52,13 @@ final class EvmTransactionWatcher {
     private var lastCheckStartedAt: Date?
 
     init(
-        queryOperationFactory: EthereumOperationFactoryProtocol,
+        makeQuery: @escaping () -> Query?,
         timing: EvmTransactionMonitorTiming,
         processingQueue: DispatchQueue,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
-        self.queryOperationFactory = queryOperationFactory
+        self.makeQuery = makeQuery
         self.timing = timing
         self.processingQueue = processingQueue
         self.operationQueue = operationQueue
@@ -117,23 +148,25 @@ private extension EvmTransactionWatcher {
 
         lastCheckStartedAt = Date()
 
+        guard let query = makeQuery() else {
+            handle(check: .unavailable, trigger: trigger, provider: nil)
+            return
+        }
+
         executeCancellable(
-            wrapper: createCheckWrapper(for: transaction),
+            wrapper: createCheckWrapper(for: transaction, queryOperationFactory: query.operationFactory),
             inOperationQueue: operationQueue,
             backingCallIn: callStore,
             runningCallbackIn: processingQueue
         ) { [weak self] result in
-            switch result {
-            case let .success(check):
-                self?.handle(check: check, trigger: trigger)
-            case .failure:
-                self?.handle(check: .unavailable, trigger: trigger)
-            }
+            let check = (try? result.get()) ?? .unavailable
+            self?.handle(check: check, trigger: trigger, provider: query.provider)
         }
     }
 
     func createCheckWrapper(
-        for transaction: EvmSubmittedTransaction
+        for transaction: EvmSubmittedTransaction,
+        queryOperationFactory: EthereumOperationFactoryProtocol
     ) -> CompoundOperationWrapper<EvmTransactionMonitorState.Check> {
         let nonceOperation = transaction.nonce.map { _ in
             queryOperationFactory.createTransactionsCountOperation(for: transaction.sender, block: .latest)
@@ -175,7 +208,7 @@ private extension EvmTransactionWatcher {
         )
     }
 
-    func handle(check: EvmTransactionMonitorState.Check, trigger: Trigger) {
+    func handle(check: EvmTransactionMonitorState.Check, trigger: Trigger, provider: Provider?) {
         guard !isFinished, var state else { return }
 
         let decision = state.decide(on: check, at: Date())
@@ -183,13 +216,19 @@ private extension EvmTransactionWatcher {
 
         logger.debug("EVM monitor: \(trigger.rawValue) check completed")
 
-        apply(decision)
+        apply(decision, from: provider)
     }
 
-    func verifyDropped() {
+    func verifyDropped(from provider: Provider?) {
         guard let transaction else { return }
 
-        let receiptOperation = queryOperationFactory.createTransactionReceiptOperation(
+        // A new provider must check the nonce itself before a null receipt can confirm a drop.
+        guard let provider, let query = makeQuery(), query.provider == provider else {
+            apply(.wait)
+            return
+        }
+
+        let receiptOperation = query.operationFactory.createTransactionReceiptOperation(
             for: transaction.transactionHash
         )
 
@@ -205,18 +244,22 @@ private extension EvmTransactionWatcher {
 
             logger.debug("EVM monitor: drop verification completed")
 
-            apply(decision)
+            if decision == .dropped, makeQuery()?.provider != provider {
+                apply(.wait)
+            } else {
+                apply(decision)
+            }
         }
     }
 
-    func apply(_ decision: EvmTransactionMonitorState.Decision) {
+    func apply(_ decision: EvmTransactionMonitorState.Decision, from provider: Provider? = nil) {
         guard let transaction else { return }
 
         switch decision {
         case .wait:
             pollScheduler.notifyAfter(nextPollInterval())
         case .verifyDropped:
-            verifyDropped()
+            verifyDropped(from: provider)
         case let .success(receipt):
             finish(with: .decided(.included(Self.inclusion(from: receipt))))
         case let .failure(receipt):

@@ -85,7 +85,6 @@ private extension NovaAuthHTTPTransport {
         }
         if kind == .bootstrap { return try validateBootstrap(request, components: components) }
         guard let method = request.httpMethod.flatMap(NovaAuthMethod.init(rawValue:)),
-              (kind == .businessRead && method != .post) || (kind == .businessPost && method == .post),
               let authorization = request.value(forHTTPHeaderField: HttpHeaderKey.authorization.rawValue),
               authorization.hasPrefix("Bearer ") else { throw NovaAuthError.invalidRequest }
         try NovaAuthValidation.token(String(authorization.dropFirst(7)))

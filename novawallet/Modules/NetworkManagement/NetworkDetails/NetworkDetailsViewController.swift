@@ -41,21 +41,12 @@ final class NetworkDetailsViewController: UIViewController, ViewHolder {
 // MARK: NetworkDetailsViewProtocol
 
 extension NetworkDetailsViewController: NetworkDetailsViewProtocol {
-    func updateNodes(with viewModel: NetworkDetailsViewLayout.Section) {
-        viewModel
-            .rows
-            .forEach { row in
-                guard
-                    case let .node(nodeModel) = row,
-                    let indexPath = nodesIndexPaths[nodeModel.id]
-                else {
-                    return
-                }
+    func updateNode(with viewModel: NetworkDetailsViewLayout.NodeModel) {
+        guard let indexPath = nodesIndexPaths[viewModel.id] else { return }
 
-                let cell = rootView.tableView.cellForRow(at: indexPath) as? NetworkDetailsNodeTableViewCell
-                cell?.bind(viewModel: nodeModel)
-                nodesViewModels[nodeModel.id] = nodeModel
-            }
+        nodesViewModels[viewModel.id] = viewModel
+        let cell = rootView.tableView.cellForRow(at: indexPath) as? NetworkDetailsNodeTableViewCell
+        cell?.bind(viewModel: viewModel)
     }
 
     func update(with viewModel: NetworkDetailsViewLayout.Model) {
@@ -145,6 +136,8 @@ extension NetworkDetailsViewController: UITableViewDelegate {
 
         switch row {
         case let .node(model):
+            guard !model.managementOnly else { return }
+
             presenter.selectNode(with: model.id)
         case .addCustomNode:
             presenter.addNode()

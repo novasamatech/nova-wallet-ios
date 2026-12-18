@@ -11,6 +11,7 @@ extension TransactionTrackingFacade {
         let trackers: [ChainTransactionTracking] = [
             EvmTransactionTracker(
                 chainRegistry: chainRegistry,
+                proxyRouting: ChainRegistryFacade.rpcProxyRouting,
                 eventCenter: EventCenter.shared,
                 operationQueue: operationQueue,
                 logger: logger

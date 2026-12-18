@@ -1,4 +1,5 @@
 import XCTest
+import Cuckoo
 import Operation_iOS
 import SubstrateSdk
 @testable import novawallet
@@ -8,8 +9,19 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
     private let queue = OperationQueue()
     private let serial = DispatchQueue(label: "test.gift.balance")
 
+    private var chainId: ChainModel.Id = "chain"
+
     func testTeardownCancelsOneRequestPerHolderAndIgnoresLateCallbacksAfterRestart() throws {
-        let engine = DelayedBalanceEngine()
+        try checkTeardown()
+    }
+
+    func testEthereumTeardownIgnoresLateCallbacksAfterRestart() throws {
+        chainId = KnowChainId.ethereum
+        try checkTeardown()
+    }
+
+    private func checkTeardown() throws {
+        let engine = HeldBalanceEngine()
         let holders: [UInt8] = [1, 2]
         let services = holders.map { holder in
             makeService(holder: holder, engine: engine) { _ in XCTFail("Cancelled update for holder \(holder)") }
@@ -18,7 +30,7 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
             $0.setup()
             $0.setup()
         }
-        XCTAssertEqual(engine.callbacks.count, 2)
+        XCTAssertEqual(engine.responses.count, 2)
         services.forEach { $0.throttle() }
         XCTAssertEqual(engine.cancelled, [1, 2])
 
@@ -28,15 +40,15 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
             makeService(holder: holder, engine: engine) { _ in updated.fulfill() }
         }
         replacements.forEach { $0.setup() }
-        XCTAssertEqual(engine.callbacks.count, 4)
+        XCTAssertEqual(engine.responses.count, 4)
 
-        engine.callbacks.prefix(2).forEach { $0("0xff") }
+        engine.responses.prefix(2).forEach { $0("0xff") }
         serial.sync {}
         services.forEach { $0.performSyncUp() }
         XCTAssertTrue(try storedBalances().isEmpty)
-        XCTAssertEqual(engine.callbacks.count, 4)
+        XCTAssertEqual(engine.responses.count, 4)
 
-        for (callback, balance) in zip(engine.callbacks.suffix(2), ["0x11", "0x22"]) {
+        for (callback, balance) in zip(engine.responses.suffix(2), ["0x11", "0x22"]) {
             callback(balance)
         }
         wait(for: [updated], timeout: Constants.defaultExpectationDuration)
@@ -50,6 +62,15 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
     }
 
     func testInitialBalanceErrorAndMalformedResponseRecoverWithoutReopening() throws {
+        try checkInitialRecovery()
+    }
+
+    func testEthereumInitialBalanceErrorAndMalformedResponseRecoverWithoutReopening() throws {
+        chainId = KnowChainId.ethereum
+        try checkInitialRecovery()
+    }
+
+    private func checkInitialRecovery() throws {
         let engine = BalanceEngine()
         let updated = expectation(description: "Subscription recovered")
         let service = makeService(holder: 1, engine: engine) { _ in updated.fulfill() }
@@ -77,10 +98,17 @@ private extension EvmNativeBalanceUpdateServiceTests {
         engine: TestJSONRPCEngine,
         completion: @escaping EvmNativeUpdateServiceCompletionClosure
     ) -> EvmNativeBalanceUpdateService {
-        EvmNativeBalanceUpdateService(
+        let registry = MockChainRegistryProtocol()
+        stub(registry) { stub in
+            when(stub.getOneShotConnection(for: any())).thenReturn(engine)
+            when(stub.chainsSubscribe(any(), runningInQueue: any(), filterStrategy: any(), updateClosure: any()))
+                .thenDoNothing()
+            when(stub.chainsUnsubscribe(any())).thenDoNothing()
+        }
+        return EvmNativeBalanceUpdateService(
             holder: Data(repeating: holder, count: 20).toHex(includePrefix: true),
-            chainAssetId: ChainAssetId(chainId: "chain", assetId: 0),
-            connection: engine,
+            chainAssetId: ChainAssetId(chainId: chainId, assetId: 0),
+            read: EvmBalanceRead(connection: engine, chainId: chainId, registry: registry),
             updateHandler: EvmBalanceUpdatePersistentHandler(repository: repository, operationQueue: queue),
             operationQueue: queue,
             workQueue: serial,
@@ -91,9 +119,10 @@ private extension EvmNativeBalanceUpdateServiceTests {
     }
 }
 
-private final class DelayedBalanceEngine: TestJSONRPCEngine {
-    var callbacks: [(String) -> Void] = []
+class HeldBalanceEngine: TestJSONRPCEngine {
+    var responses: [(String) -> Void] = []
     var cancelled: [UInt16] = []
+    var didCancel: (() -> Void)?
 
     override func callMethod<P: Encodable, T: Decodable>(
         _: String,
@@ -101,15 +130,47 @@ private final class DelayedBalanceEngine: TestJSONRPCEngine {
         options _: JSONRPCOptions,
         completion: ((Result<T, Error>) -> Void)?
     ) throws -> UInt16 {
-        callbacks.append { balance in
-            guard let result = balance as? T else { return XCTFail("Expected a balance request") }
-            completion?(.success(result))
+        responses.append { value in
+            guard let balance = value as? T else { return XCTFail("Expected native balance") }
+            completion?(.success(balance))
         }
-        return UInt16(callbacks.count)
+        return UInt16(responses.count)
+    }
+
+    override func submitBatch(
+        for _: JSONRPCBatchId,
+        options _: JSONRPCOptions,
+        completion: (([Result<SubstrateSdk.JSON, Error>]) -> Void)?
+    ) throws -> [UInt16] {
+        responses.append { value in completion?([.success(.stringValue(value))]) }
+        return [UInt16(responses.count)]
     }
 
     override func cancelForIdentifiers(_ identifiers: [UInt16]) {
         cancelled += identifiers
+        didCancel?()
+    }
+}
+
+final class HeldBalanceSocket: HeldBalanceEngine, ChainConnection {
+    let urls: [URL] = []
+    var state: WebSocketEngine.State { .notConnected(url: nil) }
+    var didSubscribe: (() -> Void)?
+    private var subscription: UInt16 = 100
+
+    func changeUrls(_: [URL]) {}
+    func connect() {}
+    func disconnect(_: Bool) {}
+
+    override func subscribe<P: Encodable, T: Decodable>(
+        _: String, params _: P?,
+        unsubscribeMethod _: String,
+        updateClosure _: @escaping (T) -> Void,
+        failureClosure _: @escaping (Error, Bool) -> Void
+    ) throws -> UInt16 {
+        subscription += 1
+        didSubscribe?()
+        return subscription
     }
 }
 
