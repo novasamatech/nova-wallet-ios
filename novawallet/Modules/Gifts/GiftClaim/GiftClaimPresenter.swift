@@ -19,7 +19,7 @@ final class GiftClaimPresenter {
 
     private var state: State = .loading
     private var selectedWallet: MetaAccountModel?
-    private var displayedChain: ChainModel?
+    private var displayedRecipient: (walletId: MetaAccountModel.Id, chain: ChainModel)?
 
     init(
         interactor: GiftClaimInteractorInputProtocol,
@@ -86,12 +86,12 @@ extension GiftClaimPresenter: GiftClaimPresenterProtocol {
             return
         }
 
-        guard let displayedChain, let selectedWallet else { return }
+        guard let displayedRecipient else { return }
 
         wireframe.showGiftWalletChoose(
             from: view,
-            selectedWalletId: selectedWallet.metaId,
-            chain: displayedChain,
+            selectedWalletId: displayedRecipient.walletId,
+            chain: displayedRecipient.chain,
             delegate: self,
             filter: GiftWalletListFilter()
         )
@@ -157,7 +157,10 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
         }
 
         selectedWallet = claimSetupResult.giftedWallet.wallet
-        displayedChain = claimSetupResult.giftDescription.chainAsset.chain
+        displayedRecipient = (
+            walletId: claimSetupResult.giftedWallet.wallet.metaId,
+            chain: claimSetupResult.giftDescription.chainAsset.chain
+        )
         state = .ready(claimSetupResult)
         view?.didStopLoading()
         view?.didReceive(viewModel: viewModel)
