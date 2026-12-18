@@ -3,7 +3,7 @@ import Foundation
 class OperationDetailsBaseProvider {
     let selectedAccount: MetaChainAccountResponse
     let chainAsset: ChainAsset
-    let transaction: TransactionHistoryItem
+    var transaction: TransactionHistoryItem
 
     var accountAddress: AccountAddress? {
         selectedAccount.chainAccount.toAddress()

@@ -8,3 +8,7 @@ protocol OperationDetailsDataProviderProtocol {
         progressClosure: @escaping (OperationDetailsModel.OperationData?) -> Void
     )
 }
+
+protocol OperationDetailsTransactionUpdating: AnyObject {
+    var transaction: TransactionHistoryItem { get set }
+}

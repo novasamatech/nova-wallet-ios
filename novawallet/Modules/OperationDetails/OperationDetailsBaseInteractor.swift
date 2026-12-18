@@ -39,57 +39,38 @@ class OperationDetailsBaseInteractor: AccountFetching, AnyCancellableCleaning {
         self.currencyManager = currencyManager
     }
 
-    private func extractStatus(
-        overridingBy newStatus: OperationDetailsModel.Status?
-    ) -> OperationDetailsModel.Status {
-        if let newStatus = newStatus {
-            return newStatus
-        } else {
-            switch transaction.status {
-            case .success:
-                return .completed
-            case .pending:
-                return .pending
-            case .failed:
-                return .failed
-            }
+    private var updatableProvider: OperationDetailsTransactionUpdating? {
+        operationDataProvider as? OperationDetailsTransactionUpdating
+    }
+
+    private func extractStatus(from status: TransactionHistoryItem.Status) -> OperationDetailsModel.Status {
+        switch status {
+        case .success:
+            return .completed
+        case .pending:
+            return .pending
+        case .failed:
+            return .failed
         }
     }
 
-    private func extractOperationData(
-        replacingIfExists newFee: BigUInt?,
-        _ completion: @escaping (OperationDetailsModel.OperationData?) -> Void
-    ) {
+    private func provideModel(for update: TransactionHistoryItem? = nil) {
+        if let update {
+            updatableProvider?.transaction = update
+        }
+
+        let current = updatableProvider?.transaction ?? transaction
+        let status = extractStatus(from: update?.status ?? current.status)
+        let time = Date(timeIntervalSince1970: TimeInterval(current.timestamp))
+        let newFee = update?.fee.flatMap { BigUInt($0) }
+
         operationDataProvider.extractOperationData(
             replacingWith: newFee,
-            calculatorFactory: calculatorFactory,
-            progressClosure: completion
-        )
-    }
-
-    private func provideModel(
-        for operationData: OperationDetailsModel.OperationData,
-        overridingBy newStatus: OperationDetailsModel.Status?
-    ) {
-        let time = Date(timeIntervalSince1970: TimeInterval(transaction.timestamp))
-        let status = extractStatus(overridingBy: newStatus)
-
-        let details = OperationDetailsModel(
-            time: time,
-            status: status,
-            operation: operationData
-        )
-
-        presenter?.didReceiveDetails(result: .success(details))
-    }
-
-    private func provideModel(
-        overridingBy newStatus: OperationDetailsModel.Status?,
-        newFee: BigUInt?
-    ) {
-        extractOperationData(replacingIfExists: newFee) { [weak self] operationData in
-            if let operationData = operationData {
-                self?.provideModel(for: operationData, overridingBy: newStatus)
+            calculatorFactory: calculatorFactory
+        ) { [weak self] operationData in
+            if let operationData {
+                let details = OperationDetailsModel(time: time, status: status, operation: operationData)
+                self?.presenter?.didReceiveDetails(result: .success(details))
             } else {
                 let error = OperationDetailsInteractorError.unsupportTxType
                 self?.presenter?.didReceiveDetails(result: .failure(error))
@@ -104,7 +85,7 @@ class OperationDetailsBaseInteractor: AccountFetching, AnyCancellableCleaning {
 
 extension OperationDetailsBaseInteractor: OperationDetailsInteractorInputProtocol {
     func setup() {
-        provideModel(overridingBy: nil, newFee: nil)
+        provideModel()
 
         transactionProvider = subscribeToTransaction(for: transaction.identifier, chainId: chain.chainId)
 
@@ -118,15 +99,7 @@ extension OperationDetailsBaseInteractor: TransactionLocalStorageSubscriber,
         switch result {
         case let .success(changes):
             if let transaction = changes.reduceToLastChange() {
-                let newFee = transaction.fee.flatMap { BigUInt($0) }
-                switch transaction.status {
-                case .success:
-                    provideModel(overridingBy: .completed, newFee: newFee)
-                case .failed:
-                    provideModel(overridingBy: .failed, newFee: newFee)
-                case .pending:
-                    provideModel(overridingBy: .pending, newFee: newFee)
-                }
+                provideModel(for: transaction)
             }
         case let .failure(error):
             presenter?.didReceiveDetails(result: .failure(error))
@@ -143,7 +116,7 @@ extension OperationDetailsBaseInteractor: PriceLocalStorageSubscriber, PriceLoca
         case let .success(history):
             if let history = history {
                 calculatorFactory.replace(history: history, priceId: priceId)
-                provideModel(overridingBy: nil, newFee: nil)
+                provideModel()
             }
         case let .failure(error):
             presenter?.didReceiveDetails(result: .failure(error))
