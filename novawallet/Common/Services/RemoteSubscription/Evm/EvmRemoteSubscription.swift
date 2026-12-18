@@ -36,7 +36,7 @@ final class EvmBalanceRead {
     private let observer = NSObject()
     private let now: () -> ContinuousClock.Instant
     private var socketDeadline: ContinuousClock.Instant?
-    private var connection: JSONRPCEngine
+    private var connection: JSONRPCEngine?
     private var generation: UUID?
     private var identifiers: [UInt16] = []
     private weak var callback: Callback?
@@ -65,6 +65,13 @@ final class EvmBalanceRead {
         request: @escaping Request<Value>,
         completion: @escaping (Result<Value, Error>) -> Void
     ) {
+        // A scheduled retry may run after a switch while no read was observing the registry.
+        guard let connection = connection ?? registry?.getOneShotConnection(for: chainId) else {
+            completion(.failure(ChainRegistryError.connectionUnavailable))
+            return
+        }
+
+        self.connection = connection
         let current = UUID()
         generation = current
 
@@ -126,7 +133,7 @@ final class EvmBalanceRead {
     }
 
     func cancel() {
-        guard generation != nil else { return }
+        guard generation != nil, let connection else { return }
         let pending = identifiers
         clear()
 
@@ -143,7 +150,10 @@ final class EvmBalanceRead {
         generation = nil
         socketDeadline = nil
         identifiers = []
-        registry?.chainsUnsubscribe(observer)
+        if let registry {
+            connection = nil
+            registry.chainsUnsubscribe(observer)
+        }
     }
 
     private func replaceConnectionIfNeeded() -> Bool {
