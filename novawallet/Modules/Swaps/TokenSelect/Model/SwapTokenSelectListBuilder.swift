@@ -79,7 +79,6 @@ private extension SwapTokenSelectListBuilder {
             return []
         }
 
-        let shownChains = params.assetList.chains(includingHidden: params.side == .receive)
         let relayIds = relayChainIds(from: params)
         let counterpartId = params.context.counterpart?.chainAssetId
 
@@ -92,7 +91,7 @@ private extension SwapTokenSelectListBuilder {
 
             guard
                 chainAssetId != counterpartId,
-                isShown(chainAsset, in: shownChains, params: params),
+                isShown(chainAsset, params: params),
                 !relayIds.contains(chainAssetId.chainId),
                 !isPaused(chainAsset.chain) else {
                 return false
@@ -116,33 +115,27 @@ private extension SwapTokenSelectListBuilder {
     }
 
     static func createShownChainAssets(from params: SwapTokenSelectListParams) -> [ChainAsset] {
-        let shownChains = params.assetList.chains(includingHidden: params.side == .receive)
-
-        return params.routeChains
-            .merging(shownChains) { _, shownChain in shownChain }
+        params.routeChains
+            .merging(params.assetList.chainsIncludingHidden) { _, accountChain in accountChain }
             .values
             .flatMap { $0.chainAssets() }
-            .filter { isShown($0, in: shownChains, params: params) }
+            .filter { isShown($0, params: params) }
     }
 
-    static func isShown(
-        _ chainAsset: ChainAsset,
-        in shownChains: [ChainModel.Id: ChainModel],
-        params: SwapTokenSelectListParams
-    ) -> Bool {
+    static func isShown(_ chainAsset: ChainAsset, params: SwapTokenSelectListParams) -> Bool {
         let chainAssetId = chainAsset.chainAssetId
 
-        if shownChains[chainAssetId.chainId]?.asset(for: chainAssetId.assetId) != nil {
-            return true
-        }
-
-        guard
-            chainAsset.chain.syncMode.enabled(),
-            !hasAccount(on: chainAsset.chain, wallet: params.wallet) else {
+        if params.side == .pay, params.assetList.visibility?.rows[chainAssetId] == .hidden {
             return false
         }
 
-        return params.side == .receive || params.assetList.visibility?.isVisible(chainAssetId) == true
+        let accountChain = params.assetList.chainsIncludingHidden[chainAssetId.chainId]
+
+        if accountChain?.asset(for: chainAssetId.assetId) != nil {
+            return true
+        }
+
+        return chainAsset.chain.syncMode.enabled() && !hasAccount(on: chainAsset.chain, wallet: params.wallet)
     }
 
     static func relayChainIds(from params: SwapTokenSelectListParams) -> Set<ChainModel.Id> {
