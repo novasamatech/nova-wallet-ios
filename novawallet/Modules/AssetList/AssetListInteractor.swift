@@ -216,7 +216,8 @@ private extension AssetListInteractor {
             value: .init(
                 model: lastBuilderModel,
                 chainsIncludingHidden: accountChains,
-                visibility: visibility
+                visibility: visibility,
+                visibilityPreferences: visibilityPreferences
             )
         )
     }

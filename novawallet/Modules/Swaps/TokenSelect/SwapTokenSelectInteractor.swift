@@ -15,6 +15,7 @@ final class SwapTokenSelectInteractor {
     private let universeCallStore = CancellableCallStore()
     private let swappableCallStore = CancellableCallStore()
     private var hasReportedRoutesFailure = false
+    private var hasRetriedVisibility = false
 
     init(
         state: SwapTokensFlowStateProtocol,
@@ -43,10 +44,16 @@ final class SwapTokenSelectInteractor {
 
 private extension SwapTokenSelectInteractor {
     func subscribeAssetList() {
-        presenter?.didReceive(assetList: state.assetListObservable.state.value)
+        state.assetListObservable.addObserver(with: self, sendStateOnSubscription: true) { [weak self] _, newState in
+            guard let self else { return }
 
-        state.assetListObservable.addObserver(with: self) { [weak self] _, newState in
-            self?.presenter?.didReceive(assetList: newState.value)
+            let assetList = newState.value
+            presenter?.didReceive(assetList: assetList)
+
+            if side == .pay, !hasRetriedVisibility, case let .unavailable(retry) = assetList.visibilityPreferences {
+                hasRetriedVisibility = true
+                retry()
+            }
         }
     }
 

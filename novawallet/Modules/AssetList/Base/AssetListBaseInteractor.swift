@@ -32,6 +32,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
     private(set) var enabledChains: [ChainModel.Id: ChainModel] = [:]
     private(set) var accountChains: [ChainModel.Id: ChainModel] = [:]
     private(set) var visibility: AssetVisibility?
+    private(set) var visibilityPreferences: AssetListModel.VisibilityPreferences?
 
     private var visibilitySubscription: StreamableProvider<AssetVisibilityLocal>?
     private var visibilityRows: [String: AssetVisibilityLocal]?
@@ -482,8 +483,19 @@ private extension AssetListBaseInteractor {
         clear(streamableProvider: &visibilitySubscription)
 
         visibilityRows = nil
+        visibilityPreferences = nil
         visibilitySubscriptionFailed = false
         visibility = nil
+    }
+
+    func retryVisibility(for metaId: MetaAccountModel.Id) {
+        guard visibilitySubscriptionFailed, visibilityRows == nil, selectedWalletSettings.value?.metaId == metaId else {
+            return
+        }
+
+        visibilitySubscriptionFailed = false
+        clear(streamableProvider: &visibilitySubscription)
+        visibilitySubscription = subscribeToAssetVisibilityProvider(for: metaId)
     }
 
     func resolveVisibilityIfPossible() {
@@ -553,11 +565,21 @@ extension AssetListBaseInteractor: AssetVisibilityLocalStorageSubscriber, AssetV
         switch result {
         case let .success(changes):
             visibilitySubscriptionFailed = false
-            visibilityRows = changes.mergeToDict(visibilityRows ?? [:])
+            let rows = changes.mergeToDict(visibilityRows ?? [:])
+            visibilityRows = rows
+            visibilityPreferences = .loaded(
+                walletId: metaId,
+                hidden: Set(rows.values.compactMap { $0.state == .hidden ? $0.chainAssetId : nil })
+            )
             resolveVisibilityIfPossible()
         case let .failure(error):
             logger?.error("Can't observe asset visibility: \(error)")
             visibilitySubscriptionFailed = true
+            if visibilityRows == nil {
+                visibilityPreferences = .unavailable { [weak self] in
+                    self?.retryVisibility(for: metaId)
+                }
+            }
             resolveVisibilityIfPossible()
         }
     }
