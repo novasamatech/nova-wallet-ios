@@ -12,9 +12,10 @@ final class SwapOperationStepsFactoryTests: XCTestCase {
             locale: .current
         )
 
+        let time = factory.timeFormatter.value(for: .current).string(from: now)
+
         XCTAssertEqual(steps.map(\.kind), ["done", "done", "inProgress"])
-        XCTAssertNotNil(steps[0].time)
-        XCTAssertNil(steps[1].time)
+        XCTAssertEqual(steps.map(\.time), [time.approximatelyEqual(), time, nil])
     }
 
     func testExpiredOrderFailsDepositAndLeavesLaterStagesNotRun() {
