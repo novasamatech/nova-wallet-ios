@@ -14,34 +14,28 @@ final class EvmTrackedSubmissionTests: XCTestCase {
     private let logger = SubmissionLogger()
 
     func testForeignAndMalformedAcknowledgmentsKeepHashOfExactSignedBytes() throws {
-        for pricing in [EvmTransactionPricing.legacy(1), .eip1559(.init(maxFeePerGas: 3, maxPriorityFeePerGas: 1))] {
-            for response in [transactionHash, "malformed"] {
-                engine.response = .success(Data("\"\(response)\"".utf8))
-                let sent = try submit(pricing: pricing)
-                let bytes = try XCTUnwrap(engine.payload)
-                XCTAssertEqual(sent.transactionHash, try bytes.keccak256().toHex(includePrefix: true))
-                XCTAssertEqual(sent.nonce, 7)
-            }
-        }
+        let cases: [(String, EvmTransactionPricing, String)] = [
+            ("foreign legacy hash", .legacy(1), transactionHash),
+            ("malformed type 2 hash", .eip1559(.init(maxFeePerGas: 3, maxPriorityFeePerGas: 1)), "malformed")
+        ]
 
-        XCTAssertEqual(engine.methods, Array(repeating: "eth_sendRawTransaction", count: 4))
-        XCTAssertEqual(logger.warnings.count, 4)
+        for (label, pricing, response) in cases {
+            engine.response = .success(Data("\"\(response)\"".utf8))
+            try assertUncertainSubmission(label, pricing: pricing)
+        }
     }
 
     func testPolicyRefusalAndLostReplyKeepLocalIdentityWithoutLoggingPayloads() throws {
         engine.response = .failure(JSONRPCError(message: "underpriced marker", code: -32000, data: "sentinel"))
-        let sent = try submit()
-        XCTAssertEqual(sent.transactionHash, try engine.payload?.keccak256().toHex(includePrefix: true))
+        try assertUncertainSubmission("policy refusal")
         XCTAssertTrue(logger.warnings.contains { $0.contains("-32000") })
 
         engine.response = .failure(NSError(domain: "marker", code: 10))
-        let lost = try submit()
-        XCTAssertEqual(lost.transactionHash, try engine.payload?.keccak256().toHex(includePrefix: true))
-        XCTAssertEqual(logger.warnings.count, 2)
+        try assertUncertainSubmission("lost reply")
         XCTAssertFalse(logger.warnings.contains { $0.contains("marker") || $0.contains("sentinel") })
     }
 
-    func testSecondNodeBaseFeeRefusalStillDraftsAndTracksAcceptedPayload() throws {
+    func testAmbiguousBaseFeeRefusalStillSavesPendingDraftAndStartsFreshTracking() throws {
         let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
         let repository = SubstrateRepositoryFactory(storageFacade: SubstrateStorageTestFacade()).createTxRepository()
         let facade = MockTransactionTrackingFacadeProtocol()
@@ -54,11 +48,8 @@ final class EvmTrackedSubmissionTests: XCTestCase {
             operationQueue: queue
         )
 
-        let acknowledged = expectation(description: "First node received signed payload")
-        let tracked = expectation(description: "Tracked after replay refusal")
         let rejection = JSONRPCError(message: "base fee higher than max fee per gas", code: -32000, data: nil)
         engine.response = .failure(rejection)
-        engine.onHold = { acknowledged.fulfill() }
         let recipient = Data(repeating: 2, count: 20).toHex(includePrefix: true)
         let wrapper = factory.submitAndTrackWrapper(
             { $0.toAddress(recipient).sendingValue(1) },
@@ -81,38 +72,25 @@ final class EvmTrackedSubmissionTests: XCTestCase {
             )
         }
 
-        wrapper.targetOperation.completionBlock = { tracked.fulfill() }
-        queue.addOperations(wrapper.allOperations, waitUntilFinished: false)
-        wait(for: [acknowledged], timeout: Constants.defaultExpectationDuration)
+        let sent = try run(wrapper)
         let localHash = try XCTUnwrap(engine.payload).keccak256().toHex(includePrefix: true)
-        engine.onHold = nil
-        engine.release?()
-        engine.release = nil
-        wait(for: [tracked], timeout: Constants.defaultExpectationDuration)
+        XCTAssertEqual(engine.methods, ["eth_sendRawTransaction"])
+        XCTAssertEqual(sent.transactionHash, localHash)
 
-        XCTAssertEqual(try wrapper.targetOperation.extractNoCancellableResultData().transactionHash, localHash)
         let requests = ArgumentCaptor<TransactionTrackingRequest>()
         verify(facade, times(1)).track(requests.capture())
-        XCTAssertEqual(requests.value?.key.transactionHash, localHash)
-        let fetch = repository.fetchAllOperation(with: RepositoryFetchOptions())
-        let fetched = expectation(description: "One local draft")
-        fetch.completionBlock = { fetched.fulfill() }
-        queue.addOperation(fetch)
-        wait(for: [fetched], timeout: Constants.defaultExpectationDuration)
-        XCTAssertEqual(try fetch.extractNoCancellableResultData().map(\.txHash), [localHash])
+        let request = try XCTUnwrap(requests.value)
+        XCTAssertEqual(request.key, TransactionTrackingKey(chainId: chain.chainId, transactionHash: localHash))
+        guard case .fresh = request.mode else { return XCTFail("Expected a fresh watch") }
+        guard case let .evm(evidence) = request.evidence else { return XCTFail("Missing EVM evidence") }
+        XCTAssertEqual(evidence.sender, sender)
+        XCTAssertEqual(evidence.nonce, 7)
 
-        engine.response = .success(Data("""
-        {"transactionHash":"\(localHash)","blockHash":"\(transactionHash)",
-        "gasUsed":"0x1","effectiveGasPrice":"0x1","status":"0x1"}
-        """.utf8))
-        let resolved = expectation(description: "Original send included")
-        let watcher = startWatcher(hashToWatch: try XCTUnwrap(requests.value?.key.transactionHash)) { outcome in
-            guard case .decided(.included) = outcome else { return XCTFail("Missed inclusion") }
-            resolved.fulfill()
-        }
-        wait(for: [resolved], timeout: Constants.defaultExpectationDuration)
-        XCTAssertEqual(engine.methods, ["eth_sendRawTransaction", "eth_getTransactionReceipt"])
-        watcher.stop()
+        let fetch = repository.fetchAllOperation(with: RepositoryFetchOptions())
+        let drafts = try run(CompoundOperationWrapper(targetOperation: fetch))
+        XCTAssertEqual(drafts.map(\.txHash), [localHash])
+        XCTAssertEqual(drafts.first?.status, .pending)
+        XCTAssertEqual(drafts.first?.nonce, "7")
     }
 
     func testOnlyPreBroadcastErrorsCarryRollbackEvidence() throws {
@@ -160,7 +138,16 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         processingQueue.sync {}
         XCTAssertEqual(engine.cancelCount, 0)
         engine.onHold = nil
-        let second = startWatcher { _ in finished.fulfill() }
+        let blockHash = Data(repeating: 3, count: 32).toHex(includePrefix: true)
+        engine.response = .success(Data("""
+        {"transactionHash":"\(transactionHash)","blockHash":"\(blockHash)",
+        "gasUsed":"0x1","effectiveGasPrice":"0x1","status":"0x1"}
+        """.utf8))
+        let second = startWatcher { outcome in
+            defer { finished.fulfill() }
+            guard case let .decided(.included(inclusion)) = outcome else { return XCTFail("Missed inclusion") }
+            XCTAssertEqual(inclusion.blockHash, blockHash)
+        }
         wait(for: [finished], timeout: Constants.defaultExpectationDuration)
 
         engine.release?()
@@ -168,7 +155,7 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         let drained = expectation(description: "Late response drained")
         queue.addBarrierBlock { self.processingQueue.async { drained.fulfill() } }
         wait(for: [drained], timeout: Constants.defaultExpectationDuration)
-        XCTAssertEqual(engine.methods.count, 2)
+        XCTAssertEqual(engine.methods, ["eth_getTransactionReceipt", "eth_getTransactionReceipt"])
         second.stop()
     }
 }
@@ -191,6 +178,20 @@ private extension EvmTrackedSubmissionTests {
         )
     }
 
+    func assertUncertainSubmission(_ label: String, pricing: EvmTransactionPricing = .legacy(1)) throws {
+        engine.payload = nil
+        let sendCount = engine.methods.count
+        let warningCount = logger.warnings.count
+
+        let sent = try submit(pricing: pricing)
+
+        let bytes = try XCTUnwrap(engine.payload, label)
+        XCTAssertEqual(sent.transactionHash, try bytes.keccak256().toHex(includePrefix: true), label)
+        XCTAssertEqual(sent.nonce, 7, label)
+        XCTAssertEqual(Array(engine.methods.dropFirst(sendCount)), ["eth_sendRawTransaction"], label)
+        XCTAssertEqual(logger.warnings.count, warningCount + 1, label)
+    }
+
     func submit(
         pricing: EvmTransactionPricing = .legacy(1),
         cryptoType: MultiassetCryptoType = .ethereumEcdsa,
@@ -204,17 +205,18 @@ private extension EvmTrackedSubmissionTests {
             signer: try DummySigner(cryptoType: cryptoType)
         )
 
-        let completed = expectation(description: "Submission finished")
+        return try run(wrapper)
+    }
+
+    func run<T>(_ wrapper: CompoundOperationWrapper<T>) throws -> T {
+        let completed = expectation(description: "Operation finished")
         wrapper.targetOperation.completionBlock = { completed.fulfill() }
         queue.addOperations(wrapper.allOperations, waitUntilFinished: false)
         wait(for: [completed], timeout: Constants.defaultExpectationDuration)
         return try wrapper.targetOperation.extractNoCancellableResultData()
     }
 
-    func startWatcher(
-        hashToWatch: String? = nil,
-        completion: @escaping EvmTransactionWatcher.Completion
-    ) -> EvmTransactionWatcher {
+    func startWatcher(completion: @escaping EvmTransactionWatcher.Completion) -> EvmTransactionWatcher {
         let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
         let watcher = EvmTransactionWatcher(
             queryOperationFactory: EvmWebSocketOperationFactory(connection: engine),
@@ -227,7 +229,7 @@ private extension EvmTrackedSubmissionTests {
         processingQueue.sync {
             watcher.start(
                 watching: EvmSubmittedTransaction(
-                    transactionHash: hashToWatch ?? transactionHash,
+                    transactionHash: transactionHash,
                     sender: sender,
                     nonce: nil
                 ),
