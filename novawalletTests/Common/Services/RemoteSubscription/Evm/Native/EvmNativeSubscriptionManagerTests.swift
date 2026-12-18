@@ -69,8 +69,11 @@ final class EvmNativeSubscriptionManagerTests: XCTestCase {
     }
 
     private func storedBalance() throws -> BigUInt? {
+        let done = expectation(description: "Read after queued balance writes")
         let fetch = repository.fetchAllOperation(with: .init())
-        fetch.start()
+        fetch.completionBlock = { done.fulfill() }
+        queue.addBarrierBlock { fetch.start() }
+        wait(for: [done], timeout: Constants.defaultExpectationDuration)
         return try fetch.extractNoCancellableResultData().first?.totalInPlank
     }
 
@@ -231,6 +234,11 @@ final class EvmNativeSubscriptionManagerTests: XCTestCase {
 
         try switchEngine(to: socket)
         XCTAssertTrue(http.cancelled.isEmpty)
+        XCTAssertEqual(socket.responses.count, 1)
+        try XCTUnwrap(http.responses.first)("0xfe")
+        serial.sync {}
+        XCTAssertNil(try storedBalance())
+
         let persisted = expectation(description: "Replacement persisted")
         onCompletion = { persisted.fulfill() }
         try XCTUnwrap(socket.responses.first)("0x42")
@@ -250,6 +258,7 @@ final class EvmNativeSubscriptionManagerTests: XCTestCase {
         try sendHeads([10])
         now = now.advanced(by: .seconds(JSONRPCTimeout.singleNode - 1))
         try sendHeads([11])
+        serial.sync {}
         XCTAssertEqual(startedHeads, [10])
         XCTAssertTrue(socket.cancelled.isEmpty)
 
