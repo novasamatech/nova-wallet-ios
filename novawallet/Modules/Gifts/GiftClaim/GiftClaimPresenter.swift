@@ -8,10 +8,16 @@ final class GiftClaimPresenter {
     let viewModelFactory: GiftClaimViewModelFactoryProtocol
     let localizationManager: LocalizationManagerProtocol
 
+    private enum Recovery {
+        case retrySetup
+        case retryClaim(GiftClaimInteractor.ClaimSetupResult)
+        case refreshWallet
+    }
+
     private enum State {
         case selectingWallet
         case loading
-        case failed(retryableClaim: GiftClaimInteractor.ClaimSetupResult?)
+        case failed(Recovery, alertId: UUID? = UUID())
         case ready(GiftClaimInteractor.ClaimSetupResult)
         case submitting(GiftClaimInteractor.ClaimSetupResult)
         case finished
@@ -67,11 +73,11 @@ private extension GiftClaimPresenter {
 extension GiftClaimPresenter: GiftClaimPresenterProtocol {
     func actionClaim() {
         switch state {
-        case let .ready(setup), let .failed(setup?):
+        case let .ready(setup), let .failed(.retryClaim(setup), _):
             state = .submitting(setup)
             view?.didStartLoading()
             interactor.claimGift(with: setup.giftDescription)
-        case .failed(nil):
+        case .failed:
             refreshClaim()
         case .selectingWallet, .loading, .submitting, .finished:
             break
@@ -83,9 +89,9 @@ extension GiftClaimPresenter: GiftClaimPresenterProtocol {
 
         let selectedWalletId: MetaAccountModel.Id
         switch state {
-        case let .ready(setup), let .failed(setup?):
+        case let .ready(setup), let .failed(.retryClaim(setup), _):
             selectedWalletId = setup.giftedWallet.wallet.metaId
-        case .failed(nil):
+        case .failed:
             // Wallet IDs are nonempty. Leave every row selectable until a quote succeeds.
             selectedWalletId = ""
         case .selectingWallet, .loading, .submitting, .finished:
@@ -126,11 +132,11 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
         self.selectedWallet = selectedWallet
 
         switch state {
-        case .loading, .ready:
+        case .loading, .ready, .failed(_, nil):
             refreshClaim()
-        case .failed:
-            // Wait for user input so a new setup error cannot overlap the current alert.
-            state = .failed(retryableClaim: nil)
+        case let .failed(_, alertId):
+            // Wait for dismissal so a new setup error cannot overlap the current alert.
+            state = .failed(.refreshWallet, alertId: alertId)
         case .selectingWallet, .submitting, .finished:
             break
         }
@@ -170,7 +176,7 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
     func didReceive(setupError: Error) {
         guard case .loading = state else { return }
 
-        state = .failed(retryableClaim: nil)
+        state = .failed(.retrySetup)
         presentError(setupError)
     }
 
@@ -182,7 +188,7 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
             return
         }
 
-        state = .failed(retryableClaim: selectedWallet == setup.giftedWallet.wallet ? setup : nil)
+        state = .failed(selectedWallet == setup.giftedWallet.wallet ? .retryClaim(setup) : .refreshWallet)
         presentError(claimError)
     }
 }
@@ -240,13 +246,24 @@ private extension GiftClaimPresenter {
     }
 
     func presentRetryableError() {
+        guard case let .failed(_, alertId?) = state else { return }
+
         wireframe.showRetryableError(
             from: view,
             locale: localizationManager.selectedLocale,
             retryAction: { [weak self] in
-                guard let self, case .failed = state else { return }
+                guard let self, case .failed(_, alertId) = state else { return }
 
                 actionClaim()
+            },
+            skipAction: { [weak self] in
+                guard let self, case let .failed(recovery, currentId) = state, currentId == alertId else { return }
+
+                if case .refreshWallet = recovery {
+                    refreshClaim()
+                } else {
+                    state = .failed(recovery, alertId: nil)
+                }
             }
         )
     }

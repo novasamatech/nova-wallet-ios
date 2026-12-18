@@ -53,6 +53,7 @@ protocol GiftClaimWireframeProtocol: AlertPresentable,
     func showRetryableError(
         from view: ControllerBackedProtocol?,
         locale: Locale,
-        retryAction: @escaping () -> Void
+        retryAction: @escaping () -> Void,
+        skipAction: @escaping () -> Void
     )
 }
