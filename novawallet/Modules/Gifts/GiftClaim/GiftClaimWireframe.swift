@@ -2,17 +2,8 @@ import Foundation
 
 final class GiftClaimWireframe: GiftClaimWireframeProtocol {
     func showClaimFeeError(_ model: AlertPresentableViewModel, from view: ControllerBackedProtocol?) {
-        guard let view else { return }
-
-        let show = { [weak self, weak view] in
-            guard let view else { return }
-
+        afterTransition(on: view) { [weak self] view in
             self?.present(viewModel: model, style: .alert, from: view)
-        }
-
-        let transition = view.controller.transitionCoordinator
-        if transition?.animate(alongsideTransition: nil, completion: { _ in show() }) != true {
-            show()
         }
     }
 
@@ -66,12 +57,43 @@ final class GiftClaimWireframe: GiftClaimWireframeProtocol {
     func showRetryableError(
         from view: ControllerBackedProtocol?,
         locale: Locale,
-        retryAction: @escaping () -> Void
+        retryAction: @escaping () -> Void,
+        skipAction: @escaping () -> Void
     ) {
-        presentRequestStatus(
-            on: view,
-            locale: locale,
-            retryAction: retryAction
-        )
+        afterTransition(on: view) { [weak self] view in
+            // Manage Wallets can still cover the claim when a wallet update fails.
+            guard
+                view.controller.presentedViewController == nil,
+                view.controller.navigationController?.presentedViewController == nil
+            else {
+                skipAction()
+                return
+            }
+
+            self?.presentRequestStatus(
+                on: view,
+                locale: locale,
+                retryAction: retryAction,
+                skipAction: skipAction
+            )
+        }
+    }
+}
+
+private extension GiftClaimWireframe {
+    func afterTransition(
+        on view: ControllerBackedProtocol?,
+        perform action: @escaping (ControllerBackedProtocol) -> Void
+    ) {
+        guard let view else { return }
+
+        let transition = view.controller.transitionCoordinator
+        if transition?.animate(alongsideTransition: nil, completion: { [weak view] _ in
+            guard let view else { return }
+
+            action(view)
+        }) != true {
+            action(view)
+        }
     }
 }
