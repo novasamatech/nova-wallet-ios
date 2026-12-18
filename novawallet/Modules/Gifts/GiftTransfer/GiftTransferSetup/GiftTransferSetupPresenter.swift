@@ -11,6 +11,7 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
     let issueViewModelFactory: GiftSetupIssueViewModelFactoryProtocol
 
     var inputResult: AmountInputResult?
+    private var isEstimatingMaxReserve = false
 
     init(
         interactor: GiftTransferSetupInteractorInputProtocol,
@@ -47,19 +48,18 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
     // MARK: Overrides
 
     override func refreshFee() {
+        let isNative = chainAsset.asset.isEvmNative
         let inputAmount = inputResult?.absoluteValue(from: balanceMinusFee()) ?? 0
-        let assetInfo = chainAsset.assetDisplayInfo
+        let precision = chainAsset.assetDisplayInfo.assetPrecision
+        guard let amountValue = inputAmount.toSubstrateAmount(precision: precision) else { return }
 
-        guard let amountValue = inputAmount.toSubstrateAmount(
-            precision: assetInfo.assetPrecision
-        ) else {
-            return
-        }
-
+        isEstimatingMaxReserve = isNative && inputResult?.isMax == true && fee == nil
         updateFee(nil)
         updateFeeView()
 
-        interactor.estimateFee(for: .all(value: amountValue))
+        if isNative, (assetBalance?.transferable ?? 0) == 0 { return }
+
+        interactor.estimateFee(for: .all(value: isEstimatingMaxReserve ? 1 : amountValue))
     }
 
     override func askFeeRetry() {
@@ -72,7 +72,15 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
     }
 
     override func didReceiveSendingAssetSenderBalance(_ balance: AssetBalance) {
+        let refresh = chainAsset.asset.isEvmNative && assetBalance?.transferable != balance.transferable
+
         super.didReceiveSendingAssetSenderBalance(balance)
+
+        if refresh {
+            interactor.invalidateFee()
+            updateFee(nil)
+            refreshFee()
+        }
 
         updateTransferableBalance()
 
@@ -95,6 +103,14 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
             }
         case let .failure(error):
             logger?.error("Did receive fee error: \(error)")
+        }
+    }
+
+    override func didReceiveFee(description: GiftFeeDescription) {
+        super.didReceiveFee(description: description)
+
+        if isEstimatingMaxReserve, balanceMinusFee() > 0 {
+            refreshFee()
         }
     }
 

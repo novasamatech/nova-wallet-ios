@@ -3,6 +3,7 @@ import BigInt
 import Foundation_iOS
 
 class GiftTransferBaseInteractor: OnChainTransferBaseInteractor {
+    private(set) var transferable: BigUInt?
     var pendingFees: [TransactionFeeId: FeeType] = [:]
 
     let logger = Logger.shared
@@ -26,6 +27,7 @@ class GiftTransferBaseInteractor: OnChainTransferBaseInteractor {
                 asset.assetId == assetId
             else { return }
 
+            transferable = balance.transferable
             presenter?.didReceiveSendingAssetSenderBalance(balance)
         case .failure:
             presenter?.didReceiveError(CommonError.databaseSubscription)
@@ -39,9 +41,7 @@ class GiftTransferBaseInteractor: OnChainTransferBaseInteractor {
     ) {
         fatalError("Method should be overridden")
     }
-}
 
-extension GiftTransferBaseInteractor {
     func estimateFee(for amount: OnChainTransferAmount<BigUInt>) {
         let builder = GiftFeeDescriptionBuilder()
         estimateFee(for: amount, feeType: .claimGift(builder))

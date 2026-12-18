@@ -127,8 +127,12 @@ private extension SwapTokenSelectListBuilder {
     static func isShown(_ chainAsset: ChainAsset, params: SwapTokenSelectListParams) -> Bool {
         let chainAssetId = chainAsset.chainAssetId
 
-        if params.side == .pay, params.assetList.visibility?.rows[chainAssetId] == .hidden {
-            return false
+        if params.side == .pay {
+            guard
+                case let .loaded(walletId, hidden) = params.assetList.visibilityPreferences,
+                walletId == params.wallet.metaId, !hidden.contains(chainAssetId) else {
+                return false
+            }
         }
 
         let accountChain = params.assetList.chainsIncludingHidden[chainAssetId.chainId]

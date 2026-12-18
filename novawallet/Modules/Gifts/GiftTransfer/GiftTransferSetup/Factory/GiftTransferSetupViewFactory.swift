@@ -173,12 +173,7 @@ private extension GiftTransferSetupViewFactory {
 
         let operationFactory = EvmWebSocketOperationFactory(connection: connection)
 
-        let gasLimitProvider = EvmGasLimitProviderFactory.createGasLimitProvider(
-            for: asset,
-            operationFactory: operationFactory,
-            operationQueue: operationQueue,
-            logger: Logger.shared
-        )
+        let gasLimitProvider = EvmDefaultGasLimitProvider(operationFactory: operationFactory)
 
         let nonceProvider = EvmDefaultNonceProvider(operationFactory: operationFactory)
 

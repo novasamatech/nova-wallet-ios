@@ -187,6 +187,7 @@ extension EvmGiftTransferInteractor: EvmTransactionFeeProxyDelegate {
                 giftFeeDescriptionBuilder: builder
             )
         case let (.failure(error), _):
+            feeProxy.invalidate()
             setupPresenter?.didReceiveFee(result: .failure(error))
         }
     }
