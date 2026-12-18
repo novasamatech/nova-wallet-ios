@@ -23,6 +23,12 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
         view?.controller.presentWithCardLayout(picker, animated: true)
     }
 
+    func showGetTaoOptions(from view: SubtensorStakeSetupViewProtocol?, locale: Locale) {
+        guard let view else { return }
+
+        FeeTokenRouter.shared.showGetToken(from: view, chainAsset: state.stakingOption.chainAsset, locale: locale)
+    }
+
     func showConfirmation(
         from view: ControllerBackedProtocol?,
         model: SubtensorConfirmModel
