@@ -364,15 +364,17 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
     }
 
     func proceed() {
-        if case .subnetPick = mode, validatorState == .none {
+        let input = createViewModelInput()
+
+        if input.amountState == .exceedsBalance {
+            wireframe.showGetTaoOptions(from: view, locale: selectedLocale)
+            return
+        } else if input.needsValidatorPick {
             selectValidator()
             return
         }
 
-        guard
-            let target,
-            validatorState.validator != nil,
-            let amount = inputAmount(), amount > 0 else {
+        guard let target, validatorState.validator != nil, let amount = input.amount, amount > 0 else {
             return
         }
 

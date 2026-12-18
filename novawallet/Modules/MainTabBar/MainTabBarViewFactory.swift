@@ -9,6 +9,10 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
         let preSyncServiceCoordinator = PreSyncServiceCoordinator.createDefault()
         let serviceCoordinator = ServiceCoordinator.createDefault(for: URLHandlingServiceFacade.shared)
 
+        let wireframe = MainTabBarWireframe(
+            cardScreenNavigationFactory: CardScreenNavigationFactory()
+        )
+
         guard
             let interactor = createInteractor(
                 preSyncServiceCoordinator: preSyncServiceCoordinator,
@@ -16,7 +20,8 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
             ),
             let controllers = createControllers(
                 localizationManager: localizationManager,
-                serviceCoordinator: serviceCoordinator
+                serviceCoordinator: serviceCoordinator,
+                assetListObservable: wireframe.assetListObservable
             )
         else { return nil }
 
@@ -29,10 +34,6 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
 
         view.moreControllers = controllers.moreItems
         view.viewControllers = controllers.tabs
-
-        let wireframe = MainTabBarWireframe(
-            cardScreenNavigationFactory: CardScreenNavigationFactory()
-        )
 
         presenter.view = view
         presenter.interactor = interactor
@@ -110,12 +111,12 @@ private extension MainTabBarViewFactory {
 
     static func createControllers(
         localizationManager: LocalizationManagerProtocol,
-        serviceCoordinator: ServiceCoordinatorProtocol
+        serviceCoordinator: ServiceCoordinatorProtocol,
+        assetListObservable: AssetListModelObservable
     ) -> (tabs: [UIViewController], moreItems: [MainTabBarMoreItem: UIViewController])? {
         let dAppMediator = serviceCoordinator.dappMediator
         let walletNotificationService = serviceCoordinator.walletNotificationService
         let delegatedAccountSyncService = serviceCoordinator.delegatedAccountSyncService
-        let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
         FeeTokenRouter.shared.attach(assetListObservable: assetListObservable)
 
         guard

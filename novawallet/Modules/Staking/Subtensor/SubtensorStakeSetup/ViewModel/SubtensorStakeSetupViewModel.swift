@@ -102,6 +102,7 @@ enum SubtensorStakeSetupValidatorState: Equatable {
 enum SubtensorStakeSetupAmountState: Equatable {
     case loading
     case noTao
+    case exceedsBalance
     case insufficient
     case sufficient
 
@@ -158,6 +159,10 @@ struct SubtensorStakeSetupViewModelInput {
     }
 
     var amountState: SubtensorStakeSetupAmountState {
+        if let transferable, transferable > 0, let amount, amount > transferable {
+            return .exceedsBalance
+        }
+
         let state: SubtensorStakeSetupAmountState = transferable == 0
             ? .noTao : SubtensorStakeSetupAmountState(maxAmount: maxAmount, amount: amount)
 
