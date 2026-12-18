@@ -37,6 +37,7 @@ extension NovaAuth: NovaAuthCredentialAuthority {
             let now = try dependencies.clock.now()
             guard case let .success(response) = result else { return }
             let status = response.response.statusCode
+            guard status == 429 || status == 503 else { return }
             let code = NovaAuthWire.errorCode(from: response.body)
             if (status == 429 && code == "rate_limited") || (status == 503 && code == "attestation_unavailable") {
                 originCooldown.fail(
