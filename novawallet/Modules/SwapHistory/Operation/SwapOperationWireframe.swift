@@ -7,7 +7,7 @@ final class SwapOperationWireframe: SwapOperationWireframeProtocol {
         self.flowState = flowState
     }
 
-    func showRoute(from view: SwapOperationViewProtocol, context: SwapOperationContext) {
+    func showRoute(from view: SwapOperationViewProtocol, context: SwapOperationContextObservable) {
         guard let route = SwapRouteDetailsViewFactory.createView(source: .history(context), state: flowState) else {
             return
         }

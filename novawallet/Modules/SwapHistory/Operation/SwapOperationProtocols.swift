@@ -12,7 +12,7 @@ protocol SwapOperationPresenterProtocol: AnyObject {
 
 protocol SwapOperationWireframeProtocol: AlertPresentable, ErrorPresentable, AddressOptionsPresentable,
     OperationIdOptionsPresentable, ShortTextInfoPresentable, CopyPresentable, WebPresentable {
-    func showRoute(from view: SwapOperationViewProtocol, context: SwapOperationContext)
+    func showRoute(from view: SwapOperationViewProtocol, context: SwapOperationContextObservable)
     func showSwapSetup(from view: SwapOperationViewProtocol?, state: SwapSetupInitState)
 }
 

@@ -19,6 +19,8 @@ struct SwapOperationRecipientViewModel {
     let details: String
 }
 
+typealias SwapOperationContextObservable = Observable<NotEqualWrapper<SwapOperationContext>>
+
 struct SwapOperationContext {
     let record: SwapHistoryRecord
     let payAsset: ChainAsset

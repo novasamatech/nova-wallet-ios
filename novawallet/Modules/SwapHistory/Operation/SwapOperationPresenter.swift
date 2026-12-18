@@ -10,6 +10,7 @@ final class SwapOperationPresenter {
     let wallet: MetaAccountModel
     let supportURL: URL
 
+    private weak var routeContext: SwapOperationContextObservable?
     private var record: SwapHistoryRecord?
     private var chains: [ChainModel.Id: ChainModel] = [:]
     private var prices: SwapHistoryPrices?
@@ -73,12 +74,15 @@ private extension SwapOperationPresenter {
         }
 
         view?.didReceive(viewModel: viewModelFactory.createViewModel(from: context, locale: selectedLocale))
+        routeContext?.state = .init(value: context)
     }
 
     func showRoute(from view: SwapOperationViewProtocol) {
         guard let context, context.record.routeGroup == .changeNow else { return }
 
-        wireframe.showRoute(from: view, context: context)
+        let observable = routeContext ?? SwapOperationContextObservable(state: .init(value: context))
+        routeContext = observable
+        wireframe.showRoute(from: view, context: observable)
     }
 
     func showRate(from view: SwapOperationViewProtocol) {

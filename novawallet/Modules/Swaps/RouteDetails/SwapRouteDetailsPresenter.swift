@@ -4,7 +4,7 @@ import Foundation_iOS
 final class SwapRouteDetailsPresenter {
     enum Source {
         case quote(AssetExchangeQuote, fee: AssetExchangeFee?, recipient: AccountAddress?)
-        case history(SwapOperationContext)
+        case history(SwapOperationContextObservable)
     }
 
     weak var view: SwapRouteDetailsViewProtocol?
@@ -28,9 +28,16 @@ final class SwapRouteDetailsPresenter {
         self.localizationManager = localizationManager
     }
 
+    deinit {
+        if case let .history(observable) = source {
+            observable.removeObserver(by: self)
+        }
+    }
+
     private func provideViewModel() {
         switch source {
-        case let .history(context):
+        case let .history(observable):
+            let context = observable.state.value
             view?.didReceiveExchangerDetails(isExchange: true, isEstimate: context.receivedAmount == nil)
             view?.didReceive(viewModel: viewModelFactory.createHistoryViewModel(from: context, locale: selectedLocale))
         case let .quote(quote, fee, recipient):
@@ -79,6 +86,12 @@ final class SwapRouteDetailsPresenter {
 
 extension SwapRouteDetailsPresenter: SwapRouteDetailsPresenterProtocol {
     func setup() {
+        if case let .history(observable) = source {
+            observable.addObserver(with: self, queue: .main) { [weak self] _, _ in
+                self?.provideViewModel()
+            }
+        }
+
         provideViewModel()
     }
 
