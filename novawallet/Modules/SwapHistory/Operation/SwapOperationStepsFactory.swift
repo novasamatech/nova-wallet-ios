@@ -42,6 +42,7 @@ struct SwapOperationStepsFactory {
 
     func createSteps(
         for order: ExchangerOrderRecord,
+        directSwapCreatedAt: Date? = nil,
         refundDetails: String?,
         locale: Locale
     ) -> [SwapExecutionStepViewModel] {
@@ -49,11 +50,18 @@ struct SwapOperationStepsFactory {
         let stages = SwapOperationStage.allCases
         let completed = Self.completedStages(of: order)
 
+        let depositStartedAt = order.tracked.createdAt ??
+            order.tracked.stageReachedAt[ExchangerOrderState.awaitingDeposit.rawValue] ??
+            directSwapCreatedAt
+
         let doneSteps = stages.prefix(completed).map { stage in
-            SwapExecutionStepViewModel(
+            let observed = order.tracked.stageReachedAt[stage.completionState.rawValue]
+            let reached = observed ?? (stage == .deposit ? depositStartedAt : nil)
+
+            return SwapExecutionStepViewModel(
                 title: title(for: stage, locale: locale),
                 status: .done,
-                time: order.tracked.stageReachedAt[stage.completionState.rawValue].map {
+                time: reached.map {
                     timeFormatter.value(for: locale).string(from: $0)
                 }
             )

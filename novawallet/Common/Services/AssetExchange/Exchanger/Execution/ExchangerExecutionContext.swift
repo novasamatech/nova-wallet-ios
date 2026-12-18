@@ -87,7 +87,8 @@ extension ExchangerPersistedOrder {
             tracked: ExchangerOrderTrackedState(
                 state: createdOrder.state,
                 pollAfterSeconds: createdOrder.pollAfterSeconds,
-                nextCheckAt: now.addingTimeInterval(TimeInterval(createdOrder.pollAfterSeconds))
+                nextCheckAt: now.addingTimeInterval(TimeInterval(createdOrder.pollAfterSeconds)),
+                createdAt: now
             )
         )
 

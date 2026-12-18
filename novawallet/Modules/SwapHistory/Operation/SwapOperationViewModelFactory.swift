@@ -41,7 +41,14 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
                 assetOut: createAsset(context.receiveAsset, amount: receiveAmount, context: context, locale: locale)
                     .approximated(!isReceiveFinal),
                 isReceiveFinal: isReceiveFinal,
-                steps: order.map { stepsFactory.createSteps(for: $0, refundDetails: refund, locale: locale) } ?? [],
+                steps: order.map {
+                    stepsFactory.createSteps(
+                        for: $0,
+                        directSwapCreatedAt: record.routeKind == .exchanger ? record.createdAt : nil,
+                        refundDetails: refund,
+                        locale: locale
+                    )
+                } ?? [],
                 connectionMessage: context.presentation.connectionMessage(locale: locale),
                 message: createMessage(for: context, locale: locale),
                 rate: detailsViewModelFactory.rateViewModel(
