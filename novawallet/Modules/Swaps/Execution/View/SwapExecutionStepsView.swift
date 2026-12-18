@@ -29,6 +29,7 @@ final class SwapExecutionStepsView: UIView {
     private(set) var rowViews: [SwapExecutionStepRowView] = []
 
     private var isExpanded = false
+    private var isInBackground = UIApplication.shared.applicationState == .background
 
     var viewTransactionButton: RoundedButton? {
         rowViews.first { !$0.linkContainer.isHidden }?.viewTransactionButton
@@ -47,7 +48,7 @@ final class SwapExecutionStepsView: UIView {
 
         let names = [UIApplication.willEnterForegroundNotification, UIApplication.didEnterBackgroundNotification]
         names.forEach {
-            NotificationCenter.default.addObserver(self, selector: #selector(updateIndicators), name: $0, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(handleAppState), name: $0, object: nil)
         }
     }
 
@@ -121,10 +122,14 @@ private extension SwapExecutionStepsView {
         updateIndicators()
     }
 
-    @objc func updateIndicators(_ notification: Notification? = nil) {
-        let isActive = notification?.name != UIApplication.didEnterBackgroundNotification
-        rowViews.forEach { $0.updateIndicator(isVisible: isActive && !$0.isHidden) }
-        summaryRowView.updateIndicator(isVisible: isActive && !summaryControl.isHidden)
+    @objc func handleAppState(_ notification: Notification) {
+        isInBackground = notification.name == UIApplication.didEnterBackgroundNotification
+        updateIndicators()
+    }
+
+    func updateIndicators() {
+        rowViews.forEach { $0.updateIndicator(isVisible: !isInBackground && !$0.isHidden) }
+        summaryRowView.updateIndicator(isVisible: !isInBackground && !summaryControl.isHidden)
     }
 }
 
