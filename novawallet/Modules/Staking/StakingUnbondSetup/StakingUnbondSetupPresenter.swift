@@ -201,11 +201,12 @@ extension StakingUnbondSetupPresenter: StakingUnbondSetupInteractorOutputProtoco
                 amountInPlank,
                 precision: assetInfo.assetPrecision
             )
-
-            provideTransferableViewModel()
         case let .failure(error):
+            balance = nil
             logger?.error("Account Info subscription error: \(error)")
         }
+
+        provideTransferableViewModel()
     }
 
     func didReceiveStakingLedger(result: Result<Staking.Ledger?, Error>) {
@@ -242,10 +243,12 @@ extension StakingUnbondSetupPresenter: StakingUnbondSetupInteractorOutputProtoco
         switch result {
         case let .success(feeInfo):
             fee = feeInfo
-            provideFeeViewModel()
         case let .failure(error):
+            fee = nil
             logger?.error("Did receive fee error: \(error)")
         }
+
+        provideFeeViewModel()
     }
 
     func didReceiveExistentialDeposit(result: Result<BigUInt, Error>) {
@@ -272,10 +275,22 @@ extension StakingUnbondSetupPresenter: StakingUnbondSetupInteractorOutputProtoco
     }
 
     func didReceiveStashItem(result: Result<StashItem?, Error>) {
-        switch result {
-        case let .success(stashItem):
-            self.stashItem = stashItem
-        case let .failure(error):
+        let item = try? result.get()
+        if stashItem?.controller != item?.controller {
+            controller = nil
+            if fee != nil {
+                fee = nil
+                provideFeeViewModel()
+            }
+            if balance != nil {
+                balance = nil
+                provideTransferableViewModel()
+            }
+        }
+
+        stashItem = item
+
+        if case let .failure(error) = result {
             logger?.error("Did receive stash item error: \(error)")
         }
     }

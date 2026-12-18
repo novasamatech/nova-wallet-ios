@@ -45,6 +45,7 @@ private extension SwapExecutionViewController {
     func setupHandlers() {
         rootView.routeCell.addTarget(self, action: #selector(routeAction), for: .touchUpInside)
         rootView.closeButton.addTarget(self, action: #selector(closeAction), for: .touchUpInside)
+        rootView.detailsView.exchangeIdCell.addTarget(self, action: #selector(exchangeIdAction), for: .touchUpInside)
     }
 
     func setupLocalization() {
@@ -74,6 +75,26 @@ private extension SwapExecutionViewController {
     @objc func viewTransactionAction() {
         presenter.showFailedTransaction()
     }
+
+    @objc func contactSupportAction() {
+        presenter.activateContactSupport()
+    }
+
+    @objc func exchangeIdAction() {
+        presenter.copyExchangeId()
+    }
+
+    func applyExchangeOutcome(_ outcome: SwapExecutionViewModel.ExchangeOutcome) {
+        rootView.setFinished(isSuccess: false)
+
+        if outcome.offersSupport {
+            let supportButton = rootView.setupSupportButton(for: selectedLocale)
+            supportButton.addTarget(self, action: #selector(contactSupportAction), for: .touchUpInside)
+        } else {
+            let tryAgainButton = rootView.setupTryAgainButton(for: selectedLocale)
+            tryAgainButton.addTarget(self, action: #selector(tryAgainAction), for: .touchUpInside)
+        }
+    }
 }
 
 extension SwapExecutionViewController: SwapExecutionViewProtocol {
@@ -98,6 +119,13 @@ extension SwapExecutionViewController: SwapExecutionViewProtocol {
             tryAgainButton.addTarget(self, action: #selector(tryAgainAction), for: .touchUpInside)
         case .inProgress:
             break
+        case .waiting:
+            rootView.setRunning()
+
+            let closeButton = rootView.setupWaitingCloseButton(for: selectedLocale)
+            closeButton.addTarget(self, action: #selector(closeAction), for: .touchUpInside)
+        case let .exchangeOutcome(outcome):
+            applyExchangeOutcome(outcome)
         }
     }
 
@@ -125,9 +153,19 @@ extension SwapExecutionViewController: SwapExecutionViewProtocol {
         rootView.totalFeeCell.bind(loadableFeeViewModel: viewModel)
     }
 
-    func didReceiveSteps(viewModel: [SwapExecutionStepViewModel]) {
-        rootView.stepsView.isHidden = viewModel.isEmpty
-        rootView.stepsView.bind(viewModel: viewModel, locale: selectedLocale)
+    func didReceiveExchangeId(_ exchangeId: String?) {
+        rootView.detailsView.bind(exchangeId: exchangeId)
+    }
+
+    func didReceiveSteps(viewModel: SwapExecutionStepsViewModel) {
+        rootView.foldedStepsView.isHidden = viewModel.folded == nil
+
+        if let folded = viewModel.folded {
+            rootView.foldedStepsView.bind(viewModel: folded.steps, locale: selectedLocale, summary: folded.summary)
+        }
+
+        rootView.stepsView.isHidden = viewModel.steps.isEmpty
+        rootView.stepsView.bind(viewModel: viewModel.steps, locale: selectedLocale)
         rootView.stepsView.viewTransactionButton?.addTarget(
             self,
             action: #selector(viewTransactionAction),

@@ -21,24 +21,44 @@ protocol XcmTransactServiceProtocol {
 }
 
 final class XcmTransactService {
+    typealias DepositMonitorFactory = (AccountId, ChainAsset, XcmTransactService) -> XcmDepositMonitoringServiceProtocol
+
     let chainRegistry: ChainRegistryProtocol
     let transferService: XcmTransferServiceProtocol
     let workingQueue: DispatchQueue
     let operationQueue: OperationQueue
     let logger: LoggerProtocol
+    let depositMonitorFactory: DepositMonitorFactory
 
     init(
         chainRegistry: ChainRegistryProtocol,
         transferService: XcmTransferServiceProtocol,
         workingQueue: DispatchQueue,
         operationQueue: OperationQueue,
-        logger: LoggerProtocol
+        logger: LoggerProtocol,
+        depositMonitorFactory: @escaping DepositMonitorFactory = XcmTransactService.createDepositMonitor
     ) {
         self.chainRegistry = chainRegistry
         self.transferService = transferService
         self.workingQueue = workingQueue
         self.operationQueue = operationQueue
         self.logger = logger
+        self.depositMonitorFactory = depositMonitorFactory
+    }
+
+    static func createDepositMonitor(
+        for accountId: AccountId,
+        chainAsset: ChainAsset,
+        service: XcmTransactService
+    ) -> XcmDepositMonitoringServiceProtocol {
+        XcmDepositMonitoringService(
+            accountId: accountId,
+            chainAsset: chainAsset,
+            chainRegistry: service.chainRegistry,
+            operationQueue: service.operationQueue,
+            workingQueue: service.workingQueue,
+            logger: service.logger
+        )
     }
 }
 
@@ -48,13 +68,10 @@ extension XcmTransactService: XcmTransactServiceProtocol {
         destinationChainAsset: ChainAsset,
         signer: SigningWrapperProtocol
     ) -> XcmTransferArrivalWrapper {
-        let monitoringService = XcmDepositMonitoringService(
-            accountId: transferRequest.unweighted.destination.accountId,
-            chainAsset: destinationChainAsset,
-            chainRegistry: chainRegistry,
-            operationQueue: operationQueue,
-            workingQueue: workingQueue,
-            logger: logger
+        let monitoringService = depositMonitorFactory(
+            transferRequest.unweighted.destination.accountId,
+            destinationChainAsset,
+            self
         )
 
         let monitoringWrapper = monitoringService.useMonitoringWrapper()
@@ -81,7 +98,7 @@ extension XcmTransactService: XcmTransactServiceProtocol {
 
             self.logger.debug("Arrived amount: \(String(arrivedAmount))")
 
-            return arrivedAmount
+            return min(arrivedAmount, transferRequest.unweighted.amount)
         }
 
         mappingOperation.addDependency(monitoringWrapper.targetOperation)

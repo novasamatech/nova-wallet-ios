@@ -16,10 +16,17 @@ struct SwapExecutionViewFactory {
             visibilityWriter: AssetVisibilityWriter.shared,
             osMediator: OperatingSystemMediator(),
             eventCenter: EventCenter.shared,
+            historyRecorder: SwapHistoryOnChainRecorder.shared,
+            itemsObserver: createItemsObserver(),
+            orderTracker: ExchangerOrderTracker.shared,
             operationQueue: OperationManagerFacade.sharedDefaultQueue
         )
 
-        let wireframe = SwapExecutionWireframe(flowState: flowState, flowHandler: flowHandler)
+        let wireframe = SwapExecutionWireframe(
+            flowState: flowState,
+            flowHandler: flowHandler,
+            supportURL: ApplicationConfig.shared.changeNowSupportURL
+        )
 
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
         let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(
@@ -57,5 +64,9 @@ struct SwapExecutionViewFactory {
         interactor.presenter = presenter
 
         return view
+    }
+
+    private static func createItemsObserver() -> SwapHistoryItemsObserving {
+        SwapHistoryItemsObserver(subscriptionFactory: SwapHistorySubscriptionFactory.shared, logger: Logger.shared)
     }
 }

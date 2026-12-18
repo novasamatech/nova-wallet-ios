@@ -104,24 +104,4 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
 
         view?.controller.present(settingsView.controller, animated: true)
     }
-
-    func popTopControllers(
-        from view: SubtensorStakeSetupViewProtocol?,
-        completion: @escaping () -> Void
-    ) {
-        guard let controller = view?.controller else {
-            return
-        }
-
-        if let presentedViewController = controller.presentedViewController {
-            presentedViewController.dismiss(animated: true, completion: completion)
-        } else {
-            CATransaction.begin()
-            CATransaction.setCompletionBlock(completion)
-
-            controller.navigationController?.popToViewController(controller, animated: true)
-
-            CATransaction.commit()
-        }
-    }
 }

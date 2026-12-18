@@ -28,7 +28,7 @@ private extension SwapFeeDetailsViewModelFactory {
         switch operation.label {
         case .swap:
             R.string(preferredLanguages: locale.rLanguages).localizable.swapsLabelSwap()
-        case .transfer:
+        case .transfer, .exchange:
             R.string(preferredLanguages: locale.rLanguages).localizable.swapsLabelTransfer()
         }
     }
@@ -55,6 +55,14 @@ private extension SwapFeeDetailsViewModelFactory {
                     icon: ImageViewModelFactory.createChainIconOrDefault(from: $0.icon)
                 )
             }
+        case .exchange:
+            [
+                SwapRouteItemView.ViewModel(
+                    title: operation.assetIn.chain.name,
+                    icon: ImageViewModelFactory.createChainIconOrDefault(from: operation.assetIn.chain.icon)
+                ),
+                SwapRouteItemView.ViewModel(title: ExchangerProviderInfo.name, icon: nil)
+            ]
         }
     }
 

@@ -115,11 +115,11 @@ struct TransferConfirmOnChainViewFactory {
         )
 
         if chainAsset.asset.isAnyEvm {
-            dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, locale in
+            dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, offer, locale in
                 guard let view else { return }
 
                 view.onReturnToSetup = request.refreshAfterReserveFailure
-                wireframe.presentInsufficientReserve(from: view, amount: amount, locale: locale)
+                wireframe.presentInsufficientReserve(from: view, amount: amount, getToken: offer, locale: locale)
             }
         }
 

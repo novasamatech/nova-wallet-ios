@@ -107,7 +107,8 @@ private final class FeeService: EvmTransactionServiceProtocol {
     func createSubmissionWrapper(
         _: @escaping EvmTransactionBuilderClosure,
         price _: EvmTransactionPrice,
-        signer _: SigningWrapperProtocol
+        signer _: SigningWrapperProtocol,
+        submissionGuard _: TransactionSubmissionGuard?
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         .createWithError(CommonError.dataCorruption)
     }

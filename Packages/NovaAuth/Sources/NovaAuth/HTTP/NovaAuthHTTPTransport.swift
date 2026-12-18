@@ -80,20 +80,9 @@ private extension NovaAuthHTTPTransport {
         let origin = "https://" + host + (components.port.map { ":\($0)" } ?? "")
         _ = try NovaAuthOrigin(origin)
         let headers = request.allHTTPHeaderFields ?? [:]
-        let forbidden = [
-            "cookie",
-            "cookie2",
-            "transfer-encoding",
-            "te",
-            "trailer",
-            "content-encoding",
-            "proxy-authorization"
-        ]
-        guard !headers.keys.contains(where: {
-            let key = $0.lowercased()
-            return forbidden.contains(key) || key.hasPrefix("x-client-") || key.hasPrefix("x-attestation") ||
-                key.hasPrefix("x-app-attest") || key == "x-challenge" || key == "x-signature"
-        }) else { throw NovaAuthError.invalidRequest }
+        guard !headers.keys.contains(where: NovaAuthHeaderPolicy.isRefusedByTransport) else {
+            throw NovaAuthError.invalidRequest
+        }
         if kind == .bootstrap { return try validateBootstrap(request, components: components) }
         guard let method = request.httpMethod.flatMap(NovaAuthMethod.init(rawValue:)),
               (kind == .businessRead && method != .post) || (kind == .businessPost && method == .post),
@@ -119,5 +108,49 @@ private extension NovaAuthHTTPTransport {
         else { throw NovaAuthError.invalidRequest }
         try NovaAuthValidation.contentType(contentType)
         return route
+    }
+}
+
+enum NovaAuthHeaderPolicy {
+    private static let refusedNames: Set<String> = [
+        "cookie",
+        "cookie2",
+        "transfer-encoding",
+        "te",
+        "trailer",
+        "content-encoding",
+        "proxy-authorization",
+        "x-challenge",
+        "x-signature"
+    ]
+
+    private static let refusedPrefixes = ["x-client-", "x-attestation", "x-app-attest"]
+
+    private static let packageNames: Set<String> = ["authorization", "content-type", "content-length", "host"]
+
+    private static let tokenSymbols = Set("!#$%&'*+-.^_`|~".utf8)
+
+    static func isRefusedByTransport(_ name: String) -> Bool {
+        let key = name.lowercased()
+        return refusedNames.contains(key) || refusedPrefixes.contains(where: key.hasPrefix)
+    }
+
+    static func validate(extra headers: [String: String]) throws {
+        guard Set(headers.keys.map { $0.lowercased() }).count == headers.count else {
+            throw NovaAuthError.invalidRequest
+        }
+
+        for (name, value) in headers {
+            guard !name.isEmpty, name.utf8.allSatisfy(isTokenCharacter),
+                  !packageNames.contains(name.lowercased()), !isRefusedByTransport(name),
+                  value.utf8.allSatisfy({ (32 ... 126).contains($0) }) else {
+                throw NovaAuthError.invalidRequest
+            }
+        }
+    }
+
+    private static func isTokenCharacter(_ byte: UInt8) -> Bool {
+        (48 ... 57).contains(byte) || (65 ... 90).contains(byte) || (97 ... 122).contains(byte) ||
+            tokenSymbols.contains(byte)
     }
 }

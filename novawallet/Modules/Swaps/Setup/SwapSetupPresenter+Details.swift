@@ -14,6 +14,11 @@ extension SwapSetupPresenter {
     }
 
     func showRateInfo() {
+        guard quote?.hasExchangeOperation != true else {
+            wireframe.showExchangerRateInfo(from: view)
+            return
+        }
+
         wireframe.showRateInfo(
             from: view,
             commissionRate: chargesCommission ? AssetExchangeCommissionConstants.rate : nil
@@ -21,7 +26,7 @@ extension SwapSetupPresenter {
     }
 
     func showRouteDetails() {
-        guard let quote, let fee else {
+        guard let quote, fee != nil || quote.hasExchangeOperation else {
             return
         }
 
@@ -106,10 +111,11 @@ extension SwapSetupPresenter {
             return
         }
 
-        let viewModel = viewModelFactory.executionTimeViewModel(
-            from: quote.totalExecutionTime(),
-            locale: selectedLocale
-        )
+        let viewModel = if let duration = quote.exchangerDetails?.durationMinutes {
+            viewModelFactory.exchangerExecutionTimeViewModel(from: duration, locale: selectedLocale)
+        } else {
+            viewModelFactory.executionTimeViewModel(from: quote.totalExecutionTime(), locale: selectedLocale)
+        }
 
         view?.didReceiveExecutionTime(viewModel: .loaded(value: viewModel))
     }

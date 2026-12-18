@@ -1,6 +1,7 @@
 import Operation_iOS
 import Keystore_iOS
 import Foundation
+import SubstrateSdk
 
 final class StakingRebondSetupInteractor: RuntimeConstantFetching, AccountFetching {
     weak var presenter: StakingRebondSetupInteractorOutputProtocol?
@@ -14,6 +15,9 @@ final class StakingRebondSetupInteractor: RuntimeConstantFetching, AccountFetchi
     let priceLocalSubscriptionFactory: PriceProviderFactoryProtocol
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
+
+    private(set) var controllerFee = StakingControllerFeeState(clearsFeeOnControllerChange: true)
+    var controllerId: AccountId? { controllerFee.controllerId }
 
     private var priceProvider: StreamableProvider<PriceData>?
     private var stashItemProvider: StreamableProvider<StashItem>?
@@ -77,7 +81,8 @@ extension StakingRebondSetupInteractor: StakingRebondSetupInteractorInputProtoco
     }
 
     func estimateFee() {
-        guard let extrinsicService = extrinisicService,
+        guard let controllerId,
+              let extrinsicService = extrinisicService,
               let amount = StakingConstants.feeEstimation.toSubstrateAmount(
                   precision: chainAsset.assetDisplayInfo.assetPrecision
               ) else {
@@ -86,7 +91,7 @@ extension StakingRebondSetupInteractor: StakingRebondSetupInteractorInputProtoco
 
         let rebondCall = callFactory.rebond(amount: amount)
 
-        feeProxy.estimateFee(using: extrinsicService, reuseIdentifier: rebondCall.callName) { builder in
+        feeProxy.estimateFee(using: extrinsicService, reuseIdentifier: controllerId.toHex()) { builder in
             try builder.adding(call: rebondCall)
         }
     }
@@ -96,15 +101,16 @@ extension StakingRebondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
     AnyProviderAutoCleaning {
     func handleStashItem(result: Result<StashItem?, Error>, for _: AccountAddress) {
         do {
+            extrinisicService = nil
             clear(streamableProvider: &balanceProvider)
             clear(dataProvider: &ledgerProvider)
 
             let maybeStashItem = try result.get()
-            let maybeControllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
+            controllerFee.controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
-            if let controllerId = maybeControllerId {
+            if let controllerId {
                 ledgerProvider = subscribeLedgerInfo(for: controllerId, chainId: chainAsset.chain.chainId)
 
                 balanceProvider = subscribeToAssetBalanceProvider(
@@ -119,6 +125,10 @@ extension StakingRebondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
                     repositoryFactory: accountRepositoryFactory,
                     operationQueue: operationQueue
                 ) { [weak self] result in
+                    guard self?.controllerId == controllerId else {
+                        return
+                    }
+
                     switch result {
                     case let .success(maybeResponse):
                         if let response = maybeResponse {
@@ -138,6 +148,7 @@ extension StakingRebondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
             }
 
         } catch {
+            controllerFee.controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveAccountBalance(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))
@@ -156,10 +167,14 @@ extension StakingRebondSetupInteractor: StakingLocalStorageSubscriber, StakingLo
 extension StakingRebondSetupInteractor: WalletLocalStorageSubscriber, WalletLocalSubscriptionHandler {
     func handleAssetBalance(
         result: Result<AssetBalance?, Error>,
-        accountId _: AccountId,
+        accountId: AccountId,
         chainId _: ChainModel.Id,
         assetId _: AssetModel.Id
     ) {
+        guard controllerFee.receiveBalance(result, for: accountId) else {
+            return
+        }
+
         presenter?.didReceiveAccountBalance(result: result)
     }
 }
@@ -171,7 +186,12 @@ extension StakingRebondSetupInteractor: PriceLocalStorageSubscriber, PriceLocalS
 }
 
 extension StakingRebondSetupInteractor: ExtrinsicFeeProxyDelegate {
-    func didReceiveFee(result: Result<ExtrinsicFeeProtocol, Error>, for _: TransactionFeeId) {
+    func didReceiveFee(result: Result<ExtrinsicFeeProtocol, Error>, for identifier: TransactionFeeId) {
+        guard identifier == controllerId?.toHex() else {
+            return
+        }
+
+        controllerFee.feeOrigin = (try? result.get())?.originAccountId
         presenter?.didReceiveFee(result: result)
     }
 }

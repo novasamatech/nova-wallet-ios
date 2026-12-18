@@ -25,11 +25,16 @@ extension TransferDataValidatorFactoryProtocol {
             )
         }
 
-        return ErrorConditionViolation(onError: {
+        return ErrorConditionViolation(onError: { [weak self] in
             let formatter = AssetBalanceFormatterFactory().createFeeTokenFormatter(for: asset)
             let maximum = reserve.decimal(assetInfo: asset)
             let amount = formatter.value(for: locale).stringFromDecimal(maximum) ?? ""
-            onInsufficientEvmReserve(amount, locale)
+            let offer = self?.feeTokenOffer(
+                for: fee?.payerAccountId,
+                originAccountId: fee?.originAccountId,
+                locale: locale
+            )
+            onInsufficientEvmReserve(amount, offer, locale)
         }, preservesCondition: {
             spending + reserve <= balance
         })
@@ -37,13 +42,19 @@ extension TransferDataValidatorFactoryProtocol {
 }
 
 extension TransferConfirmWireframeProtocol {
-    func presentInsufficientReserve(from view: ControllerBackedProtocol, amount: String, locale: Locale) {
+    func presentInsufficientReserve(
+        from view: ControllerBackedProtocol,
+        amount: String,
+        getToken: FeeTokenOffer?,
+        locale: Locale
+    ) {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
-        present(
-            message: strings.evmInsufficientReserveMessage(amount),
+        presentFeeAlert(
             title: strings.commonInsufficientBalance(),
-            closeAction: strings.commonClose(),
-            from: view
+            message: strings.evmInsufficientReserveMessage(amount),
+            getToken: getToken,
+            from: view,
+            locale: locale
         )
     }
 }

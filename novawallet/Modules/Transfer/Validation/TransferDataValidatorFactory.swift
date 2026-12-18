@@ -22,7 +22,8 @@ struct CrossChainValidationOriginKeepAlive {
 }
 
 protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
-    var onInsufficientEvmReserve: ((String, Locale) -> Void)? { get }
+    var feeTokenAsset: ChainAsset? { get set }
+    var onInsufficientEvmReserve: ((String, FeeTokenOffer?, Locale) -> Void)? { get }
 
     func willBeReaped(
         amount: Decimal?,
@@ -92,7 +93,8 @@ protocol TransferDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol
 
 final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
     weak var view: ControllerBackedProtocol?
-    var onInsufficientEvmReserve: ((String, Locale) -> Void)?
+    var feeTokenAsset: ChainAsset?
+    var onInsufficientEvmReserve: ((String, FeeTokenOffer?, Locale) -> Void)?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let assetDisplayInfo: AssetBalanceDisplayInfo
@@ -291,7 +293,7 @@ final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
         let amountDecimal = amount ?? 0
 
         return ErrorConditionViolation(onError: { [weak self] in
-            guard let view = self?.view else {
+            guard let self, let view else {
                 return
             }
 
@@ -301,7 +303,14 @@ final class TransferDataValidatorFactory: TransferDataValidatorFactoryProtocol {
             let balanceString = tokenFormatter.value(for: locale).stringFromDecimal(balanceAfterOperation) ?? ""
             let feeString = tokenFormatter.value(for: locale).stringFromDecimal(feeDecimal) ?? ""
 
-            self?.basePresentable.presentFeeTooHigh(from: view, balance: balanceString, fee: feeString, locale: locale)
+            basePresentable.presentFeeTooHigh(
+                from: view,
+                balance: balanceString,
+                fee: feeString,
+                // Delivery is charged to the origin even if a delegate pays the network fee.
+                getToken: feeTokenOffer(for: networkFee?.originAccountId, locale: locale),
+                locale: locale
+            )
 
         }, preservesCondition: {
             feeDecimal + amountDecimal <= balanceDecimal

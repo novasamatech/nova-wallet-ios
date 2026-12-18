@@ -24,6 +24,8 @@ private struct EvmSignedTransaction {
             if hash.lowercased() != transactionHash {
                 logger.warning("Evm send hash mismatch, watching local hash")
             }
+        case let .failure(error as TransactionSubmissionGuard.Rejected):
+            throw EvmTrackedSubmissionError.beforeBroadcast(error)
         case let .failure(error as JSONRPCError):
             if error.isDefinitiveEvmSendRejection {
                 throw error
@@ -64,7 +66,8 @@ protocol EvmTransactionServiceProtocol {
     func createSubmissionWrapper(
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
-        signer: SigningWrapperProtocol
+        signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard?
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction>
 
     func sign(
@@ -178,17 +181,21 @@ private extension EvmTransactionService {
     func createSendOperations(
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
-        signer: SigningWrapperProtocol
+        signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard? = nil
     ) throws -> (CompoundOperationWrapper<EvmSignedTransaction>, BaseOperation<String>) {
         let signed = try createSignedTransactionWrapper(closure, price: price, signer: signer)
+        let verified = submissionGuard?.verifying(signed, operationQueue: operationQueue) ?? signed
 
         let send = operationFactory.createSendTransactionOperation {
-            try signed.targetOperation.extractNoCancellableResultData().rawData
+            let transaction = try verified.targetOperation.extractNoCancellableResultData()
+            try submissionGuard?.check()
+            return transaction.rawData
         }
 
-        send.addDependency(signed.targetOperation)
+        send.addDependency(verified.targetOperation)
 
-        return (signed, send)
+        return (verified, send)
     }
 }
 
@@ -254,10 +261,16 @@ extension EvmTransactionService: EvmTransactionServiceProtocol {
     func createSubmissionWrapper(
         _ closure: @escaping EvmTransactionBuilderClosure,
         price: EvmTransactionPrice,
-        signer: SigningWrapperProtocol
+        signer: SigningWrapperProtocol,
+        submissionGuard: TransactionSubmissionGuard?
     ) -> CompoundOperationWrapper<EvmSubmittedTransaction> {
         do {
-            let (transactionWrapper, sendOperation) = try createSendOperations(closure, price: price, signer: signer)
+            let (transactionWrapper, sendOperation) = try createSendOperations(
+                closure,
+                price: price,
+                signer: signer,
+                submissionGuard: submissionGuard
+            )
 
             let mapOperation = ClosureOperation<EvmSubmittedTransaction> { [accountId, logger] in
                 if case let .failure(error) = transactionWrapper.targetOperation.result {

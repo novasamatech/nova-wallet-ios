@@ -84,12 +84,13 @@ private extension MainTabBarViewFactory {
             logger: logger
         )
 
-        let interactor = MainTabBarInteractor(
+        return MainTabBarInteractor(
             applicationHandler: ApplicationHandler(),
             eventCenter: EventCenter.shared,
             preSyncServiceCoodrinator: preSyncServiceCoordinator,
             serviceCoordinator: serviceCoordinator,
             transactionTrackingFacade: TransactionTrackingFacade.shared,
+            exchangerOrderTracker: ExchangerOrderTracker.shared,
             secretImportService: secretImportService,
             walletMigrationService: walletMigrateService,
             screenOpenService: screenOpenService,
@@ -105,8 +106,6 @@ private extension MainTabBarViewFactory {
             operationQueue: operationQueue,
             logger: logger
         )
-
-        return interactor
     }
 
     static func createControllers(
@@ -117,6 +116,7 @@ private extension MainTabBarViewFactory {
         let walletNotificationService = serviceCoordinator.walletNotificationService
         let delegatedAccountSyncService = serviceCoordinator.delegatedAccountSyncService
         let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
+        FeeTokenRouter.shared.attach(assetListObservable: assetListObservable)
 
         guard
             let walletController = createWalletController(
@@ -288,6 +288,7 @@ private extension MainTabBarViewFactory {
             pairPrefillResolver: SwapSetupViewFactory.createPrefillResolver(),
             walletSettings: SelectedWalletSettings.shared,
             eventCenter: EventCenter.shared,
+            exchangerAvailability: ExchangerAvailability.shared,
             localizationManager: localizationManager
         )
 

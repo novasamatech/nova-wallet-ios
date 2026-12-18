@@ -43,7 +43,7 @@ private extension SettingsPresenter {
     func updateView() {
         let locale = localizationManager?.selectedLocale ?? Locale.current
 
-        let parameters = SettingsParameters(
+        var parameters = SettingsParameters(
             walletConnectSessionsCount: walletConnectSessionsCount,
             isBiometricAuthOn: biometrySettings?.isEnabled,
             isPinConfirmationOn: isPinConfirmationOn,
@@ -51,6 +51,9 @@ private extension SettingsPresenter {
             isHideBalancesOn: hideBalances ?? false,
             isAnalyticsOn: analyticsEnabled
         )
+        #if F_DEV
+            parameters.exchangerSimulation = ExchangerSettingsSimulation.shared.scenario
+        #endif
 
         let sectionViewModels = viewModelFactory.createSectionViewModels(
             language: localizationManager?.selectedLanguage,
@@ -232,6 +235,11 @@ extension SettingsPresenter: SettingsPresenterProtocol {
             wireframe.showBackup(from: view)
         case .networks:
             wireframe.showNetworks(from: view)
+        #if F_DEV
+            case .exchangerSimulation:
+                let selected = ExchangerSettingsSimulation.shared.scenario
+                wireframe.showExchangerSimulationPicker(from: view, selected: selected, delegate: self)
+        #endif
         }
     }
 
@@ -348,6 +356,15 @@ extension SettingsPresenter: SettingsInteractorOutputProtocol {
         updateView()
     }
 }
+
+#if F_DEV
+    extension SettingsPresenter: ModalPickerViewControllerDelegate {
+        func modalPickerDidSelectModelAtIndex(_ index: Int, context _: AnyObject?) {
+            ExchangerSettingsSimulation.shared.scenario = SettingsRow.exchangerSimulationOptions[index]
+            updateView()
+        }
+    }
+#endif
 
 // MARK: - URIScanDelegate
 

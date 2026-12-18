@@ -54,7 +54,8 @@ final class EvmTrackedSubmissionTests: XCTestCase {
         let wrapper = factory.submitAndTrackWrapper(
             { $0.toAddress(recipient).sendingValue(1) },
             price: .init(gasLimit: 21000, pricing: .eip1559(.init(maxFeePerGas: 3, maxPriorityFeePerGas: 1))),
-            signer: try DummySigner(cryptoType: .ethereumEcdsa)
+            signer: try DummySigner(cryptoType: .ethereumEcdsa),
+            submissionGuard: nil
         ) { transaction in
             try PersistExtrinsicFactory.createTransferItem(
                 source: .evmNative,
@@ -212,7 +213,8 @@ private extension EvmTrackedSubmissionTests {
         let wrapper = makeService().createSubmissionWrapper(
             builder,
             price: EvmTransactionPrice(gasLimit: 21000, pricing: pricing),
-            signer: try DummySigner(cryptoType: cryptoType)
+            signer: try DummySigner(cryptoType: cryptoType),
+            submissionGuard: nil
         )
 
         return try run(wrapper)

@@ -182,7 +182,11 @@ private extension AssetExchangeAtomicOperationArgs {
                 slippage: newOperationArgs.swapLimit.slippage
             ),
             feeAsset: feeAsset,
-            commission: newOperationArgs.commission ?? commission
+            commission: newOperationArgs.commission ?? commission,
+            isFirst: isFirst,
+            runEstimation: runEstimation,
+            runNetworkFee: runNetworkFee,
+            runSwapRecordId: runSwapRecordId
         )
     }
 }

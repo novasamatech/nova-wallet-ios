@@ -21,7 +21,13 @@ extension EvmTrackedSubmissionFactory: TransactionSubmitMonitorFactoryProtocol {
         historyDraft: @escaping EvmHistoryDraftClosure,
         onTracked: @escaping (EvmSubmittedTransaction) -> Void
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
-        let trackWrapper = submitAndTrackWrapper(closure, price: price, signer: signer, historyDraft: historyDraft)
+        let trackWrapper = submitAndTrackWrapper(
+            closure,
+            price: price,
+            signer: signer,
+            submissionGuard: nil,
+            historyDraft: historyDraft
+        )
         let budget = EvmTransactionMonitorTiming(chain: chain).waitBudget
 
         let resultWrapper = OperationCombiningService<TransactionTrackingResult>.compoundNonOptionalWrapper(

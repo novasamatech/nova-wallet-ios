@@ -98,6 +98,11 @@ extension UILabel.Style {
         font: .semiBoldFootnote
     )
 
+    static let semiboldFootnoteWarning = UILabel.Style(
+        textColor: R.color.colorTextWarning(),
+        font: .semiBoldFootnote
+    )
+
     static let semiboldFootnotePositive = UILabel.Style(
         textColor: R.color.colorTextPositive(),
         font: .semiBoldFootnote
@@ -200,6 +205,11 @@ extension UILabel.Style {
 
     static let semiboldCaps1Secondary = UILabel.Style(
         textColor: R.color.colorTextSecondary(),
+        font: .semiBoldCaps1
+    )
+
+    static let semiboldCaps1Accent = UILabel.Style(
+        textColor: R.color.colorButtonTextAccent(),
         font: .semiBoldCaps1
     )
 

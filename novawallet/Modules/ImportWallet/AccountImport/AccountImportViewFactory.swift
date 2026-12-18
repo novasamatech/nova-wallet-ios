@@ -41,7 +41,8 @@ final class AccountImportViewFactory {
         secretSource: SecretSource,
         modelId: ChainModel.Id,
         isEthereumBased: Bool,
-        in wallet: MetaAccountModel
+        in wallet: MetaAccountModel,
+        completion: (() -> Void)? = nil
     ) -> AccountImportViewProtocol? {
         guard let interactor = createChainAccountImportInteractor(
             isEthereumBased: isEthereumBased
@@ -60,7 +61,7 @@ final class AccountImportViewFactory {
         let localizationManager = LocalizationManager.shared
 
         let view = AccountImportViewController(presenter: presenter, localizationManager: localizationManager)
-        let wireframe = ImportChainAccount.AccountImportWireframe()
+        let wireframe = ImportChainAccount.AccountImportWireframe(completion: completion)
 
         presenter.view = view
         presenter.interactor = interactor

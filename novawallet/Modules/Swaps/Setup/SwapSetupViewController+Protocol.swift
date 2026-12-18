@@ -60,7 +60,7 @@ extension SwapSetupViewController {
             receiveLoading = direction == .sell
             payMasked = false
             receiveMasked = false
-        case let .noRoute(direction), let .noLiquidity(direction):
+        case let .noRoute(direction), let .noLiquidity(direction), let .outOfLimits(direction):
             payLoading = false
             receiveLoading = false
             payMasked = direction == .buy
@@ -141,6 +141,10 @@ extension SwapSetupViewController {
                 payIssue = strings.swapsNotEnoughLiquidity()
             case .quoteUnavailable:
                 break
+            case let .exchangerLimit(text):
+                payIssue = text
+            case .exchangerRegionRefused:
+                payIssue = strings.swapsExchangerRegionUnavailable()
             }
         }
 
@@ -261,8 +265,13 @@ extension SwapSetupViewController: SwapSetupViewProtocol {
     }
 
     func didReceiveSettingsState(isAvailable: Bool) {
-        navigationItem.rightBarButtonItem?.isEnabled = isAvailable
+        navigationItem.rightBarButtonItems?.first?.isEnabled = isAvailable
         rootView.tabSettingsButton.isEnabled = isAvailable
+    }
+
+    func didReceiveHistory(hasRunningExchange: Bool) {
+        rootView.tabHistoryButton.bind(isDotVisible: hasRunningExchange)
+        rootView.navigationHistoryButton.bind(isDotVisible: hasRunningExchange)
     }
 
     func didReceiveSlippage(viewModel: SwapSetupSlippageViewModel) {
@@ -273,6 +282,11 @@ extension SwapSetupViewController: SwapSetupViewProtocol {
 
     func didReceiveMinReceived(viewModel: LoadableViewModelState<String>) {
         rootView.detailsView.minReceivedCell.bind(loadableViewModel: viewModel)
+    }
+
+    func didReceiveExchangerDetails(viewModel: SwapExchangerDetailsViewModel?) {
+        rootView.detailsView.bind(exchangerViewModel: viewModel)
+        rootView.receiveAmountInputView.setApproximate(viewModel != nil)
     }
 
     func didReceive(quoteState: SwapSetupQuoteState) {

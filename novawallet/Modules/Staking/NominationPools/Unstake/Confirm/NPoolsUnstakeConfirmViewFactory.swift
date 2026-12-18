@@ -37,6 +37,7 @@ struct NPoolsUnstakeConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let presenter = NPoolsUnstakeConfirmPresenter(
             interactor: interactor,

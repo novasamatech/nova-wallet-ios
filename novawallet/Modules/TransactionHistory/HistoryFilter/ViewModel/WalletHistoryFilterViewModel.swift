@@ -48,7 +48,12 @@ struct WalletHistoryFilterItemViewModel {
 }
 
 struct WalletHistoryFilterViewModel {
-    let items: [WalletHistoryFilterItemViewModel]
+    struct Section {
+        let title: LocalizableResource<String>
+        let items: [WalletHistoryFilterItemViewModel]
+    }
+
+    let sections: [Section]
     let canApply: Bool
     let canReset: Bool
 }

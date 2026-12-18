@@ -3,15 +3,18 @@ import Operation_iOS
 
 protocol AssetsExchangeOperationFactoryProtocol {
     func createQuoteWrapper(
-        args: AssetConversion.QuoteArgs
+        args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote>
     func createFeeWrapper(for args: AssetExchangeFeeArgs) -> CompoundOperationWrapper<AssetExchangeFee>
 
     func createExecutionWrapper(
         for fee: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance>
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func createSingleOperationSubmitWrapper(
         for fee: AssetExchangeFee
@@ -68,7 +71,8 @@ final class AssetsExchangeOperationFactory {
                 slippage: slippage
             ),
             feeAsset: feeAssetId,
-            commission: commission
+            commission: commission,
+            isFirst: isFirst
         )
     }
 
@@ -76,7 +80,10 @@ final class AssetsExchangeOperationFactory {
         for route: AssetExchangeRoute,
         slippage: BigRational,
         feeAssetId: ChainAssetId,
-        commission: AssetExchangeCommission?
+        commission: AssetExchangeCommission?,
+        runEstimation: AssetExchangeFee? = nil,
+        runNetworkFee: Balance? = nil,
+        runSwapRecordId: UUID? = nil
     ) throws -> [AssetExchangeAtomicOperationProtocol] {
         guard commissionPolicy.isValid(commission: commission, for: route) else {
             throw AssetsExchangeOperationFactoryError.commissionEdgeNotChargeable(
@@ -89,7 +96,7 @@ final class AssetsExchangeOperationFactory {
         operations = try route.items.enumerated().reduce([]) { curOperations, item in
             let (edgeIndex, segment) = item
 
-            let args = self.createOperationArgs(
+            var args = self.createOperationArgs(
                 for: segment,
                 routeDirection: route.direction,
                 slippage: slippage,
@@ -97,6 +104,10 @@ final class AssetsExchangeOperationFactory {
                 isFirst: curOperations.isEmpty,
                 commission: commission?.chargingEdgeIndex == edgeIndex ? commission : nil
             )
+
+            args.runEstimation = runEstimation
+            args.runNetworkFee = runNetworkFee
+            args.runSwapRecordId = runSwapRecordId
 
             if
                 let lastOperation = curOperations.last,
@@ -209,31 +220,10 @@ final class AssetsExchangeOperationFactory {
 
 extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol {
     func createQuoteWrapper(
-        args: AssetConversion.QuoteArgs
+        args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote> {
-        let routeWrapper = OperationCombiningService<AssetExchangeRoute?>.compoundNonOptionalWrapper(
-            operationQueue: operationQueue
-        ) {
-            let paths = self.graph.fetchPaths(
-                from: args.assetIn,
-                to: args.assetOut,
-                maxTopPaths: self.maxQuotePaths
-            )
-
-            guard !paths.isEmpty else {
-                return .createWithResult(nil)
-            }
-
-            let routeWrapper = AssetsExchangeRouteManager(
-                possiblePaths: paths,
-                pathCostEstimator: self.pathCostEstimator,
-                commissionPolicy: self.commissionPolicy,
-                operationQueue: self.operationQueue,
-                logger: self.logger
-            ).fetchRoute(for: args.amount, direction: args.direction)
-
-            return routeWrapper
-        }
+        let routeWrapper = createRouteWrapper(for: args, scope: scope)
 
         let executionTimesWrapper = OperationCombiningService<[TimeInterval]>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
@@ -281,22 +271,27 @@ extension AssetsExchangeOperationFactory: AssetsExchangeOperationFactoryProtocol
 
     func createExecutionWrapper(
         for fee: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance> {
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         do {
             let atomicOperations = try prepareAtomicOperations(
                 for: fee.route,
                 slippage: fee.slippage,
                 feeAssetId: fee.feeAssetId,
-                commission: fee.commission
+                commission: fee.commission,
+                runEstimation: fee,
+                runNetworkFee: networkFee,
+                runSwapRecordId: runSwapRecordId
             )
 
             let executionManager = AssetExchangeExecutionManager(
                 operations: atomicOperations,
                 fee: fee,
                 operationQueue: operationQueue,
-                operationStartClosure: operationStartClosure,
+                progressClosure: progressClosure,
                 notificationQueue: queue,
                 logger: logger
             )

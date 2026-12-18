@@ -63,6 +63,7 @@ final class GiftTransferConfirmViewFactory {
             destUtilityAssetInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = GiftTransferConfirmPresenter(
             interactor: interactorInput,
@@ -86,11 +87,11 @@ final class GiftTransferConfirmViewFactory {
         )
 
         if chainAsset.asset.isAnyEvm {
-            dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, locale in
+            dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, offer, locale in
                 guard let view else { return }
 
                 view.onReturnToSetup = refreshAfterReserveFailure
-                wireframe.presentInsufficientReserve(from: view, amount: amount, locale: locale)
+                wireframe.presentInsufficientReserve(from: view, amount: amount, getToken: offer, locale: locale)
             }
         }
 

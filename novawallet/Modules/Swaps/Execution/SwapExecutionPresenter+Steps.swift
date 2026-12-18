@@ -1,18 +1,63 @@
 import Foundation
 
 extension SwapExecutionPresenter {
-    func provideStepsViewModel() {
-        guard case let .failed(failure) = state else {
-            return
+    var mixedExchangeIndex: Int? {
+        let operations = quote.metaOperations
+
+        guard operations.count > 1, operations.last?.label == .exchange else {
+            return nil
         }
 
-        let viewModel = executionViewModelFactory.createStepsViewModel(
+        return operations.count - 1
+    }
+
+    var operationTitles: [String] {
+        executionViewModelFactory.createOperationTitles(
             quote: quote,
-            failure: failure,
+            amountIn: operationAmountIn(at:),
             locale: selectedLocale
         )
+    }
 
-        view?.didReceiveSteps(viewModel: viewModel)
+    func operationAmountIn(at operationIndex: Int) -> String {
+        let operation = quote.metaOperations[operationIndex]
+        let settledInput = operationIndex == 0 ? state?.settledAmountIn : nil
+
+        return detailsViewModelFactory.assetViewModel(
+            chainAsset: operation.assetIn,
+            amount: settledInput ?? operation.amountIn,
+            priceData: nil,
+            locale: selectedLocale
+        ).amount
+    }
+
+    func provideRunningSteps(at operationIndex: Int, titles: [String]) {
+        let exchangeIndex = mixedExchangeIndex
+        let steps: [SwapExecutionStepViewModel] = if let exchangeIndex, operationIndex < exchangeIndex {
+            executionViewModelFactory.createRunningStepsViewModel(titles: titles, currentIndex: operationIndex)
+        } else if exchangeOperationIndex(matching: operationIndex) != nil {
+            executionViewModelFactory.createExchangeStepsViewModel(for: nil, locale: selectedLocale)
+        } else {
+            []
+        }
+
+        let folded = operationIndex == exchangeIndex ? createFoldedStepsViewModel(titles: titles) : nil
+        view?.didReceiveSteps(viewModel: .init(folded: folded, steps: steps))
+    }
+
+    func provideFailedSteps(for failure: SwapExecutionState.Failure) {
+        let steps: [SwapExecutionStepViewModel] = if exchangeOperationIndex(matching: failure.operationIndex) == 0 {
+            []
+        } else {
+            executionViewModelFactory.createStepsViewModel(
+                quote: quote,
+                titles: operationTitles,
+                failure: failure,
+                locale: selectedLocale
+            )
+        }
+
+        view?.didReceiveSteps(viewModel: .init(folded: nil, steps: steps))
     }
 
     func showFailedTransaction() {
@@ -29,6 +74,23 @@ extension SwapExecutionPresenter {
             from: view,
             transactionHash: txHash,
             explorers: chain.explorers,
+            locale: selectedLocale
+        )
+    }
+
+    func createFoldedStepsViewModel(titles: [String]) -> SwapExecutionFoldedStepsViewModel? {
+        guard let exchangeIndex = mixedExchangeIndex else {
+            return nil
+        }
+
+        return executionViewModelFactory.createFoldedStepsViewModel(
+            quote: quote,
+            titles: titles,
+            summary: SwapExecutionFoldedSummary(
+                payAmount: operationAmountIn(at: 0),
+                depositAmount: operationAmountIn(at: exchangeIndex),
+                completedAt: onChainCompletedAt
+            ),
             locale: selectedLocale
         )
     }

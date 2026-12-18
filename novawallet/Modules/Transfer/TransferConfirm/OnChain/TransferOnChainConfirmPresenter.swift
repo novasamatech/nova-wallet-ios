@@ -233,7 +233,6 @@ extension TransferOnChainConfirmPresenter: TransferConfirmPresenterProtocol {
         let validators: [DataValidating] = baseValidators(
             for: amount.value,
             recepientAddress: recepientAccountAddress,
-            feeAssetInfo: feeAsset.assetDisplayInfo,
             view: view,
             selectedLocale: selectedLocale
         )
