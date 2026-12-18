@@ -12,13 +12,14 @@ final class ERC20SubscriptionManager {
     let serviceFactory: EvmBalanceUpdateServiceFactoryProtocol
     let eventCenter: EventCenterProtocol?
 
-    private var syncService: SyncServiceProtocol?
+    private var syncService: ApplicationServiceProtocol?
+    private var session: UUID?
 
     private lazy var subscriptionMessageFactory = EvmSubscriptionMessageFactory()
-    @Atomic(defaultValue: nil) private var incomingSubscriptionId: UInt16?
-    @Atomic(defaultValue: nil) private var outgoingSubscriptionId: UInt16?
+    private var incomingSubscriptionId: UInt16?
+    private var outgoingSubscriptionId: UInt16?
 
-    private var processingBlockHash: Data?
+    private var processingBlock: (hash: Data, update: UUID)?
 
     private let logProcessMutex = NSLock()
 
@@ -72,23 +73,33 @@ final class ERC20SubscriptionManager {
         eventCenter.notify(with: event)
     }
 
-    private func processLog(_ eventLog: EventLog) {
+    private func processLog(_ eventLog: EventLog, session: UUID) {
         logProcessMutex.lock()
 
-        defer {
+        guard self.session == session else {
             logProcessMutex.unlock()
+            return
         }
 
         handleTransactionIfNeeded(for: eventLog)
 
-        guard eventLog.blockHash != processingBlockHash else {
-            // we are already updating balance for current block
+        guard eventLog.blockHash != processingBlock?.hash else {
+            logProcessMutex.unlock()
             return
         }
 
-        processingBlockHash = eventLog.blockHash
-        syncService?.stopSyncUp()
+        let update = UUID()
+        processingBlock = (eventLog.blockHash, update)
+        let previousService = syncService
         syncService = nil
+        logProcessMutex.unlock()
+
+        previousService?.throttle()
+
+        logProcessMutex.lock()
+        defer { logProcessMutex.unlock() }
+
+        guard processingBlock?.update == update else { return }
 
         do {
             logger?.debug("Processing balance for log: \(eventLog)")
@@ -104,32 +115,33 @@ final class ERC20SubscriptionManager {
                 assetContracts: params.contracts,
                 block: block
             ) { [weak self] in
-                self?.logProcessMutex.lock()
+                guard let self else { return }
+                logProcessMutex.lock()
+                defer { logProcessMutex.unlock() }
 
-                defer {
-                    self?.logProcessMutex.unlock()
-                }
+                guard processingBlock?.update == update else { return }
+                processingBlock = nil
+                syncService = nil
 
-                guard self?.processingBlockHash == eventLog.blockHash else {
-                    return
-                }
-
-                self?.processingBlockHash = nil
-                self?.syncService = nil
-
-                self?.notifyBalanceUpdateIfNeeded(for: eventLog)
+                notifyBalanceUpdateIfNeeded(for: eventLog)
             }
 
             syncService?.setup()
 
             logger?.debug("Start updating balance")
         } catch {
-            processingBlockHash = nil
+            processingBlock = nil
             logger?.error("Can't create sync service: \(error)")
         }
     }
 
-    private func performSubscription() {
+    private func performSubscription(session: UUID) {
+        logProcessMutex.lock()
+        defer { logProcessMutex.unlock() }
+
+        guard self.session == session else { return }
+        syncService = nil
+
         do {
             let contracts = params.contracts.map(\.contract)
             let messageParams = try subscriptionMessageFactory.erc20(for: params.holder, contracts: Set(contracts))
@@ -138,7 +150,7 @@ final class ERC20SubscriptionManager {
                 let log = update.params.result
                 self?.logger?.debug("Did receive evm log: \(log)")
 
-                self?.processLog(log)
+                self?.processLog(log, session: session)
             }
 
             let failureClosure: (Error, Bool) -> Void = { [weak self] error, unsubscribed in
@@ -168,23 +180,39 @@ final class ERC20SubscriptionManager {
     }
 
     private func unsubscribe() {
-        syncService?.stopSyncUp()
+        logProcessMutex.lock()
+        let previousService = syncService
+        let incoming = incomingSubscriptionId
+        let outgoing = outgoingSubscriptionId
+        session = nil
+        syncService = nil
+        processingBlock = nil
+        incomingSubscriptionId = nil
+        outgoingSubscriptionId = nil
+        logProcessMutex.unlock()
 
-        if let incomingSubscriptionId = incomingSubscriptionId {
-            connection.cancelForIdentifier(incomingSubscriptionId)
+        previousService?.throttle()
+        if let incoming {
+            connection.cancelForIdentifier(incoming)
         }
 
-        if let outgoingSubscriptionId = outgoingSubscriptionId {
-            connection.cancelForIdentifier(outgoingSubscriptionId)
+        if let outgoing {
+            connection.cancelForIdentifier(outgoing)
         }
     }
 
     private func subscribe() throws {
+        logProcessMutex.lock()
+        defer { logProcessMutex.unlock() }
+
+        guard session == nil else { return }
+
         guard !params.contracts.isEmpty else {
             logger?.warning("No contracts provided for subscription")
             return
         }
 
+        let newSession = UUID()
         let block = EvmBalanceUpdateBlock(
             updateDetectedAt: nil,
             fetchRequestedAt: .latest
@@ -196,10 +224,10 @@ final class ERC20SubscriptionManager {
             assetContracts: params.contracts,
             block: block
         ) { [weak self] in
-            self?.syncService = nil
-            self?.performSubscription()
+            self?.performSubscription(session: newSession)
         }
 
+        session = newSession
         syncService?.setup()
     }
 }

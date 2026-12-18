@@ -9,7 +9,7 @@ protocol EvmBalanceUpdateServiceFactoryProtocol {
         assetContracts: Set<EvmAssetContractId>,
         block: EvmBalanceUpdateBlock,
         completionClosure: ERC20UpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol
+    ) throws -> ApplicationServiceProtocol
 
     func createNativeBalanceUpdateService(
         for holder: AccountAddress,
@@ -45,7 +45,7 @@ extension EvmBalanceUpdateServiceFactory: EvmBalanceUpdateServiceFactoryProtocol
         assetContracts: Set<EvmAssetContractId>,
         block: EvmBalanceUpdateBlock,
         completionClosure: ERC20UpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol {
+    ) throws -> ApplicationServiceProtocol {
         guard let connection = chainRegistry.getOneShotConnection(for: chainId) else {
             throw ChainRegistryError.connectionUnavailable
         }
@@ -63,7 +63,7 @@ extension EvmBalanceUpdateServiceFactory: EvmBalanceUpdateServiceFactoryProtocol
         return ERC20BalanceUpdateService(
             holder: holder,
             assetContracts: assetContracts,
-            connection: connection,
+            read: EvmBalanceRead(connection: connection, chainId: chainId, registry: chainRegistry),
             updateHandler: EvmBalanceUpdatePersistentHandler(
                 repository: AnyDataProviderRepository(repository),
                 operationQueue: operationQueue
@@ -105,7 +105,7 @@ extension EvmBalanceUpdateServiceFactory: EvmBalanceUpdateServiceFactoryProtocol
         return EvmNativeBalanceUpdateService(
             holder: holder,
             chainAssetId: chainAssetId,
-            connection: connection,
+            read: EvmBalanceRead(connection: connection, chainId: chainAssetId.chainId, registry: chainRegistry),
             updateHandler: EvmBalanceUpdatePersistentHandler(
                 repository: AnyDataProviderRepository(repository),
                 operationQueue: operationQueue

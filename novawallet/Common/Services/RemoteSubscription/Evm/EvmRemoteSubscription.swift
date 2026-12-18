@@ -1,7 +1,137 @@
 import Foundation
+import Operation_iOS
+import SubstrateSdk
 
 protocol EvmRemoteSubscriptionProtocol {
     func start() throws
 
     func stop() throws
+}
+
+// All state except Callback is accessed under the owning sync service's mutex.
+final class EvmBalanceRead {
+    typealias Request<Value> = (JSONRPCEngine, @escaping (Result<Value, Error>) -> Void) throws -> [UInt16]
+
+    private final class Callback {
+        private let lock = NSLock()
+        private var onDrop: (() -> Void)?
+
+        var isPending: Bool { lock.withLock { onDrop != nil } }
+
+        init(onDrop: @escaping () -> Void) {
+            self.onDrop = onDrop
+        }
+
+        func disarm() {
+            lock.withLock { onDrop = nil }
+        }
+
+        deinit {
+            onDrop?()
+        }
+    }
+
+    private let chainId: ChainModel.Id
+    private let registry: ChainRegistryProtocol?
+    private let observer = NSObject()
+    private var connection: JSONRPCEngine
+    private var generation: UUID?
+    private var identifiers: [UInt16] = []
+    private weak var callback: Callback?
+
+    init(connection: JSONRPCEngine, chainId: ChainModel.Id, registry: ChainRegistryProtocol) {
+        self.connection = connection
+        self.chainId = chainId
+        self.registry = chainId == KnowChainId.ethereum ? registry : nil
+    }
+
+    deinit {
+        if generation != nil {
+            registry?.chainsUnsubscribe(observer)
+        }
+    }
+
+    func start<Value>(
+        on queue: DispatchQueue,
+        locking mutex: NSLock,
+        request: @escaping Request<Value>,
+        completion: @escaping (Result<Value, Error>) -> Void
+    ) {
+        let current = UUID()
+        generation = current
+
+        let restart = { [weak self] in
+            guard let self else { return }
+            start(on: queue, locking: mutex, request: request, completion: completion)
+        }
+
+        registry?.chainsSubscribe(
+            observer,
+            runningInQueue: queue,
+            filterStrategy: .chainId(chainId)
+        ) { [weak self] changes in
+            guard changes.last?.item?.syncMode.enabled() == true else { return }
+
+            mutex.withLock {
+                guard let self, generation == current, replaceConnectionIfNeeded() else { return }
+                restart()
+            }
+        }
+
+        let receive: (Result<Value, Error>) -> Void = { [weak self] result in
+            dispatchInConcurrent(queue: queue, locking: mutex) { [weak self] in
+                guard let self, generation == current else { return }
+
+                // A reply may be queued before the registry delivers the change.
+                if replaceConnectionIfNeeded() {
+                    restart()
+                } else {
+                    clear()
+                    completion(result)
+                }
+            }
+        }
+
+        let token = Callback { receive(.failure(JSONRPCEngineError.emptyResult)) }
+        callback = token
+
+        do {
+            identifiers = try request(connection) { result in
+                token.disarm()
+                receive(result)
+            }
+        } catch {
+            token.disarm()
+            clear()
+            completion(.failure(error))
+        }
+    }
+
+    func cancel() {
+        guard generation != nil else { return }
+        let pending = identifiers
+        clear()
+
+        // The SDK may already have released the callback and reused its identifiers.
+        if callback?.isPending == true {
+            connection.cancelForIdentifiers(pending)
+        }
+    }
+
+    private func clear() {
+        guard generation != nil else { return }
+        generation = nil
+        identifiers = []
+        registry?.chainsUnsubscribe(observer)
+    }
+
+    private func replaceConnectionIfNeeded() -> Bool {
+        guard let current = registry?.getOneShotConnection(for: chainId), current !== connection else {
+            return false
+        }
+
+        cancel()
+        connection = current
+        return true
+    }
 }

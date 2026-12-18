@@ -80,7 +80,7 @@ private extension EvmNativeBalanceUpdateServiceTests {
         EvmNativeBalanceUpdateService(
             holder: Data(repeating: holder, count: 20).toHex(includePrefix: true),
             chainAssetId: ChainAssetId(chainId: "chain", assetId: 0),
-            connection: engine,
+            read: EvmBalanceRead(connection: engine, chainId: "chain", registry: MockChainRegistryProtocol()),
             updateHandler: EvmBalanceUpdatePersistentHandler(repository: repository, operationQueue: queue),
             operationQueue: queue,
             workQueue: serial,

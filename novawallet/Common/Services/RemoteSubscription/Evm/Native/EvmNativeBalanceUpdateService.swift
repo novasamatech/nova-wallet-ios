@@ -10,37 +10,19 @@ typealias EvmNativeUpdateServiceCompletionClosure = (Bool?) -> Void
 final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     let chainAssetId: ChainAssetId
     let holder: AccountAddress
-    let connection: JSONRPCEngine
+    private let read: EvmBalanceRead
     let updateHandler: EvmBalanceUpdateHandling
     let operationQueue: OperationQueue
     let workQueue: DispatchQueue
     let block: EvmBalanceUpdateBlock
     let completion: EvmNativeUpdateServiceCompletionClosure?
 
-    private final class HeadCompletionGuard {
-        private var onDrop: (() -> Void)?
-
-        init(onDrop: @escaping () -> Void) {
-            self.onDrop = onDrop
-        }
-
-        func disarm() {
-            onDrop = nil
-        }
-
-        deinit {
-            onDrop?()
-        }
-    }
-
-    private weak var pendingHead: HeadCompletionGuard?
-    private var queryId: UInt16?
     private let callStore = CancellableCallStore()
 
     init(
         holder: AccountAddress,
         chainAssetId: ChainAssetId,
-        connection: JSONRPCEngine,
+        read: EvmBalanceRead,
         updateHandler: EvmBalanceUpdateHandling,
         operationQueue: OperationQueue,
         workQueue: DispatchQueue,
@@ -50,7 +32,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     ) {
         self.holder = holder
         self.chainAssetId = chainAssetId
-        self.connection = connection
+        self.read = read
         self.updateHandler = updateHandler
         self.operationQueue = operationQueue
         self.workQueue = workQueue
@@ -114,75 +96,38 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
         }
     }
 
-    private func makeHeadGuard() -> HeadCompletionGuard? {
-        guard isCoalescedHeadUpdate else {
-            return nil
-        }
-
-        return HeadCompletionGuard { [weak self, workQueue, mutex] in
-            dispatchInConcurrent(queue: workQueue, locking: mutex) { [weak self] in
-                guard let self, isActive, isSyncing, queryId != nil, pendingHead == nil else {
-                    return
-                }
-
-                queryId = nil
-                didFail(JSONRPCEngineError.emptyResult)
-            }
-        }
-    }
-
-    private func fetchBalance(for holder: AccountAddress) {
-        do {
-            let params = EvmBalanceMessage.Params(holder: holder, block: block.fetchRequestedAt)
-            let headGuard = makeHeadGuard()
-            pendingHead = headGuard
-            queryId = try connection.callMethod(
-                EvmBalanceMessage.method,
-                params: params,
-                options: .init(resendOnReconnect: true)
-            ) { [weak self, headGuard] (result: Result<String, Error>) in
-                headGuard?.disarm()
-
-                guard let self else {
-                    return
-                }
-
-                dispatchInConcurrent(queue: workQueue, locking: mutex) { [weak self] in
-                    guard let self, isActive, isSyncing, queryId != nil else { return }
-
-                    queryId = nil
-
-                    do {
-                        let value = try result.get()
-                        guard let balance = BigUInt.fromHexString(value) else {
-                            throw WalletRemoteQueryWrapperFactoryError.unexpectedBalanceValue
-                        }
-
-                        handleAndComplete(balance: balance, holder: holder)
-                    } catch {
-                        didFail(error)
-                    }
-                }
-            }
-        } catch {
-            didFail(error)
-        }
-    }
-
     override func performSyncUp() {
         guard isActive else { return }
 
-        fetchBalance(for: holder)
+        let params = EvmBalanceMessage.Params(holder: holder, block: block.fetchRequestedAt)
+        let request: EvmBalanceRead.Request<String> = { connection, receive in
+            let identifier = try connection.callMethod(
+                EvmBalanceMessage.method,
+                params: params,
+                options: .init(resendOnReconnect: true),
+                completion: receive
+            )
+            return [identifier]
+        }
+
+        read.start(on: workQueue, locking: mutex, request: request) { [weak self] result in
+            guard let self, isActive, isSyncing else { return }
+
+            do {
+                let value = try result.get()
+                guard let balance = BigUInt.fromHexString(value) else {
+                    throw WalletRemoteQueryWrapperFactoryError.unexpectedBalanceValue
+                }
+
+                handleAndComplete(balance: balance, holder: holder)
+            } catch {
+                didFail(error)
+            }
+        }
     }
 
     override func stopSyncUp() {
-        if let queryId {
-            self.queryId = nil
-            if !isCoalescedHeadUpdate || pendingHead != nil {
-                connection.cancelForIdentifier(queryId)
-            }
-        }
-
+        read.cancel()
         callStore.cancel()
     }
 }
