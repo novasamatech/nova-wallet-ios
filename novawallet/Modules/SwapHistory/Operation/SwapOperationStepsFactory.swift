@@ -45,8 +45,8 @@ struct SwapOperationStepsFactory {
         let completed = Self.completedStages(of: order)
 
         let depositStartedAt = order.tracked.createdAt ??
-            order.tracked.stageReachedAt[ExchangerOrderState.awaitingDeposit.rawValue] ??
-            directSwapCreatedAt
+            directSwapCreatedAt ??
+            order.tracked.stageReachedAt[ExchangerOrderState.awaitingDeposit.rawValue]
 
         let entryDates = [depositStartedAt] + stages.map { order.tracked.stageReachedAt[$0.completionState.rawValue] }
         let formatter = timeFormatter.value(for: locale)
