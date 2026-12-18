@@ -14,7 +14,6 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
         EvmGiftSpendKey(chainId: claimableGift.chainAssetId.chainId, accountId: claimableGift.accountId)
     }
 
-    private let setupCall = CancellableCallStore()
     var lastFee: EvmFeeModel?
     var transferType: EvmTransferType?
 
@@ -47,19 +46,11 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
         )
     }
 
-    deinit {
-        setupCall.clear()
-    }
-
     // MARK: - Override
 
     override func performSetup(with wallet: MetaAccountModel?) {
-        setupCall.clear()
         lastFee = nil
-        giftedWallet = nil
-        presenter?.didInvalidateClaim { [weak self] in
-            self?.performSetup(with: wallet)
-        }
+        transferType = nil
 
         setupTransferType()
         setupGift(selectedWallet: wallet)
@@ -69,7 +60,7 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
         guard let lastFee, let transferType else { return }
 
         guard let recipient = giftDescription.claimingAccountId else {
-            presenter?.didReceive(GiftClaimError.claimingAccountNotFound)
+            presenter?.didReceive(claimError: GiftClaimError.claimingAccountNotFound)
             return
         }
 
@@ -98,12 +89,9 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
                 self?.presenter?.didClaimSuccessfully()
             case .failure(GiftSpendError.insufficientFee):
                 self?.lastFee = nil
-                self?.giftedWallet = nil
-                self?.presenter?.didReceive(GiftClaimError.feeExceedsGift)
-            case .failure(EvmGiftSpendError.refreshRequired):
-                self?.performSetup(with: self?.giftedWallet?.wallet)
+                self?.presenter?.didReceive(claimError: GiftClaimError.feeExceedsGift)
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(claimError: error)
             }
         }
     }
@@ -126,11 +114,10 @@ private extension EvmGiftClaimInteractor {
         ) { [weak self] result in
             switch result {
             case let .success(setupResult):
-                self?.giftedWallet = setupResult.claimSetupResult.giftedWallet
                 self?.lastFee = setupResult.fee
                 self?.presenter?.didReceive(setupResult.claimSetupResult)
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(setupError: error)
                 self?.logger.error("Failed on setup: \(error)")
             }
         }
@@ -200,14 +187,17 @@ private extension EvmGiftClaimInteractor {
         guard
             let chain = chainRegistry.getChain(for: claimableGift.chainAssetId.chainId),
             let asset = chain.asset(for: claimableGift.chainAssetId.assetId)
-        else { return }
+        else {
+            presenter?.didReceive(setupError: ChainRegistryError.connectionUnavailable)
+            return
+        }
 
         if asset.isEvmNative {
             transferType = .native
         } else if let address = asset.evmContractAddress, (try? address.toEthereumAccountId()) != nil {
             transferType = .erc20(address)
         } else {
-            presenter?.didReceive(AccountAddressConversionError.invalidEthereumAddress)
+            presenter?.didReceive(setupError: AccountAddressConversionError.invalidEthereumAddress)
         }
     }
 }

@@ -17,23 +17,23 @@ protocol GiftClaimPresenterProtocol: AnyObject {
 
 protocol GiftClaimInteractorInputProtocol: AnyObject {
     func setup()
-    func changeWallet(to wallet: MetaAccountModel)
+    func changeWallet(to wallet: MetaAccountModel?)
     func claimGift(with giftDescription: ClaimableGiftDescription)
 }
 
 protocol GiftClaimInteractorOutputProtocol: AnyObject {
-    func didInvalidateClaim(retry: @escaping () -> Void)
+    func didReceive(selectedWallet: MetaAccountModel?)
     func didClaimSuccessfully()
     func didReceive(_ claimSetupResult: GiftClaimInteractor.ClaimSetupResult)
-    func didReceive(_ error: Error)
+    func didReceive(setupError: Error)
+    func didReceive(claimError: Error)
 }
 
 protocol GiftClaimWireframeProtocol: AlertPresentable,
     ErrorPresentable,
     GiftWalletChoosePresentable,
     ModalAlertPresenting,
-    CommonRetryable
-{
+    CommonRetryable {
     func showClaimFeeError(_ model: AlertPresentableViewModel, from view: ControllerBackedProtocol?)
     func dismissClaim(from view: ControllerBackedProtocol?)
     func showManageWallets(from view: ControllerBackedProtocol?)

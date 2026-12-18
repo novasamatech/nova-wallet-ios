@@ -8,9 +8,17 @@ final class GiftClaimPresenter {
     let viewModelFactory: GiftClaimViewModelFactoryProtocol
     let localizationManager: LocalizationManagerProtocol
 
-    var giftDescription: ClaimableGiftDescription?
-    var giftedWallet: GiftedWalletType?
-    private var retrySetup: (() -> Void)?
+    private enum State {
+        case selectingWallet
+        case loading
+        case setupFailed
+        case ready(GiftClaimInteractor.ClaimSetupResult)
+        case submitting(GiftClaimInteractor.ClaimSetupResult)
+        case finished
+    }
+
+    private var state: State = .loading
+    private var selectedWallet: MetaAccountModel?
 
     init(
         interactor: GiftClaimInteractorInputProtocol,
@@ -32,9 +40,7 @@ private extension GiftClaimPresenter {
         let localizedStrings = R.string(
             preferredLanguages: localizationManager.selectedLocale.rLanguages
         ).localizable
-        giftDescription = nil
-        giftedWallet = nil
-        retrySetup = nil
+        state = .finished
         let close = AlertPresentableAction(title: localizedStrings.commonGotIt(), style: .cancel) { [weak self] in
             guard let self else { return }
             wireframe.dismissClaim(from: view)
@@ -48,27 +54,10 @@ private extension GiftClaimPresenter {
         wireframe.showClaimFeeError(model, from: view)
     }
 
-    func provideViewModel() {
-        guard
-            let giftDescription,
-            let giftedWallet,
-            let viewModel = viewModelFactory.createViewModel(
-                from: giftDescription,
-                giftedWallet: giftedWallet,
-                locale: localizationManager.selectedLocale
-            )
-        else { return }
-
-        view?.didReceive(viewModel: viewModel)
-    }
-
-    func provideUnpackingViewModel() {
-        guard
-            let chainAsset = giftDescription?.chainAsset,
-            let viewModel = viewModelFactory.createGiftUnpackingViewModel(for: chainAsset)
-        else { return }
-
-        view?.didReceiveUnpacking(viewModel: viewModel)
+    func refreshClaim() {
+        state = .loading
+        view?.didStartLoading()
+        interactor.changeWallet(to: selectedWallet)
     }
 }
 
@@ -76,19 +65,20 @@ private extension GiftClaimPresenter {
 
 extension GiftClaimPresenter: GiftClaimPresenterProtocol {
     func actionClaim() {
-        guard let giftDescription else { return }
+        guard case let .ready(setup) = state else { return }
 
+        state = .submitting(setup)
         view?.didStartLoading()
-        interactor.claimGift(with: giftDescription)
+        interactor.claimGift(with: setup.giftDescription)
     }
 
     func actionSelectWallet() {
-        guard let giftedWallet, let giftDescription else { return }
+        guard case let .ready(setup) = state else { return }
 
         wireframe.showGiftWalletChoose(
             from: view,
-            selectedWalletId: giftedWallet.wallet.metaId,
-            chain: giftDescription.chainAsset.chain,
+            selectedWalletId: setup.giftedWallet.wallet.metaId,
+            chain: setup.giftDescription.chainAsset.chain,
             delegate: self,
             filter: GiftWalletListFilter()
         )
@@ -115,29 +105,84 @@ extension GiftClaimPresenter: GiftClaimPresenterProtocol {
 // MARK: - GiftClaimInteractorOutputProtocol
 
 extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
-    func didInvalidateClaim(retry: @escaping () -> Void) {
-        retrySetup = retry
-        giftDescription = nil
-        giftedWallet = nil
+    func didReceive(selectedWallet: MetaAccountModel?) {
+        self.selectedWallet = selectedWallet
+
+        switch state {
+        case .loading, .ready, .setupFailed:
+            refreshClaim()
+        case .selectingWallet, .submitting, .finished:
+            break
+        }
     }
 
     func didClaimSuccessfully() {
+        guard case let .submitting(setup) = state else { return }
+
+        state = .finished
         view?.didStopLoading()
-        provideUnpackingViewModel()
+
+        let chainAsset = setup.giftDescription.chainAsset
+        if let viewModel = viewModelFactory.createGiftUnpackingViewModel(for: chainAsset) {
+            view?.didReceiveUnpacking(viewModel: viewModel)
+        }
     }
 
     func didReceive(_ claimSetupResult: GiftClaimInteractor.ClaimSetupResult) {
-        retrySetup = nil
-        view?.didStopLoading()
-        giftDescription = claimSetupResult.giftDescription
-        giftedWallet = claimSetupResult.giftedWallet
+        guard case .loading = state else { return }
 
-        provideViewModel()
+        guard let viewModel = viewModelFactory.createViewModel(
+            from: claimSetupResult.giftDescription,
+            giftedWallet: claimSetupResult.giftedWallet,
+            locale: localizationManager.selectedLocale
+        ) else {
+            didReceive(setupError: CommonError.noDataRetrieved)
+            return
+        }
+
+        selectedWallet = claimSetupResult.giftedWallet.wallet
+        state = .ready(claimSetupResult)
+        view?.didStopLoading()
+        view?.didReceive(viewModel: viewModel)
     }
 
-    func didReceive(_ error: any Error) {
-        view?.didStopLoading()
+    func didReceive(setupError: Error) {
+        guard case .loading = state else { return }
 
+        state = .setupFailed
+        view?.didStopLoading()
+        presentError(setupError) { [weak self] in
+            guard let self, case .setupFailed = state else { return }
+
+            refreshClaim()
+        }
+    }
+
+    func didReceive(claimError: Error) {
+        guard case let .submitting(setup) = state else { return }
+
+        if case EvmGiftSpendError.refreshRequired = claimError {
+            refreshClaim()
+            return
+        }
+
+        state = .ready(setup)
+        view?.didStopLoading()
+        let wallet = setup.giftedWallet.wallet
+        presentError(claimError) { [weak self] in
+            guard self?.selectedWallet == wallet else { return }
+
+            self?.actionClaim()
+        }
+
+        if case .ready = state, selectedWallet != wallet {
+            refreshClaim()
+        }
+    }
+}
+
+private extension GiftClaimPresenter {
+    func presentError(_ error: Error, retry: @escaping () -> Void) {
         if case EvmGiftSpendError.pending = error {
             let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
             wireframe.showError(
@@ -150,7 +195,7 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
         }
 
         guard let giftClaimError = error as? GiftClaimError else {
-            presentRetryableError()
+            presentRetryableError(retry)
 
             return
         }
@@ -182,21 +227,15 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
                 locale: localizationManager.selectedLocale
             )
         default:
-            presentRetryableError()
+            presentRetryableError(retry)
         }
     }
 
-    func presentRetryableError() {
+    func presentRetryableError(_ retry: @escaping () -> Void) {
         wireframe.showRetryableError(
             from: view,
             locale: localizationManager.selectedLocale,
-            retryAction: { [weak self] in
-                if let retrySetup = self?.retrySetup {
-                    retrySetup()
-                } else {
-                    self?.actionClaim()
-                }
-            }
+            retryAction: retry
         )
     }
 }
@@ -205,8 +244,18 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
 
 extension GiftClaimPresenter: WalletsChooseDelegate {
     func walletChooseDidSelect(item: ManagedMetaAccountModel) {
+        switch state {
+        case .submitting, .finished, .selectingWallet:
+            return
+        case .loading, .ready, .setupFailed:
+            state = .selectingWallet
+            selectedWallet = item.info
+        }
+
         wireframe.closeWalletChoose(on: view) { [weak self] in
-            self?.interactor.changeWallet(to: item.info)
+            guard let self, case .selectingWallet = state else { return }
+
+            refreshClaim()
         }
     }
 }

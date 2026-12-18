@@ -14,7 +14,7 @@ class GiftClaimInteractor {
     let totalAmount: BigUInt
 
     var walletListSubscription: StreamableProvider<ManagedMetaAccountModel>?
-    var giftedWallet: GiftedWalletType?
+    let setupCall = CancellableCallStore()
 
     let operationQueue: OperationQueue
 
@@ -36,6 +36,10 @@ class GiftClaimInteractor {
         self.operationQueue = operationQueue
     }
 
+    deinit {
+        setupCall.clear()
+    }
+
     func performSetup(with _: MetaAccountModel?) {
         fatalError("Must be overriden by a subclass")
     }
@@ -45,23 +49,21 @@ class GiftClaimInteractor {
     }
 }
 
-extension GiftClaimInteractor {
-    func setupSelectedWalletSubscription() {
-        walletListSubscription = subscribeSelectedWalletProvider()
-    }
-}
-
 extension GiftClaimInteractor: GiftClaimInteractorInputProtocol {
     func setup() {
-        setupSelectedWalletSubscription()
-        performSetup(with: nil)
+        walletListSubscription = subscribeSelectedWalletProvider()
+
+        if walletListSubscription == nil {
+            performSetup(with: nil)
+        }
     }
 
     func claimGift(with giftDescription: ClaimableGiftDescription) {
         claimGift(giftDescription: giftDescription)
     }
 
-    func changeWallet(to wallet: MetaAccountModel) {
+    func changeWallet(to wallet: MetaAccountModel?) {
+        setupCall.clear()
         performSetup(with: wallet)
     }
 }
@@ -70,10 +72,9 @@ extension GiftClaimInteractor: WalletListLocalStorageSubscriber, WalletListLocal
     func handleSelectedWallet(result: Result<ManagedMetaAccountModel?, any Error>) {
         switch result {
         case let .success(managedMetaAccount):
-            guard giftedWallet != nil else { return }
-
-            performSetup(with: managedMetaAccount?.info)
+            presenter?.didReceive(selectedWallet: managedMetaAccount?.info)
         case let .failure(error):
+            presenter?.didReceive(selectedWallet: nil)
             logger.error("Failed on wallet subscription: \(error)")
         }
     }
