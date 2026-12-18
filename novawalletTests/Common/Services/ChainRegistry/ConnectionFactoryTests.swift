@@ -100,25 +100,36 @@ final class ConnectionFactoryTests: XCTestCase {
 
     func testRoutePublicationUpdatesBothRetainedConnections() throws {
         let (factory, route) = try makeFactory()
-        published = nil
-        let chain = makeChain().updatingConnectionMode(for: .novaRpc)
         let wss = try XCTUnwrap(wssNode.getUrl())
         let https = try XCTUnwrap(httpsNode.getUrl())
-        let pool = makePool(factory: factory, chain: chain)
-        let socket = try pool.setupConnection(for: chain)
-        let retained = try XCTUnwrap(pool.getOneShotConnection(for: chain) as? OneShotConnection)
-        XCTAssertEqual(socket.urls, [wss])
-        XCTAssertEqual(retained.urls, [https])
+        let extra = makeNode("https://backup.example", order: 2)
+        let backup = try XCTUnwrap(extra.getUrl())
 
-        published = route
-        pool.evmRpcProxyRoutesDidChange()
-        XCTAssertEqual(socket.urls, [route.wssUrl])
-        XCTAssertEqual(retained.urls, [route.httpsUrl])
+        for mode in [ChainModel.ConnectionMode.autoBalanced, .novaRpc] {
+            published = nil
+            let chain = makeChain().updatingConnectionMode(for: mode)
+            let pool = makePool(factory: factory, chain: chain)
+            let socket = try pool.setupConnection(for: chain)
+            let retained = try XCTUnwrap(pool.getOneShotConnection(for: chain) as? OneShotConnection)
+            XCTAssertEqual(socket.urls, [wss])
+            XCTAssertEqual(retained.urls, [https])
+
+            _ = try pool.setupConnection(for: chain.adding(node: extra))
+            published = route
+            pool.evmRpcProxyRoutesDidChange()
+            XCTAssertEqual(socket.urls, mode == .novaRpc ? [route.wssUrl] : [route.wssUrl, wss])
+            XCTAssertEqual(retained.urls, mode == .novaRpc ? [route.httpsUrl] : [route.httpsUrl, https, backup])
+        }
 
         published = nil
+        let manual = makeChain().updatingConnectionMode(for: .manual(httpsNode))
+        let pool = makePool(factory: factory, chain: manual)
+        let retained = try XCTUnwrap(pool.getOneShotConnection(for: manual) as? OneShotConnection)
+        published = route
         pool.evmRpcProxyRoutesDidChange()
-        XCTAssertEqual(socket.urls, [wss])
         XCTAssertEqual(retained.urls, [https])
+        let forwarding = try XCTUnwrap(pool.connectionFactory as? MockConnectionFactoryProtocol)
+        verify(forwarding, never()).updateOneShotConnection(any(), chain: any())
     }
 
     func testManualSocketPinEvictsCachedHTTPSInEitherLookupOrder() throws {
