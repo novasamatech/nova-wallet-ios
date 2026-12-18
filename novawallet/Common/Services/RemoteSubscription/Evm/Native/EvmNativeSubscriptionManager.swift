@@ -10,9 +10,10 @@ final class EvmNativeSubscriptionManager {
     let serviceFactory: EvmBalanceUpdateServiceFactoryProtocol
     let eventCenter: EventCenterProtocol?
 
-    private var syncService: SyncServiceProtocol?
+    private var syncService: ApplicationServiceProtocol?
 
-    @Atomic(defaultValue: nil) private var subscriptionId: UInt16?
+    private var subscriptionId: UInt16?
+    private var subscriptionToken: UUID?
 
     private let logProcessMutex = NSLock()
 
@@ -61,15 +62,17 @@ final class EvmNativeSubscriptionManager {
         eventCenter.notify(with: event)
     }
 
-    private func processBlock(_ blockNumber: BigUInt) {
+    private func processBlock(_ blockNumber: BigUInt, token: UUID) {
         logProcessMutex.lock()
 
         defer {
             logProcessMutex.unlock()
         }
 
+        guard subscriptionToken == token else { return }
+
         processingBlockNumber = blockNumber
-        syncService?.stopSyncUp()
+        syncService?.throttle()
         syncService = nil
 
         do {
@@ -83,22 +86,21 @@ final class EvmNativeSubscriptionManager {
                 chainAssetId: .init(chainId: chainId, assetId: params.assetId),
                 block: block
             ) { [weak self] hasChanges in
-                self?.logProcessMutex.lock()
+                guard let self else { return }
 
-                defer {
-                    self?.logProcessMutex.unlock()
-                }
+                logProcessMutex.lock()
+                defer { logProcessMutex.unlock() }
 
-                guard self?.processingBlockNumber == blockNumber else {
+                guard subscriptionToken == token, processingBlockNumber == blockNumber else {
                     return
                 }
 
-                self?.processingBlockNumber = nil
-                self?.syncService = nil
+                processingBlockNumber = nil
+                syncService = nil
 
                 if hasChanges {
-                    self?.notifyBalanceUpdateIfNeeded()
-                    self?.handleTransactionsIfNeeded(for: blockNumber)
+                    notifyBalanceUpdateIfNeeded()
+                    handleTransactionsIfNeeded(for: blockNumber)
                 }
             }
 
@@ -108,7 +110,7 @@ final class EvmNativeSubscriptionManager {
         }
     }
 
-    private func performSubscription() {
+    private func performSubscription(token: UUID) {
         do {
             let updateClosure: (JSONRPCSubscriptionUpdate<EvmSubscriptionMessage.NewHeadsUpdate>) -> Void
             updateClosure = { [weak self] update in
@@ -116,9 +118,10 @@ final class EvmNativeSubscriptionManager {
 
                 if let chainId = self?.chainId {
                     self?.logger?.debug("Did receive new evm block: \(blockNumber) \(chainId)")
+                    self?.eventCenter?.notify(with: EvmNewHeadReceived(chainId: chainId))
                 }
 
-                self?.processBlock(blockNumber)
+                self?.processBlock(blockNumber, token: token)
             }
 
             let failureClosure: (Error, Bool) -> Void = { [weak self] error, unsubscribed in
@@ -140,24 +143,44 @@ final class EvmNativeSubscriptionManager {
     }
 
     private func unsubscribe() {
-        syncService?.stopSyncUp()
+        logProcessMutex.lock()
+        defer { logProcessMutex.unlock() }
 
-        if let subscriptionId = subscriptionId {
+        subscriptionToken = nil
+        syncService?.throttle()
+        syncService = nil
+
+        if let subscriptionId {
+            self.subscriptionId = nil
             connection.cancelForIdentifier(subscriptionId)
         }
     }
 
     private func subscribe() throws {
+        logProcessMutex.lock()
+        defer { logProcessMutex.unlock() }
+
+        guard subscriptionToken == nil else { return }
+
+        let token = UUID()
         let block = EvmBalanceUpdateBlock(updateDetectedAt: nil, fetchRequestedAt: .latest)
         syncService = try serviceFactory.createNativeBalanceUpdateService(
             for: params.holder,
             chainAssetId: .init(chainId: chainId, assetId: params.assetId),
             block: block
         ) { [weak self] _ in
-            self?.syncService = nil
-            self?.performSubscription()
+            guard let self else { return }
+
+            logProcessMutex.lock()
+            defer { logProcessMutex.unlock() }
+
+            guard subscriptionToken == token else { return }
+
+            syncService = nil
+            performSubscription(token: token)
         }
 
+        subscriptionToken = token
         syncService?.setup()
     }
 }

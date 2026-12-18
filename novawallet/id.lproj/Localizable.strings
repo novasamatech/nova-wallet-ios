@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "Tokens will be lost";
 "common.refresh.fee" = "Segarkan biaya";
 "evm.transaction.fee.too.high.message" = "Biaya jaringan yang diperkirakan %@ jauh lebih tinggi dari biaya jaringan default (%@). Hal ini mungkin disebabkan oleh kemacetan jaringan sementara. Anda dapat menyegarkan untuk menunggu biaya jaringan yang lebih rendah.";
+"evm.insufficient.reserve.message" = "Anda perlu menyisakan %@ untuk biaya jaringan maksimum. Kembali untuk meninjau jumlah yang diperbarui.";
+"evm.transaction.maximum.fee" = "Biaya jaringan maksimum";
+"evm.dapp.high.fee.message" = "dApp ini meminta biaya jaringan hingga %@. Dengan penetapan biaya otomatis, Nova memperkirakan biayanya sebesar %@.";
 "evm.transaction.fee.too.high.title" = "Biaya jaringan terlalu tinggi";
 "update.token.completion.message" = "%@ token diperbarui";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Buat dompet baru atau impor yang sudah ada untuk mengklaim hadiah";
 "gift.claim.warning.wallet.manage.action" = "Kelola Dompet";
 "gift.claim.success.status" = "Anda berhasil mengklaim hadiah. Token akan segera muncul di saldo Anda.";
+"gift.error.claim.fee.message" = "Saldo hadiah tidak cukup untuk membayar biaya jaringan saat ini. Buka kembali tautan ini nanti untuk mencoba lagi.";
+"gift.error.share.balance.message" = "Saldo hadiah tidak cukup untuk membayar jumlah awal dan biaya jaringan saat ini.";
+"gift.error.reclaim.fee.message" = "Saldo hadiah tidak cukup untuk membayar biaya jaringan saat ini.";
+"gift.error.transaction.pending.message" = "Transaksi untuk hadiah ini masih tertunda. Harap tunggu hingga transaksi selesai.";
 "gift.error.already.claimed.title" = "Hadiah tidak dapat diterima";
 "gift.error.already.claimed.message" = "Ups, hadiah tersebut sudah diklaim";
 "gift.claim.action.title" = "Klaim hadiah";

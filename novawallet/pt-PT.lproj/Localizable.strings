@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "Os tokens serão perdidos";
 "common.refresh.fee" = "Atualizar taxa";
 "evm.transaction.fee.too.high.message" = "A taxa de rede estimada %@ é muito maior que a taxa de rede padrão (%@). Isso pode ser devido à congestão temporária da rede. Você pode atualizar para esperar por uma taxa de rede menor.";
+"evm.insufficient.reserve.message" = "Tem de reservar %@ para a taxa máxima da rede. Volte atrás para verificar o montante atualizado.";
+"evm.transaction.maximum.fee" = "Taxa máxima da rede";
+"evm.dapp.high.fee.message" = "Esta dApp pede uma taxa de rede de até %@. Com o cálculo automático, a Nova estima uma taxa de %@.";
 "evm.transaction.fee.too.high.title" = "Taxa de rede está muito alta";
 "update.token.completion.message" = "Token %@ atualizado";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Crie uma nova carteira ou importe uma existente para reivindicar o presente";
 "gift.claim.warning.wallet.manage.action" = "Gerenciar Carteiras";
 "gift.claim.success.status" = "Você reivindicou um presente com sucesso. Os tokens aparecerão em seu saldo em breve.";
+"gift.error.claim.fee.message" = "O saldo do presente não cobre a taxa de rede atual. Volte a abrir a ligação mais tarde para tentar novamente.";
+"gift.error.share.balance.message" = "O saldo do presente não cobre o montante original e a taxa de rede atual.";
+"gift.error.reclaim.fee.message" = "O saldo do presente não cobre a taxa de rede atual.";
+"gift.error.transaction.pending.message" = "Ainda há uma transação pendente para este presente. Aguarde até que seja concluída.";
 "gift.error.already.claimed.title" = "O presente não pode ser recebido";
 "gift.error.already.claimed.message" = "Ops, o presente já foi reivindicado";
 "gift.claim.action.title" = "Reivindicar o presente";

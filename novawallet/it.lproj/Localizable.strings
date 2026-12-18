@@ -1273,6 +1273,9 @@
 "send.system.account.title" = "I token verranno persi";
 "common.refresh.fee" = "Aggiorna commissioni";
 "evm.transaction.fee.too.high.message" = "La commissione di rete stimata %@ è molto più alta rispetto alla commissione predefinita (%@). Ciò potrebbe essere dovuto a congestione temporanea della rete. Puoi aggiornare per attendere una commissione di rete più bassa.";
+"evm.insufficient.reserve.message" = "Devi lasciare %@ per la commissione di rete massima. Torna indietro per controllare l’importo aggiornato.";
+"evm.transaction.maximum.fee" = "Commissione di rete massima";
+"evm.dapp.high.fee.message" = "Questa dApp richiede una commissione di rete fino a %@. Con il calcolo automatico, Nova stima una commissione di %@.";
 "evm.transaction.fee.too.high.title" = "Commissione di rete troppo alta";
 "update.token.completion.message" = "Token %@ aggiornato";
 "staking.reward.filters.period.custom.month.short" = "%@D";
@@ -1960,6 +1963,10 @@
 "gift.claim.warning.wallet.message" = "Crea un nuovo wallet o importa uno esistente per rivendicare il regalo";
 "gift.claim.warning.wallet.manage.action" = "Gestisci Wallet";
 "gift.claim.success.status" = "Hai rivendicato con successo un regalo. I token appariranno presto nel tuo saldo.";
+"gift.error.claim.fee.message" = "Il saldo del regalo non copre la commissione di rete attuale. Riapri il link più tardi per riprovare.";
+"gift.error.share.balance.message" = "Il saldo del regalo non copre l’importo originale e la commissione di rete attuale.";
+"gift.error.reclaim.fee.message" = "Il saldo del regalo non copre la commissione di rete attuale.";
+"gift.error.transaction.pending.message" = "Una transazione per questo regalo è ancora in sospeso. Attendi che venga completata.";
 "gift.error.already.claimed.title" = "Il regalo non può essere ricevuto";
 "gift.error.already.claimed.message" = "Ops, il regalo è già stato riscattato";
 "gift.claim.action.title" = "Richiedi il regalo";

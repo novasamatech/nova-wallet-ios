@@ -15,6 +15,7 @@ protocol GiftsStatusTrackerProtocol: AnyObject {
 final class GiftsStatusTracker {
     weak var delegate: GiftsStatusTrackerDelegate?
 
+    let coordinator: EvmGiftSpendCoordinator?
     let chainRegistry: ChainRegistryProtocol
     let walletSubscriptionFactory: WalletRemoteSubscriptionFactoryProtocol
     let blockNumberSubscriptionFactory: BlockNumberCallbackSubscriptionFactoryProtocol
@@ -34,6 +35,7 @@ final class GiftsStatusTracker {
     private let blocksToWait: BlockNumber = 10
 
     init(
+        coordinator: EvmGiftSpendCoordinator? = nil,
         chainRegistry: ChainRegistryProtocol,
         walletSubscriptionFactory: WalletRemoteSubscriptionFactoryProtocol,
         blockNumberSubscriptionFactory: BlockNumberCallbackSubscriptionFactoryProtocol,
@@ -41,6 +43,7 @@ final class GiftsStatusTracker {
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
+        self.coordinator = coordinator
         self.chainRegistry = chainRegistry
         self.walletSubscriptionFactory = walletSubscriptionFactory
         self.blockNumberSubscriptionFactory = blockNumberSubscriptionFactory
@@ -78,7 +81,7 @@ private extension GiftsStatusTracker {
                     self?.handleBalanceUpdate(
                         for: gift,
                         balance: update.balance,
-                        chainId: chainAsset.chain.chainId
+                        chainAsset: chainAsset
                     )
                 case let .failure(error):
                     self?.logger.error("Failed remote balance subscription: \(error)")
@@ -90,15 +93,41 @@ private extension GiftsStatusTracker {
     func handleBalanceUpdate(
         for gift: GiftModel,
         balance: AssetBalance?,
-        chainId: ChainModel.Id
+        chainAsset: ChainAsset
     ) {
         let giftAccountId = gift.giftAccountId
+        let chainId = chainAsset.chain.chainId
+
+        if chainAsset.asset.isEvmNative {
+            removeSyncingAccountId(giftAccountId)
+
+            if let spend = coordinator?.confirmedSpend(for: EvmGiftSpendKey(gift)) {
+                switch spend {
+                case .reclaim:
+                    delegate?.giftsTracker(self, didReceive: .reclaimed, for: giftAccountId)
+                    return
+                case .claim where balance?.transferable == 0:
+                    delegate?.giftsTracker(self, didReceive: .claimed, for: giftAccountId)
+                    return
+                default:
+                    break
+                }
+            }
+
+            if let balance, balance.transferable > 0 {
+                delegate?.giftsTracker(self, didReceive: .pending, for: giftAccountId)
+            }
+
+            return
+        }
 
         var status: GiftModel.Status?
 
         if let balance, balance.transferable > (gift.amount / 2) {
             existingBalances.store(value: balance, for: giftAccountId)
             status = .pending
+        } else if gift.status == .created {
+            return
         } else if balance != nil || existingBalances.fetchValue(for: giftAccountId) != nil {
             // don't wait for previously tracked gifts since we know for sure that they existed
             status = .claimed
@@ -248,12 +277,15 @@ extension GiftsStatusTracker: GiftsStatusTrackerProtocol {
     func startTracking(for gift: GiftModel) {
         guard
             let chain = chainRegistry.getChain(for: gift.chainAssetId.chainId),
-            let chainAsset = chain.chainAsset(for: gift.chainAssetId.assetId)
+            let chainAsset = chain.chainAsset(for: gift.chainAssetId.assetId),
+            gift.status != .created || chainAsset.asset.isAnyEvm
         else { return }
 
         let giftAccountId = gift.giftAccountId
 
-        addSyncingAccountId(giftAccountId)
+        if gift.status != .created {
+            addSyncingAccountId(giftAccountId)
+        }
 
         giftChainMapping.store(
             value: chain.chainId,

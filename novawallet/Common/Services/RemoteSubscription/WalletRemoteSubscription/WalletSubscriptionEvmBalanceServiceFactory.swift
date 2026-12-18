@@ -49,7 +49,7 @@ extension WalletSubscriptionEvmBalanceServiceFactory: EvmBalanceUpdateServiceFac
         chainAssetId: ChainAssetId,
         block: EvmBalanceUpdateBlock,
         completionClosure: EvmNativeUpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol {
+    ) throws -> ApplicationServiceProtocol {
         let connection = try chainRegistry.getOneShotConnectionOrError(for: chainAssetId.chainId)
 
         return EvmNativeBalanceUpdateService(

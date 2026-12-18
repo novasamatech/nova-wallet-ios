@@ -2,9 +2,11 @@ import Foundation
 import BigInt
 import Operation_iOS
 
-final class OperationDetailsTransferProvider: OperationDetailsBaseProvider, AccountFetching {
+final class OperationDetailsTransferProvider: OperationDetailsBaseProvider, AccountFetching, AnyCancellableCleaning {
     let walletRepository: AnyDataProviderRepository<MetaAccountModel>
     let operationQueue: OperationQueue
+
+    private var addressCall: CancellableCall?
 
     init(
         selectedAccount: MetaChainAccountResponse,
@@ -22,6 +24,67 @@ final class OperationDetailsTransferProvider: OperationDetailsBaseProvider, Acco
             transaction: transaction
         )
     }
+
+    deinit {
+        clear(cancellable: &addressCall)
+    }
+}
+
+private extension OperationDetailsTransferProvider {
+    func fetchPeerAddress(for accountAddress: AccountAddress, completion: @escaping (DisplayAddress?) -> Void) {
+        let peerAddress = (transaction.sender == accountAddress ? transaction.receiver : transaction.sender)
+            ?? transaction.sender
+        let accountId = try? peerAddress.toAccountId(using: chain.chainFormat)
+        let peerId = accountId?.toHex() ?? peerAddress
+
+        guard let peerId = try? Data(hexString: peerId) else {
+            completion(nil)
+            return
+        }
+
+        weak var call: CancellableCall?
+        addressCall = fetchDisplayAddress(
+            for: [peerId],
+            chain: chain,
+            repository: walletRepository,
+            operationQueue: operationQueue
+        ) { [weak self] result in
+            guard let self, let call, self.addressCall === call else {
+                return
+            }
+
+            self.addressCall = nil
+
+            switch result {
+            case let .success(addresses):
+                completion(addresses.first)
+            case .failure:
+                completion(nil)
+            }
+        }
+
+        call = addressCall
+    }
+}
+
+extension OperationDetailsTransferProvider: OperationDetailsTransactionUpdating {
+    func apply(transaction update: TransactionHistoryItem) -> Bool {
+        // A late draft can replace another transfer under the same history identifier.
+        guard
+            let accountAddress,
+            update.identifier == transaction.identifier,
+            update.sender == accountAddress || update.receiver == accountAddress else {
+            return false
+        }
+
+        let type = update.type(for: accountAddress, chainAssetId: chainAsset.chainAssetId)
+        guard type == .outgoing || type == .incoming else {
+            return false
+        }
+
+        transaction = update
+        return true
+    }
 }
 
 extension OperationDetailsTransferProvider: OperationDetailsDataProviderProtocol {
@@ -30,6 +93,8 @@ extension OperationDetailsTransferProvider: OperationDetailsDataProviderProtocol
         calculatorFactory: PriceHistoryCalculatorFactoryProtocol,
         progressClosure: @escaping (OperationDetailsModel.OperationData?) -> Void
     ) {
+        clear(cancellable: &addressCall)
+
         guard let accountAddress = accountAddress else {
             progressClosure(nil)
             return
@@ -43,15 +108,6 @@ extension OperationDetailsTransferProvider: OperationDetailsDataProviderProtocol
 
         let priceCalculator = calculatorFactory.createPriceCalculator(for: chainAsset.asset.priceId)
         let feePriceCalculator = calculatorFactory.createPriceCalculator(for: feeAsset?.priceId)
-        let peerAddress = (transaction.sender == accountAddress ? transaction.receiver : transaction.sender)
-            ?? transaction.sender
-        let accountId = try? peerAddress.toAccountId(using: chain.chainFormat)
-        let peerId = accountId?.toHex() ?? peerAddress
-
-        guard let peerId = try? Data(hexString: peerId) else {
-            progressClosure(nil)
-            return
-        }
 
         let isOutgoing = transaction.type(
             for: accountAddress,
@@ -75,35 +131,25 @@ extension OperationDetailsTransferProvider: OperationDetailsDataProviderProtocol
 
         let txId = transaction.txHash
 
-        _ = fetchDisplayAddress(
-            for: [peerId],
-            chain: chain,
-            repository: walletRepository,
-            operationQueue: operationQueue
-        ) { result in
-            switch result {
-            case let .success(otherDisplayAddresses):
-                if let otherDisplayAddress = otherDisplayAddresses.first {
-                    let model = OperationTransferModel(
-                        txHash: txId,
-                        amount: amount,
-                        amountPriceData: priceData,
-                        fee: fee,
-                        feeAssetId: feeAsset?.assetId,
-                        feePriceData: feePriceData,
-                        sender: isOutgoing ? currentDisplayAddress : otherDisplayAddress,
-                        receiver: isOutgoing ? otherDisplayAddress : currentDisplayAddress,
-                        outgoing: isOutgoing
-                    )
-
-                    progressClosure(.transfer(model))
-                } else {
-                    progressClosure(nil)
-                }
-
-            case .failure:
+        fetchPeerAddress(for: accountAddress) { otherDisplayAddress in
+            guard let otherDisplayAddress else {
                 progressClosure(nil)
+                return
             }
+
+            let model = OperationTransferModel(
+                txHash: txId,
+                amount: amount,
+                amountPriceData: priceData,
+                fee: fee,
+                feeAssetId: feeAsset?.assetId,
+                feePriceData: feePriceData,
+                sender: isOutgoing ? currentDisplayAddress : otherDisplayAddress,
+                receiver: isOutgoing ? otherDisplayAddress : currentDisplayAddress,
+                outgoing: isOutgoing
+            )
+
+            progressClosure(.transfer(model))
         }
     }
 }

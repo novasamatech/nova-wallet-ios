@@ -140,7 +140,7 @@ final class OnChainTransferSetupPresenter: OnChainTransferPresenter, OnChainTran
             let assetInfo = feeAsset.asset.displayInfo
 
             let feeDecimal = Decimal.fromSubstrateAmount(
-                fee.value.amount,
+                fee.value.displayAmount,
                 precision: assetInfo.assetPrecision
             ) ?? 0.0
 
@@ -278,6 +278,11 @@ final class OnChainTransferSetupPresenter: OnChainTransferPresenter, OnChainTran
 
         updateTransferableBalance()
         switchFeeChainAssetIfNecessary()
+
+        if chainAsset.asset.isAnyEvm, case .rate = inputResult {
+            provideAmountInputViewModel()
+            updateAmountPriceView()
+        }
     }
 
     override func didReceiveUtilityAssetSenderBalance(_ balance: AssetBalance) {
@@ -450,13 +455,17 @@ extension OnChainTransferSetupPresenter: TransferSetupChildPresenterProtocol {
                 amount = .concrete(value: amountValue)
             }
 
-            wireframe.showConfirmation(
-                from: view,
+            let request = OnChainTransferConfirmation(
                 chainAsset: chainAsset,
                 feeAsset: feeAsset,
-                sendingAmount: amount,
-                recepient: recepient
-            )
+                amount: amount,
+                recipient: recepient
+            ) { [weak self] in
+                self?.interactor.invalidateFee()
+                self?.refreshFee()
+            }
+
+            wireframe.showConfirmation(from: view, request: request)
         }
     }
 }

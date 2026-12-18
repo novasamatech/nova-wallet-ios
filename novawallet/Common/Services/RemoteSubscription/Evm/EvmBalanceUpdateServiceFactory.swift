@@ -17,7 +17,7 @@ protocol EvmBalanceUpdateServiceFactoryProtocol {
         chainAssetId: ChainAssetId,
         block: EvmBalanceUpdateBlock,
         completionClosure: EvmNativeUpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol
+    ) throws -> ApplicationServiceProtocol
 }
 
 final class EvmBalanceUpdateServiceFactory {
@@ -83,7 +83,7 @@ extension EvmBalanceUpdateServiceFactory: EvmBalanceUpdateServiceFactoryProtocol
         chainAssetId: ChainAssetId,
         block: EvmBalanceUpdateBlock,
         completionClosure: EvmNativeUpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol {
+    ) throws -> ApplicationServiceProtocol {
         guard let connection = chainRegistry.getOneShotConnection(for: chainAssetId.chainId) else {
             throw ChainRegistryError.connectionUnavailable
         }

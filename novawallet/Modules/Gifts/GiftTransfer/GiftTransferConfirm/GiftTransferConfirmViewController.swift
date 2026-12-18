@@ -6,6 +6,8 @@ final class GiftTransferConfirmViewController: UIViewController, ViewHolder {
 
     let presenter: GiftTransferConfirmPresenterProtocol
 
+    var onReturnToSetup: (() -> Void)?
+
     init(
         presenter: GiftTransferConfirmPresenterProtocol,
         localizationManager: LocalizationManagerProtocol
@@ -19,6 +21,15 @@ final class GiftTransferConfirmViewController: UIViewController, ViewHolder {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+
+        if parent == nil {
+            onReturnToSetup?()
+            onReturnToSetup = nil
+        }
     }
 
     override func loadView() {
