@@ -126,8 +126,11 @@ final class EvmTrackedSubmissionTests: XCTestCase {
             stub.getOneShotConnection(for: chain.chainId).thenReturn(engine, nil, replacement)
             stub.getConnection(for: chain.chainId).thenReturn(nil)
         }
+        let routing = MockEvmRpcProxyRoutingProtocol()
+        stub(routing) { $0.route(for: chain.chainId).thenReturn(nil) }
         let tracker = EvmTransactionTracker(
             chainRegistry: registry,
+            proxyRouting: routing,
             eventCenter: MockEventCenterProtocol().applyingDefaultStub(),
             operationQueue: queue,
             logger: logger

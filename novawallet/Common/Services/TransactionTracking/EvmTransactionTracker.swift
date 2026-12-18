@@ -4,6 +4,7 @@ import Operation_iOS
 
 final class EvmTransactionTracker {
     let chainRegistry: ChainRegistryProtocol
+    let proxyRouting: EvmRpcProxyRoutingProtocol
     let eventCenter: EventCenterProtocol
     let operationQueue: OperationQueue
     let processingQueue = DispatchQueue(label: "io.novawallet.transaction.tracking.evm")
@@ -13,11 +14,13 @@ final class EvmTransactionTracker {
 
     init(
         chainRegistry: ChainRegistryProtocol,
+        proxyRouting: EvmRpcProxyRoutingProtocol,
         eventCenter: EventCenterProtocol,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
         self.chainRegistry = chainRegistry
+        self.proxyRouting = proxyRouting
         self.eventCenter = eventCenter
         self.operationQueue = operationQueue
         self.logger = logger
@@ -50,6 +53,26 @@ extension EvmTransactionTracker: ChainTransactionTracking {
 }
 
 extension EvmTransactionTracker {
+    func makeQuery(for chainId: ChainModel.Id) -> EvmTransactionWatcher.Query? {
+        guard let mode = chainRegistry.getChain(for: chainId)?.connectionMode else {
+            return nil
+        }
+
+        // Snapshot before pool lookup. A route published between reads must invalidate the old evidence.
+        let proxyURL: URL?
+        switch mode {
+        case .manual:
+            proxyURL = nil
+        case .novaRpc, .autoBalanced:
+            proxyURL = proxyRouting.route(for: chainId)?.httpsUrl
+        }
+
+        let connection = chainRegistry.getOneShotConnection(for: chainId)
+            ?? chainRegistry.getConnection(for: chainId)
+
+        return connection.map { EvmTransactionWatcher.Query(connection: $0, mode: mode, proxyURL: proxyURL) }
+    }
+
     static func watchedNonce(from nonce: BigUInt?, mode: TransactionTrackingMode) -> BigUInt? {
         guard case let .recovered(rowAge) = mode, rowAge >= Constants.recoveredWatchLimit else {
             return nonce
@@ -73,15 +96,8 @@ private extension EvmTransactionTracker {
         onResult: @escaping (TransactionWatchResult) -> Void
     ) -> TransactionWatching {
         let watcher = EvmTransactionWatcher(
-            makeQuery: { [chainRegistry, chainId = chain.chainId] in
-                guard let mode = chainRegistry.getChain(for: chainId)?.connectionMode else {
-                    return nil
-                }
-
-                let connection = chainRegistry.getOneShotConnection(for: chainId)
-                    ?? chainRegistry.getConnection(for: chainId)
-
-                return connection.map { EvmTransactionWatcher.Query(connection: $0, mode: mode) }
+            makeQuery: { [weak self, chainId = chain.chainId] in
+                self?.makeQuery(for: chainId)
             },
             timing: EvmTransactionMonitorTiming(chain: chain),
             processingQueue: processingQueue,

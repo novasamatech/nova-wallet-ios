@@ -1,4 +1,6 @@
 import BigInt
+import Cuckoo
+import NovaAuth
 @testable import novawallet
 import SubstrateSdk
 import XCTest
@@ -106,6 +108,49 @@ final class EvmTransactionMonitorStateTests: XCTestCase {
         }
 
         XCTAssertEqual(engine.methods, evidence + check + ["eth_getTransactionReceipt"])
+    }
+
+    func testNovaPublicationBeforeVerificationRequiresFreshNonceOnRetainedEngine() throws {
+        // given
+        let chain = ChainModelGenerator.generateChain(
+            defaultChainId: KnowChainId.ethereum,
+            generatingAssets: 1,
+            addressPrefix: 0,
+            isEthereumBased: true
+        ).updatingConnectionMode(for: .novaRpc)
+        let engine = EvmTransactionTestEngine()
+        let registry = MockChainRegistryProtocol()
+        stub(registry) { stub in
+            stub.getChain(for: chain.chainId).thenReturn(chain)
+            stub.getOneShotConnection(for: chain.chainId).thenReturn(engine)
+        }
+
+        let route = try EvmRpcProxyRoute(
+            context: NovaAuthContext(origin: NovaAuthOrigin("https://proxy.example"), generation: 1),
+            socketClient: MockNovaAuthSocketClientProtocol(),
+            path: "/v1/erpc/evm/1"
+        )
+        let check = ["eth_getTransactionCount", "eth_getTransactionReceipt"]
+        let fallbackChecks = Array(repeating: check, count: 4).flatMap { $0 }
+        let routing = MockEvmRpcProxyRoutingProtocol()
+        stub(routing) { stub in
+            stub.route(for: chain.chainId).then { _ in
+                engine.methods.count < fallbackChecks.count ? nil : route
+            }
+        }
+        let tracker = EvmTransactionTracker(
+            chainRegistry: registry,
+            proxyRouting: routing,
+            eventCenter: MockEventCenterProtocol().applyingDefaultStub(),
+            operationQueue: OperationQueue(),
+            logger: Logger.shared
+        )
+
+        // when
+        assertDropAfterSwitch { tracker.makeQuery(for: chain.chainId) }
+
+        // then
+        XCTAssertEqual(engine.methods, fallbackChecks + check + ["eth_getTransactionReceipt"])
     }
 
     func testEngineChangeDuringNullVerificationRequiresFreshEvidenceBeforeDrop() {
