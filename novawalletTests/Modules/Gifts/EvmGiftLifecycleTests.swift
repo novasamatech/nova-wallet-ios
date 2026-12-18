@@ -1,4 +1,5 @@
 import XCTest
+import Cuckoo
 import Operation_iOS
 import SubstrateSdk
 @testable import novawallet
@@ -8,7 +9,18 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
     private let queue = OperationQueue()
     private let serial = DispatchQueue(label: "test.gift.balance")
 
+    private var chainId: ChainModel.Id = "chain"
+
     func testTeardownCancelsOneRequestPerHolderAndIgnoresLateCallbacksAfterRestart() throws {
+        try checkTeardown()
+    }
+
+    func testEthereumTeardownIgnoresLateCallbacksAfterRestart() throws {
+        chainId = KnowChainId.ethereum
+        try checkTeardown()
+    }
+
+    private func checkTeardown() throws {
         let engine = DelayedBalanceEngine()
         let holders: [UInt8] = [1, 2]
         let services = holders.map { holder in
@@ -50,6 +62,15 @@ final class EvmNativeBalanceUpdateServiceTests: XCTestCase {
     }
 
     func testInitialBalanceErrorAndMalformedResponseRecoverWithoutReopening() throws {
+        try checkInitialRecovery()
+    }
+
+    func testEthereumInitialBalanceErrorAndMalformedResponseRecoverWithoutReopening() throws {
+        chainId = KnowChainId.ethereum
+        try checkInitialRecovery()
+    }
+
+    private func checkInitialRecovery() throws {
         let engine = BalanceEngine()
         let updated = expectation(description: "Subscription recovered")
         let service = makeService(holder: 1, engine: engine) { _ in updated.fulfill() }
@@ -77,10 +98,17 @@ private extension EvmNativeBalanceUpdateServiceTests {
         engine: TestJSONRPCEngine,
         completion: @escaping EvmNativeUpdateServiceCompletionClosure
     ) -> EvmNativeBalanceUpdateService {
-        EvmNativeBalanceUpdateService(
+        let registry = MockChainRegistryProtocol()
+        stub(registry) { stub in
+            when(stub.getOneShotConnection(for: any())).thenReturn(engine)
+            when(stub.chainsSubscribe(any(), runningInQueue: any(), filterStrategy: any(), updateClosure: any()))
+                .thenDoNothing()
+            when(stub.chainsUnsubscribe(any())).thenDoNothing()
+        }
+        return EvmNativeBalanceUpdateService(
             holder: Data(repeating: holder, count: 20).toHex(includePrefix: true),
-            chainAssetId: ChainAssetId(chainId: "chain", assetId: 0),
-            read: EvmBalanceRead(connection: engine, chainId: "chain", registry: MockChainRegistryProtocol()),
+            chainAssetId: ChainAssetId(chainId: chainId, assetId: 0),
+            read: EvmBalanceRead(connection: engine, chainId: chainId, registry: registry),
             updateHandler: EvmBalanceUpdatePersistentHandler(repository: repository, operationQueue: queue),
             operationQueue: queue,
             workQueue: serial,
