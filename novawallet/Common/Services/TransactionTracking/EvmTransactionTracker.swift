@@ -54,23 +54,31 @@ extension EvmTransactionTracker: ChainTransactionTracking {
 
 extension EvmTransactionTracker {
     func makeQuery(for chainId: ChainModel.Id) -> EvmTransactionWatcher.Query? {
-        guard let mode = chainRegistry.getChain(for: chainId)?.connectionMode else {
+        guard let chain = chainRegistry.getChain(for: chainId) else {
             return nil
         }
 
-        // Snapshot before pool lookup. A route published between reads must invalidate the old evidence.
+        // The pool can replace endpoints on the same engine, so snapshot candidates before lookup.
+        let mode = chain.connectionMode
         let proxyURL: URL?
+        let usesConfiguredNodes: Bool
         switch mode {
-        case .manual:
+        case let .manual(node):
             proxyURL = nil
+            usesConfiguredNodes = node.resolvedConnectionURL(for: chainId) == nil
         case .novaRpc, .autoBalanced:
             proxyURL = proxyRouting.route(for: chainId)?.httpsUrl
+            usesConfiguredNodes = mode == .autoBalanced || proxyURL == nil
         }
+
+        let configuredURLs = usesConfiguredNodes ? Set(chain.nodes.map(\.url)) : []
 
         let connection = chainRegistry.getOneShotConnection(for: chainId)
             ?? chainRegistry.getConnection(for: chainId)
 
-        return connection.map { EvmTransactionWatcher.Query(connection: $0, mode: mode, proxyURL: proxyURL) }
+        return connection.map {
+            EvmTransactionWatcher.Query(connection: $0, mode: mode, proxyURL: proxyURL, configuredURLs: configuredURLs)
+        }
     }
 
     static func watchedNonce(from nonce: BigUInt?, mode: TransactionTrackingMode) -> BigUInt? {

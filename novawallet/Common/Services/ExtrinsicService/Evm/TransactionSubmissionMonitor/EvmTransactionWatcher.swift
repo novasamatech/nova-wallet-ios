@@ -9,18 +9,29 @@ final class EvmTransactionWatcher {
         let connectionId: ObjectIdentifier
         let mode: ChainModel.ConnectionMode
         let proxyURL: URL?
+        let configuredURLs: Set<String>
     }
 
     struct Query {
         let operationFactory: EthereumOperationFactoryProtocol
         let provider: Provider
 
-        init(connection: JSONRPCEngine, mode: ChainModel.ConnectionMode, proxyURL: URL? = nil) {
+        init(
+            connection: JSONRPCEngine,
+            mode: ChainModel.ConnectionMode,
+            proxyURL: URL? = nil,
+            configuredURLs: Set<String> = []
+        ) {
             operationFactory = EvmWebSocketOperationFactory(
                 connection: connection,
                 timeout: JSONRPCTimeout.withNodeSwitch
             )
-            provider = Provider(connectionId: ObjectIdentifier(connection), mode: mode, proxyURL: proxyURL)
+            provider = Provider(
+                connectionId: ObjectIdentifier(connection),
+                mode: mode,
+                proxyURL: proxyURL,
+                configuredURLs: configuredURLs
+            )
         }
     }
 

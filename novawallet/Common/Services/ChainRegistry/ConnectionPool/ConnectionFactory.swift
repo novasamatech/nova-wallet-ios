@@ -173,18 +173,6 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         return connection
     }
 
-    private func resolvedUrl(for node: ChainNodeModel, chain: ChainNodeConnectable) -> URL? {
-        guard let url = node.getUrl(for: chain.chainId) else { return nil }
-
-        guard EvmRpcProxyChains.pathByChainId[chain.chainId] != nil else { return url }
-
-        if url.scheme == "https" || (node.source == .remote && url.scheme == "http") {
-            return url
-        }
-
-        return url.isEligibleEthereumSocket ? url : nil
-    }
-
     private func extractNodeUrls(
         from chain: ChainNodeConnectable,
         schemaPredicate: NSPredicate
@@ -197,7 +185,7 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         }
 
         if case let .manual(selectedNode) = chain.connectionMode,
-           let url = resolvedUrl(for: selectedNode, chain: chain) {
+           let url = selectedNode.resolvedConnectionURL(for: chain.chainId) {
             return matchesLane(selectedNode) ? [url] : []
         }
 
@@ -211,11 +199,23 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
             nodes = filteredNodes.shuffled()
         }
 
-        return nodes.compactMap { resolvedUrl(for: $0, chain: chain) }
+        return nodes.compactMap { $0.resolvedConnectionURL(for: chain.chainId) }
     }
 }
 
 extension ChainNodeModel {
+    func resolvedConnectionURL(for chainId: ChainModel.Id) -> URL? {
+        guard let url = getUrl(for: chainId) else { return nil }
+
+        guard EvmRpcProxyChains.pathByChainId[chainId] != nil else { return url }
+
+        if url.scheme == "https" || (source == .remote && url.scheme == "http") {
+            return url
+        }
+
+        return url.isEligibleEthereumSocket ? url : nil
+    }
+
     func getUrl(for chainId: ChainModel.Id) -> URL? {
         let resolved = getUrl()
         guard EvmRpcProxyChains.pathByChainId[chainId] != nil, let url = resolved, let scheme = url.scheme,
