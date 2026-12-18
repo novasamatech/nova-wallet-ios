@@ -86,6 +86,14 @@ final class GiftTransferConfirmViewFactory {
             localizationManager: localizationManager
         )
 
+        if chainAsset.asset.isEvmNative {
+            view.onReturnToSetup = { [weak presenter] in
+                if presenter?.fee == nil {
+                    refreshAfterReserveFailure()
+                }
+            }
+        }
+
         if chainAsset.asset.isAnyEvm {
             dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, offer, locale in
                 guard let view else { return }

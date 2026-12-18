@@ -77,9 +77,7 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
         super.didReceiveSendingAssetSenderBalance(balance)
 
         if refresh {
-            interactor.invalidateFee()
-            updateFee(nil)
-            refreshFee()
+            invalidateAndRefreshFee()
         }
 
         updateTransferableBalance()
@@ -161,32 +159,37 @@ private extension GiftTransferSetupPresenter {
         view?.didReceiveAmount(inputViewModel: viewModel)
     }
 
+    func invalidateAndRefreshFee() {
+        interactor.invalidateFee()
+
+        if chainAsset.asset.isEvmNative {
+            updateFee(nil)
+        }
+
+        refreshFee()
+    }
+
     func updateFeeView() {
-        guard let fee else {
+        let balanceViewModel: BalanceViewModelProtocol
+
+        if chainAsset.asset.isEvmNative, assetBalance?.transferable == 0 {
+            let unavailable = R.string(preferredLanguages: selectedLocale.rLanguages).localizable.commonNotAvailable()
+            balanceViewModel = BalanceViewModel(amount: unavailable, price: nil)
+        } else if let fee {
+            let precision = chainAsset.asset.displayInfo.assetPrecision
+            let amount = Decimal.fromSubstrateAmount(fee.value.displayAmount, precision: precision) ?? 0
+
+            balanceViewModel = balanceViewModelFactory.balanceFromPrice(
+                amount,
+                priceData: assetPrice
+            ).value(for: selectedLocale)
+        } else {
             view?.didReceiveFee(viewModel: .loading)
             return
         }
 
-        let assetInfo = chainAsset.asset.displayInfo
-
-        let feeDecimal = Decimal.fromSubstrateAmount(
-            fee.value.displayAmount,
-            precision: assetInfo.assetPrecision
-        ) ?? 0.0
-
-        let balanceViewModel = balanceViewModelFactory.balanceFromPrice(
-            feeDecimal,
-            priceData: assetPrice
-        ).value(for: selectedLocale)
-
-        let viewModel = NetworkFeeInfoViewModel(
-            isEditable: false,
-            balanceViewModel: balanceViewModel
-        )
-
-        let loadableViewModel = LoadableViewModelState<NetworkFeeInfoViewModel>.loaded(value: viewModel)
-
-        view?.didReceiveFee(viewModel: loadableViewModel)
+        let viewModel = NetworkFeeInfoViewModel(isEditable: false, balanceViewModel: balanceViewModel)
+        view?.didReceiveFee(viewModel: .loaded(value: viewModel))
     }
 
     func updateTransferableBalance() {
@@ -336,8 +339,7 @@ extension GiftTransferSetupPresenter: GiftTransferSetupPresenterProtocol {
                 chainAsset: chainAsset,
                 sendingAmount: amount
             ) { [weak self] in
-                self?.interactor.invalidateFee()
-                self?.refreshFee()
+                self?.invalidateAndRefreshFee()
             }
         }
     }
