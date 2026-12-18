@@ -139,7 +139,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
 extension EvmNativeBalanceUpdateService: EvmNativeHeadUpdateProtocol {
     func expireUnansweredReadIfNeeded() {
         mutex.withLock {
-            guard isActive, isSyncing, isCoalescedHeadUpdate, read.cancelOverdueSocketRead() else { return }
+            guard isActive, isSyncing, isCoalescedHeadUpdate, read.expireOverdueSocketRead() else { return }
 
             didFail(JSONRPCOperationError.timeout)
         }

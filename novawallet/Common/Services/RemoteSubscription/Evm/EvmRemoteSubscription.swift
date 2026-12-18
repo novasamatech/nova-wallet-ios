@@ -118,10 +118,10 @@ final class EvmBalanceRead {
         }
     }
 
-    func cancelOverdueSocketRead() -> Bool {
+    func expireOverdueSocketRead() -> Bool {
         guard let socketDeadline, now() >= socketDeadline, callback?.isPending == true else { return false }
 
-        cancel()
+        clear()
         return true
     }
 
@@ -136,6 +136,8 @@ final class EvmBalanceRead {
         }
     }
 
+    // On replacement or expiry invalidate only our generation. The SDK can reuse a request ID
+    // before delivering its callback, so cancelling by ID here could stop an unrelated request.
     private func clear() {
         guard generation != nil else { return }
         generation = nil
@@ -149,7 +151,7 @@ final class EvmBalanceRead {
             return false
         }
 
-        cancel()
+        clear()
         connection = current
         return true
     }
