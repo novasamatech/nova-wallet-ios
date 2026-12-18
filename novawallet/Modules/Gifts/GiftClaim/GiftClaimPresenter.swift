@@ -19,7 +19,7 @@ final class GiftClaimPresenter {
 
     private var state: State = .loading
     private var selectedWallet: MetaAccountModel?
-    private var displayedRecipient: (walletId: MetaAccountModel.Id, chain: ChainModel)?
+    private var displayedChain: ChainModel?
 
     init(
         interactor: GiftClaimInteractorInputProtocol,
@@ -79,19 +79,23 @@ extension GiftClaimPresenter: GiftClaimPresenterProtocol {
     }
 
     func actionSelectWallet() {
+        guard let displayedChain else { return }
+
+        let selectedWalletId: MetaAccountModel.Id
         switch state {
-        case .ready, .failed:
-            break
+        case let .ready(setup), let .failed(setup?):
+            selectedWalletId = setup.giftedWallet.wallet.metaId
+        case .failed(nil):
+            // Wallet IDs are nonempty. Leave every row selectable until a quote succeeds.
+            selectedWalletId = ""
         case .selectingWallet, .loading, .submitting, .finished:
             return
         }
 
-        guard let displayedRecipient else { return }
-
         wireframe.showGiftWalletChoose(
             from: view,
-            selectedWalletId: displayedRecipient.walletId,
-            chain: displayedRecipient.chain,
+            selectedWalletId: selectedWalletId,
+            chain: displayedChain,
             delegate: self,
             filter: GiftWalletListFilter()
         )
@@ -157,10 +161,7 @@ extension GiftClaimPresenter: GiftClaimInteractorOutputProtocol {
         }
 
         selectedWallet = claimSetupResult.giftedWallet.wallet
-        displayedRecipient = (
-            walletId: claimSetupResult.giftedWallet.wallet.metaId,
-            chain: claimSetupResult.giftDescription.chainAsset.chain
-        )
+        displayedChain = claimSetupResult.giftDescription.chainAsset.chain
         state = .ready(claimSetupResult)
         view?.didStopLoading()
         view?.didReceive(viewModel: viewModel)
