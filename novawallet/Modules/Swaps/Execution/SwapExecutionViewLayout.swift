@@ -135,6 +135,7 @@ final class SwapExecutionViewLayout: ScrollableContainerLayoutView {
         stackView.layoutMargins = Constants.contentInsets
 
         addArrangedSubview(statusView, spacingAfter: Constants.statusSpacing)
+        pairsView.showArrowCutout()
         addArrangedSubview(pairsView, spacingAfter: Constants.sectionSpacing)
         addArrangedSubview(foldedStepsView, spacingAfter: Constants.sectionSpacing)
         addArrangedSubview(stepsView, spacingAfter: Constants.sectionSpacing)

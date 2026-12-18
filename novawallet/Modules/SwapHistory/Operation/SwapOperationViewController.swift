@@ -41,6 +41,7 @@ final class SwapOperationViewController: UIViewController, ViewHolder {
 private extension SwapOperationViewController {
     func setupDetailsView() {
         let detailsView: OperationDetailsSwapView = rootView.setupLocalizableView()
+        detailsView.pairsView.showArrowCutout()
         detailsView.locale = selectedLocale
         self.detailsView = detailsView
 
