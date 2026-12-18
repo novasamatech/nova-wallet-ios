@@ -48,32 +48,27 @@ class EvmGiftTransferInteractor: GiftTransferBaseInteractor {
     override func estimateFee(
         for amount: OnChainTransferAmount<BigUInt>,
         transactionId: GiftTransactionFeeId,
-        recepientAccountId: AccountId
+        recepientAccountId _: AccountId
     ) {
         guard let transferType else { return }
 
         pendingFees = pendingFees.filter { $0.key == transactionId.rawValue }
 
-        do {
-            let recepientAddress = try recepientAccountId.toAddress(using: chain.chainFormat)
+        lastFeeModel = nil
 
-            lastFeeModel = nil
+        feeProxy.estimateFee(
+            using: transactionService,
+            reuseIdentifier: transactionId.rawValue
+        ) { [chain, transferCommandFactory] builder in
+            let recipient = try chain.emptyAccountId().toAddress(using: chain.chainFormat)
+            let (newBuilder, _) = try transferCommandFactory.addingTransferCommand(
+                to: builder,
+                amount: amount,
+                recipient: recipient,
+                type: transferType
+            )
 
-            feeProxy.estimateFee(
-                using: transactionService,
-                reuseIdentifier: transactionId.rawValue
-            ) { [weak self] builder in
-                let (newBuilder, _) = try self?.transferCommandFactory.addingTransferCommand(
-                    to: builder,
-                    amount: amount,
-                    recipient: recepientAddress,
-                    type: transferType
-                ) ?? (builder, nil)
-
-                return newBuilder
-            }
-        } catch {
-            setupPresenter?.didReceiveFee(result: .failure(error))
+            return newBuilder
         }
     }
 }
