@@ -38,7 +38,7 @@ extension ConnectionStateSubscription {
 class ConnectionPool {
     private struct CachedOneShot {
         let connection: OneShotConnection
-        let proxyChain: ChainNodeConnectable?
+        var proxyChain: ChainNodeConnectable?
 
         init(connection: OneShotConnection, chain: ChainModel) {
             self.connection = connection
@@ -116,9 +116,12 @@ extension ConnectionPool: ConnectionPoolProtocol {
 
         clearUnusedConnections()
 
-        if let previous = oneShotConnections[chain.chainId]?.proxyChain,
-           previous.connectionMode != chain.connectionMode {
-            _ = refreshCachedOneShot(for: chain)
+        if let previous = oneShotConnections[chain.chainId]?.proxyChain {
+            if previous.connectionMode == chain.connectionMode {
+                oneShotConnections[chain.chainId]?.proxyChain = chain
+            } else {
+                _ = refreshCachedOneShot(for: chain)
+            }
         }
 
         if EvmRpcProxyChains.pathByChainId[chain.chainId] != nil {
@@ -244,9 +247,10 @@ extension ConnectionPool: EvmRpcProxyRoutingDelegate {
     func evmRpcProxyRoutesDidChange() {
         let shouldNotify = mutex.withLock {
             for cached in oneShotConnections.values {
-                if let chain = cached.proxyChain, chain.connectionMode == .novaRpc {
-                    connectionFactory.updateOneShotConnection(cached.connection, chain: chain)
-                }
+                guard let chain = cached.proxyChain else { continue }
+                if case .manual = chain.connectionMode { continue }
+
+                connectionFactory.updateOneShotConnection(cached.connection, chain: chain)
             }
 
             for (chainId, chain) in proxyChains {
