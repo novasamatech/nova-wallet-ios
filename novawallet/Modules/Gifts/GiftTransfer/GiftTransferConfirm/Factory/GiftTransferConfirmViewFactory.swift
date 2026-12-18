@@ -166,7 +166,6 @@ private extension GiftTransferConfirmViewFactory {
         )
     }
 
-    // swiftlint:disable:next function_body_length
     static func createEvmTransferConfirmInteractor(
         for chainAsset: ChainAsset,
         wallet: MetaAccountModel,
@@ -187,12 +186,7 @@ private extension GiftTransferConfirmViewFactory {
 
         let operationFactory = EvmWebSocketOperationFactory(connection: connection)
 
-        let gasLimitProvider = EvmGasLimitProviderFactory.createGasLimitProvider(
-            for: asset,
-            operationFactory: operationFactory,
-            operationQueue: operationQueue,
-            logger: Logger.shared
-        )
+        let gasLimitProvider = EvmDefaultGasLimitProvider(operationFactory: operationFactory)
 
         let nonceProvider = EvmDefaultNonceProvider(operationFactory: operationFactory)
 
