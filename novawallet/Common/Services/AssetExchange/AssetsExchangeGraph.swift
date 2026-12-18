@@ -19,6 +19,7 @@ protocol AssetsExchangeGraphProtocol: AnyObject {
 
     func fetchReachability() -> AssetsExchageGraphReachabilityProtocol
     func exchangerOrigins(for destination: ChainAssetId) -> Set<ChainAssetId>
+    func excludesXcmRoute(from origin: ChainAssetId, to destination: ChainAssetId) -> Bool
 
     func fetchAssetsIn(given assetOutId: ChainAssetId?) -> Set<ChainAssetId>
     func fetchAssetsOut(given assetInId: ChainAssetId?) -> Set<ChainAssetId>
@@ -32,6 +33,7 @@ final class AssetsExchangeGraph {
     let fullFilter: Filter
     let hasExchangerEdges: Bool
 
+    private var xcmTransfers: [ChainAssetId: Set<ChainAssetId>]?
     private var cachedReachability: AssetsExchageGraphReachabilityProtocol?
 
     init(model: AssetsExchangeGraphModel, onChainFilter: Filter, fullFilter: Filter) {
@@ -46,7 +48,8 @@ final class AssetsExchangeGraph {
 
     convenience init(
         model: AssetsExchangeGraphModel,
-        pathFilter: AssetExchangePathFilter
+        pathFilter: AssetExchangePathFilter,
+        xcmTransfers: [ChainAssetId: Set<ChainAssetId>]? = nil
     ) {
         let swapEdgeChainIds = Self.collectSwapEdgeChainIds(in: model)
 
@@ -67,6 +70,8 @@ final class AssetsExchangeGraph {
                 )
             )
         )
+
+        self.xcmTransfers = xcmTransfers
     }
 }
 
@@ -154,6 +159,20 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
                 result.insert(entry.key)
             }
         }
+    }
+
+    func excludesXcmRoute(from origin: ChainAssetId, to destination: ChainAssetId) -> Bool {
+        guard origin.chainId != destination.chainId, let xcmTransfers, xcmTransfers[origin] != nil else {
+            return false
+        }
+
+        // Allow every in-chain swap and every configured transfer, even while pools or metadata are loading.
+        let connections = xcmTransfers.reduce(into: [ChainModel.Id: Set<ChainModel.Id>]()) { result, entry in
+            result[entry.key.chainId, default: []].formUnion(entry.value.map(\.chainId))
+        }
+        let graph = GraphModelFactory.createFromConnections([connections])
+
+        return !graph.calculateReachableNodes(for: origin.chainId, filter: .allEdges()).contains(destination.chainId)
     }
 
     func fetchAssetsIn(given assetOutId: ChainAssetId?) -> Set<ChainAssetId> {

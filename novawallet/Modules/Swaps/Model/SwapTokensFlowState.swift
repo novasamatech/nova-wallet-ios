@@ -100,9 +100,26 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
                 return !graph.fetchAssetsIn(given: destination).isEmpty
             }
 
-            // Pure EVM senders use terminal exchanger edges. Wait for their provider after a wallet reload.
             let destinations = graph.fetchAssetsOut(given: origin)
-            return destinations.isEmpty ? nil : destinations.contains(destination)
+            guard !destinations.isEmpty, let chain = chainRegistry.getChain(for: origin.chainId) else {
+                return nil
+            }
+
+            // Pure EVM senders use only terminal exchanger edges. Hybrid chains can also use XCM.
+            if chain.isPureEvm {
+                return availability.region == .available ? destinations.contains(destination) : nil
+            }
+
+            if destinations.contains(destination) {
+                return true
+            }
+
+            let canReceive = availability.catalogue?.assets.contains {
+                $0.chainAssetId == destination && $0.canReceive
+            }
+            guard availability.region == .refused || canReceive == false else { return nil }
+
+            return graph.excludesXcmRoute(from: origin, to: destination) ? false : nil
         }
     }
 
@@ -298,11 +315,10 @@ final class SwapPayAccountRouteCheck {
     func refresh() {
         callStore.cancel()
 
-        guard
-            let pending, let availability,
-            !availability.isRefreshing, availability.region == .available, availability.catalogue != nil else {
-            return
-        }
+        guard let pending, let availability, !availability.isRefreshing else { return }
+
+        let hasCatalogue = availability.region == .available && availability.catalogue != nil
+        guard hasCatalogue || availability.region == .refused else { return }
 
         executeCancellable(
             wrapper: state.fundingRouteWrapper(from: pending.pay, to: pending.receive, availability: availability),

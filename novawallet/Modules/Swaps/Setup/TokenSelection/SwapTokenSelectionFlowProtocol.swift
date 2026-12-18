@@ -58,7 +58,7 @@ extension SwapTokenSelectionResult {
                 receiveChainAsset: counterpart,
                 amount: amount?.value,
                 direction: amount?.direction,
-                checksAddedPayAccount: counterpart != nil && chainAsset.chain.isPureEvm
+                checksAddedPayAccount: counterpart != nil && chainAsset.chain.isEthereumBased
             )
         case .receive:
             SwapSetupInitState(
