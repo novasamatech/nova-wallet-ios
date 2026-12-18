@@ -231,7 +231,7 @@ private extension EvmTrackedSubmissionTests {
     func startWatcher(completion: @escaping EvmTransactionWatcher.Completion) -> EvmTransactionWatcher {
         let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 1, isEthereumBased: true)
         let watcher = EvmTransactionWatcher(
-            queryOperationFactory: EvmWebSocketOperationFactory(connection: engine),
+            makeQuery: { [engine] in EvmTransactionWatcher.Query(connection: engine, mode: .autoBalanced) },
             timing: EvmTransactionMonitorTiming(chain: chain),
             processingQueue: processingQueue,
             operationQueue: queue,
