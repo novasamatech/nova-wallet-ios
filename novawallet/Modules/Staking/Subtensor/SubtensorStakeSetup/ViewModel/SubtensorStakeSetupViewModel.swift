@@ -159,7 +159,7 @@ struct SubtensorStakeSetupViewModelInput {
     }
 
     var amountState: SubtensorStakeSetupAmountState {
-        if let transferable, transferable > 0, let amount, amount > transferable {
+        if let transferable, transferable > 0 || mode.isLocked, let amount, amount > transferable {
             return .exceedsBalance
         }
 
