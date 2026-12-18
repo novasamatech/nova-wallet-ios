@@ -61,6 +61,15 @@ final class GiftClaimWireframe: GiftClaimWireframeProtocol {
         skipAction: @escaping () -> Void
     ) {
         afterTransition(on: view) { [weak self] view in
+            // Manage Wallets can still cover the claim when a wallet update fails.
+            guard
+                view.controller.presentedViewController == nil,
+                view.controller.navigationController?.presentedViewController == nil
+            else {
+                skipAction()
+                return
+            }
+
             self?.presentRequestStatus(
                 on: view,
                 locale: locale,
