@@ -19,7 +19,7 @@ class OperationDetailsBaseInteractor: AccountFetching, AnyCancellableCleaning {
     let operationDataProvider: OperationDetailsDataProviderProtocol
     var priceProviders: [AssetModel.PriceId: AnySingleValueProvider<PriceHistory>] = [:]
 
-    private var transactionProvider: StreamableProvider<TransactionHistoryItem>?
+    private var transactionSubscription: TransactionLocalSubscription?
     private var priceCalculators: [AssetModel.PriceId: TokenPriceCalculatorProtocol] = [:]
     private var calculatorFactory = PriceHistoryCalculatorFactory()
 
@@ -87,7 +87,7 @@ extension OperationDetailsBaseInteractor: OperationDetailsInteractorInputProtoco
     func setup() {
         provideModel()
 
-        transactionProvider = subscribeToTransaction(for: transaction.identifier, chainId: chain.chainId)
+        transactionSubscription = subscribeToTransaction(for: transaction.identifier, chainId: chain.chainId)
 
         setupPriceHistorySubscription()
     }
