@@ -80,7 +80,11 @@ private extension SwapOperationViewController {
             : R.color.colorTextSecondary()
         rootView.priceLabel.text = viewModel.amount.price
 
-        let status = SwapOperationStatusViewModel(status: viewModel.status, locale: selectedLocale)
+        let status = SwapOperationStatusViewModel(
+            status: viewModel.status,
+            locale: selectedLocale,
+            showsStages: !viewModel.details.steps.isEmpty
+        )
         rootView.statusView.detailsLabel.text = status.title.uppercased()
         rootView.statusView.detailsLabel.textColor = status.color
         rootView.statusView.imageView.image = status.icon

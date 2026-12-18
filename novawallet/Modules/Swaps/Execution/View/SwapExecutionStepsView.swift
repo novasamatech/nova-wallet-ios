@@ -1,6 +1,7 @@
 import SnapKit
 import UIKit
 import UIKit_iOS
+import Kingfisher
 
 final class SwapExecutionStepsView: UIView {
     let backgroundView: RoundedView = .create {
@@ -128,9 +129,11 @@ final class SwapExecutionStepRowView: UIView {
         $0.contentInsets = .zero
     }
 
-    let activityIndicator: UIActivityIndicatorView = .create {
-        $0.style = .medium
-        $0.color = R.color.colorIconAccent()
+    let activityIndicator: LoadingView = .create {
+        let size = CGSize(width: Constants.markSize, height: Constants.markSize)
+        $0.contentSize = size
+        $0.contentBackgroundColor = .clear
+        $0.indicatorImage = R.image.countdownTimerImage()?.kf.resize(to: size)
     }
 
     let attentionView: BorderedLabelView = .create {
