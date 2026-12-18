@@ -88,7 +88,7 @@ final class EvmBalanceRead {
             guard changes.last?.item?.syncMode.enabled() == true else { return }
 
             mutex.withLock {
-                guard let self, generation == current, replaceConnectionIfNeeded() else { return }
+                guard let self, self.generation == current, self.replaceConnectionIfNeeded() else { return }
                 restart()
             }
         }
