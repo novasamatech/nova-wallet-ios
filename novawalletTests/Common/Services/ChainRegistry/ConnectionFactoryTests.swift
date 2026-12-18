@@ -171,6 +171,26 @@ final class ConnectionFactoryTests: XCTestCase {
         }
     }
 
+    func testDisabledCustomNetworkOnlyRetainsAConfiguredEditTarget() throws {
+        let first = makeNode("wss://first.example", order: 0, source: .user)
+        let active = makeNode("wss://second.example", order: 1, source: .user)
+        let chain = makeChain(chainId: "custom", nodes: [first, active], source: .user)
+        let rows = NetworkDetailsNodes(chain: chain, novaNode: nil, activeURL: active.getUrl())
+        let lastEditURL = try XCTUnwrap(rows.editNode?.url)
+
+        let renamed = active.updating(nil, "Renamed")
+        let disabled = chain.replacing(active, with: renamed).updatingSyncMode(for: .disabled)
+        let retained = NetworkDetailsNodes(chain: disabled, novaNode: nil, activeURL: nil, lastEditURL: lastEditURL)
+        XCTAssertEqual(retained.editNode, renamed)
+        XCTAssertNil(retained.selectedNode)
+        XCTAssertTrue(retained.monitorableNodes.isEmpty)
+
+        let reopened = NetworkDetailsNodes(chain: disabled, novaNode: nil, activeURL: nil)
+        XCTAssertNil(reopened.editNode)
+        let removed = disabled.removing(node: renamed)
+        XCTAssertNil(NetworkDetailsNodes(chain: removed, novaNode: nil, activeURL: nil, lastEditURL: lastEditURL).editNode)
+    }
+
     func testNovaRowsAllowSecurePinsAndKeepUserWSForManagementOnly() throws {
         let nova = try makeFactory().1.node
         let remote = makeNode("ws://remote.example", order: 2)
@@ -219,7 +239,8 @@ private extension ConnectionFactoryTests {
     func makeChain(
         chainId: ChainModel.Id = KnowChainId.ethereum,
         strategy: ChainModel.NodeSwitchStrategy = .roundRobin,
-        nodes: [ChainNodeModel]? = nil
+        nodes: [ChainNodeModel]? = nil,
+        source: ChainModel.Source = .remote
     ) -> ChainModel {
         ChainModel(
             chainId: chainId,
@@ -238,7 +259,7 @@ private extension ConnectionFactoryTests {
             order: 0,
             additional: nil,
             syncMode: .full,
-            source: .remote,
+            source: source,
             connectionMode: .autoBalanced
         )
     }
