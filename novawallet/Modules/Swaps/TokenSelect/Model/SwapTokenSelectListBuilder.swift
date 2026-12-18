@@ -62,7 +62,9 @@ enum SwapTokenSelectListBuilder {
 
 private extension SwapTokenSelectListBuilder {
     static func createUniverse(from params: SwapTokenSelectListParams) -> [ChainAsset]? {
-        guard let routeUniverse = params.routeUniverse else {
+        guard
+            let routeUniverse = params.routeUniverse,
+            params.side == .receive || params.assetList.visibility != nil else {
             return nil
         }
 
