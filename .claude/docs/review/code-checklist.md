@@ -3,6 +3,8 @@
 File-by-file review. For each violation note severity (blocking/major/minor), quote `file:line`, and
 give a concrete fix.
 
+For user-facing changes, apply the [shared analytics checks](../code/analytics.md) and report coverage separately.
+
 ## Error Handling
 
 - [ ] No force unwraps (`!`), no `as!` — guard/throw instead

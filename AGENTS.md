@@ -35,5 +35,6 @@ anything else. Docs live in `.claude/docs/`.
 | Writing or fixing tests, Cuckoo mocks, integration tests          | `.claude/docs/code/testing.md`                          |
 | Build commands, configurations, flags, codegen, CI, dependencies  | `.claude/docs/code/build-and-tooling.md`                |
 | Committing, naming a branch, opening a PR; Jira task keys         | `.claude/docs/code/commits-and-jira.md`                 |
+| Analytics, user-facing changes and reviews                       | `.claude/docs/code/analytics.md`                              |
 | Reviewing a PR — structure and mechanism                          | `.claude/docs/review/architecture-checklist.md`         |
 | Reviewing a PR — line by line                                     | `.claude/docs/review/code-checklist.md`                 |

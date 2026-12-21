@@ -3,6 +3,8 @@
 Structural review: does the change sit in the right place and use the right mechanism? Run this
 before the line-by-line pass in review/code-checklist.md.
 
+For user-facing changes, apply the [shared analytics checks](../code/analytics.md) and report coverage separately.
+
 ## Module Structure
 
 - [ ] New screens are full VIPER modules with all 7 files (or a documented reason not to)

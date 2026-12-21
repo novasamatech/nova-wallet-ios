@@ -32,6 +32,7 @@
 | Unit tests, integration tests, Cuckoo mocks                    | code/testing.md                                               |
 | Build commands, configurations, flags, codegen, CI, fastlane   | code/build-and-tooling.md                                     |
 | Commits, branch names, pull requests, Jira task keys           | code/commits-and-jira.md                                      |
+| Analytics, user-facing changes and reviews                      | [code/analytics.md](code/analytics.md)                        |
 | Reviewing a PR (architecture)                                  | review/architecture-checklist.md                              |
 | Reviewing a PR (code)                                          | review/code-checklist.md                                      |
 
