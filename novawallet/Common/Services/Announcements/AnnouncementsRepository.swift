@@ -29,11 +29,11 @@ extension AnnouncementsRepository: AnnouncementsRepositoryProtocol {
             return .createWithResult(cachedRemote.announcements(for: section))
         }
 
-        let fetchOperation = fetchOperationFactory.fetchOperation()
+        let fetchWrapper = fetchOperationFactory.createWrapper()
 
         let mapOperation = ClosureOperation<[Announcement]> { [weak self] in
             do {
-                let remote = try fetchOperation.extractNoCancellableResultData()
+                let remote = try fetchWrapper.targetOperation.extractNoCancellableResultData()
                 self?.cachedRemote = remote
                 return remote.announcements(for: section)
             } catch {
@@ -42,9 +42,9 @@ extension AnnouncementsRepository: AnnouncementsRepositoryProtocol {
             }
         }
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(targetOperation: mapOperation, dependencies: [fetchOperation])
+        return fetchWrapper.insertingTail(operation: mapOperation)
     }
 }
 

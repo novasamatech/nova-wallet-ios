@@ -61,14 +61,14 @@ extension PreferredValidatorsProvider: PreferredValidatorsProviding {
             return CompoundOperationWrapper.createWithResult(localModel)
         }
 
-        let fetchOperation: BaseOperation<RemoteModel> = createFetchOperation(
+        let fetchWrapper: CompoundOperationWrapper<RemoteModel> = createFetchWrapper(
             from: remoteUrl,
             shouldUseCache: false,
             timeout: timeout
         )
 
         let mapOperation = ClosureOperation<PreferredValidatorsProviderModel?> {
-            guard let remoteModel = try? fetchOperation.extractNoCancellableResultData() else {
+            guard let remoteModel = try? fetchWrapper.targetOperation.extractNoCancellableResultData() else {
                 return nil
             }
 
@@ -77,8 +77,8 @@ extension PreferredValidatorsProvider: PreferredValidatorsProviding {
             return try? self.createLocalModel(for: chain, remoteModel: remoteModel)
         }
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(targetOperation: mapOperation, dependencies: [fetchOperation])
+        return fetchWrapper.insertingTail(operation: mapOperation)
     }
 }

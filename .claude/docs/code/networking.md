@@ -68,8 +68,7 @@ JSON GET endpoints:
 ```swift
 final class SomeOperationFactory: BaseFetchOperationFactory {
     func createFetchWrapper() -> CompoundOperationWrapper<SomeDTO> {
-        let operation: BaseOperation<SomeDTO> = createFetchOperation(from: url)
-        return CompoundOperationWrapper(targetOperation: operation)
+        createFetchWrapper(from: url)
     }
 }
 ```
@@ -85,6 +84,25 @@ Conventions:
   domain models (not `[String: Any]`) to the rest of the code.
 - All base URLs come from `ApplicationConfig` or `GlobalConfig` (see
   architecture/services-lifecycle.md). API keys come from `CIKeys.generated.swift`.
+
+### Config mirror
+
+Pass the original GitHub URL to `BaseFetchOperationFactory.createFetchWrapper` for JSON models
+or `DataOperationFactory.createFetchWrapper` for raw files. Schedule the whole wrapper, including
+its dependencies. For nova-utils `master` URLs, `ConfigMirrorURLResolver` maps the repository
+path to `ApplicationConfig.configMirrorBaseURL`. This base is compiled in because global config
+also uses the mirror. Other URLs keep their single request.
+
+`ConfigMirrorFetchOperationFactory` makes the original operation depend on the mirror operation.
+On success its configuration block copies the result, so Operation-iOS skips the GitHub request.
+Failure triggers the original request for that file. Cancellation stops the sequence. Typed
+requests decode before choosing a source. Raw JSON files get a syntax check before consumers
+decode them. URLSession handles HTTP caching separately for each URL. Each file can come from
+a different snapshot.
+
+For images, use `ConfigMirrorImageSource` with Kingfisher's manager or image view APIs.
+The original URL stays the cache key and GitHub is the alternative source. A direct call to
+`ImageDownloader` bypasses alternative sources.
 
 ### Backends in use
 

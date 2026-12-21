@@ -38,22 +38,19 @@ class BannersFetchOperationFactory {
             Constants.bannersPath
         ]
 
-        let path = NSString.path(withComponents: pathComponents)
-        let urlString = (bannersContentPath as NSString).appendingPathComponent(path)
-
-        return URL(string: urlString)
+        return pathComponents.reduce(URL(string: bannersContentPath)) { $0?.appendingPathComponent($1) }
     }
 }
 
 // MARK: Private
 
 private extension BannersFetchOperationFactory {
-    func createBannersFetchOperation() -> BaseOperation<[RemoteBannerModel]> {
+    func createBannersFetchWrapper() -> CompoundOperationWrapper<[RemoteBannerModel]> {
         guard let url = createURL() else {
             return .createWithError(BannersFetchErrors.badURL)
         }
 
-        return fetchOperationFactory.createFetchOperation(from: url)
+        return fetchOperationFactory.createFetchWrapper(from: url)
     }
 
     func createImagesFetchOperation(
@@ -117,7 +114,8 @@ extension BannersFetchOperationFactory: BannersFetchOperationFactoryProtocol {
         backgroundImageInfo: CommonImageInfo,
         contentImageInfo: CommonImageInfo
     ) -> CompoundOperationWrapper<[Banner]> {
-        let bannersFetchOperation = createBannersFetchOperation()
+        let bannersFetchWrapper = createBannersFetchWrapper()
+        let bannersFetchOperation = bannersFetchWrapper.targetOperation
         let backgroundImageFetchOperation = createImagesFetchOperation(
             with: backgroundImageInfo,
             imageURLKeyPath: \.background,
@@ -152,8 +150,7 @@ extension BannersFetchOperationFactory: BannersFetchOperationFactoryProtocol {
         backgroundImageFetchOperation.addDependency(bannersFetchOperation)
         contentImageFetchOperation.addDependency(bannersFetchOperation)
 
-        let dependencies = [
-            bannersFetchOperation,
+        let dependencies = bannersFetchWrapper.allOperations + [
             backgroundImageFetchOperation,
             contentImageFetchOperation
         ]

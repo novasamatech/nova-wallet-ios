@@ -72,16 +72,17 @@ final class ChainSyncService {
     }
 
     private func executeSync(using chainConverter: ChainModelConversionProtocol) {
-        let remoteFetchOperation = dataFetchFactory.fetchData(from: url)
-        let evmRemoteFetchOperation = dataFetchFactory.fetchData(from: evmAssetsURL)
+        let remoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: url) {
+            try JSONDecoder().decode([RemoteChainModel].self, from: $0)
+        }
+        let evmRemoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: evmAssetsURL) {
+            try JSONDecoder().decode([RemoteEvmToken].self, from: $0)
+        }
 
         let localFetchOperation = repository.fetchAllOperation(with: RepositoryFetchOptions())
         let processingOperation: BaseOperation<SyncChanges> = ClosureOperation {
-            let decoder = JSONDecoder()
-            let remoteData = try remoteFetchOperation.extractNoCancellableResultData()
-            let remoteItems = try decoder.decode([RemoteChainModel].self, from: remoteData)
-            let evmRemoteData = try evmRemoteFetchOperation.extractNoCancellableResultData()
-            let evmRemoteItems = try decoder.decode([RemoteEvmToken].self, from: evmRemoteData)
+            let remoteItems = try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
+            let evmRemoteItems = try evmRemoteFetchWrapper.targetOperation.extractNoCancellableResultData()
             let remoteEvmTokens = evmRemoteItems.chainAssets()
 
             let remoteMapping = remoteItems.reduce(into: [ChainModel.Id: RemoteChainModel]()) { mapping, item in
@@ -119,8 +120,8 @@ final class ChainSyncService {
             return SyncChanges(newOrUpdatedItems: newOrUpdated, removedItems: removed)
         }
 
-        processingOperation.addDependency(remoteFetchOperation)
-        processingOperation.addDependency(evmRemoteFetchOperation)
+        processingOperation.addDependency(remoteFetchWrapper.targetOperation)
+        processingOperation.addDependency(evmRemoteFetchWrapper.targetOperation)
         processingOperation.addDependency(localFetchOperation)
 
         let localSaveOperation = repository.saveOperation({
@@ -147,9 +148,7 @@ final class ChainSyncService {
             }
         }
 
-        operationQueue.addOperations([
-            remoteFetchOperation,
-            evmRemoteFetchOperation,
+        operationQueue.addOperations(remoteFetchWrapper.allOperations + evmRemoteFetchWrapper.allOperations + [
             localFetchOperation,
             processingOperation,
             localSaveOperation,
