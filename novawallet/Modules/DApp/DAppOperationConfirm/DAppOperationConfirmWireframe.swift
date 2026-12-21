@@ -2,12 +2,17 @@ import Foundation
 import SubstrateSdk
 
 class DAppOperationConfirmWireframe: DAppOperationConfirmWireframeProtocol {
+    var detailsPreprocessor: JSONPrettyPrinting? { ExtrinsicJSONProcessor() }
+
     func close(view: DAppOperationConfirmViewProtocol?) {
         view?.controller.presentingViewController?.dismiss(animated: true, completion: nil)
     }
 
     func showTxDetails(from view: DAppOperationConfirmViewProtocol?, json: JSON) {
-        guard let detailsView = DAppTxDetailsViewFactory.createView(from: json) else {
+        guard let detailsView = DAppTxDetailsViewFactory.createView(
+            from: json,
+            preprocessor: detailsPreprocessor
+        ) else {
             return
         }
 
@@ -20,4 +25,6 @@ class DAppOperationConfirmWireframe: DAppOperationConfirmWireframeProtocol {
     }
 }
 
-final class DAppOperationEvmConfirmWireframe: DAppOperationConfirmWireframe, EvmValidationErrorPresentable {}
+final class DAppOperationEvmConfirmWireframe: DAppOperationConfirmWireframe, EvmValidationErrorPresentable {
+    override var detailsPreprocessor: JSONPrettyPrinting? { nil }
+}

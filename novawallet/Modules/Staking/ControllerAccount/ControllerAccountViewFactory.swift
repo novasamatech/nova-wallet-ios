@@ -20,6 +20,7 @@ struct ControllerAccountViewFactory {
         let viewModelFactory = ControllerAccountViewModelFactory(selectedAddress: selectedAddress)
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
         let presenter = ControllerAccountPresenter(
             wireframe: wireframe,
             interactor: interactor,

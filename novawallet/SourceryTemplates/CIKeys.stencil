@@ -20,7 +20,6 @@ enum MoonbeamCrowdloanCIKeys {
 }
 
 enum ConnectionApiKeys {
-    static var infuraApiKey: String = "{{ argument.infuraApiKey }}"
     static var dwellirApiKey: String = "{{ argument.dwellirApiKey }}"
 }
 

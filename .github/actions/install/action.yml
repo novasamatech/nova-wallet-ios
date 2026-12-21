@@ -78,7 +78,6 @@ runs:
           WC_PROJECT_ID,/dev/ios/WC_PROJECT_ID
           POLKASSEMBLY_SUMMARY_API_KEY,/dev/ios/POLKASSEMBLY_SUMMARY_API_KEY
           DWELLIR_API_KEY,/dev/ios/DWELLIR_API_KEY
-          INFURA_API_KEY,/dev/ios/INFURA_API_KEY
         access-key: ${{ inputs.scw_access_key }}
         secret-key: ${{ inputs.scw_secret_key }}
         default-project-id: ${{ inputs.scw_default_project_id }}

@@ -20,24 +20,24 @@ private extension HydraAaveSwapQuoteFactory {
 
         return CompoundOperationWrapper(targetOperation: operation)
     }
-
-    // the rate is always 1:1 but need to check liquidity first
-    private func calculateAmount(
-        for assetIdOut: HydraDx.AssetId,
-        amount: BigUInt,
-        remoteState: HydraAave.PoolData
-    ) throws -> Balance {
-        guard
-            let liquidityOut = remoteState.findPoolTokenLiquidity(for: assetIdOut),
-            amount <= liquidityOut else {
-            throw AssetConversionOperationError.quoteCalcFailed
-        }
-
-        return amount
-    }
 }
 
 extension HydraAaveSwapQuoteFactory {
+    // The rate is always 1:1. The runtime reports, per side, how much of that asset a trade can produce:
+    // free underlying for the reserve, supply-cap headroom for the aToken, so the output side bounds the amount
+    static func calculateQuote(
+        for args: HydraExchange.QuoteArgs,
+        remoteState: HydraAave.PoolData
+    ) throws -> Balance {
+        guard
+            let liquidityOut = remoteState.findPoolTokenLiquidity(for: args.assetOut),
+            args.amount <= liquidityOut else {
+            throw AssetConversionOperationError.quoteCalcFailed
+        }
+
+        return args.amount
+    }
+
     func quote(for args: HydraExchange.QuoteArgs) -> CompoundOperationWrapper<Balance> {
         let remotePair = HydraDx.RemoteSwapPair(assetIn: args.assetIn, assetOut: args.assetOut)
         let quoteStateWrapper = createQuoteStateWrapper(for: remotePair)
@@ -45,21 +45,7 @@ extension HydraAaveSwapQuoteFactory {
         let calculateOperation = ClosureOperation<Balance> {
             let quoteState = try quoteStateWrapper.targetOperation.extractNoCancellableResultData()
 
-            switch args.direction {
-            case .sell:
-                return try self.calculateAmount(
-                    for: remotePair.assetIn,
-                    amount: args.amount,
-                    remoteState: quoteState
-                )
-
-            case .buy:
-                return try self.calculateAmount(
-                    for: remotePair.assetOut,
-                    amount: args.amount,
-                    remoteState: quoteState
-                )
-            }
+            return try Self.calculateQuote(for: args, remoteState: quoteState)
         }
 
         calculateOperation.addDependency(quoteStateWrapper.targetOperation)

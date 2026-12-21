@@ -37,6 +37,7 @@ struct ParaStkRebondViewFactory {
             assetDisplayInfo: assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let hintViewModelFactory = CollatorStakingHintsViewModelFactory()
 

@@ -256,13 +256,15 @@ extension AssetExchangeOperationFee {
 
     func totalInFiat(
         in chain: ChainModel,
-        priceStore: AssetExchangePriceStoring
+        priceStore: AssetExchangePriceStoring,
+        excluding excludedAssetId: ChainAssetId? = nil
     ) -> Decimal {
         let amounts = groupedAmountByAsset()
 
         return amounts
             .map { keyValue in
                 guard
+                    keyValue.key != excludedAssetId,
                     keyValue.key.chainId == chain.chainId,
                     let chainAssetInfo = chain.chainAsset(for: keyValue.key.assetId)?.assetDisplayInfo else {
                     return 0

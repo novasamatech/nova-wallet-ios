@@ -7,9 +7,12 @@ enum SwapTokenSelectViewFactory {
         state: SwapTokensFlowStateProtocol,
         side: SwapTokenSelectionSide,
         context: SwapTokenSelectionContext,
-        completion: @escaping (SwapTokenSelectionResult) -> Void
+        completion: @escaping (SwapTokenSelectionResult) -> Void,
+        accountAddedCompletion: @escaping (SwapTokenSelectionResult) -> Void
     ) -> SwapTokenSelectViewProtocol? {
-        guard let currencyManager = CurrencyManager.shared else {
+        guard
+            let currencyManager = CurrencyManager.shared,
+            let wallet = SelectedWalletSettings.shared.value else {
             return nil
         }
 
@@ -18,6 +21,7 @@ enum SwapTokenSelectViewFactory {
             side: side,
             counterpart: context.counterpart,
             networksStore: SwapTokenSelectNetworksStore(settingsManager: SettingsManager.shared),
+            chainRegistry: ChainRegistryFacade.sharedRegistry,
             operationQueue: OperationManagerFacade.sharedDefaultQueue
         )
 
@@ -39,7 +43,9 @@ enum SwapTokenSelectViewFactory {
             viewModelFactory: viewModelFactory,
             side: side,
             context: context,
+            wallet: wallet,
             completion: completion,
+            accountAddedCompletion: accountAddedCompletion,
             localizationManager: LocalizationManager.shared,
             logger: Logger.shared
         )

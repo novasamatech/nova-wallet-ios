@@ -1,4 +1,4 @@
-import UIKit
+import Foundation
 import Operation_iOS
 import BigInt
 
@@ -6,10 +6,20 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
     let claimDescriptionFactory: EvmClaimableGiftDescriptionFactoryProtocol
     let claimOperationFactory: EvmGiftClaimFactoryProtocol
 
+    let coordinator: EvmGiftSpendCoordinator
+    let balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol
+
+    private var revision: UUID?
+    private var spendKey: EvmGiftSpendKey {
+        EvmGiftSpendKey(chainId: claimableGift.chainAssetId.chainId, accountId: claimableGift.accountId)
+    }
+
     var lastFee: EvmFeeModel?
     var transferType: EvmTransferType?
 
     init(
+        coordinator: EvmGiftSpendCoordinator,
+        balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol,
         claimDescriptionFactory: EvmClaimableGiftDescriptionFactoryProtocol,
         claimOperationFactory: EvmGiftClaimFactoryProtocol,
         chainRegistry: ChainRegistryProtocol,
@@ -20,6 +30,8 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
         totalAmount: BigUInt,
         operationQueue: OperationQueue
     ) {
+        self.coordinator = coordinator
+        self.balanceQueryFactory = balanceQueryFactory
         self.claimDescriptionFactory = claimDescriptionFactory
         self.claimOperationFactory = claimOperationFactory
 
@@ -37,6 +49,9 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
     // MARK: - Override
 
     override func performSetup(with wallet: MetaAccountModel?) {
+        lastFee = nil
+        transferType = nil
+
         setupTransferType()
         setupGift(selectedWallet: wallet)
     }
@@ -44,11 +59,25 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
     override func claimGift(giftDescription: ClaimableGiftDescription) {
         guard let lastFee, let transferType else { return }
 
-        let wrapper = claimOperationFactory.createClaimWrapper(
+        guard let recipient = giftDescription.claimingAccountId else {
+            presenter?.didReceive(claimError: GiftClaimError.claimingAccountNotFound)
+            return
+        }
+
+        let submission = claimOperationFactory.createClaimWrapper(
             giftDescription: giftDescription,
             evmFee: lastFee,
             transferType: transferType
         )
+
+        let timing = EvmTransactionMonitorTiming(chain: giftDescription.chainAsset.chain)
+        guard let wrapper = coordinator.perform(
+            .claim(recipient),
+            for: spendKey,
+            revision: revision,
+            budget: timing.waitBudget,
+            submission: submission
+        ) else { return }
 
         execute(
             wrapper: wrapper,
@@ -58,8 +87,11 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
             switch result {
             case .success:
                 self?.presenter?.didClaimSuccessfully()
+            case .failure(GiftSpendError.insufficientFee):
+                self?.lastFee = nil
+                self?.presenter?.didReceive(claimError: GiftClaimError.feeExceedsGift)
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(claimError: error)
             }
         }
     }
@@ -71,23 +103,21 @@ private extension EvmGiftClaimInteractor {
     func setupGift(selectedWallet: MetaAccountModel?) {
         guard let transferType else { return }
 
-        let wrapper = createSetupWrapper(
-            for: transferType,
-            selectedWallet: selectedWallet
-        )
+        revision = coordinator.revision(for: spendKey)
+        let wrapper = createSetupWrapper(for: transferType, selectedWallet: selectedWallet)
 
-        execute(
+        executeCancellable(
             wrapper: wrapper,
             inOperationQueue: operationQueue,
+            backingCallIn: setupCall,
             runningCallbackIn: .main
         ) { [weak self] result in
             switch result {
             case let .success(setupResult):
-                self?.giftedWallet = setupResult.claimSetupResult.giftedWallet
                 self?.lastFee = setupResult.fee
                 self?.presenter?.didReceive(setupResult.claimSetupResult)
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(setupError: error)
                 self?.logger.error("Failed on setup: \(error)")
             }
         }
@@ -97,11 +127,35 @@ private extension EvmGiftClaimInteractor {
         for transferType: EvmTransferType,
         selectedWallet: MetaAccountModel?
     ) -> CompoundOperationWrapper<GiftClaimSetupResult> {
+        guard
+            let chain = chainRegistry.getChain(for: spendKey.chainId),
+            let asset = chain.chainAsset(for: claimableGift.chainAssetId.assetId)
+        else { return .createWithError(ChainRegistryError.connectionUnavailable) }
+
+        let balance = balanceQueryFactory.queryBalance(for: spendKey.accountId, chainAsset: asset)
+        let wrapper = OperationCombiningService<GiftClaimSetupResult>.compoundNonOptionalWrapper(
+            operationQueue: operationQueue
+        ) { [weak self] in
+            guard let self else { throw BaseOperationError.parentOperationCancelled }
+
+            let amount = try balance.targetOperation.extractNoCancellableResultData().transferable
+            return createDescriptionWrapper(for: transferType, selectedWallet: selectedWallet, amount: amount)
+        }
+        wrapper.addDependency(wrapper: balance)
+
+        return wrapper.insertingHead(operations: balance.allOperations)
+    }
+
+    func createDescriptionWrapper(
+        for transferType: EvmTransferType,
+        selectedWallet: MetaAccountModel?,
+        amount: BigUInt
+    ) -> CompoundOperationWrapper<GiftClaimSetupResult> {
         let walletWrapper = walletOperationFactory.createWrapper(selectedWallet: selectedWallet)
 
         let claimGiftDescriptionOperation = claimDescriptionFactory.createDescription(
             for: claimableGift,
-            giftAmountWithFee: totalAmount,
+            giftAmountWithFee: amount,
             claimingWallet: { try walletWrapper.targetOperation.extractNoCancellableResultData().wallet },
             transferType: transferType
         )
@@ -133,14 +187,17 @@ private extension EvmGiftClaimInteractor {
         guard
             let chain = chainRegistry.getChain(for: claimableGift.chainAssetId.chainId),
             let asset = chain.asset(for: claimableGift.chainAssetId.assetId)
-        else { return }
+        else {
+            presenter?.didReceive(setupError: ChainRegistryError.connectionUnavailable)
+            return
+        }
 
         if asset.isEvmNative {
             transferType = .native
         } else if let address = asset.evmContractAddress, (try? address.toEthereumAccountId()) != nil {
             transferType = .erc20(address)
         } else {
-            presenter?.didReceive(AccountAddressConversionError.invalidEthereumAddress)
+            presenter?.didReceive(setupError: AccountAddressConversionError.invalidEthereumAddress)
         }
     }
 }

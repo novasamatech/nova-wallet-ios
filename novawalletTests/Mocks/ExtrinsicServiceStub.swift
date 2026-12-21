@@ -115,6 +115,26 @@ final class ExtrinsicServiceStub: ExtrinsicServiceProtocol {
         subscriptionIdClosure: @escaping ExtrinsicSubscriptionIdClosure,
         notificationClosure: @escaping ExtrinsicSubscriptionStatusClosure
     ) {
+        notifySubmission(subscriptionIdClosure: subscriptionIdClosure, notificationClosure: notificationClosure)
+    }
+
+    func submitAndWatch(
+        builtExtrinsic _: ExtrinsicBuiltModel,
+        runningIn _: DispatchQueue,
+        subscriptionIdClosure: @escaping ExtrinsicSubscriptionIdClosure,
+        notificationClosure: @escaping ExtrinsicSubscriptionStatusClosure
+    ) {
+        notifySubmission(subscriptionIdClosure: subscriptionIdClosure, notificationClosure: notificationClosure)
+    }
+
+    func cancelExtrinsicWatch(for _: UInt16) {}
+}
+
+private extension ExtrinsicServiceStub {
+    func notifySubmission(
+        subscriptionIdClosure: ExtrinsicSubscriptionIdClosure,
+        notificationClosure: ExtrinsicSubscriptionStatusClosure
+    ) {
         _ = subscriptionIdClosure(0)
 
         switch submittedModelResult {
@@ -131,8 +151,6 @@ final class ExtrinsicServiceStub: ExtrinsicServiceProtocol {
             notificationClosure(.failure(error))
         }
     }
-
-    func cancelExtrinsicWatch(for _: UInt16) {}
 }
 
 extension ExtrinsicServiceStub {

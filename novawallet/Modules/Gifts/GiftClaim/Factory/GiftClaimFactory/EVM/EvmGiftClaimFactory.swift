@@ -4,6 +4,8 @@ import SubstrateSdk
 import BigInt
 
 final class EvmGiftClaimFactory {
+    let coordinator: EvmGiftSpendCoordinator
+    let balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol
     let claimFactory: GiftClaimFactoryProtocol
     let signingWrapperFactory: SigningWrapperFactoryProtocol
     let transactionMonitorFactory: TransactionSubmitMonitorFactoryProtocol
@@ -11,12 +13,16 @@ final class EvmGiftClaimFactory {
     let operationQueue: OperationQueue
 
     init(
+        coordinator: EvmGiftSpendCoordinator,
+        balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol,
         claimFactory: GiftClaimFactoryProtocol,
         signingWrapperFactory: SigningWrapperFactoryProtocol,
         transactionMonitorFactory: TransactionSubmitMonitorFactoryProtocol,
         transferCommandFactory: EvmTransferCommandFactory,
         operationQueue: OperationQueue
     ) {
+        self.coordinator = coordinator
+        self.balanceQueryFactory = balanceQueryFactory
         self.claimFactory = claimFactory
         self.signingWrapperFactory = signingWrapperFactory
         self.transactionMonitorFactory = transactionMonitorFactory
@@ -54,10 +60,14 @@ private extension EvmGiftClaimFactory {
         let submissionWrapper = createSubmitAndMonitorWrapper(
             gift: { try giftWrapper.targetOperation.extractNoCancellableResultData() },
             evmFee: evmFee,
+            transferType: transferType,
+            chain: chain,
             transactionBuilderClosure: transactionClosure
         )
         let mapOperation = ClosureOperation {
-            guard let result = submissionWrapper.targetOperation.result else { return }
+            guard let result = submissionWrapper.targetOperation.result else {
+                throw BaseOperationError.parentOperationCancelled
+            }
 
             switch result {
             case let .success(submission):
@@ -70,6 +80,8 @@ private extension EvmGiftClaimFactory {
                         underlyingError: nil
                     )
                 }
+            case let .failure(error as GiftSpendError):
+                throw error
             case let .failure(error):
                 throw GiftClaimError.giftClaimFailed(
                     claimingAccountId: claimingAccountId,
@@ -89,27 +101,49 @@ private extension EvmGiftClaimFactory {
     func createSubmitAndMonitorWrapper(
         gift: @escaping () throws -> GiftModel,
         evmFee: EvmFeeModel,
+        transferType: EvmTransferType,
+        chain: ChainModel,
         transactionBuilderClosure: @escaping EvmTransactionBuilderClosure
     ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
         OperationCombiningService.compoundNonOptionalWrapper(operationQueue: operationQueue) {
-            let price = EvmTransactionPrice(
-                gasLimit: evmFee.gasLimit,
-                gasPrice: evmFee.gasPrice
-            )
+            let giftModel = try gift()
+            guard case .erc20 = transferType else {
+                return self.submit(giftModel, evmFee: evmFee, builder: transactionBuilderClosure)
+            }
 
-            let signingData = GiftSigningData(
-                gift: try gift(),
-                ethereumBased: true,
-                cryptoType: .ethereumEcdsa
-            )
-            let signingWrapper = self.signingWrapperFactory.createSigningWrapper(giftSigningData: signingData)
+            let gas = self.balanceQueryFactory.queryGiftGasBalance(for: giftModel.giftAccountId, chain: chain)
+            let submission = OperationCombiningService<EvmTransactionMonitorSubmission>.compoundNonOptionalWrapper(
+                operationQueue: self.operationQueue
+            ) {
+                let balance = try gas.targetOperation.extractNoCancellableResultData().transferable
+                guard balance >= evmFee.reserve else { throw GiftSpendError.insufficientFee }
 
-            return self.transactionMonitorFactory.submitAndMonitorWrapper(
-                transactionBuilderClosure,
-                price: price,
-                signer: signingWrapper
-            )
+                return self.submit(giftModel, evmFee: evmFee, builder: transactionBuilderClosure)
+            }
+
+            submission.addDependency(wrapper: gas)
+            return submission.insertingHead(operations: gas.allOperations)
         }
+    }
+
+    func submit(
+        _ gift: GiftModel,
+        evmFee: EvmFeeModel,
+        builder: @escaping EvmTransactionBuilderClosure
+    ) -> CompoundOperationWrapper<EvmTransactionMonitorSubmission> {
+        let key = EvmGiftSpendKey(gift)
+        let signingData = GiftSigningData(gift: gift, ethereumBased: true, cryptoType: .ethereumEcdsa)
+        let signer = signingWrapperFactory.createSigningWrapper(giftSigningData: signingData)
+
+        return transactionMonitorFactory.submitAndMonitorWrapper(
+            builder,
+            price: evmFee.transactionPrice,
+            signer: signer,
+            historyDraft: { _ in nil },
+            onTracked: { [coordinator] transaction in
+                coordinator.didTrack(transaction, for: key)
+            }
+        )
     }
 }
 
@@ -144,6 +178,7 @@ extension EvmGiftClaimFactory: EvmGiftClaimFactoryProtocol {
 
     func createReclaimWrapper(
         gift: GiftModel,
+        amount: BigUInt,
         claimingAccountId: AccountId,
         evmFee: EvmFeeModel,
         transferType: EvmTransferType
@@ -151,9 +186,9 @@ extension EvmGiftClaimFactory: EvmGiftClaimFactoryProtocol {
         let claimWrapperProvider: GiftClaimWrapperProvider = { giftWrapper, chainAsset in
             self.createClaimWrapper(
                 dependingOn: giftWrapper,
-                amount: .all(value: gift.amount),
+                amount: .all(value: amount),
                 claimingAccountId: claimingAccountId,
-                evmFee: evmFee,
+                evmFee: evmFee.forcingLegacy(),
                 transferType: transferType,
                 chain: chainAsset.chain
             )
@@ -161,6 +196,16 @@ extension EvmGiftClaimFactory: EvmGiftClaimFactoryProtocol {
 
         return claimFactory.reclaimGift(
             gift,
+            validateBalance: { balance in
+                switch transferType {
+                case .native:
+                    let quote = GiftSpendQuote(amount: gift.amount, balance: balance, fee: evmFee, isNative: true)
+                    try quote.validateReclaim(confirmedAmount: amount)
+                case .erc20:
+                    let available = min(gift.amount, balance)
+                    guard available == amount else { throw GiftSpendError.amountChanged(available) }
+                }
+            },
             claimWrapperProvider: claimWrapperProvider
         )
     }

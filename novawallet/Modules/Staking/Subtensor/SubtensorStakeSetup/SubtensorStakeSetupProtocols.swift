@@ -24,9 +24,15 @@ protocol SubtensorStakeSetupPresenterProtocol: AnyObject {
     func proceed()
 }
 
+enum SubtensorTaoFunding {
+    case swap(SwapTokensFlowStateProtocol)
+    case receive
+}
+
 protocol SubtensorStakeSetupInteractorInputProtocol: SubtensorBaseInteractorInputProtocol {
     func loadQuickPickSnapshot(for order: SubtensorQuickPickOrder, selectedRef: SubtensorSubnetRef?)
     func cancelQuickPickSnapshot()
+    func observeTaoFunding()
     func loadBlockTime()
     func presetValidator(on subnet: SubtensorSubnetRef, existingHotkey: AccountId?)
     func loadLockedValidator(_ hotkey: AccountId, on subnet: SubtensorSubnetRef)
@@ -47,6 +53,7 @@ protocol SubtensorStakeSetupInteractorOutputProtocol: SubtensorBaseInteractorOut
     func didFailSubnet(_ error: Error)
     func didReceiveYields(_ yields: SubtensorAlphaYields?, netuid: UInt16)
     func didReceiveRankingView(_ rankingView: SubtensorRankedSubnets?)
+    func didReceiveTaoFunding(_ funding: SubtensorTaoFunding?)
     func didReceiveBlockTime(_ blockTime: BlockTime)
 }
 
@@ -88,10 +95,5 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         from view: SubtensorStakeSetupViewProtocol?,
         current: BigRational,
         completion: @escaping (BigRational) -> Void
-    )
-
-    func popTopControllers(
-        from view: SubtensorStakeSetupViewProtocol?,
-        completion: @escaping () -> Void
     )
 }

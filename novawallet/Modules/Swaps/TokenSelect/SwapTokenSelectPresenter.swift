@@ -8,17 +8,22 @@ final class SwapTokenSelectPresenter {
     let viewModelFactory: SwapTokenSelectViewModelFactoryProtocol
     let side: SwapTokenSelectionSide
     let context: SwapTokenSelectionContext
+    let wallet: MetaAccountModel
     let completion: (SwapTokenSelectionResult) -> Void
+    let accountAddedCompletion: (SwapTokenSelectionResult) -> Void
     let logger: LoggerProtocol
+    let chainAccountCreationService = ChainAccountCreationService.createDefault()
 
     private var assetList: AssetListModel?
     private var routeUniverse: Set<ChainAssetId>?
+    private var routeChains: [ChainModel.Id: ChainModel] = [:]
     private var swappable: Set<ChainAssetId>?
+    private var exchangerRefusal: ExchangerRegionRefusal?
     private var savedNetworks: [ChainModel.Id] = []
     private var selectedNetworks: Set<ChainModel.Id> = []
     private var query: String = ""
     private var list: SwapTokenSelectList?
-    private var pendingSelection: ChainAsset?
+    private var pendingChainAssetId: ChainAssetId?
     private var isFinished = false
     private var needsRoutesRefresh = false
     private var isRoutesRetryShown = false
@@ -31,7 +36,9 @@ final class SwapTokenSelectPresenter {
         viewModelFactory: SwapTokenSelectViewModelFactoryProtocol,
         side: SwapTokenSelectionSide,
         context: SwapTokenSelectionContext,
+        wallet: MetaAccountModel,
         completion: @escaping (SwapTokenSelectionResult) -> Void,
+        accountAddedCompletion: @escaping (SwapTokenSelectionResult) -> Void,
         localizationManager: LocalizationManagerProtocol,
         logger: LoggerProtocol
     ) {
@@ -40,7 +47,9 @@ final class SwapTokenSelectPresenter {
         self.viewModelFactory = viewModelFactory
         self.side = side
         self.context = context
+        self.wallet = wallet
         self.completion = completion
+        self.accountAddedCompletion = accountAddedCompletion
         self.logger = logger
         self.localizationManager = localizationManager
     }
@@ -69,11 +78,14 @@ private extension SwapTokenSelectPresenter {
                     side: side,
                     context: context,
                     assetList: assetList,
+                    wallet: wallet,
                     routeUniverse: routeUniverse,
+                    routeChains: routeChains,
                     swappable: swappable,
                     query: query,
                     networkFilter: selectedNetworks,
-                    showsPendingBalances: !balancesLoadingTimedOut
+                    showsPendingBalances: !balancesLoadingTimedOut,
+                    exchangerRefusal: exchangerRefusal
                 )
             )
         }
@@ -94,7 +106,7 @@ private extension SwapTokenSelectPresenter {
     func provideList() {
         let params = SwapTokenSelectListViewModelParams(
             currentChainAssetId: context.current?.chainAssetId,
-            pendingChainAssetId: pendingSelection?.chainAssetId,
+            pendingChainAssetId: pendingChainAssetId,
             counterpartSymbol: context.counterpart?.asset.symbol,
             isSearching: !query.isEmpty,
             isFiltering: !selectedNetworks.isEmpty
@@ -151,9 +163,16 @@ private extension SwapTokenSelectPresenter {
             return nil
         }
 
-        let items = list.yourTokens + list.otherTokens + list.notSwappable
+        let items = list.yourTokens + list.otherTokens + list.notAvailable + list.notSwappable
 
         return items.first { $0.chainAsset.chainAssetId == chainAssetId }?.chainAsset
+    }
+
+    func clearPendingSelection() {
+        if pendingChainAssetId != nil {
+            pendingChainAssetId = nil
+            provideList()
+        }
     }
 
     func completeSelectionIfPossible(of chainAsset: ChainAsset) {
@@ -163,7 +182,7 @@ private extension SwapTokenSelectPresenter {
         }
 
         guard let swappable else {
-            pendingSelection = chainAsset
+            pendingChainAssetId = chainAsset.chainAssetId
             provideList()
             refreshRoutesIfFailed()
             return
@@ -176,19 +195,28 @@ private extension SwapTokenSelectPresenter {
         }
     }
 
-    func complete(with result: SwapTokenSelectionResult) {
+    func complete(with result: SwapTokenSelectionResult, afterAddingAccount: Bool = false) {
         guard !isFinished else {
             return
         }
 
         finish()
-        completion(result)
+        (afterAddingAccount ? accountAddedCompletion : completion)(result)
     }
 
     func finish() {
         isFinished = true
-        pendingSelection = nil
+        pendingChainAssetId = nil
         wireframe.close(view: view)
+    }
+
+    func isNotAvailable(_ chainAssetId: ChainAssetId) -> Bool {
+        list?.notAvailable.contains { $0.chainAsset.chainAssetId == chainAssetId } ?? false
+    }
+
+    func showNotAvailableExplanation(for chainAsset: ChainAsset) {
+        let viewModel = viewModelFactory.createNotAvailableViewModel(for: chainAsset)
+        wireframe.showNotAvailable(from: view, viewModel: viewModel)
     }
 
     func refreshRoutesIfFailed() {
@@ -200,6 +228,14 @@ private extension SwapTokenSelectPresenter {
 
         needsRoutesRefresh = false
         interactor.refreshRoutes()
+    }
+}
+
+// MARK: Account added
+
+extension SwapTokenSelectPresenter {
+    func didAddAccount(for chainAsset: ChainAsset) {
+        complete(with: .selected(chainAsset), afterAddingAccount: true)
     }
 }
 
@@ -238,12 +274,18 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
     }
 
     func selectToken(with chainAssetId: ChainAssetId) {
+        clearPendingSelection()
+
         guard !isFinished, let chainAsset = findChainAsset(for: chainAssetId) else {
             return
         }
 
-        if chainAssetId == context.current?.chainAssetId {
+        if isNotAvailable(chainAssetId) {
+            showNotAvailableExplanation(for: chainAsset)
+        } else if chainAssetId == context.current?.chainAssetId {
             finish()
+        } else if !hasAccount(on: chainAsset.chain) {
+            startAddingAccount(for: chainAsset)
         } else {
             completeSelectionIfPossible(of: chainAsset)
         }
@@ -270,18 +312,30 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         rebuildList()
     }
 
-    func didReceive(routeUniverse: Set<ChainAssetId>) {
+    func didReceive(routeUniverse: Set<ChainAssetId>, chains: [ChainModel.Id: ChainModel]) {
         self.routeUniverse = routeUniverse
+        routeChains = chains
         rebuildList()
     }
 
     func didReceive(swappable: Set<ChainAssetId>) {
+        let pendingId = pendingChainAssetId
+        pendingChainAssetId = nil
         self.swappable = swappable
         rebuildList()
 
-        if let pendingSelection {
-            completeSelectionIfPossible(of: pendingSelection)
+        if let pendingId {
+            selectToken(with: pendingId)
         }
+    }
+
+    func didReceive(exchangerRefusal: ExchangerRegionRefusal?) {
+        guard self.exchangerRefusal != exchangerRefusal else {
+            return
+        }
+
+        self.exchangerRefusal = exchangerRefusal
+        rebuildList()
     }
 
     func didReceive(savedNetworks: [ChainModel.Id]) {
@@ -294,10 +348,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
 
         needsRoutesRefresh = true
 
-        if pendingSelection != nil {
-            pendingSelection = nil
-            provideList()
-        }
+        clearPendingSelection()
 
         guard !isRoutesRetryShown else {
             return

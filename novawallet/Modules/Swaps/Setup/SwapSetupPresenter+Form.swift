@@ -40,7 +40,8 @@ extension SwapSetupPresenter {
             refreshOrigin: refreshOrigin,
             isPayAmountHidden: isPayAmountHidden,
             wasShowingInsufficientBalance: wasShowingInsufficientBalance,
-            isAwaitingPayBalance: maxBalanceRequote.isAwaitingPayBalance
+            isAwaitingPayBalance: maxBalanceRequote.isAwaitingPayBalance,
+            exchangerRefusal: exchangerRefusal
         )
     }
 

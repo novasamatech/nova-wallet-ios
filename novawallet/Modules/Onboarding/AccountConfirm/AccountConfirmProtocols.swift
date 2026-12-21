@@ -48,6 +48,7 @@ protocol AccountConfirmViewFactoryProtocol: AnyObject {
     static func createViewForReplace(
         request: ChainAccountImportMnemonicRequest,
         metaAccountModel: MetaAccountModel,
-        chainModelId: ChainModel.Id
+        chainModelId: ChainModel.Id,
+        completion: (() -> Void)?
     ) -> AccountConfirmViewProtocol?
 }

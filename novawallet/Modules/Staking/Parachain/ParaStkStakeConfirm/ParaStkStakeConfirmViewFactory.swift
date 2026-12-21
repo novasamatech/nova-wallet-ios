@@ -40,6 +40,7 @@ struct ParaStkStakeConfirmViewFactory {
             assetDisplayInfo: assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = ParaStkStakeConfirmPresenter(
             interactor: interactor,

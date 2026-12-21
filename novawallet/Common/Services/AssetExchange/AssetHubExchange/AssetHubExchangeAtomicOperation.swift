@@ -111,15 +111,17 @@ private extension AssetHubExchangeAtomicOperation {
     }
 
     func createSubmissionWrapper(
-        for params: AssetHubExchangeSwapParams
-    ) -> CompoundOperationWrapper<ExtrinsicMonitorSubmission> {
+        for params: AssetHubExchangeSwapParams,
+        completingOn completion: ExtrinsicMonitorCompletion
+    ) -> ExtrinsicSubmitMonitorWrapper {
         host.submissionMonitorFactory.submitAndMonitorWrapper(
             extrinsicBuilderClosure: { builder in
                 try AssetHubExchangeExtrinsicConverter.addingOperation(from: params, builder: builder)
             },
             payingIn: operationArgs.feeAsset,
             signer: host.signingWrapper,
-            matchingEvents: AssetConversionEventsMatching(commissionStorageInfo: params.commission?.assetStorageInfo)
+            matchingEvents: AssetConversionEventsMatching(commissionStorageInfo: params.commission?.assetStorageInfo),
+            completingOn: completion
         )
     }
 
@@ -135,10 +137,10 @@ private extension AssetHubExchangeAtomicOperation {
     func createMeasuringWrapper(
         for params: AssetHubExchangeSwapParams,
         submissionWrapper: CompoundOperationWrapper<ExtrinsicMonitorSubmission>
-    ) -> CompoundOperationWrapper<Balance> {
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         let codingFactoryOperation = host.runtimeService.fetchCoderFactoryOperation()
 
-        let mappingOperation = ClosureOperation<Balance> {
+        let mappingOperation = ClosureOperation<AssetExchangeExecutedStep> {
             let submission = try submissionWrapper.targetOperation.extractNoCancellableResultData()
 
             switch submission.status {
@@ -148,17 +150,21 @@ private extension AssetHubExchangeAtomicOperation {
                 let codingFactory = try codingFactoryOperation.extractNoCancellableResultData()
                 let parser = AssetConversionEventParser(logger: self.host.logger)
 
+                var amountIn: Balance?
+
                 do {
-                    let amountOut = try parser.extractDeposit(
+                    let measurement = try parser.measure(
                         from: success.interestedEvents,
                         verification: params.verification,
                         origin: self.extractOrigin(from: submission.extrinsicSubmittedModel.sender),
                         using: codingFactory
+                    ) { amountIn = $0 }
+
+                    return AssetExchangeExecutedStep(
+                        amountOut: measurement.netAmountOut,
+                        txHash: submission.extrinsicSubmittedModel.txHash,
+                        amountIn: measurement.amountIn
                     )
-
-                    self.host.logger.debug("Arrived amount: \(String(amountOut))")
-
-                    return amountOut
                 } catch {
                     guard Self.shouldUseGuaranteedBound(on: error) else {
                         throw error
@@ -170,7 +176,12 @@ private extension AssetHubExchangeAtomicOperation {
                         "Swap executed but output unverified (\(error)), using \(String(guaranteed))"
                     )
 
-                    return guaranteed
+                    return AssetExchangeExecutedStep(
+                        amountOut: guaranteed,
+                        txHash: submission.extrinsicSubmittedModel.txHash,
+                        amountIn: amountIn,
+                        isOutputVerified: false
+                    )
                 }
             }
         }
@@ -204,7 +215,7 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
         let mappingOperation = ClosureOperation<AssetExchangeOperationFee> {
             let extrinsicFee = try feeWrapper.targetOperation.extractNoCancellableResultData()
 
-            return AssetExchangeOperationFee(extrinsicFee: extrinsicFee, args: self.operationArgs)
+            return AssetExchangeOperationFee(extrinsicFee: extrinsicFee, feeAsset: self.operationArgs.feeAsset)
         }
 
         mappingOperation.addDependency(feeWrapper.targetOperation)
@@ -214,22 +225,28 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
             .insertingTail(operation: mappingOperation)
     }
 
-    func executeWrapper(for swapLimit: AssetExchangeSwapLimit) -> CompoundOperationWrapper<Balance> {
+    func executeWrapper(
+        for swapLimit: AssetExchangeSwapLimit,
+        hasNextOperation: Bool
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         let paramsWrapper = createWaivableParamsWrapper(for: swapLimit)
 
-        let executionWrapper: CompoundOperationWrapper<Balance>
+        let executionWrapper: CompoundOperationWrapper<AssetExchangeExecutedStep>
         executionWrapper = OperationCombiningService.compoundNonOptionalWrapper(
             operationQueue: host.operationQueue
         ) {
             let params = try paramsWrapper.targetOperation.extractNoCancellableResultData()
 
-            let submissionWrapper = self.createSubmissionWrapper(for: params)
+            let monitor = self.createSubmissionWrapper(
+                for: params,
+                completingOn: hasNextOperation ? .finalized : .inBlock
+            )
 
             return self.createMeasuringWrapper(
                 for: params,
-                submissionWrapper: submissionWrapper
+                submissionWrapper: monitor.monitorWrapper
             )
-            .failingWithSubmissionStage { submissionWrapper.targetOperation.submittedTxHash }
+            .failingWithSubmissionStage { monitor.submissionOperation.submittedTxHash }
         }
 
         executionWrapper.addDependency(wrapper: paramsWrapper)
@@ -248,7 +265,7 @@ extension AssetHubExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol 
         ) {
             let params = try paramsWrapper.targetOperation.extractNoCancellableResultData()
 
-            let monitorWrapper = self.createSubmissionWrapper(for: params)
+            let monitorWrapper = self.createSubmissionWrapper(for: params, completingOn: .inBlock).monitorWrapper
 
             let measuringWrapper = self.createMeasuringWrapper(
                 for: params,

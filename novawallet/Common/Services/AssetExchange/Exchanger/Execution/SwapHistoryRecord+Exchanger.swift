@@ -1,0 +1,46 @@
+import Foundation
+
+extension SwapHistoryRecord {
+    init(
+        createdOrder: ExchangerCreatedOrder,
+        order: ExchangerOrderRecord,
+        plan: ExchangerExecutionPlan,
+        networkFee: Balance,
+        operationArgs: AssetExchangeAtomicOperationArgs,
+        context: ExchangerExecutionContext,
+        createdAt: Date
+    ) {
+        let request = plan.orderRequest
+
+        if
+            !operationArgs.isFirst,
+            let estimation = operationArgs.runEstimation,
+            let runRecord = SwapHistoryRecord(
+                onChainFee: estimation,
+                networkFee: operationArgs.runNetworkFee,
+                metaId: context.wallet.metaId,
+                createdAt: createdAt,
+                localId: operationArgs.runSwapRecordId ?? UUID()
+            ) {
+            self = runRecord
+        } else {
+            self.init(
+                localId: UUID(),
+                metaId: context.wallet.metaId,
+                createdAt: createdAt,
+                payChainAssetId: request.payAsset.chainAssetId,
+                receiveChainAssetId: request.receiveAsset.chainAssetId,
+                feeChainAssetId: operationArgs.feeAsset,
+                amountIn: request.payAmount,
+                amountOutEstimate: createdOrder.receiveEstimate,
+                networkFee: operationArgs.runNetworkFee ?? networkFee,
+                routeKind: .exchanger,
+                legs: [SwapHistoryLeg(assetOut: request.receiveAsset.chainAssetId, label: .exchange)]
+            )
+        }
+
+        amountOutEstimate = createdOrder.receiveEstimate
+        analyticsAmountBucket = context.amountBucket(of: amountIn, in: payChainAssetId)
+        self.order = order
+    }
+}

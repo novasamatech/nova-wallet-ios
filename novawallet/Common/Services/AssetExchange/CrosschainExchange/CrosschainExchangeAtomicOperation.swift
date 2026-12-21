@@ -104,8 +104,8 @@ final class CrosschainExchangeAtomicOperation {
         destinationAsset: ChainAsset,
         resolutionOperation: BaseOperation<XcmTransferParties>,
         amountClosure: @escaping () throws -> Balance
-    ) -> CompoundOperationWrapper<Balance> {
-        OperationCombiningService<Balance>.compoundNonOptionalWrapper(
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
+        OperationCombiningService<AssetExchangeExecutedStep>.compoundNonOptionalWrapper(
             operationQueue: host.operationQueue
         ) {
             let transferParties = try resolutionOperation.extractNoCancellableResultData()
@@ -143,9 +143,7 @@ final class CrosschainExchangeAtomicOperation {
                 signer: signer
             )
 
-            return transfer.arrivalWrapper.failingWithSubmissionStage {
-                transfer.submissionOperation.submittedTxHash
-            }
+            return transfer.arrivalWrapper.executedStep { transfer.submissionOperation.submittedTxHash }
         }
     }
 
@@ -192,7 +190,10 @@ final class CrosschainExchangeAtomicOperation {
 }
 
 extension CrosschainExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol {
-    func executeWrapper(for swapLimit: AssetExchangeSwapLimit) -> CompoundOperationWrapper<Balance> {
+    func executeWrapper(
+        for swapLimit: AssetExchangeSwapLimit,
+        hasNextOperation _: Bool
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         guard
             let originChain = host.allChains[edge.origin.chainId],
             let destinationChain = host.allChains[edge.destination.chainId],

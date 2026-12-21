@@ -6,7 +6,8 @@ final class GiftTransferConfirmViewFactory {
     static func createView(
         from chainAsset: ChainAsset,
         amount: OnChainTransferAmount<Decimal>,
-        transferCompletion: TransferCompletionClosure?
+        transferCompletion: TransferCompletionClosure?,
+        refreshAfterReserveFailure: @escaping () -> Void
     ) -> GiftTransferConfirmViewProtocol? {
         guard
             let wallet = SelectedWalletSettings.shared.value,
@@ -62,6 +63,7 @@ final class GiftTransferConfirmViewFactory {
             destUtilityAssetInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = GiftTransferConfirmPresenter(
             interactor: interactorInput,
@@ -83,6 +85,15 @@ final class GiftTransferConfirmViewFactory {
             presenter: presenter,
             localizationManager: localizationManager
         )
+
+        if chainAsset.asset.isAnyEvm {
+            dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, offer, locale in
+                guard let view else { return }
+
+                view.onReturnToSetup = refreshAfterReserveFailure
+                wireframe.presentInsufficientReserve(from: view, amount: amount, getToken: offer, locale: locale)
+            }
+        }
 
         presenter.view = view
         interactor?.presenter = presenter
@@ -155,6 +166,7 @@ private extension GiftTransferConfirmViewFactory {
         )
     }
 
+    // swiftlint:disable:next function_body_length
     static func createEvmTransferConfirmInteractor(
         for chainAsset: ChainAsset,
         wallet: MetaAccountModel,
@@ -195,9 +207,11 @@ private extension GiftTransferConfirmViewFactory {
             operationQueue: operationQueue
         )
 
-        let transactionMonitorFactory = TransactionSubmitMonitorFactory(
+        let transactionMonitorFactory = EvmTrackedSubmissionFactory(
+            chain: chain,
             submissionService: transactionService,
-            evmOperationFactory: operationFactory,
+            trackingFacade: TransactionTrackingFacade.shared,
+            historyRepository: SubstrateRepositoryFactory().createTxRepository(),
             operationQueue: operationQueue
         )
 

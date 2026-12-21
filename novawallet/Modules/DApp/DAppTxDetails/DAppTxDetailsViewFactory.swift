@@ -3,8 +3,11 @@ import SubstrateSdk
 import Foundation_iOS
 
 struct DAppTxDetailsViewFactory {
-    static func createView(from txDetails: JSON) -> DAppTxDetailsViewProtocol? {
-        let processingOperationFactory = PrettyPrintedJSONOperationFactory(preprocessor: ExtrinsicJSONProcessor())
+    static func createView(
+        from txDetails: JSON,
+        preprocessor: JSONPrettyPrinting?
+    ) -> DAppTxDetailsViewProtocol? {
+        let processingOperationFactory = PrettyPrintedJSONOperationFactory(preprocessor: preprocessor)
         let interactor = DAppTxDetailsInteractor(
             txDetails: txDetails,
             prettyPrintedJSONOperationFactory: processingOperationFactory,

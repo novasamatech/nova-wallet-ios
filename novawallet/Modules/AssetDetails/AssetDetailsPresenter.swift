@@ -23,6 +23,7 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
     private var externalAssetBalances: [ExternalAssetBalance] = []
     private var rampActions: [RampAction] = []
     private var availableOperations: AssetDetailsOperation = []
+    private var swapAvailability: AssetDetailsSwapAvailability = .unavailable
 
     init(
         interactor: AssetDetailsInteractorInputProtocol,
@@ -77,6 +78,7 @@ private extension AssetDetailsPresenter {
 
         view.didReceive(balance: balanceModel)
         view.didReceive(availableOperations: availableOperations)
+        view.didReceive(swapUnavailableReason: createSwapUnavailableReason())
 
         let ahmAlertModel: InlinableAlertView.Model? = if let ahmInfo {
             ahmViewModelFactory.createAssetDetailsAlertViewModel(
@@ -88,6 +90,14 @@ private extension AssetDetailsPresenter {
         }
 
         view.didReceive(ahmAlert: ahmAlertModel)
+    }
+
+    func createSwapUnavailableReason() -> String? {
+        guard swapAvailability == .regionRefused else {
+            return nil
+        }
+
+        return R.string(preferredLanguages: selectedLocale.rLanguages).localizable.swapsExchangerRegionUnavailable()
     }
 
     func validateAndProccedRamp(with type: RampActionType) {
@@ -218,7 +228,14 @@ extension AssetDetailsPresenter: AssetDetailsPresenterProtocol {
     }
 
     func handleSwap() {
-        wireframe.showSwaps(from: view, chainAsset: chainAsset)
+        let initState = switch swapAvailability {
+        case .receive:
+            SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset)
+        case .pay, .unavailable, .regionRefused:
+            SwapSetupInitState(payChainAsset: chainAsset)
+        }
+
+        wireframe.showSwaps(from: view, initState: initState)
     }
 
     func handleAHMAlertClose() {
@@ -298,6 +315,10 @@ extension AssetDetailsPresenter: AssetDetailsInteractorOutputProtocol {
     func didReceive(availableOperations: AssetDetailsOperation) {
         self.availableOperations = availableOperations
         updateView()
+    }
+
+    func didReceive(swapAvailability: AssetDetailsSwapAvailability) {
+        self.swapAvailability = swapAvailability
     }
 
     func didReceive(externalBalanceChanges: [DataProviderChange<ExternalAssetBalance>]) {
