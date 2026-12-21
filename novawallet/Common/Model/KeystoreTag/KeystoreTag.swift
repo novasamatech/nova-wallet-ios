@@ -18,7 +18,11 @@ enum KeystoreTagV2: String, CaseIterable {
     }
 
     static func exchangerOrderKey(for orderId: String) -> String {
-        Data(orderId.utf8).sha256().toHex() + "-exchangerOrderKey"
+        exchangerOrderKey(forDigest: Data(orderId.utf8).sha256())
+    }
+
+    static func exchangerOrderKey(forDigest digest: Data) -> String {
+        digest.toHex() + "-exchangerOrderKey"
     }
 }
 

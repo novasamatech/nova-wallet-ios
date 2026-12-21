@@ -33,7 +33,7 @@ final class ExchangerApiClient {
     )
 
     private let provider: NovaAuthProvidingProtocol
-    private let keystore: KeystoreProtocol
+    private let orderKeys: ExchangerOrderKeyStore
     private let operationQueue: OperationQueue
     private let simulation: ExchangerSimulating?
     private let timeProvider: () -> TimeInterval
@@ -42,13 +42,14 @@ final class ExchangerApiClient {
     init(
         provider: NovaAuthProvidingProtocol,
         keystore: KeystoreProtocol,
+        settings: SettingsManagerProtocol = SettingsManager.shared,
         operationQueue: OperationQueue,
         timeProvider: @escaping () -> TimeInterval,
         logger: LoggerProtocol,
         simulation: ExchangerSimulating? = ExchangerSimulation.current
     ) {
         self.provider = provider
-        self.keystore = keystore
+        orderKeys = ExchangerOrderKeyStore(keystore: keystore, settings: settings)
         self.operationQueue = operationQueue
         self.simulation = simulation
         self.timeProvider = timeProvider
@@ -139,16 +140,9 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
 
         // Order creation is not idempotent: this request is sent once and never retried here.
-        return createWrapper(.order, body: body, sendMark: sendMark) { [keystore] response, origin in
+        return createWrapper(.order, body: body, sendMark: sendMark) { [orderKeys] response, origin in
             let order = try ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response)
-            let credential = OrderCredential(origin: origin, key: order.orderKey)
-
-            guard ExchangerApi.isValidOrderId(order.orderId), credential.isValid else {
-                throw ExchangerApiError.orderMayExist
-            }
-
-            let tag = KeystoreTagV2.exchangerOrderKey(for: order.orderId)
-            try keystore.addKey(JSONEncoder().encode(credential), with: tag)
+            try orderKeys.save(order.orderKey, for: order.orderId, origin: origin)
 
             return ExchangerCreatedOrder(
                 order: order,
@@ -213,32 +207,6 @@ final class ExchangerSendMark {
 }
 
 private extension ExchangerApiClient {
-    struct OrderCredential: Codable, CustomStringConvertible {
-        let origin: NovaAuthOrigin
-        let key: String
-
-        var description: String { "OrderCredential" }
-
-        var isValid: Bool {
-            key.range(of: #"^k[1-9][0-9]?_[A-Za-z0-9_-]{22}\z"#, options: .regularExpression) != nil
-        }
-    }
-
-    func orderKey(for orderId: String, origin: NovaAuthOrigin) throws -> String {
-        do {
-            let data = try keystore.fetchKey(for: KeystoreTagV2.exchangerOrderKey(for: orderId))
-            let credential = try JSONDecoder().decode(OrderCredential.self, from: data)
-
-            guard credential.origin == origin, credential.isValid else {
-                throw ExchangerApiError.orderNotFound
-            }
-
-            return credential.key
-        } catch KeystoreError.noKeyFound {
-            throw ExchangerApiError.orderNotFound
-        }
-    }
-
     func createWrapper<T>(
         _ route: ExchangerApiRoute,
         orderId: String? = nil,
@@ -305,7 +273,7 @@ private extension ExchangerApiClient {
 
         let responseWrapper = OperationCombiningService<(NovaAuthResponse, NovaAuthOrigin)>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
-        ) { [self] in
+        ) { [simulation, orderKeys] in
             let endpoint = try endpointWrapper.targetOperation.extractNoCancellableResultData()
             let simulationHeaders = simulation?.headers(for: route) ?? [:]
             var headers = simulationHeaders
@@ -317,7 +285,7 @@ private extension ExchangerApiClient {
                 }
 
                 path += "/" + orderId
-                headers["X-Order-Key"] = try orderKey(for: orderId, origin: endpoint.context.origin)
+                headers["X-Order-Key"] = try orderKeys.key(for: orderId, origin: endpoint.context.origin)
             }
 
             let request = try NovaAuthRequest(
@@ -335,7 +303,7 @@ private extension ExchangerApiClient {
                 sendMark.markSent()
             }
 
-            return sendWrapper.mapped { [simulation] response in
+            return sendWrapper.mapped { response in
                 if !simulationHeaders.isEmpty {
                     try simulation?.check(response, for: route)
                 }

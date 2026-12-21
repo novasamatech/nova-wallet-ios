@@ -5,12 +5,16 @@ import Keystore_iOS
 
 final class SwapHistoryStore {
     private let storageFacade: StorageFacadeProtocol
-    private let keystore: KeystoreProtocol
+    private let orderKeys: ExchangerOrderKeyStore
     private let recordRepository: CoreDataRepository<SwapHistoryRecord, CDSwapHistoryRecord>
 
-    init(storageFacade: StorageFacadeProtocol, keystore: KeystoreProtocol = Keychain()) {
+    init(
+        storageFacade: StorageFacadeProtocol,
+        keystore: KeystoreProtocol = Keychain(),
+        settings: SettingsManagerProtocol = SettingsManager.shared
+    ) {
         self.storageFacade = storageFacade
-        self.keystore = keystore
+        orderKeys = ExchangerOrderKeyStore(keystore: keystore, settings: settings)
 
         recordRepository = storageFacade.createRepository(mapper: AnyCoreDataMapper(SwapHistoryRecordMapper()))
     }
@@ -69,6 +73,10 @@ extension SwapHistoryStore: SwapHistoryStoreProtocol {
         )
 
         return CompoundOperationWrapper(targetOperation: repository.fetchAllOperation(with: RepositoryFetchOptions()))
+            .mapped { [orderKeys] records in
+                orderKeys.retryPendingRemovals()
+                return records
+            }
     }
 
     func createRecordWrapper(for localId: UUID) -> CompoundOperationWrapper<SwapHistoryRecord?> {
@@ -98,11 +106,11 @@ private extension SwapHistoryStore {
             return wrapper
         }
 
-        let resultOperation = ClosureOperation<Void> { [keystore] in
+        let resultOperation = ClosureOperation<Void> { [orderKeys] in
             do {
                 try wrapper.targetOperation.extractNoCancellableResultData()
             } catch {
-                try keystore.deleteKeyIfExists(for: KeystoreTagV2.exchangerOrderKey(for: orderId))
+                orderKeys.removeKeys(for: [orderId])
                 throw error
             }
         }
@@ -113,23 +121,21 @@ private extension SwapHistoryStore {
     }
 
     func createDeleteWrapper(for filter: NSPredicate) -> CompoundOperationWrapper<Void> {
+        let mapper = SwapHistoryDeletionMapper()
         let repository = storageFacade.createRepository(
             filter: filter,
             sortDescriptors: [],
-            mapper: AnyCoreDataMapper(SwapHistoryDeletionMapper())
+            mapper: AnyCoreDataMapper(mapper)
         )
         let fetchOperation = repository.fetchAllOperation(with: RepositoryFetchOptions())
-        let deleteOperation = repository.saveOperation({ [] }, {
-            try fetchOperation.extractNoCancellableResultData().map(\.identifier)
-        })
+        let deleteOperation = repository.saveOperation({
+            try fetchOperation.extractNoCancellableResultData()
+        }, { [] })
 
         deleteOperation.addDependency(fetchOperation)
 
         return CompoundOperationWrapper(targetOperation: deleteOperation, dependencies: [fetchOperation])
-            .mapped { [keystore] _ in
-                let records = try fetchOperation.extractNoCancellableResultData()
-                try keystore.deleteKeysIfExist(for: records.compactMap(\.keyTag))
-            }
+            .mapped { [orderKeys] _ in orderKeys.removeKeys(for: mapper.deletedOrderIds) }
     }
 
     func createPatchWrapper(
@@ -148,8 +154,9 @@ private extension SwapHistoryStore {
 private final class SwapHistoryDeletionMapper: CoreDataMapperProtocol {
     struct Model: Identifiable {
         let identifier: String
-        let keyTag: String?
     }
+
+    private(set) var deletedOrderIds: [String] = []
 
     var entityIdentifierFieldName: String { #keyPath(CDSwapHistoryRecord.localId) }
 
@@ -158,11 +165,16 @@ private final class SwapHistoryDeletionMapper: CoreDataMapperProtocol {
             throw CommonError.dataCorruption
         }
 
-        return Model(identifier: identifier, keyTag: entity.orderId.map(KeystoreTagV2.exchangerOrderKey))
+        return Model(identifier: identifier)
     }
 
-    func populate(entity _: CDSwapHistoryRecord, from _: Model, using _: NSManagedObjectContext) throws {
-        throw CommonError.dataCorruption
+    func populate(entity: CDSwapHistoryRecord, from _: Model, using context: NSManagedObjectContext) throws {
+        // A mixed swap can attach its order between the initial fetch and this delete.
+        if let orderId = entity.orderId {
+            deletedOrderIds.append(orderId)
+        }
+
+        context.delete(entity)
     }
 }
 
