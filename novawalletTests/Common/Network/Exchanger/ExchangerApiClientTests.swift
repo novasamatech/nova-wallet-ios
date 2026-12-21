@@ -143,7 +143,11 @@ final class ExchangerApiClientTests: XCTestCase {
         let client = context.createClient()
 
         let order = try context.run(client.createOrderWrapper(for: request))
-        let status = try context.run(client.createOrderStatusWrapper(orderId: order.orderId, intent: .background))
+        let status = try context.run(client.createOrderStatusWrapper(
+            orderId: order.orderId,
+            orderKey: order.orderKey,
+            intent: .background
+        ))
 
         try assertBody(context.sentRequests.first?.body, fields: [
             "payAmount": "100", "payoutAddress": "0x…", "refundAddress": "14Gj…"

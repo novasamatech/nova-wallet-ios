@@ -15,7 +15,11 @@ final class ExchangerSimulationTests: XCTestCase {
 
         _ = try? context.run(client.createQuoteWrapper(for: ExchangerApiExamples.quoteRequest))
         let order = try context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
-        _ = try? context.run(client.createOrderStatusWrapper(orderId: order.orderId, intent: .background))
+        _ = try? context.run(client.createOrderStatusWrapper(
+            orderId: order.orderId,
+            orderKey: order.orderKey,
+            intent: .background
+        ))
         _ = try? context.run(client.createRegionCheckWrapper(intent: .userDriven))
         _ = try? context.run(client.createAssetsWrapper(intent: .userDriven))
 

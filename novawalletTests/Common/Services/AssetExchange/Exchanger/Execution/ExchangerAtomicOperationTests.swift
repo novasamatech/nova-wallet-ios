@@ -248,6 +248,7 @@ private final class ExchangerOperationTestSetup {
         )
         return ExchangerCreatedOrder(
             orderId: "a1b2c3d4e5f6a7b8",
+            orderKey: try XCTUnwrap(ExchangerApiExamples.orderCredential),
             state: .awaitingDeposit,
             pollAfterSeconds: 30,
             depositAddress: try AccountId(repeating: 3, count: 32).toAddress(using: payAsset.chain.chainFormat),

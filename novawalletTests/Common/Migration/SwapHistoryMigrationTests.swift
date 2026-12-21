@@ -68,7 +68,9 @@ final class SwapHistoryMigrationTests: XCTestCase {
 
         let expected = [SwapHistoryTxHash(chainId: "polkadot", hash: "0xfa", kind: .failed)]
 
-        try perform(on: .version24) { context in
+        createMigrator().performMigration()
+
+        try perform(on: UserStorageParams.modelVersion) { context in
             let entity = try XCTUnwrap(context.fetch(CDSwapHistoryRecord.fetchRequest()).first)
             let mapper = SwapHistoryRecordMapper()
             let decoded = try mapper.transform(entity: entity)

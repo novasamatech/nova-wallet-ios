@@ -31,7 +31,7 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         drain()
 
         verify(eventCenter, times(1)).notify(with: any())
-        verify(apiClient, never()).createOrderStatusWrapper(orderId: any(), intent: any())
+        verify(apiClient, never()).createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())
         XCTAssertNotNil(try fetchRecord(record.localId)?.order?.finalHandledAt)
     }
 
@@ -140,7 +140,7 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         let deposit = try makeDeposit()
 
         XCTAssertNoThrow(try authorize(deposit))
-        verify(apiClient, never()).createOrderStatusWrapper(orderId: any(), intent: any())
+        verify(apiClient, never()).createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())
     }
 
     func testInterruptedSigningRequiresFreshStatusForSameOrder() throws {
@@ -149,7 +149,11 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         stubStatus(.createWithResult(awaiting))
 
         XCTAssertNoThrow(try authorize(deposit, interrupted: true))
-        verify(apiClient, times(1)).createOrderStatusWrapper(orderId: equal(to: awaiting.orderId), intent: any())
+        verify(apiClient, times(1)).createOrderStatusWrapper(
+            orderId: equal(to: awaiting.orderId),
+            orderKey: equal(to: deposit.record.order?.orderKey),
+            intent: any()
+        )
 
         deposit.center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
         XCTAssertThrowsError(try deposit.submissionGuard.check())
@@ -169,18 +173,13 @@ final class ExchangerOrderTrackerTests: XCTestCase {
 
         stubStatus(.createWithError(ExchangerApiError.serviceUnavailable))
         XCTAssertThrowsError(try authorize(deposit, interrupted: true))
-        verify(apiClient, times(5)).createOrderStatusWrapper(orderId: any(), intent: any())
+        verify(apiClient, times(5)).createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())
     }
 
     func testPollDuringSigningRevokesDepositEvenIfStaleRecordReturns() throws {
         let deposit = try makeDeposit()
         let answer = status(of: deposit.record, state: .expired)
         stubStatus(.createWithResult(answer))
-
-        let store = SwapHistoryStore(storageFacade: storageFacade)
-        let save = store.createSaveWrapper(for: deposit.record)
-        operationQueue.addOperations(save.allOperations, waitUntilFinished: true)
-        try save.targetOperation.extractNoCancellableResultData()
 
         deposit.tracker.activate()
         drain()
@@ -210,6 +209,7 @@ private extension ExchangerOrderTrackerTests {
         var record = makeRecord(metaId: "wallet", tracked: pendingState())
         record.order?.localPhase = .depositSigning
         record.order?.depositTxHash = nil
+        try run(historyStore.createSaveWrapper(for: record))
         let tracker = makeTracker()
         tracker.register(record)
 
@@ -218,7 +218,6 @@ private extension ExchangerOrderTrackerTests {
             orderId: try XCTUnwrap(record.order?.orderId),
             recordId: record.localId,
             tracker: tracker,
-            apiClient: apiClient,
             notificationCenter: center
         )
 
@@ -289,7 +288,7 @@ private extension ExchangerOrderTrackerTests {
 
     func stubStatus(_ wrapper: @escaping @autoclosure () -> CompoundOperationWrapper<ExchangerOrderStatus>) {
         stub(apiClient) { stub in
-            when(stub.createOrderStatusWrapper(orderId: any(), intent: any())).then { _ in wrapper() }
+            when(stub.createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())).then { _ in wrapper() }
         }
     }
 
@@ -352,6 +351,7 @@ private extension ExchangerOrderTrackerTests {
             legs: [SwapHistoryLeg(assetOut: usdt, label: .transfer), SwapHistoryLeg(assetOut: eth, label: .exchange)],
             order: ExchangerOrderRecord(
                 orderId: "order0000000001",
+                orderKey: ExchangerApiExamples.orderCredential,
                 payAsset: usdt,
                 receiveAsset: eth,
                 payAmount: ExchangerAmount(units: 125, scale: 1),
