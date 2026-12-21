@@ -62,7 +62,7 @@ final class DefaultAssetsProviderTests: XCTestCase {
     func testFailedRemoteWithoutCacheFallsBackToAllVisible() throws {
         let factory = MockDataOperationFactoryProtocol()
         stub(factory) {
-            $0.fetchData(from: url).thenReturn(BaseOperation.createWithError(CommonError.dataCorruption))
+            $0.createFetchWrapper(from: url).thenReturn(CompoundOperationWrapper.createWithError(CommonError.dataCorruption))
         }
         let provider = DefaultAssetsProvider(
             url: url,
@@ -97,7 +97,7 @@ final class DefaultAssetsProviderTests: XCTestCase {
         _ = try fetchList(from: firstProvider)
         let factory = MockDataOperationFactoryProtocol()
         stub(factory) {
-            $0.fetchData(from: url).thenReturn(BaseOperation.createWithError(CommonError.dataCorruption))
+            $0.createFetchWrapper(from: url).thenReturn(CompoundOperationWrapper.createWithError(CommonError.dataCorruption))
         }
         let provider = DefaultAssetsProvider(
             url: url,
@@ -194,7 +194,7 @@ private extension DefaultAssetsProviderTests {
         let chainRegistry = MockChainRegistryProtocol().applyDefault(for: chains)
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: url).thenReturn(BaseOperation.createWithResult(data))
+            stub.createFetchWrapper(from: url).thenReturn(CompoundOperationWrapper.createWithResult(data))
         }
 
         return DefaultAssetsProvider(

@@ -18,10 +18,7 @@ extension PreConfiguredChainFetchFactory: PreConfiguredChainFetchFactoryProtocol
         let directoryURL = ApplicationConfig.shared.preConfiguredChainDirectoryURL
         let chainURL = directoryURL.appendingPathComponent("\(chainId).json")
 
-        let fetchOperation = dataFetchFactory.fetchData(from: chainURL)
-
-        let mapOperation = ClosureOperation<ChainModel> {
-            let remoteData = try fetchOperation.extractNoCancellableResultData()
+        return dataFetchFactory.createFetchWrapper(from: chainURL).mapped { remoteData in
             let remoteModel = try JSONDecoder().decode(
                 RemoteChainModel.self,
                 from: remoteData
@@ -38,12 +35,5 @@ extension PreConfiguredChainFetchFactory: PreConfiguredChainFetchFactoryProtocol
 
             return chainModel
         }
-
-        mapOperation.addDependency(fetchOperation)
-
-        return CompoundOperationWrapper(
-            targetOperation: mapOperation,
-            dependencies: [fetchOperation]
-        )
     }
 }

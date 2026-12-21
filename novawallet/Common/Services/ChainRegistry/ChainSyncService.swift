@@ -72,15 +72,15 @@ final class ChainSyncService {
     }
 
     private func executeSync(using chainConverter: ChainModelConversionProtocol) {
-        let remoteFetchOperation = dataFetchFactory.fetchData(from: url)
-        let evmRemoteFetchOperation = dataFetchFactory.fetchData(from: evmAssetsURL)
+        let remoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: url)
+        let evmRemoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: evmAssetsURL)
 
         let localFetchOperation = repository.fetchAllOperation(with: RepositoryFetchOptions())
         let processingOperation: BaseOperation<SyncChanges> = ClosureOperation {
             let decoder = JSONDecoder()
-            let remoteData = try remoteFetchOperation.extractNoCancellableResultData()
+            let remoteData = try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
             let remoteItems = try decoder.decode([RemoteChainModel].self, from: remoteData)
-            let evmRemoteData = try evmRemoteFetchOperation.extractNoCancellableResultData()
+            let evmRemoteData = try evmRemoteFetchWrapper.targetOperation.extractNoCancellableResultData()
             let evmRemoteItems = try decoder.decode([RemoteEvmToken].self, from: evmRemoteData)
             let remoteEvmTokens = evmRemoteItems.chainAssets()
 
@@ -119,8 +119,8 @@ final class ChainSyncService {
             return SyncChanges(newOrUpdatedItems: newOrUpdated, removedItems: removed)
         }
 
-        processingOperation.addDependency(remoteFetchOperation)
-        processingOperation.addDependency(evmRemoteFetchOperation)
+        processingOperation.addDependency(remoteFetchWrapper.targetOperation)
+        processingOperation.addDependency(evmRemoteFetchWrapper.targetOperation)
         processingOperation.addDependency(localFetchOperation)
 
         let localSaveOperation = repository.saveOperation({
@@ -147,9 +147,7 @@ final class ChainSyncService {
             }
         }
 
-        operationQueue.addOperations([
-            remoteFetchOperation,
-            evmRemoteFetchOperation,
+        operationQueue.addOperations(remoteFetchWrapper.allOperations + evmRemoteFetchWrapper.allOperations + [
             localFetchOperation,
             processingOperation,
             localSaveOperation,

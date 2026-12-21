@@ -45,8 +45,8 @@ class ChainSyncServiceTests: XCTestCase {
         let evmTokensData = try JSONEncoder().encode([RemoteEvmToken]())
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(BaseOperation.createWithResult(chainsData))
-            stub.fetchData(from: evmAssetURL).thenReturn(BaseOperation.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
         }
 
         let repositoryPresetOperation = repository.saveOperation({
@@ -113,17 +113,17 @@ class ChainSyncServiceTests: XCTestCase {
 
         let newItems = ChainModelGenerator.generateRemote(count: 8)
         let responseData = try JSONEncoder().encode(newItems)
-        let failureOperation = BaseOperation<Data>.createWithError(
+        let failureOperation = CompoundOperationWrapper<Data>.createWithError(
             BaseOperationError.unexpectedDependentResult
         )
-        let successOperation = BaseOperation.createWithResult(responseData)
+        let successOperation = CompoundOperationWrapper.createWithResult(responseData)
         let evmResponseData = try JSONEncoder().encode([RemoteEvmToken]())
-        let evmSuccessOperation = BaseOperation.createWithResult(evmResponseData)
-        let otherEvmSuccessOperation = BaseOperation.createWithResult(evmResponseData)
+        let evmSuccessOperation = CompoundOperationWrapper.createWithResult(evmResponseData)
+        let otherEvmSuccessOperation = CompoundOperationWrapper.createWithResult(evmResponseData)
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(failureOperation, successOperation)
-            stub.fetchData(from: evmAssetURL).thenReturn(evmSuccessOperation, otherEvmSuccessOperation)
+            stub.createFetchWrapper(from: chainURL).thenReturn(failureOperation, successOperation)
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(evmSuccessOperation, otherEvmSuccessOperation)
         }
 
         let failureExpectation = XCTestExpectation()
@@ -195,8 +195,8 @@ class ChainSyncServiceTests: XCTestCase {
         }
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(BaseOperation.createWithResult(chainsData))
-            stub.fetchData(from: evmAssetURL).thenReturn(BaseOperation.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
         }
 
         let startExpectation = XCTestExpectation()
@@ -272,8 +272,8 @@ class ChainSyncServiceTests: XCTestCase {
         let evmTokensData = try JSONEncoder().encode([RemoteEvmToken]())
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(BaseOperation.createWithResult(chainsData))
-            stub.fetchData(from: evmAssetURL).thenReturn(BaseOperation.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
         }
 
         let repositoryPresetOperation = repository.saveOperation({
@@ -366,8 +366,8 @@ class ChainSyncServiceTests: XCTestCase {
         let evmTokensData = try JSONEncoder().encode([RemoteEvmToken]())
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(BaseOperation.createWithResult(chainsData))
-            stub.fetchData(from: evmAssetURL).thenReturn(BaseOperation.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
         }
 
         let repositoryPresetOperation = repository.saveOperation({
@@ -487,8 +487,8 @@ class ChainSyncServiceTests: XCTestCase {
         let evmTokensData = try JSONEncoder().encode([RemoteEvmToken]())
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(BaseOperation.createWithResult(chainsData))
-            stub.fetchData(from: evmAssetURL).thenReturn(BaseOperation.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
         }
 
         let repositoryPresetOperation = repository.saveOperation({

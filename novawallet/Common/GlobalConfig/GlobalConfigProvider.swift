@@ -17,11 +17,8 @@ final class GlobalConfigProvider: BaseFetchOperationFactory {
     @Atomic(defaultValue: nil)
     private var config: GlobalConfig?
 
-    private let mirrorHostChecker: ConfigMirrorHostChecking?
-
-    init(configUrl: URL, mirrorHostChecker: ConfigMirrorHostChecking? = nil) {
+    init(configUrl: URL) {
         self.configUrl = configUrl
-        self.mirrorHostChecker = mirrorHostChecker
     }
 }
 
@@ -35,20 +32,14 @@ extension GlobalConfigProvider: GlobalConfigProviding {
     }
 
     func createFreshConfigWrapper() -> CompoundOperationWrapper<GlobalConfig> {
-        let fetchOperation: BaseOperation<GlobalConfig> = createFetchOperation(
+        let fetchWrapper: CompoundOperationWrapper<GlobalConfig> = createFetchWrapper(
             from: configUrl,
             shouldUseCache: false
         )
 
-        let mapOperation = ClosureOperation<GlobalConfig> {
-            let config = try fetchOperation.extractNoCancellableResultData()
+        return fetchWrapper.mapped { config in
             self.config = config
-            self.mirrorHostChecker?.check(infraUrl: config.infraUrl)
             return config
         }
-
-        mapOperation.addDependency(fetchOperation)
-
-        return CompoundOperationWrapper(targetOperation: mapOperation, dependencies: [fetchOperation])
     }
 }

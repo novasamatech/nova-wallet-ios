@@ -15,15 +15,8 @@ extension JsonSingleProviderSource: SingleValueProviderSourceProtocol {
     typealias Model = T
 
     func fetchOperation() -> CompoundOperationWrapper<Model?> {
-        let dataOperation = operationFactory.fetchData(from: url)
-
-        let mapOperation = ClosureOperation<Model?> {
-            let data = try dataOperation.extractNoCancellableResultData()
-            return try JSONDecoder().decode(T.self, from: data)
+        operationFactory.createFetchWrapper(from: url).mapped { data in
+            try JSONDecoder().decode(T.self, from: data)
         }
-
-        mapOperation.addDependency(dataOperation)
-
-        return CompoundOperationWrapper(targetOperation: mapOperation, dependencies: [dataOperation])
     }
 }

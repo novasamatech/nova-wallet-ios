@@ -2,7 +2,7 @@ import Foundation
 import Operation_iOS
 
 protocol DataOperationFactoryProtocol {
-    func fetchData(from url: URL) -> BaseOperation<Data>
+    func createFetchWrapper(from url: URL) -> CompoundOperationWrapper<Data>
 }
 
 final class DataOperationFactory: DataOperationFactoryProtocol {
@@ -14,7 +14,7 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
         self.ignoresCache = ignoresCache
     }
 
-    func fetchData(from url: URL) -> BaseOperation<Data> {
+    func createFetchWrapper(from url: URL) -> CompoundOperationWrapper<Data> {
         let requestFactory = BlockNetworkRequestFactory { [timeout, ignoresCache] in
             var request = URLRequest(url: url)
             request.httpMethod = HttpMethod.get.rawValue
@@ -30,12 +30,28 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
             return request
         }
 
-        let resultFactory = AnyNetworkResultFactory<Data> { data in
-            data
+        let original = NetworkOperation(
+            requestFactory: requestFactory,
+            resultFactory: AnyNetworkResultFactory<Data> { $0 }
+        )
+
+        // Raw file consumers decode after this wrapper has already selected a source.
+        let mirrorResultFactory = AnyNetworkResultFactory<Data> { data in
+            guard !data.isEmpty else {
+                throw NetworkBaseError.unexpectedEmptyData
+            }
+
+            if url.pathExtension.lowercased() == "json" {
+                _ = try JSONSerialization.jsonObject(with: data)
+            }
+
+            return data
         }
 
-        let operation = NetworkOperation(requestFactory: requestFactory, resultFactory: resultFactory)
-
-        return operation
+        return ConfigMirrorFetchOperationFactory.createWrapper(
+            from: url,
+            original: original,
+            mirrorResultFactory: mirrorResultFactory
+        )
     }
 }

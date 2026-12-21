@@ -28,11 +28,25 @@ class BaseFetchOperationFactory {
         }
     }
 
+    func createFetchWrapper<T: Decodable>(
+        from url: URL,
+        shouldUseCache: Bool = true,
+        timeout: TimeInterval? = nil
+    ) -> CompoundOperationWrapper<T> {
+        let operation: NetworkOperation<T> = createFetchOperation(
+            from: url,
+            shouldUseCache: shouldUseCache,
+            timeout: timeout
+        )
+
+        return ConfigMirrorFetchOperationFactory.createWrapper(from: url, original: operation)
+    }
+
     func createFetchOperation<T>(
         from url: URL,
         shouldUseCache: Bool = true,
         timeout: TimeInterval? = nil
-    ) -> BaseOperation<T> where T: Decodable {
+    ) -> NetworkOperation<T> where T: Decodable {
         let requestFactory = createRequestFactory(from: url, shouldUseCache: shouldUseCache, timeout: timeout)
         let resultFactory: AnyNetworkResultFactory<T> = createResultFactory()
 

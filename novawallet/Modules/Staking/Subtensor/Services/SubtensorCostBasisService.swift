@@ -18,7 +18,7 @@ final class SubtensorCostBasisService {
         apiOperationFactory: BittensorApiOperationFactoryProtocol,
         operationQueue: OperationQueue,
         eventCenter: EventCenterProtocol,
-        timeProvider: @escaping () -> TimeInterval = MonotonicClock.now
+        timeProvider: @escaping () -> TimeInterval = BittensorMonotonicClock.now
     ) {
         self.apiOperationFactory = apiOperationFactory
         self.operationQueue = operationQueue

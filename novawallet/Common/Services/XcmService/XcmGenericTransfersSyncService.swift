@@ -108,11 +108,11 @@ final class XcmGenericTransfersSyncService<X: Decodable>: BaseSyncService, XcmGe
         dependingOn localOperation: BaseOperation<FetchResult>,
         localPath: String
     ) -> CompoundOperationWrapper<XcmTransfersType?> {
-        let fetchRemoteOperation = fileDownloader.fetchData(from: remoteUrl)
+        let fetchRemoteWrapper = fileDownloader.createFetchWrapper(from: remoteUrl)
 
         let newDataOperation = ClosureOperation<Data?> {
             let localData = try? localOperation.extractNoCancellableResultData().data
-            let remoteData = try fetchRemoteOperation.extractNoCancellableResultData()
+            let remoteData = try fetchRemoteWrapper.targetOperation.extractNoCancellableResultData()
 
             if localData != remoteData {
                 return remoteData
@@ -121,11 +121,11 @@ final class XcmGenericTransfersSyncService<X: Decodable>: BaseSyncService, XcmGe
             }
         }
 
-        newDataOperation.addDependency(fetchRemoteOperation)
+        newDataOperation.addDependency(fetchRemoteWrapper.targetOperation)
 
         let saveFileOperation = fileRepository.writeOperation(
             dataClosure: {
-                try fetchRemoteOperation.extractNoCancellableResultData()
+                try fetchRemoteWrapper.targetOperation.extractNoCancellableResultData()
             },
             at: localPath
         )
@@ -159,7 +159,7 @@ final class XcmGenericTransfersSyncService<X: Decodable>: BaseSyncService, XcmGe
 
         completionOperation.addDependency(saveFileOperation)
 
-        let dependencies = [fetchRemoteOperation, newDataOperation, saveFileOperation]
+        let dependencies = fetchRemoteWrapper.allOperations + [newDataOperation, saveFileOperation]
 
         return CompoundOperationWrapper(targetOperation: completionOperation, dependencies: dependencies)
     }

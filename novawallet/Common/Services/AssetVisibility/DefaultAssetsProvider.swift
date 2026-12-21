@@ -72,7 +72,7 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
     }
 
     func createRefreshDefaultAssetsWrapper() -> CompoundOperationWrapper<DefaultAssetsList> {
-        let fetchOperation = dataOperationFactory.fetchData(from: url)
+        let fetchWrapper = dataOperationFactory.createFetchWrapper(from: url)
 
         let mapOperation = ClosureOperation<DefaultAssetsList> { [weak self] in
             guard let self else {
@@ -80,7 +80,7 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
             }
 
             do {
-                let data = try fetchOperation.extractNoCancellableResultData()
+                let data = try fetchWrapper.targetOperation.extractNoCancellableResultData()
                 let list = extractList(from: data)
 
                 guard !list.isEmpty else {
@@ -96,9 +96,9 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
             }
         }
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(targetOperation: mapOperation, dependencies: [fetchOperation])
+        return fetchWrapper.insertingTail(operation: mapOperation)
     }
 }
 

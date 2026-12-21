@@ -55,8 +55,8 @@ class ChainRegistryTests: XCTestCase {
         let evmAssetURL = URL(string: "https://google.com")!
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: chainURL).thenReturn(BaseOperation.createWithResult(chainsData))
-            stub.fetchData(from: evmAssetURL).thenReturn(BaseOperation.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
+            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
         }
 
         stub(runtimeProviderPool) { stub in

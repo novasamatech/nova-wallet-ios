@@ -1,14 +1,11 @@
 import Foundation
 
-protocol ConfigMirrorURLResolverProtocol {
-    /// Returns where the mirror serves the file or `nil` when the mirror doesn't have it.
-    func mirrorURL(for url: URL) -> URL?
-}
-
 /// Maps a url under one of the source directories to the same file path under the mirror directory.
 /// A url is mapped only when its scheme and host are exactly the source's ones and it carries no port
 /// or credentials. Anything else is not the mirror's business and is left where it is.
 struct ConfigMirrorURLResolver {
+    static let shared = ConfigMirrorURLResolver(applicationConfig: ApplicationConfig.shared)
+
     private let mirrorBaseURL: URL
     private let sources: [Source]
 
@@ -26,7 +23,7 @@ struct ConfigMirrorURLResolver {
     }
 }
 
-extension ConfigMirrorURLResolver: ConfigMirrorURLResolverProtocol {
+extension ConfigMirrorURLResolver {
     func mirrorURL(for url: URL) -> URL? {
         guard
             let components = URLComponents(url: url, resolvingAgainstBaseURL: true),

@@ -230,7 +230,7 @@ final class BittensorApiOperationFactoryTests: XCTestCase {
 
     private func createFactory(
         transport: BittensorApiTransportProtocol,
-        timeProvider: @escaping () -> TimeInterval = MonotonicClock.now
+        timeProvider: @escaping () -> TimeInterval = BittensorMonotonicClock.now
     ) -> BittensorApiOperationFactory {
         BittensorApiOperationFactory(
             transport: transport,

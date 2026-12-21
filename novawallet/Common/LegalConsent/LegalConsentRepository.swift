@@ -73,13 +73,13 @@ extension LegalConsentRepository: LegalConsentRepositoryProtocol {
             return .createWithResult(isConsentRequired(for: cachedDocuments))
         }
 
-        let fetchOperation = fetchFactory.fetchOperation()
+        let fetchWrapper = fetchFactory.createWrapper()
 
         let mapOperation = ClosureOperation<Bool> { [weak self] in
             guard let self else { return false }
 
             do {
-                let remote = try fetchOperation.extractNoCancellableResultData()
+                let remote = try fetchWrapper.targetOperation.extractNoCancellableResultData()
 
                 return handleLoaded(documents: remote.mapToDocuments())
             } catch {
@@ -89,12 +89,9 @@ extension LegalConsentRepository: LegalConsentRepositoryProtocol {
             }
         }
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(
-            targetOperation: mapOperation,
-            dependencies: [fetchOperation]
-        )
+        return fetchWrapper.insertingTail(operation: mapOperation)
     }
 
     func legalConsentStatusWrapper() -> CompoundOperationWrapper<LegalConsentStatus> {
@@ -108,13 +105,13 @@ extension LegalConsentRepository: LegalConsentRepositoryProtocol {
             return .createWithResult(isConsentRequired(for: cachedDocuments) ? .required : .notRequired)
         }
 
-        let fetchOperation = fetchFactory.fetchOperation()
+        let fetchWrapper = fetchFactory.createWrapper()
 
         let mapOperation = ClosureOperation<LegalConsentStatus> { [weak self] in
             guard let self else { return .unavailable }
 
             do {
-                let remote = try fetchOperation.extractNoCancellableResultData()
+                let remote = try fetchWrapper.targetOperation.extractNoCancellableResultData()
 
                 return handleLoaded(documents: remote.mapToDocuments()) ? .required : .notRequired
             } catch {
@@ -124,12 +121,9 @@ extension LegalConsentRepository: LegalConsentRepositoryProtocol {
             }
         }
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(
-            targetOperation: mapOperation,
-            dependencies: [fetchOperation]
-        )
+        return fetchWrapper.insertingTail(operation: mapOperation)
     }
 
     func acceptCurrentVersions(deferringWhenUnavailable: Bool) {

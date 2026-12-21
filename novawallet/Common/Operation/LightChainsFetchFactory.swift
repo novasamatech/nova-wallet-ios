@@ -15,22 +15,10 @@ class LightChainsFetchFactory {
 
 extension LightChainsFetchFactory: LightChainsFetchFactoryProtocol {
     func createWrapper() -> CompoundOperationWrapper<[LightChainModel]> {
-        let fetchOperation = dataFetchFactory.fetchData(from: ApplicationConfig.shared.preConfiguredLightChainListURL)
+        let url = ApplicationConfig.shared.preConfiguredLightChainListURL
 
-        let mapOperation = ClosureOperation<[LightChainModel]> {
-            let remoteData = try fetchOperation.extractNoCancellableResultData()
-
-            return try JSONDecoder().decode(
-                [LightChainModel].self,
-                from: remoteData
-            )
+        return dataFetchFactory.createFetchWrapper(from: url).mapped { data in
+            try JSONDecoder().decode([LightChainModel].self, from: data)
         }
-
-        mapOperation.addDependency(fetchOperation)
-
-        return CompoundOperationWrapper(
-            targetOperation: mapOperation,
-            dependencies: [fetchOperation]
-        )
     }
 }
