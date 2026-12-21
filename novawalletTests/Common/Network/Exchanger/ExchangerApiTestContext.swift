@@ -1,5 +1,6 @@
 import XCTest
 import Cuckoo
+import Keystore_iOS
 import NovaAuth
 import Operation_iOS
 @testable import novawallet
@@ -20,6 +21,7 @@ enum ExchangerApiReply {
 final class ExchangerApiTestContext {
     let authClient = MockNovaAuthClientProtocol()
     let provider = MockNovaAuthProvidingProtocol()
+    let keystore = InMemoryKeychain()
     var replies: [ExchangerApiReply] = []
     var onSend: (() -> Void)?
     private(set) var sentRequests: [NovaAuthRequest] = []
@@ -50,6 +52,7 @@ final class ExchangerApiTestContext {
     func createClient(simulation: ExchangerSimulating? = nil) -> ExchangerApiClient {
         ExchangerApiClient(
             provider: provider,
+            keystore: keystore,
             operationQueue: OperationQueue(),
             timeProvider: { 0 },
             logger: Logger.shared,
@@ -104,8 +107,10 @@ enum ExchangerApiExamples {
     "durationMinutes":{"min":10,"max":60},"warning":null}
     """
 
+    static let orderKey = "k1_syntheticOrderKey0000A"
+
     static let createdOrder = """
-    {"orderId":"0123456789abcd","state":"awaiting_deposit","pollAfterSeconds":30,\
+    {"orderId":"0123456789abcd","orderKey":"\(orderKey)","state":"awaiting_deposit","pollAfterSeconds":30,\
     "depositAddress":"14Sy…","payAmount":"100","receiveAmount":"0.0421139",\
     "payoutAddress":"0x…","refundAddress":"14Gj…"}
     """

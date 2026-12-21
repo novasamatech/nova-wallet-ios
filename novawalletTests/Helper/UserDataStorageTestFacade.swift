@@ -2,6 +2,7 @@ import Foundation
 @testable import novawallet
 import Operation_iOS
 import CoreData
+import Keystore_iOS
 
 class UserDataStorageTestFacade: StorageFacadeProtocol {
     let databaseService: CoreDataServiceProtocol
@@ -45,5 +46,11 @@ class UserDataStorageTestFacade: StorageFacadeProtocol {
             filter: filter,
             sortDescriptors: sortDescriptors
         )
+    }
+}
+
+extension SwapHistoryStore {
+    convenience init(storageFacade: UserDataStorageTestFacade) {
+        self.init(storageFacade: storageFacade, keystore: InMemoryKeychain())
     }
 }

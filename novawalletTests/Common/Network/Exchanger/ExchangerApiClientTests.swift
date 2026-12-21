@@ -162,6 +162,8 @@ final class ExchangerApiClientTests: XCTestCase {
         }
 
         XCTAssertFalse(String(describing: order).contains(order.orderId))
+        XCTAssertFalse(String(reflecting: order).contains(ExchangerApiExamples.orderKey))
+        XCTAssertEqual(context.sentRequests.map(\.headers), [[:], ["X-Order-Key": ExchangerApiExamples.orderKey]])
         XCTAssertEqual(status.state, .confirming)
         XCTAssertEqual(status.payAmount.actual, ExchangerAmount(text: "100"))
         XCTAssertNil(status.receiveAmount.actual)
