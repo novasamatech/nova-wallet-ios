@@ -51,6 +51,6 @@ class UserDataStorageTestFacade: StorageFacadeProtocol {
 
 extension SwapHistoryStore {
     convenience init(storageFacade: UserDataStorageTestFacade) {
-        self.init(storageFacade: storageFacade, keystore: InMemoryKeychain())
+        self.init(storageFacade: storageFacade, keystore: InMemoryKeychain(), settings: InMemorySettingsManager())
     }
 }

@@ -53,6 +53,7 @@ final class ExchangerApiTestContext {
         ExchangerApiClient(
             provider: provider,
             keystore: keystore,
+            settings: InMemorySettingsManager(),
             operationQueue: OperationQueue(),
             timeProvider: { 0 },
             logger: Logger.shared,
