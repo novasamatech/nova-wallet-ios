@@ -24,7 +24,6 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
             resultFactory: AnyNetworkResultFactory<Data> { $0 }
         )
 
-        // Runtime files are consumed as bytes, without a model decoder.
         let mirrorResultFactory = AnyNetworkResultFactory<Data> { data in
             guard !data.isEmpty else {
                 throw NetworkBaseError.unexpectedEmptyData

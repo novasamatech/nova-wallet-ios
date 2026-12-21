@@ -13,7 +13,6 @@ struct ConfigMirrorImageSource {
         }
 
         source = .network(Kingfisher.ImageResource(downloadURL: mirrorURL, cacheKey: url.cacheKey))
-        // Kingfisher reuses the options for the alternative source.
         options = [
             .alternativeSources([url.convertToSource()]),
             .requestModifier(AnyModifier { request in

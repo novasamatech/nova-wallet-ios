@@ -32,7 +32,6 @@ enum ConfigMirrorFetchOperationFactory {
         mirror.resultFactory = AnyNetworkResultFactory { [weak mirror] data, response, error in
             let result = factory.createResult(data: data, response: response, error: error)
 
-            // A rejected HTTP 200 can otherwise mask a corrected file until its cache entry expires.
             if case .failure = result, error == nil, (response as? HTTPURLResponse)?.statusCode == 200,
                let cache = mirror?.networkSession.configuration.urlCache,
                let request = try? requestFactory.createRequest(),
@@ -45,14 +44,11 @@ enum ConfigMirrorFetchOperationFactory {
 
         original.addDependency(mirror)
         original.configurationBlock = { [weak original] in
-            // BaseOperation skips the request when its result is already set.
             do {
                 original?.result = .success(try mirror.extractNoCancellableResultData())
             } catch BaseOperationError.parentOperationCancelled {
                 original?.result = .failure(BaseOperationError.parentOperationCancelled)
-            } catch {
-                // Leave the result unset to load the original URL.
-            }
+            } catch {}
         }
 
         return CompoundOperationWrapper(targetOperation: original, dependencies: [mirror])

@@ -47,7 +47,6 @@ private extension BannersLocalizationFactory {
             filePathComponent
         ]
 
-        // string path helpers would collapse the slashes of the scheme and leave the url without a host
         return pathComponents.reduce(URL(string: bannersContentPath)) { $0?.appendingPathComponent($1) }
     }
 

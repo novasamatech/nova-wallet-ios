@@ -21,7 +21,6 @@ extension RemoteImageProvider {
         }
 
         let image = ConfigMirrorImageSource(url: url)
-        // The providers manage their own keys for the final, transformed image.
         let options: KingfisherOptionsInfo = [
             .processor(processor), .forceRefresh, .cacheMemoryOnly, .memoryCacheExpiration(.expired)
         ] + image.options
@@ -50,7 +49,6 @@ extension RemoteImageProvider {
                 completion(.success(resultImage))
             }
 
-            // Kingfisher delivers task replacements on its callback queue (main by default).
             DispatchQueue.main.async {
                 task = imageManager.retrieveImage(
                     with: image.source,

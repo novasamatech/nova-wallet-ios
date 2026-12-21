@@ -1,15 +1,13 @@
 import Foundation
 
-/// Maps a url under one of the source directories to the same file path under the mirror directory.
-/// A url is mapped only when its scheme and host are exactly the source's ones and it carries no port
-/// or credentials. Anything else is not the mirror's business and is left where it is.
+/// Maps files in configured source directories to their corresponding mirror URLs.
 struct ConfigMirrorURLResolver {
     static let shared = ConfigMirrorURLResolver(applicationConfig: ApplicationConfig.shared)
 
     private let mirrorBaseURL: URL
     private let sources: [Source]
 
-    /// Both the mirror and the sources are directories, so their paths are expected to end with a slash
+    /// Mirror and source directory URLs must end with a slash.
     init(mirrorBaseURL: URL, sources: [URL]) {
         self.mirrorBaseURL = mirrorBaseURL
         self.sources = sources.compactMap { Source(url: $0) }
@@ -34,7 +32,6 @@ extension ConfigMirrorURLResolver {
             return nil
         }
 
-        // The file path is taken as is to keep its percent encoding
         let filePath = components.percentEncodedPath.dropFirst(source.directoryPath.count)
 
         guard
@@ -44,7 +41,6 @@ extension ConfigMirrorURLResolver {
             return nil
         }
 
-        // the query and the fragment stay behind: the mirror ignores them and a file has neither
         mirrorComponents.percentEncodedPath += filePath
 
         return mirrorComponents.url
@@ -85,11 +81,8 @@ private extension ConfigMirrorURLResolver {
         static let dotSegments: Set<Substring> = [".", ".."]
     }
 
-    // A path that climbs up could leave the mirror's directory, whoever normalizes it on the way.
-    // The path is decoded before it is split for an encoded dot or slash not to hide a segment.
     func hasDotSegment(in filePath: Substring) -> Bool {
         guard let decodedPath = filePath.removingPercentEncoding else {
-            // what can't be decoded can't be checked
             return true
         }
 
