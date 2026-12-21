@@ -44,7 +44,7 @@ struct SwapOrderPresentation {
         case .expired where order != nil:
             return strings.swapsExchangeMessageExpired()
         case .statusUnavailable:
-            return strings.swapsExchangeMessageUnavailable()
+            return order?.orderKey == nil ? nil : strings.swapsExchangeMessageUnavailable()
         case .pending, .completed, .failed, .refunded, .expired, .resultUnknown:
             return nil
         }
