@@ -1,4 +1,5 @@
 import Foundation
+import SubstrateSdk
 
 enum KeystoreTag: String, CaseIterable {
     case pincode
@@ -14,6 +15,10 @@ enum KeystoreTagV2: String, CaseIterable {
 
     static func cloudBackupPasswordTag(for passwordId: String) -> String {
         passwordId + "-" + "cloudPassword"
+    }
+
+    static func exchangerOrderKey(for orderId: String) -> String {
+        Data(orderId.utf8).sha256().toHex() + "-exchangerOrderKey"
     }
 }
 

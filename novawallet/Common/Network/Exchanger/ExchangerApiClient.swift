@@ -1,4 +1,5 @@
 import Foundation
+import Keystore_iOS
 import NovaAuth
 import Operation_iOS
 
@@ -25,12 +26,14 @@ protocol ExchangerApiClientProtocol: AnyObject {
 final class ExchangerApiClient {
     static let shared = ExchangerApiClient(
         provider: NovaAuthFacade.shared,
+        keystore: Keychain(),
         operationQueue: OperationManagerFacade.sharedDefaultQueue,
         timeProvider: MonotonicClock.now,
         logger: Logger.shared
     )
 
     private let provider: NovaAuthProvidingProtocol
+    private let keystore: KeystoreProtocol
     private let operationQueue: OperationQueue
     private let simulation: ExchangerSimulating?
     private let timeProvider: () -> TimeInterval
@@ -38,12 +41,14 @@ final class ExchangerApiClient {
 
     init(
         provider: NovaAuthProvidingProtocol,
+        keystore: KeystoreProtocol,
         operationQueue: OperationQueue,
         timeProvider: @escaping () -> TimeInterval,
         logger: LoggerProtocol,
         simulation: ExchangerSimulating? = ExchangerSimulation.current
     ) {
         self.provider = provider
+        self.keystore = keystore
         self.operationQueue = operationQueue
         self.simulation = simulation
         self.timeProvider = timeProvider
@@ -58,10 +63,9 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
     ) -> CompoundOperationWrapper<ExchangerRegionAnswer> {
         let checkWrapper = createWrapper(
             .regionCheck,
-            path: "/region-check",
             intent: intent,
             sendMark: sendMark
-        ) { response in
+        ) { response, _ in
             try ExchangerApi.decode(ExchangerApi.RegionCheck.self, from: response).available
         }
 
@@ -81,7 +85,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
     }
 
     func createAssetsWrapper(intent: NovaAuthDemandIntent) -> CompoundOperationWrapper<ExchangerAssetList> {
-        createWrapper(.assets, path: "/assets", intent: intent) { [timeProvider, logger] response in
+        createWrapper(.assets, intent: intent) { [timeProvider, logger] response, _ in
             let list = try ExchangerApi.decode(ExchangerApi.AssetList.self, from: response)
 
             if list.skippedCount > 0 {
@@ -108,7 +112,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
             return .createWithError(error)
         }
 
-        return createWrapper(.quote, path: "/quotes", body: body, sendMark: sendMark) { response in
+        return createWrapper(.quote, body: body, sendMark: sendMark) { response, _ in
             try ExchangerQuoteAnswer(
                 answer: ExchangerApi.decode(ExchangerApi.QuoteAnswer.self, from: response),
                 request: request
@@ -135,9 +139,19 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
 
         // Order creation is not idempotent: this request is sent once and never retried here.
-        return createWrapper(.order, path: "/orders", body: body, sendMark: sendMark) { response in
-            try ExchangerCreatedOrder(
-                order: ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response),
+        return createWrapper(.order, body: body, sendMark: sendMark) { [keystore] response, origin in
+            let order = try ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response)
+            let credential = OrderCredential(origin: origin, key: order.orderKey)
+
+            guard ExchangerApi.isValidOrderId(order.orderId), credential.isValid else {
+                throw ExchangerApiError.orderMayExist
+            }
+
+            let tag = KeystoreTagV2.exchangerOrderKey(for: order.orderId)
+            try keystore.addKey(JSONEncoder().encode(credential), with: tag)
+
+            return ExchangerCreatedOrder(
+                order: order,
                 sentPayAmount: sentPayAmount,
                 receivePrecision: request.receiveAsset.asset.precision
             )
@@ -152,7 +166,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
             return .createWithError(ExchangerApiError.invalidRequest)
         }
 
-        return createWrapper(.orderStatus, path: "/orders/" + orderId, intent: intent) { response in
+        return createWrapper(.orderStatus, orderId: orderId, intent: intent) { response, _ in
             try ExchangerApi.decode(ExchangerOrderStatus.self, from: response)
         }
     }
@@ -199,21 +213,54 @@ final class ExchangerSendMark {
 }
 
 private extension ExchangerApiClient {
+    struct OrderCredential: Codable, CustomStringConvertible {
+        let origin: NovaAuthOrigin
+        let key: String
+
+        var description: String { "OrderCredential" }
+
+        var isValid: Bool {
+            key.range(of: #"^k[1-9][0-9]?_[A-Za-z0-9_-]{22}\z"#, options: .regularExpression) != nil
+        }
+    }
+
+    func orderKey(for orderId: String, origin: NovaAuthOrigin) throws -> String {
+        do {
+            let data = try keystore.fetchKey(for: KeystoreTagV2.exchangerOrderKey(for: orderId))
+            let credential = try JSONDecoder().decode(OrderCredential.self, from: data)
+
+            guard credential.origin == origin, credential.isValid else {
+                throw ExchangerApiError.orderNotFound
+            }
+
+            return credential.key
+        } catch KeystoreError.noKeyFound {
+            throw ExchangerApiError.orderNotFound
+        }
+    }
+
     func createWrapper<T>(
         _ route: ExchangerApiRoute,
-        path: String,
+        orderId: String? = nil,
         body: Data? = nil,
         intent: NovaAuthDemandIntent = .userDriven,
         sendMark: ExchangerSendMark = ExchangerSendMark(),
-        decode: @escaping (NovaAuthResponse) throws -> T
+        decode: @escaping (NovaAuthResponse, NovaAuthOrigin) throws -> T
     ) -> CompoundOperationWrapper<T> {
-        let responseWrapper = createResponseWrapper(route, path: path, body: body, intent: intent, sendMark: sendMark)
+        let responseWrapper = createResponseWrapper(
+            route,
+            orderId: orderId,
+            body: body,
+            intent: intent,
+            sendMark: sendMark
+        )
 
         let mapOperation = ClosureOperation<T> { [logger] in
             let response: NovaAuthResponse
+            let origin: NovaAuthOrigin
 
             do {
-                response = try responseWrapper.targetOperation.extractNoCancellableResultData()
+                (response, origin) = try responseWrapper.targetOperation.extractNoCancellableResultData()
             } catch {
                 throw ExchangerApiResponseGrader.map(error, route: route, wasSent: sendMark.isSent)
             }
@@ -232,7 +279,10 @@ private extension ExchangerApiClient {
             }
 
             do {
-                return try decode(response)
+                return try decode(response, origin)
+            } catch is KeystoreError {
+                logger.error("Exchanger order key could not be stored")
+                throw ExchangerApiError.orderMayExist
             } catch {
                 logger.error("Exchanger \(route): answer breaks the contract \(response.requestID ?? "-")")
                 throw route == .order ? ExchangerApiError.orderMayExist : ExchangerApiError.contractMismatch
@@ -246,18 +296,30 @@ private extension ExchangerApiClient {
 
     func createResponseWrapper(
         _ route: ExchangerApiRoute,
-        path: String,
+        orderId: String?,
         body: Data?,
         intent: NovaAuthDemandIntent,
         sendMark: ExchangerSendMark
-    ) -> CompoundOperationWrapper<NovaAuthResponse> {
+    ) -> CompoundOperationWrapper<(NovaAuthResponse, NovaAuthOrigin)> {
         let endpointWrapper = provider.createEndpointWrapper()
 
-        let responseWrapper = OperationCombiningService<NovaAuthResponse>.compoundNonOptionalWrapper(
+        let responseWrapper = OperationCombiningService<(NovaAuthResponse, NovaAuthOrigin)>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
-        ) { [simulation] in
+        ) { [self] in
             let endpoint = try endpointWrapper.targetOperation.extractNoCancellableResultData()
             let simulationHeaders = simulation?.headers(for: route) ?? [:]
+            var headers = simulationHeaders
+            var path = route.path
+
+            if route == .orderStatus {
+                guard let orderId else {
+                    throw ExchangerApiError.invalidRequest
+                }
+
+                path += "/" + orderId
+                headers["X-Order-Key"] = try orderKey(for: orderId, origin: endpoint.context.origin)
+            }
+
             let request = try NovaAuthRequest(
                 context: endpoint.context,
                 method: body != nil ? .post : .get,
@@ -266,25 +328,35 @@ private extension ExchangerApiClient {
                 body: body,
                 contentType: body != nil ? HttpContentType.json.rawValue : nil,
                 intent: intent,
-                headers: simulationHeaders
+                headers: headers
             )
 
             let sendWrapper = endpoint.client.createResponseWrapper(for: request) {
                 sendMark.markSent()
             }
 
-            guard let simulation, !simulationHeaders.isEmpty else {
-                return sendWrapper
-            }
+            return sendWrapper.mapped { [simulation] response in
+                if !simulationHeaders.isEmpty {
+                    try simulation?.check(response, for: route)
+                }
 
-            return sendWrapper.mapped { response in
-                try simulation.check(response, for: route)
-                return response
+                return (response, endpoint.context.origin)
             }
         }
 
         responseWrapper.addDependency(wrapper: endpointWrapper)
 
         return responseWrapper.insertingHead(operations: endpointWrapper.allOperations)
+    }
+}
+
+private extension ExchangerApiRoute {
+    var path: String {
+        switch self {
+        case .regionCheck: "/region-check"
+        case .assets: "/assets"
+        case .quote: "/quotes"
+        case .order, .orderStatus: "/orders"
+        }
     }
 }
