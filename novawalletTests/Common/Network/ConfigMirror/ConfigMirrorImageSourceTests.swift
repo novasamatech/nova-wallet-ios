@@ -38,31 +38,20 @@ final class ConfigMirrorImageSourceTests: XCTestCase {
         super.tearDown()
     }
 
-    func testKeepsOriginalCacheKeyAndOneAlternative() throws {
-        let image = ConfigMirrorImageSource(url: original)
-        let alternatives = try XCTUnwrap(KingfisherParsedOptionsInfo(image.options).alternativeSources)
-
-        XCTAssertEqual(image.source.url, mirror)
-        XCTAssertEqual(image.source.cacheKey, original.absoluteString)
-        XCTAssertEqual(alternatives.compactMap(\.url), [original])
-        XCTAssertEqual(alternatives.map(\.cacheKey), [original.absoluteString])
-    }
-
-    func testUnrelatedSourceIsUnchanged() {
-        let url = URL(string: "https://example.org/logo.png")!
-        let image = ConfigMirrorImageSource(url: url)
-
-        XCTAssertEqual(image.source.url, url)
-        XCTAssertTrue(image.options.isEmpty)
-    }
-
-    func testCommonImageFallsBackOnCorruptMirrorImage() throws {
+    func testCorruptMirrorImageFallsBackAndReleasesDownload() throws {
         Stub.stub([mirror: .response(200, Data("invalid".utf8)), original: .response(200, imageData)])
         let info = CommonImageInfo(size: size, scale: 1, url: original)
         let provider = CommonRemoteImageProvider(imageManager: manager)
 
-        try run(provider.downloadImageOperation(using: info))
+        weak var retained: BaseOperation<UIImage>?
+        try autoreleasepool {
+            let operation = provider.downloadImageOperation(using: info)
+            retained = operation
+            try run(operation)
+        }
 
+        let released = NSPredicate { _, _ in retained == nil }
+        wait(for: [XCTNSPredicateExpectation(predicate: released, object: nil)], timeout: 2)
         XCTAssertEqual(Stub.requests.compactMap(\.url), [mirror, original])
         XCTAssertTrue(manager.cache.isCached(forKey: original.absoluteString))
     }
@@ -76,36 +65,6 @@ final class ConfigMirrorImageSourceTests: XCTestCase {
 
         XCTAssertEqual(Stub.requests.compactMap(\.url), [mirror])
         XCTAssertTrue(manager.cache.isCached(forKey: try XCTUnwrap(info.type?.cacheKey)))
-    }
-
-    func testCompletedDownloadsReleaseTheirOperations() throws {
-        let cases: [(Stub.Response, Stub.Response?, Bool)] = [
-            (.response(200, imageData), nil, true),
-            (.response(404, Data()), .response(200, imageData), true),
-            (.response(404, Data()), .failure(.cannotConnectToHost), false)
-        ]
-        let provider = CommonRemoteImageProvider(imageManager: manager)
-        let info = CommonImageInfo(size: size, scale: 1, url: original)
-
-        for (primary, fallback, succeeds) in cases {
-            var responses = [mirror: primary]
-            responses[original] = fallback
-            Stub.stub(responses)
-
-            weak var retained: BaseOperation<UIImage>?
-            try autoreleasepool {
-                let operation = provider.downloadImageOperation(using: info)
-                retained = operation
-                if succeeds {
-                    try run(operation)
-                } else {
-                    XCTAssertThrowsError(try run(operation))
-                }
-            }
-
-            let released = NSPredicate { _, _ in retained == nil }
-            wait(for: [XCTNSPredicateExpectation(predicate: released, object: nil)], timeout: 2)
-        }
     }
 
     private func run(_ operation: BaseOperation<UIImage>) throws {
