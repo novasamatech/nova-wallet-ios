@@ -63,7 +63,7 @@ extension SwapHistoryRecord {
     }
 
     func isRunningExchange(at date: Date) -> Bool {
-        guard routeGroup == .changeNow, order != nil else {
+        guard routeGroup == .changeNow, order?.orderKey != nil else {
             return false
         }
 
