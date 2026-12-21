@@ -49,11 +49,11 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
             return cached
         }
 
-        guard let data = settingsManager.defaultAssetsConfiguration else {
+        guard let data = settingsManager.defaultAssetsConfiguration, let remote = try? Self.decode(data) else {
             return nil
         }
 
-        let list = extractList(from: data)
+        let list = extractList(from: remote)
 
         guard !list.isEmpty else {
             return nil
@@ -72,7 +72,9 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
     }
 
     func createRefreshDefaultAssetsWrapper() -> CompoundOperationWrapper<DefaultAssetsList> {
-        let fetchWrapper = dataOperationFactory.createFetchWrapper(from: url)
+        let fetchWrapper = dataOperationFactory.createFetchWrapper(from: url) { data in
+            (data: data, remote: try Self.decode(data))
+        }
 
         let mapOperation = ClosureOperation<DefaultAssetsList> { [weak self] in
             guard let self else {
@@ -80,8 +82,8 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
             }
 
             do {
-                let data = try fetchWrapper.targetOperation.extractNoCancellableResultData()
-                let list = extractList(from: data)
+                let (data, remote) = try fetchWrapper.targetOperation.extractNoCancellableResultData()
+                let list = extractList(from: remote)
 
                 guard !list.isEmpty else {
                     return cachedDefaultAssets ?? .empty
@@ -105,35 +107,33 @@ extension DefaultAssetsProvider: DefaultAssetsProviding {
 // MARK: Private
 
 private extension DefaultAssetsProvider {
-    func extractList(from data: Data) -> DefaultAssetsList {
-        do {
-            let remote = try JSONDecoder().decode(DefaultAssetsRemote.self, from: data)
+    static func decode(_ data: Data) throws -> DefaultAssetsRemote {
+        let remote = try JSONDecoder().decode(DefaultAssetsRemote.self, from: data)
 
-            guard remote.effectiveVersion == DefaultAssetsRemote.supportedVersion else {
-                logger.error("Unsupported default assets config version: \(remote.effectiveVersion)")
-                return .empty
+        guard remote.effectiveVersion == DefaultAssetsRemote.supportedVersion else {
+            throw CommonError.dataCorruption
+        }
+
+        return remote
+    }
+
+    func extractList(from remote: DefaultAssetsRemote) -> DefaultAssetsList {
+        let resolvedIds = remote.defaultAssets.compactMap { remoteAsset -> ChainAssetId? in
+            let id = ChainAssetId(chainId: remoteAsset.chainId, assetId: remoteAsset.assetId)
+
+            guard chainRegistry.getChain(for: id.chainId)?.chainAsset(for: id.assetId) != nil else {
+                return nil
             }
 
-            let resolvedIds = remote.defaultAssets.compactMap { remoteAsset -> ChainAssetId? in
-                let id = ChainAssetId(chainId: remoteAsset.chainId, assetId: remoteAsset.assetId)
+            return id
+        }
+        let list = DefaultAssetsList(ids: resolvedIds)
 
-                guard chainRegistry.getChain(for: id.chainId)?.chainAsset(for: id.assetId) != nil else {
-                    return nil
-                }
-
-                return id
-            }
-            let list = DefaultAssetsList(ids: resolvedIds)
-
-            guard !list.isEmpty else {
-                logger.error("Default assets config resolves to no local assets")
-                return .empty
-            }
-
-            return list
-        } catch {
-            logger.error("Default assets config is unavailable: \(error)")
+        guard !list.isEmpty else {
+            logger.error("Default assets config resolves to no local assets")
             return .empty
         }
+
+        return list
     }
 }

@@ -30,6 +30,8 @@ extension RemoteImageProvider {
 
         return AsyncClosureOperation(operationClosure: { completion in
             let handleResult: (Result<RetrieveImageResult, KingfisherError>) -> Void = { result in
+                task = nil
+
                 guard case let .success(value) = result, value.image.cgImage != nil else {
                     completion(.failure(ImageRetrievingError.logoDownloadError))
                     return
@@ -60,6 +62,7 @@ extension RemoteImageProvider {
         }, cancelationClosure: {
             DispatchQueue.main.async {
                 task?.cancel()
+                task = nil
             }
         })
     }

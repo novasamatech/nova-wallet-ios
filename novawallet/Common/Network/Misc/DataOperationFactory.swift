@@ -3,6 +3,10 @@ import Operation_iOS
 
 protocol DataOperationFactoryProtocol {
     func createFetchWrapper(from url: URL) -> CompoundOperationWrapper<Data>
+    func createFetchWrapper<T>(
+        from url: URL,
+        transform: @escaping (Data) throws -> T
+    ) -> CompoundOperationWrapper<T>
 }
 
 final class DataOperationFactory: DataOperationFactoryProtocol {
@@ -15,27 +19,12 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
     }
 
     func createFetchWrapper(from url: URL) -> CompoundOperationWrapper<Data> {
-        let requestFactory = BlockNetworkRequestFactory { [timeout, ignoresCache] in
-            var request = URLRequest(url: url)
-            request.httpMethod = HttpMethod.get.rawValue
-
-            if let timeout {
-                request.timeoutInterval = timeout
-            }
-
-            if ignoresCache {
-                request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-            }
-
-            return request
-        }
-
         let original = NetworkOperation(
-            requestFactory: requestFactory,
+            requestFactory: createRequestFactory(from: url),
             resultFactory: AnyNetworkResultFactory<Data> { $0 }
         )
 
-        // Raw file consumers decode after this wrapper has already selected a source.
+        // Runtime files are consumed as bytes, without a model decoder.
         let mirrorResultFactory = AnyNetworkResultFactory<Data> { data in
             guard !data.isEmpty else {
                 throw NetworkBaseError.unexpectedEmptyData
@@ -53,5 +42,34 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
             original: original,
             mirrorResultFactory: mirrorResultFactory
         )
+    }
+
+    func createFetchWrapper<T>(
+        from url: URL,
+        transform: @escaping (Data) throws -> T
+    ) -> CompoundOperationWrapper<T> {
+        let original = NetworkOperation(
+            requestFactory: createRequestFactory(from: url),
+            resultFactory: AnyNetworkResultFactory(processingBlock: transform)
+        )
+
+        return ConfigMirrorFetchOperationFactory.createWrapper(from: url, original: original)
+    }
+
+    private func createRequestFactory(from url: URL) -> BlockNetworkRequestFactory {
+        BlockNetworkRequestFactory { [timeout, ignoresCache] in
+            var request = URLRequest(url: url)
+            request.httpMethod = HttpMethod.get.rawValue
+
+            if let timeout {
+                request.timeoutInterval = timeout
+            }
+
+            if ignoresCache {
+                request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            }
+
+            return request
+        }
     }
 }

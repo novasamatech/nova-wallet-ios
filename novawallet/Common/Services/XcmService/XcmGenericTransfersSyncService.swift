@@ -108,37 +108,31 @@ final class XcmGenericTransfersSyncService<X: Decodable>: BaseSyncService, XcmGe
         dependingOn localOperation: BaseOperation<FetchResult>,
         localPath: String
     ) -> CompoundOperationWrapper<XcmTransfersType?> {
-        let fetchRemoteWrapper = fileDownloader.createFetchWrapper(from: remoteUrl)
-
-        let newDataOperation = ClosureOperation<Data?> {
-            let localData = try? localOperation.extractNoCancellableResultData().data
-            let remoteData = try fetchRemoteWrapper.targetOperation.extractNoCancellableResultData()
-
-            if localData != remoteData {
-                return remoteData
-            } else {
-                return nil
-            }
+        let fetchRemoteWrapper = fileDownloader.createFetchWrapper(from: remoteUrl) { data in
+            (data: data, transfers: try JSONDecoder().decode(XcmTransfersType.self, from: data))
         }
 
-        newDataOperation.addDependency(fetchRemoteWrapper.targetOperation)
+        let newTransfersOperation = ClosureOperation<XcmTransfersType?> {
+            let localData = try? localOperation.extractNoCancellableResultData().data
+            let remote = try fetchRemoteWrapper.targetOperation.extractNoCancellableResultData()
+
+            return localData == remote.data ? nil : remote.transfers
+        }
+
+        newTransfersOperation.addDependency(fetchRemoteWrapper.targetOperation)
 
         let saveFileOperation = fileRepository.writeOperation(
             dataClosure: {
-                try fetchRemoteWrapper.targetOperation.extractNoCancellableResultData()
+                try fetchRemoteWrapper.targetOperation.extractNoCancellableResultData().data
             },
             at: localPath
         )
 
-        saveFileOperation.addDependency(newDataOperation)
+        saveFileOperation.addDependency(newTransfersOperation)
 
         saveFileOperation.configurationBlock = {
             do {
-                let newData = try newDataOperation.extractNoCancellableResultData()
-
-                // don't override local file if doesn't changed
-
-                if newData == nil {
+                if try newTransfersOperation.extractNoCancellableResultData() == nil {
                     saveFileOperation.result = .success(())
                 }
             } catch {
@@ -150,16 +144,12 @@ final class XcmGenericTransfersSyncService<X: Decodable>: BaseSyncService, XcmGe
             // check that file was saved
             _ = try saveFileOperation.extractResultData()
 
-            if let data = try newDataOperation.extractNoCancellableResultData() {
-                return try JSONDecoder().decode(XcmTransfersType.self, from: data)
-            } else {
-                return nil
-            }
+            return try newTransfersOperation.extractNoCancellableResultData()
         }
 
         completionOperation.addDependency(saveFileOperation)
 
-        let dependencies = fetchRemoteWrapper.allOperations + [newDataOperation, saveFileOperation]
+        let dependencies = fetchRemoteWrapper.allOperations + [newTransfersOperation, saveFileOperation]
 
         return CompoundOperationWrapper(targetOperation: completionOperation, dependencies: dependencies)
     }

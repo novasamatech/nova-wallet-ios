@@ -26,11 +26,22 @@ enum ConfigMirrorFetchOperationFactory {
             return request
         }
 
-        let mirror = NetworkOperation(
-            requestFactory: requestFactory,
-            resultFactory: mirrorResultFactory ?? original.resultFactory
-        )
+        let factory = mirrorResultFactory ?? original.resultFactory
+        let mirror = NetworkOperation(requestFactory: requestFactory, resultFactory: factory)
         mirror.networkSession = mirrorSession
+        mirror.resultFactory = AnyNetworkResultFactory { [weak mirror] data, response, error in
+            let result = factory.createResult(data: data, response: response, error: error)
+
+            // A rejected HTTP 200 can otherwise mask a corrected file until its cache entry expires.
+            if case .failure = result, error == nil, (response as? HTTPURLResponse)?.statusCode == 200,
+               let cache = mirror?.networkSession.configuration.urlCache,
+               let request = try? requestFactory.createRequest(),
+               let cached = cache.cachedResponse(for: request), cached.data == data {
+                cache.removeCachedResponse(for: request)
+            }
+
+            return result
+        }
 
         original.addDependency(mirror)
         original.configurationBlock = { [weak original] in

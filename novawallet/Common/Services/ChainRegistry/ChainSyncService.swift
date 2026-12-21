@@ -72,16 +72,17 @@ final class ChainSyncService {
     }
 
     private func executeSync(using chainConverter: ChainModelConversionProtocol) {
-        let remoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: url)
-        let evmRemoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: evmAssetsURL)
+        let remoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: url) {
+            try JSONDecoder().decode([RemoteChainModel].self, from: $0)
+        }
+        let evmRemoteFetchWrapper = dataFetchFactory.createFetchWrapper(from: evmAssetsURL) {
+            try JSONDecoder().decode([RemoteEvmToken].self, from: $0)
+        }
 
         let localFetchOperation = repository.fetchAllOperation(with: RepositoryFetchOptions())
         let processingOperation: BaseOperation<SyncChanges> = ClosureOperation {
-            let decoder = JSONDecoder()
-            let remoteData = try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
-            let remoteItems = try decoder.decode([RemoteChainModel].self, from: remoteData)
-            let evmRemoteData = try evmRemoteFetchWrapper.targetOperation.extractNoCancellableResultData()
-            let evmRemoteItems = try decoder.decode([RemoteEvmToken].self, from: evmRemoteData)
+            let remoteItems = try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
+            let evmRemoteItems = try evmRemoteFetchWrapper.targetOperation.extractNoCancellableResultData()
             let remoteEvmTokens = evmRemoteItems.chainAssets()
 
             let remoteMapping = remoteItems.reduce(into: [ChainModel.Id: RemoteChainModel]()) { mapping, item in

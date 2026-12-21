@@ -49,14 +49,14 @@ class ChainRegistryTests: XCTestCase {
 
         let expectedChainIds = Set(expectedChains.map(\.chainId))
         let substrateChainIds = Set(remoteSubstrateChains.map(\.chainId))
-        let chainsData = try JSONEncoder().encode(remoteChains)
-        let evmTokensData = try JSONEncoder().encode([RemoteEvmToken]())
         let chainURL = URL(string: "https://github.com")!
         let evmAssetURL = URL(string: "https://google.com")!
 
         stub(dataOperationFactory) { stub in
-            stub.createFetchWrapper(from: chainURL).thenReturn(CompoundOperationWrapper.createWithResult(chainsData))
-            stub.createFetchWrapper(from: evmAssetURL).thenReturn(CompoundOperationWrapper.createWithResult(evmTokensData))
+            stub.createFetchWrapper(from: chainURL, transform: any())
+                .thenReturn(CompoundOperationWrapper.createWithResult(remoteChains))
+            stub.createFetchWrapper(from: evmAssetURL, transform: any())
+                .thenReturn(CompoundOperationWrapper.createWithResult([RemoteEvmToken]()))
         }
 
         stub(runtimeProviderPool) { stub in

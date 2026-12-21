@@ -78,6 +78,36 @@ final class ConfigMirrorImageSourceTests: XCTestCase {
         XCTAssertTrue(manager.cache.isCached(forKey: try XCTUnwrap(info.type?.cacheKey)))
     }
 
+    func testCompletedDownloadsReleaseTheirOperations() throws {
+        let cases: [(Stub.Response, Stub.Response?, Bool)] = [
+            (.response(200, imageData), nil, true),
+            (.response(404, Data()), .response(200, imageData), true),
+            (.response(404, Data()), .failure(.cannotConnectToHost), false)
+        ]
+        let provider = CommonRemoteImageProvider(imageManager: manager)
+        let info = CommonImageInfo(size: size, scale: 1, url: original)
+
+        for (primary, fallback, succeeds) in cases {
+            var responses = [mirror: primary]
+            responses[original] = fallback
+            Stub.stub(responses)
+
+            weak var retained: BaseOperation<UIImage>?
+            try autoreleasepool {
+                let operation = provider.downloadImageOperation(using: info)
+                retained = operation
+                if succeeds {
+                    try run(operation)
+                } else {
+                    XCTAssertThrowsError(try run(operation))
+                }
+            }
+
+            let released = NSPredicate { _, _ in retained == nil }
+            wait(for: [XCTNSPredicateExpectation(predicate: released, object: nil)], timeout: 2)
+        }
+    }
+
     private func run(_ operation: BaseOperation<UIImage>) throws {
         let finished = expectation(description: "Image loaded")
         let queue = OperationQueue()

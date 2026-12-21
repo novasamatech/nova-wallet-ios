@@ -55,6 +55,45 @@ final class ConfigMirrorFetchOperationFactoryTests: XCTestCase {
         XCTAssertEqual(Stub.requests.compactMap(\.url), [mirror, original])
     }
 
+    func testJSONProviderFallsBackBeforeCommittingToWrongShape() throws {
+        Stub.stub([mirror: .response(200, Data("{}".utf8)), original: .response(200, data)])
+
+        let wrapper = JsonSingleProviderSource<[Int]>(url: original).fetchOperation()
+
+        XCTAssertEqual(try run(wrapper), [1, 2])
+        XCTAssertEqual(Stub.requests.compactMap(\.url), [mirror, original])
+    }
+
+    func testRejectedMirrorResponseIsEvictedButOtherFilesStayCached() throws {
+        let cache = try XCTUnwrap(session.configuration.urlCache)
+        let invalid = Data("invalid".utf8)
+        let other = mirror.appendingPathComponent("other.json")
+        try cacheResponse(invalid, for: mirror)
+        try cacheResponse(invalid, for: other)
+
+        let request = URLRequest(url: mirror)
+        XCTAssertNotNil(cache.cachedResponse(for: request))
+        Stub.stub([mirror: .response(200, invalid), original: .failure(.cannotConnectToHost)])
+
+        XCTAssertThrowsError(try run(DataOperationFactory().createFetchWrapper(from: original)))
+        XCTAssertNil(cache.cachedResponse(for: request))
+        XCTAssertNotNil(cache.cachedResponse(for: URLRequest(url: other)))
+
+        Stub.stub([mirror: .response(200, data)])
+        XCTAssertEqual(try run(DataOperationFactory().createFetchWrapper(from: original)), data)
+    }
+
+    func testRejectedResponsePreservesDifferentBytesCachedForSameURL() throws {
+        let cache = try XCTUnwrap(session.configuration.urlCache)
+        try cacheResponse(data, for: mirror)
+        Stub.stub([mirror: .response(200, Data("{}".utf8)), original: .response(200, data)])
+
+        let wrapper = JsonSingleProviderSource<[Int]>(url: original).fetchOperation()
+
+        XCTAssertEqual(try run(wrapper), [1, 2])
+        XCTAssertEqual(cache.cachedResponse(for: URLRequest(url: mirror))?.data, data)
+    }
+
     func testBothFailReturnsOriginalError() {
         Stub.stub([mirror: .response(404, data), original: .failure(.cannotConnectToHost)])
 
@@ -90,6 +129,14 @@ final class ConfigMirrorFetchOperationFactoryTests: XCTestCase {
             }
         }
         XCTAssertTrue(Stub.requests.isEmpty)
+    }
+
+    private func cacheResponse(_ data: Data, for url: URL) throws {
+        let cache = try XCTUnwrap(session.configuration.urlCache)
+        let response = try XCTUnwrap(HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: nil, headerFields: ["Cache-Control": "max-age=325"]
+        ))
+        cache.storeCachedResponse(CachedURLResponse(response: response, data: data), for: URLRequest(url: url))
     }
 
     private func run<T>(_ wrapper: CompoundOperationWrapper<T>) throws -> T {

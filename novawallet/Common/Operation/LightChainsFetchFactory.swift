@@ -17,7 +17,7 @@ extension LightChainsFetchFactory: LightChainsFetchFactoryProtocol {
     func createWrapper() -> CompoundOperationWrapper<[LightChainModel]> {
         let url = ApplicationConfig.shared.preConfiguredLightChainListURL
 
-        return dataFetchFactory.createFetchWrapper(from: url).mapped { data in
+        return dataFetchFactory.createFetchWrapper(from: url) { data in
             try JSONDecoder().decode([LightChainModel].self, from: data)
         }
     }
