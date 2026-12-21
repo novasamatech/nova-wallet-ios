@@ -1,5 +1,4 @@
 import Foundation
-import Keystore_iOS
 import NovaAuth
 import Operation_iOS
 
@@ -19,6 +18,7 @@ protocol ExchangerApiClientProtocol: AnyObject {
     ) -> CompoundOperationWrapper<ExchangerCreatedOrder>
     func createOrderStatusWrapper(
         orderId: String,
+        orderKey: ExchangerOrderKey?,
         intent: NovaAuthDemandIntent
     ) -> CompoundOperationWrapper<ExchangerOrderStatus>
 }
@@ -26,14 +26,12 @@ protocol ExchangerApiClientProtocol: AnyObject {
 final class ExchangerApiClient {
     static let shared = ExchangerApiClient(
         provider: NovaAuthFacade.shared,
-        keystore: Keychain(),
         operationQueue: OperationManagerFacade.sharedDefaultQueue,
         timeProvider: MonotonicClock.now,
         logger: Logger.shared
     )
 
     private let provider: NovaAuthProvidingProtocol
-    private let orderKeys: ExchangerOrderKeyStore
     private let operationQueue: OperationQueue
     private let simulation: ExchangerSimulating?
     private let timeProvider: () -> TimeInterval
@@ -41,15 +39,12 @@ final class ExchangerApiClient {
 
     init(
         provider: NovaAuthProvidingProtocol,
-        keystore: KeystoreProtocol,
-        settings: SettingsManagerProtocol = SettingsManager.shared,
         operationQueue: OperationQueue,
         timeProvider: @escaping () -> TimeInterval,
         logger: LoggerProtocol,
         simulation: ExchangerSimulating? = ExchangerSimulation.current
     ) {
         self.provider = provider
-        orderKeys = ExchangerOrderKeyStore(keystore: keystore, settings: settings)
         self.operationQueue = operationQueue
         self.simulation = simulation
         self.timeProvider = timeProvider
@@ -140,12 +135,10 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
 
         // Order creation is not idempotent: this request is sent once and never retried here.
-        return createWrapper(.order, body: body, sendMark: sendMark) { [orderKeys] response, origin in
-            let order = try ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response)
-            try orderKeys.save(order.orderKey, for: order.orderId, origin: origin)
-
-            return ExchangerCreatedOrder(
-                order: order,
+        return createWrapper(.order, body: body, sendMark: sendMark) { response, origin in
+            try ExchangerCreatedOrder(
+                order: ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response),
+                origin: origin.value,
                 sentPayAmount: sentPayAmount,
                 receivePrecision: request.receiveAsset.asset.precision
             )
@@ -154,13 +147,18 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
 
     func createOrderStatusWrapper(
         orderId: String,
+        orderKey: ExchangerOrderKey?,
         intent: NovaAuthDemandIntent
     ) -> CompoundOperationWrapper<ExchangerOrderStatus> {
         guard ExchangerApi.isValidOrderId(orderId) else {
             return .createWithError(ExchangerApiError.invalidRequest)
         }
 
-        return createWrapper(.orderStatus, orderId: orderId, intent: intent) { response, _ in
+        guard let orderKey else {
+            return .createWithError(ExchangerApiError.orderNotFound)
+        }
+
+        return createWrapper(.orderStatus, order: (orderId, orderKey), intent: intent) { response, _ in
             try ExchangerApi.decode(ExchangerOrderStatus.self, from: response)
         }
     }
@@ -207,9 +205,11 @@ final class ExchangerSendMark {
 }
 
 private extension ExchangerApiClient {
+    typealias StatusRequest = (id: String, key: ExchangerOrderKey)
+
     func createWrapper<T>(
         _ route: ExchangerApiRoute,
-        orderId: String? = nil,
+        order: StatusRequest? = nil,
         body: Data? = nil,
         intent: NovaAuthDemandIntent = .userDriven,
         sendMark: ExchangerSendMark = ExchangerSendMark(),
@@ -217,7 +217,7 @@ private extension ExchangerApiClient {
     ) -> CompoundOperationWrapper<T> {
         let responseWrapper = createResponseWrapper(
             route,
-            orderId: orderId,
+            order: order,
             body: body,
             intent: intent,
             sendMark: sendMark
@@ -248,9 +248,6 @@ private extension ExchangerApiClient {
 
             do {
                 return try decode(response, origin)
-            } catch is KeystoreError {
-                logger.error("Exchanger order key could not be stored")
-                throw ExchangerApiError.orderMayExist
             } catch {
                 logger.error("Exchanger \(route): answer breaks the contract \(response.requestID ?? "-")")
                 throw route == .order ? ExchangerApiError.orderMayExist : ExchangerApiError.contractMismatch
@@ -264,7 +261,7 @@ private extension ExchangerApiClient {
 
     func createResponseWrapper(
         _ route: ExchangerApiRoute,
-        orderId: String?,
+        order: StatusRequest?,
         body: Data?,
         intent: NovaAuthDemandIntent,
         sendMark: ExchangerSendMark
@@ -273,19 +270,19 @@ private extension ExchangerApiClient {
 
         let responseWrapper = OperationCombiningService<(NovaAuthResponse, NovaAuthOrigin)>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
-        ) { [simulation, orderKeys] in
+        ) { [simulation] in
             let endpoint = try endpointWrapper.targetOperation.extractNoCancellableResultData()
             let simulationHeaders = simulation?.headers(for: route) ?? [:]
             var headers = simulationHeaders
             var path = route.path
 
             if route == .orderStatus {
-                guard let orderId else {
-                    throw ExchangerApiError.invalidRequest
+                guard let order, order.key.origin == endpoint.context.origin.value else {
+                    throw ExchangerApiError.orderNotFound
                 }
 
-                path += "/" + orderId
-                headers["X-Order-Key"] = try orderKeys.key(for: orderId, origin: endpoint.context.origin)
+                path += "/" + order.id
+                headers["X-Order-Key"] = order.key.value
             }
 
             let request = try NovaAuthRequest(

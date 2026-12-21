@@ -77,6 +77,7 @@ extension ExchangerPersistedOrder {
 
         order = ExchangerOrderRecord(
             orderId: createdOrder.orderId,
+            orderKey: createdOrder.orderKey,
             payAsset: request.payAsset.chainAssetId,
             receiveAsset: request.receiveAsset.chainAssetId,
             payAmount: createdOrder.sentPayAmount,

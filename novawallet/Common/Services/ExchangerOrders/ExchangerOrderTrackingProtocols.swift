@@ -1,4 +1,5 @@
 import Foundation
+import NovaAuth
 import Operation_iOS
 
 protocol ExchangerOrderTracking: AnyObject {
@@ -6,6 +7,11 @@ protocol ExchangerOrderTracking: AnyObject {
 
     func activate()
     func register(_ record: SwapHistoryRecord)
+    func createOrderStatusWrapper(
+        for recordId: UUID,
+        orderId: String,
+        intent: NovaAuthDemandIntent
+    ) -> CompoundOperationWrapper<ExchangerOrderStatus>
     func isAwaitingDeposit(for recordId: UUID, orderId: String) -> Bool
     func observe(_ recordId: UUID, by owner: AnyObject)
     func stopObserving(by owner: AnyObject)

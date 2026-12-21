@@ -5,7 +5,6 @@ final class ExchangerDepositAuthorization {
     private let orderId: String
     private let tracker: ExchangerOrderTracking
     private let recordId: UUID
-    private let apiClient: ExchangerApiClientProtocol
     private let notificationCenter: NotificationCenter
     private let mutex = NSLock()
     private var observer: NSObjectProtocol?
@@ -15,13 +14,11 @@ final class ExchangerDepositAuthorization {
         orderId: String,
         recordId: UUID,
         tracker: ExchangerOrderTracking,
-        apiClient: ExchangerApiClientProtocol,
         notificationCenter: NotificationCenter = .default
     ) {
         self.orderId = orderId
         self.recordId = recordId
         self.tracker = tracker
-        self.apiClient = apiClient
         self.notificationCenter = notificationCenter
 
         observer = notificationCenter.addObserver(
@@ -71,7 +68,7 @@ private extension ExchangerDepositAuthorization {
             return .createWithResult(())
         }
 
-        let statusWrapper = apiClient.createOrderStatusWrapper(orderId: orderId, intent: .userDriven)
+        let statusWrapper = tracker.createOrderStatusWrapper(for: recordId, orderId: orderId, intent: .userDriven)
         let verification = ClosureOperation<Void> {
             let status = try statusWrapper.targetOperation.extractNoCancellableResultData()
 

@@ -42,7 +42,6 @@ enum SettingsKey: String {
     case swapLastPair
     case swapTokenSelectNetworks
     case exchangerTermsAccepted
-    case pendingExchangerOrderKeyRemovals
     #if F_DEV
         case exchangerSimulationScenario
     #endif

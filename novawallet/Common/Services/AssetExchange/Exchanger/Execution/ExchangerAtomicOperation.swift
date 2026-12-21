@@ -168,8 +168,7 @@ private extension ExchangerAtomicOperation {
             let authorization = ExchangerDepositAuthorization(
                 orderId: persisted.order.orderId,
                 recordId: persisted.record.localId,
-                tracker: self.context.tracker,
-                apiClient: self.context.apiClient
+                tracker: self.context.tracker
             )
 
             return plan.host.createDepositWrapper(

@@ -9,10 +9,6 @@ extension NSPredicate {
         )
     }
 
-    static func swapHistoryRecord(for localId: UUID) -> NSPredicate {
-        NSPredicate(format: "%K == %@", #keyPath(CDSwapHistoryRecord.localId), localId.uuidString)
-    }
-
     static func swapHistoryRecords(for metaId: MetaAccountModel.Id) -> NSPredicate {
         NSPredicate(format: "%K == %@", #keyPath(CDSwapHistoryRecord.metaId), metaId)
     }

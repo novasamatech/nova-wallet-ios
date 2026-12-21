@@ -75,6 +75,7 @@ enum ExchangerLocalPhase: String {
 
 struct ExchangerOrderRecord: Equatable {
     let orderId: String
+    var orderKey: ExchangerOrderKey?
     let payAsset: ChainAssetId
     let receiveAsset: ChainAssetId
     let payAmount: ExchangerAmount

@@ -1,20 +1,13 @@
 import Foundation
 import Operation_iOS
 import CoreData
-import Keystore_iOS
 
 final class SwapHistoryStore {
     private let storageFacade: StorageFacadeProtocol
-    private let orderKeys: ExchangerOrderKeyStore
     private let recordRepository: CoreDataRepository<SwapHistoryRecord, CDSwapHistoryRecord>
 
-    init(
-        storageFacade: StorageFacadeProtocol,
-        keystore: KeystoreProtocol = Keychain(),
-        settings: SettingsManagerProtocol = SettingsManager.shared
-    ) {
+    init(storageFacade: StorageFacadeProtocol) {
         self.storageFacade = storageFacade
-        orderKeys = ExchangerOrderKeyStore(keystore: keystore, settings: settings)
 
         recordRepository = storageFacade.createRepository(mapper: AnyCoreDataMapper(SwapHistoryRecordMapper()))
     }
@@ -22,13 +15,11 @@ final class SwapHistoryStore {
 
 extension SwapHistoryStore: SwapHistoryStoreProtocol {
     func createSaveWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void> {
-        let wrapper = CompoundOperationWrapper(targetOperation: recordRepository.saveOperation({ [record] }, { [] }))
-        return cleaningUpOnFailure(wrapper, for: record)
+        CompoundOperationWrapper(targetOperation: recordRepository.saveOperation({ [record] }, { [] }))
     }
 
     func createAttachOrderWrapper(for record: SwapHistoryRecord) -> CompoundOperationWrapper<Void> {
-        let wrapper = createPatchWrapper(for: record.localId, write: .attachOrder(record))
-        return cleaningUpOnFailure(wrapper, for: record)
+        createPatchWrapper(for: record.localId, write: .attachOrder(record))
     }
 
     func createRunSaveWrapper(
@@ -73,10 +64,6 @@ extension SwapHistoryStore: SwapHistoryStoreProtocol {
         )
 
         return CompoundOperationWrapper(targetOperation: repository.fetchAllOperation(with: RepositoryFetchOptions()))
-            .mapped { [orderKeys] records in
-                orderKeys.retryPendingRemovals()
-                return records
-            }
     }
 
     func createRecordWrapper(for localId: UUID) -> CompoundOperationWrapper<SwapHistoryRecord?> {
@@ -89,55 +76,21 @@ extension SwapHistoryStore: SwapHistoryStoreProtocol {
     }
 
     func createRecordDeleteWrapper(for localId: UUID) -> CompoundOperationWrapper<Void> {
-        createDeleteWrapper(for: .swapHistoryRecord(for: localId))
+        CompoundOperationWrapper(targetOperation: recordRepository.saveOperation({ [] }, { [localId.uuidString] }))
     }
 
     func createWalletRecordsDeleteWrapper(for metaIds: Set<MetaAccountModel.Id>) -> CompoundOperationWrapper<Void> {
-        createDeleteWrapper(for: .swapHistoryRecords(for: metaIds))
+        let repository = storageFacade.createRepository(
+            filter: .swapHistoryRecords(for: metaIds),
+            sortDescriptors: [],
+            mapper: AnyCoreDataMapper(SwapHistoryRecordMapper())
+        )
+
+        return CompoundOperationWrapper(targetOperation: repository.deleteAllOperation())
     }
 }
 
 private extension SwapHistoryStore {
-    func cleaningUpOnFailure(
-        _ wrapper: CompoundOperationWrapper<Void>,
-        for record: SwapHistoryRecord
-    ) -> CompoundOperationWrapper<Void> {
-        guard let orderId = record.order?.orderId else {
-            return wrapper
-        }
-
-        let resultOperation = ClosureOperation<Void> { [orderKeys] in
-            do {
-                try wrapper.targetOperation.extractNoCancellableResultData()
-            } catch {
-                orderKeys.removeKeys(for: [orderId])
-                throw error
-            }
-        }
-
-        resultOperation.addDependency(wrapper.targetOperation)
-
-        return wrapper.insertingTail(operation: resultOperation)
-    }
-
-    func createDeleteWrapper(for filter: NSPredicate) -> CompoundOperationWrapper<Void> {
-        let mapper = SwapHistoryDeletionMapper()
-        let repository = storageFacade.createRepository(
-            filter: filter,
-            sortDescriptors: [],
-            mapper: AnyCoreDataMapper(mapper)
-        )
-        let fetchOperation = repository.fetchAllOperation(with: RepositoryFetchOptions())
-        let deleteOperation = repository.saveOperation({
-            try fetchOperation.extractNoCancellableResultData()
-        }, { [] })
-
-        deleteOperation.addDependency(fetchOperation)
-
-        return CompoundOperationWrapper(targetOperation: deleteOperation, dependencies: [fetchOperation])
-            .mapped { [orderKeys] _ in orderKeys.removeKeys(for: mapper.deletedOrderIds) }
-    }
-
     func createPatchWrapper(
         for recordId: UUID,
         write: SwapHistoryPatchMapper.Write,
@@ -148,33 +101,6 @@ private extension SwapHistoryStore {
         let patch = SwapHistoryPatchMapper.Model(identifier: recordId.uuidString, write: write)
 
         return CompoundOperationWrapper(targetOperation: repository.saveOperation({ [patch] }, { [] }))
-    }
-}
-
-private final class SwapHistoryDeletionMapper: CoreDataMapperProtocol {
-    struct Model: Identifiable {
-        let identifier: String
-    }
-
-    private(set) var deletedOrderIds: [String] = []
-
-    var entityIdentifierFieldName: String { #keyPath(CDSwapHistoryRecord.localId) }
-
-    func transform(entity: CDSwapHistoryRecord) throws -> Model {
-        guard let identifier = entity.localId else {
-            throw CommonError.dataCorruption
-        }
-
-        return Model(identifier: identifier)
-    }
-
-    func populate(entity: CDSwapHistoryRecord, from _: Model, using context: NSManagedObjectContext) throws {
-        // A mixed swap can attach its order between the initial fetch and this delete.
-        if let orderId = entity.orderId {
-            deletedOrderIds.append(orderId)
-        }
-
-        context.delete(entity)
     }
 }
 

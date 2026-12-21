@@ -150,6 +150,10 @@ private extension SwapHistoryRecord {
             return .onHold
         }
 
+        if let order, order.orderKey == nil {
+            return .statusUnavailable
+        }
+
         let isStale = resultUnknownDate.map { date >= $0 } ?? false
 
         return isStale ? .resultUnknown : .pending
