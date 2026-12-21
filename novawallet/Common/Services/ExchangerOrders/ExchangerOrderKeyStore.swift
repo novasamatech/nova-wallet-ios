@@ -38,6 +38,11 @@ struct ExchangerOrderKeyStore {
         Self.mutex.lock()
         defer { Self.mutex.unlock() }
 
+        let pending = settings.pendingExchangerOrderKeyRemovals
+        if !pending.isEmpty, pending.contains(Data(orderId.utf8).sha256()) {
+            throw ExchangerApiError.orderNotFound
+        }
+
         do {
             let data = try keystore.fetchKey(for: KeystoreTagV2.exchangerOrderKey(for: orderId))
             let credential = try JSONDecoder().decode(Credential.self, from: data)
