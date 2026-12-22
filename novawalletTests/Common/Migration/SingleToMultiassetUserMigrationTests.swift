@@ -336,6 +336,9 @@ class SingleToMultiassetUserMigrationTests: XCTestCase {
 
         semaphore.wait()
 
+        // Release the source store before the migrator changes SQLite's journal mode.
+        try dbService.close()
+
         try accounts.forEach { account in
             try keystore.saveKey(account.privateKey, with: KeystoreTag.secretKeyTagForAddress(account.address))
 
