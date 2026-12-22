@@ -39,8 +39,12 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
             if quote != nil {
                 isFeePending = true
-            } else if quoteResult.hasError() {
+            } else {
+                if isFeePending {
+                    interactor.cancelFeeCalculation()
+                }
                 isFeePending = false
+                lastExchangerFeeState = .ready
             }
 
             provideQuoteState()
@@ -77,6 +81,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     private var feeChainAsset: ChainAsset?
 
     private(set) var isFeePending = false
+    private var lastExchangerFeeState: ExchangerFeeState = .ready
     private(set) var wasShowingInsufficientBalance = false
 
     private(set) var slippage: BigRational
@@ -178,17 +183,22 @@ final class SwapSetupPresenter: SwapBasePresenter {
             return
         }
 
-        if !isQuietMaxRequote {
+        lastExchangerFeeState = exchangerFeeState
+        if lastExchangerFeeState != .ready || !isQuietMaxRequote {
             fee = nil
         }
 
-        isFeePending = true
+        isFeePending = lastExchangerFeeState != .insufficientBalance
         provideFeeViewModel()
         provideCommissionDisclosureViewModel()
         updateReceiveAmountFromQuote()
         provideButtonState()
 
-        interactor.calculateFee(for: quote.route, slippage: slippage, feeAsset: feeChainAsset)
+        if lastExchangerFeeState == .ready {
+            interactor.calculateFee(for: quote.route, slippage: slippage, feeAsset: feeChainAsset)
+        } else {
+            interactor.cancelFeeCalculation()
+        }
     }
 
     override func applySwapMax() {
@@ -365,6 +375,13 @@ final class SwapSetupPresenter: SwapBasePresenter {
         if payChainAsset?.chainAssetId == chainAsset {
             providePayTitle()
 
+            if shouldReplaceMaxTokenQuote {
+                replaceMaxTokenQuote()
+            } else if exchangerFeeState != lastExchangerFeeState {
+                estimateFee()
+                provideExchangerDetailsViewModel()
+            }
+
             if case .rate = payAmountInput {
                 providePayInputPriceViewModel()
                 providePayAmountInputViewModel()
@@ -443,6 +460,27 @@ extension SwapSetupPresenter {
 
         armQuoteFailureAlert()
         provideButtonState()
+    }
+
+    private func replaceMaxTokenQuote() {
+        fee = nil
+        clearReceiveAmount()
+
+        guard requireFrontmost() else {
+            quoteResult = nil
+            quoteArgs = nil
+            deferMaxBalanceRequote()
+            return
+        }
+
+        refreshQuote(direction: .sell)
+        armQuoteFailureAlert()
+    }
+
+    private func clearReceiveAmount() {
+        receiveAmountInput = nil
+        provideReceiveAmountInputViewModel()
+        provideReceiveInputPriceViewModel()
     }
 
     private func updateReceiveAmountFromQuote() {
@@ -548,9 +586,7 @@ extension SwapSetupPresenter {
             quoteArgs = nil
 
             if forceUpdate || maxBalanceRequote.isAwaitingPayBalance {
-                receiveAmountInput = nil
-                provideReceiveAmountInputViewModel()
-                provideReceiveInputPriceViewModel()
+                clearReceiveAmount()
                 provideIssues()
                 provideFeeViewModel()
             } else {
@@ -880,6 +916,11 @@ extension SwapSetupPresenter: SwapSetupInteractorOutputProtocol {
         logger.debug("Requote request received")
 
         guard quote?.hasExchangeOperation != true else {
+            return
+        }
+
+        // Without a sell amount, the pool refresh would fall back to buying and clear Max.
+        if quoteArgs == nil, maxEvmTokenSellAmount == 0 {
             return
         }
 

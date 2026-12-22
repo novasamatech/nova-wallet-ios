@@ -120,6 +120,7 @@ final class SwapDetailsView: UIView {
         routeCell.titleButton.invalidateLayout()
 
         execTimeCell.isHidden = isExchanger && exchangerViewModel?.showsExecutionTime != true
+        networkFeeCell.isHidden = exchangerViewModel?.showsNetworkFee == false
         slippageCell.isHidden = isExchanger && exchangerViewModel?.showsSlippage != true
         minReceivedCell.isHidden = isExchanger
 

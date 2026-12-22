@@ -6,7 +6,7 @@ import XCTest
 final class SwapTokensFlowStateTests: XCTestCase {
     func testAddingChainAccountUpdatesWalletAndReplacesCachedProvider() {
         let wallet = AccountGenerator.generateMetaAccount()
-        let state = createState(wallet: wallet)
+        let state = SwapTokensFlowState.createForTests(wallet: wallet)
         let previousProvider = state.setupWalletDelayedCallExecProvider()
 
         let updatedWallet = wallet.replacingChainAccount(AccountGenerator.generateChainAccount())
@@ -20,7 +20,7 @@ final class SwapTokensFlowStateTests: XCTestCase {
 
     func testUpdatingAndRenamingWalletWithSameAccountsReusesProvider() {
         let wallet = AccountGenerator.generateMetaAccount(generatingChainAccounts: 1)
-        let state = createState(wallet: wallet)
+        let state = SwapTokensFlowState.createForTests(wallet: wallet)
         let provider = state.setupWalletDelayedCallExecProvider()
 
         state.updateWallet(wallet)
@@ -30,8 +30,10 @@ final class SwapTokensFlowStateTests: XCTestCase {
 
         XCTAssertTrue(provider as AnyObject === state.setupWalletDelayedCallExecProvider() as AnyObject)
     }
+}
 
-    private func createState(wallet: MetaAccountModel) -> SwapTokensFlowState {
+extension SwapTokensFlowState {
+    static func createForTests(wallet: MetaAccountModel) -> SwapTokensFlowState {
         let params = AssetExchangeGraphProvidingParams(
             wallet: wallet,
             substrateStorageFacade: SubstrateStorageTestFacade(),
