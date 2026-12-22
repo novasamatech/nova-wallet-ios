@@ -94,6 +94,10 @@ extension SwapSetupPresenter {
         refreshOrigin = .background
     }
 
+    func refreshPricesIfStale() {
+        interactor.refreshPricesIfStale()
+    }
+
     func didReceive(price: PriceData?, priceId: AssetModel.PriceId) {
         handleNewPrice(price, priceId: priceId)
     }
@@ -250,7 +254,77 @@ extension SwapSetupPresenter {
         checkAddedPayAccountIfNeeded()
         catchUpMaxBalanceRequote()
         catchUpPoolRequote()
+        retryRecoveredRouteIfNeeded()
         presentPendingFailures()
+    }
+}
+
+extension SwapSetupPresenter {
+    struct RouteRecovery {
+        let args: AssetConversion.QuoteArgs
+        var exchanger = false
+        var onChain = false
+    }
+
+    func didChangeExchangerRoutes(available: Bool) {
+        guard available else {
+            pendingRouteRecovery?.exchanger = false
+            return
+        }
+
+        guard getQuoteArgs() != nil else {
+            if getPayChainAsset() != nil, getReceiveChainAsset() != nil, getMaxFeeEstimate() == nil {
+                restartMaxFeeEstimate()
+            }
+
+            return
+        }
+
+        recordRouteRecovery(.automatic)
+    }
+
+    func didRecoverOnChainRoutes() {
+        recordRouteRecovery(.onChain)
+    }
+
+    // The failed quote may still be running against the graph from before recovery.
+    private func recordRouteRecovery(_ scope: AssetExchangeQuoteScope) {
+        guard let args = getQuoteArgs(), quote == nil else {
+            return
+        }
+
+        var recovery = pendingRouteRecovery ?? RouteRecovery(args: args)
+        if scope == .automatic {
+            recovery.exchanger = true
+        } else {
+            recovery.onChain = true
+        }
+        pendingRouteRecovery = recovery
+        retryRecoveredRouteIfNeeded()
+    }
+
+    func retryRecoveredRouteIfNeeded() {
+        guard let recovery = pendingRouteRecovery, quoteResult != nil else {
+            return
+        }
+
+        guard
+            recovery.args == getQuoteArgs(),
+            recovery.args.direction != .sell || payAmountInput?.isMax != true || isMaxCorrectionConverged(for: .sell),
+            recovery.exchanger || recovery.onChain,
+            getIssueParams().quoteFailure == .noRoute else {
+            pendingRouteRecovery = nil
+            return
+        }
+
+        guard requireFrontmost() else {
+            return
+        }
+
+        pendingRouteRecovery = nil
+        quoteResult = nil
+        provideIssues()
+        interactor.calculateQuote(for: recovery.args, scope: recovery.exchanger ? .automatic : .onChain)
     }
 }
 

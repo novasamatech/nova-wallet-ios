@@ -70,7 +70,7 @@ private extension SwapTokenSelectInteractor {
             )
         }
 
-        availability.refreshCatalogueIfStale()
+        availability.refreshIfNeeded()
     }
 
     func subscribeRoutes() {

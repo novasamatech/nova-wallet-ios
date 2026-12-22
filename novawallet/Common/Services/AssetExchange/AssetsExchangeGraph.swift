@@ -9,6 +9,7 @@ enum AssetExchangePathScope: Equatable {
 
 protocol AssetsExchangeGraphProtocol: AnyObject {
     var hasExchangerEdges: Bool { get }
+    var onChainRecoveryId: UUID? { get }
 
     func fetchPaths(
         from assetIn: ChainAssetId,
@@ -32,6 +33,7 @@ final class AssetsExchangeGraph {
     let onChainFilter: Filter
     let fullFilter: Filter
     let hasExchangerEdges: Bool
+    private(set) var onChainRecoveryId: UUID?
 
     private var xcmTransfers: [ChainAssetId: Set<ChainAssetId>]?
     private var cachedReachability: AssetsExchageGraphReachabilityProtocol?
@@ -49,7 +51,8 @@ final class AssetsExchangeGraph {
     convenience init(
         model: AssetsExchangeGraphModel,
         pathFilter: AssetExchangePathFilter,
-        xcmTransfers: [ChainAssetId: Set<ChainAssetId>]? = nil
+        xcmTransfers: [ChainAssetId: Set<ChainAssetId>]? = nil,
+        onChainRecoveryId: UUID? = nil
     ) {
         let swapEdgeChainIds = Self.collectSwapEdgeChainIds(in: model)
 
@@ -72,6 +75,7 @@ final class AssetsExchangeGraph {
         )
 
         self.xcmTransfers = xcmTransfers
+        self.onChainRecoveryId = onChainRecoveryId
     }
 }
 

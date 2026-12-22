@@ -8,6 +8,7 @@ final class SwapSetupInteractor: SwapBaseInteractor {
     let storageRepository: AnyDataProviderRepository<ChainStorageItem>
     let chartSession: SwapPriceChartSession
     let assetListObservable: AssetListModelObservable
+    let refreshPrices: (Currency) -> Void
     let historyItemsObserver: SwapHistoryItemsObserving
 
     private var canPayFeeInAssetCall = CancellableCallStore()
@@ -18,6 +19,7 @@ final class SwapSetupInteractor: SwapBaseInteractor {
     private var requoteChange = Debouncer(delay: 4)
 
     private var hadExchangerEdges = false
+    private var lastOnChainRecoveryId: UUID?
     private lazy var payAccountCheck = SwapPayAccountRouteCheck(
         state: flowState, operationQueue: operationQueue, logger: logger
     )
@@ -55,17 +57,6 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         )
     }
 
-    private var activePriceIds: Set<AssetModel.PriceId> {
-        Set(
-            [
-                receiveChainAsset?.asset.priceId,
-                payChainAsset?.asset.priceId,
-                feeChainAsset?.asset.priceId,
-                feeChainAsset?.chain.utilityAsset()?.priceId
-            ].compactMap { $0 }
-        )
-    }
-
     init(
         state: SwapTokensFlowStateProtocol,
         chainRegistry: ChainRegistryProtocol,
@@ -75,11 +66,13 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         chartSession: SwapPriceChartSession,
         historyItemsObserver: SwapHistoryItemsObserving,
         currencyManager: CurrencyManagerProtocol,
+        refreshPrices: @escaping (Currency) -> Void,
         selectedWallet: MetaAccountModel,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
         flowState = state
+        self.refreshPrices = refreshPrices
         self.storageRepository = storageRepository
         self.chartSession = chartSession
         self.historyItemsObserver = historyItemsObserver
@@ -222,22 +215,23 @@ final class SwapSetupInteractor: SwapBaseInteractor {
             provideCanPayFee(for: payChainAsset)
         }
 
-        provideExchangerRoutesIfAdded()
-        payAccountCheck.refresh()
-    }
-
-    private func provideExchangerRoutesIfAdded() {
         let hasExchangerEdges = flowState.hasExchangerEdges
-
-        defer {
+        if hasExchangerEdges != hadExchangerEdges {
             hadExchangerEdges = hasExchangerEdges
+            // The queued request will already see the recovered graph at dispatch.
+            if !hasExchangerEdges || pendingQuoteScope != .automatic {
+                presenter?.didChangeExchangerRoutes(available: hasExchangerEdges)
+            }
         }
 
-        guard hasExchangerEdges, !hadExchangerEdges else {
-            return
+        if let recoveryId = flowState.onChainRecoveryId, recoveryId != lastOnChainRecoveryId {
+            lastOnChainRecoveryId = recoveryId
+            if pendingQuoteScope == nil {
+                presenter?.didRecoverOnChainRoutes()
+            }
         }
 
-        presenter?.didReceiveExchangerRoutes()
+        payAccountCheck.refresh()
     }
 
     private func provideChangedPrices(from oldModel: AssetListModel, to newModel: AssetListModel) {
@@ -270,6 +264,7 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         super.setup()
 
         hadExchangerEdges = flowState.hasExchangerEdges
+        lastOnChainRecoveryId = flowState.onChainRecoveryId
         flowState.exchangerAvailability.refresh()
 
         assetListObservable.addObserver(with: self, queue: .main) { [weak self] oldState, newState in
@@ -294,6 +289,10 @@ final class SwapSetupInteractor: SwapBaseInteractor {
 }
 
 extension SwapSetupInteractor: SwapSetupInteractorInputProtocol {
+    func refreshPricesIfStale() {
+        refreshPrices(selectedCurrency)
+    }
+
     func checkAddedPayAccount(onUnsupported: @escaping () -> Void) {
         guard let payChainAsset, let receiveChainAsset else { return }
 

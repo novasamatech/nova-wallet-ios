@@ -23,6 +23,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
     private(set) var quoteArgs: AssetConversion.QuoteArgs? {
         didSet {
+            pendingRouteRecovery = nil
             if quoteArgs != oldValue {
                 invalidateValidation()
             }
@@ -38,6 +39,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
             updateRefreshOrigin(replacing: oldValue)
 
             if quote != nil {
+                pendingRouteRecovery = nil
                 isFeePending = true
             } else {
                 if isFeePending {
@@ -70,6 +72,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     private(set) lazy var maxBalanceRequoteScheduler = Scheduler(with: self, callbackQueue: .main)
     let payBalanceWaitDebouncer = Debouncer(delay: SwapMaxBalanceRequote.payBalanceTimeout)
     var hasPendingPoolRequote = false
+    var pendingRouteRecovery: RouteRecovery?
     private var needsPayAccountCheck = false
     var exchangerRefusal: ExchangerRegionRefusal?
     var exchangerQuoteShownPairs = Set<ExchangerPair>()
@@ -244,6 +247,10 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
         provideCommissionDisclosureViewModel()
         startQuoteFailureEpisodeIfNeeded(for: error)
+
+        if case let .quote(_, args) = error, args == quoteArgs {
+            retryRecoveredRouteIfNeeded()
+        }
     }
 
     override func handleExchangerRouteChange(
@@ -515,6 +522,8 @@ extension SwapSetupPresenter {
         if forceUpdate {
             invalidateValidation()
             quoteResult = nil
+        } else if case let .failure(error) = quoteResult, SwapQuoteFailure(error: error) == .noRoute {
+            quoteResult = nil
         }
 
         switch direction {
@@ -725,6 +734,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
 
     func selectPayToken() {
         invalidateValidation()
+        refreshPricesIfStale()
         let context = createTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
         wireframe.showPayTokenSelection(from: view, context: context) { [weak self] result in
             self?.cancelPayAccountCheck()
@@ -763,6 +773,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
 
     func selectReceiveToken() {
         invalidateValidation()
+        refreshPricesIfStale()
         let context = createTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
         wireframe.showReceiveTokenSelection(from: view, context: context) { [weak self] result in
             self?.cancelPayAccountCheck()
@@ -923,29 +934,6 @@ extension SwapSetupPresenter: SwapSetupInteractorOutputProtocol {
         if quoteArgs == nil, maxEvmTokenSellAmount == 0 {
             return
         }
-
-        guard requireFrontmost() else {
-            hasPendingPoolRequote = true
-            return
-        }
-
-        requoteOnPoolChange()
-    }
-
-    func didReceiveExchangerRoutes() {
-        guard getQuoteArgs() != nil else {
-            if getPayChainAsset() != nil, getReceiveChainAsset() != nil, getMaxFeeEstimate() == nil {
-                restartMaxFeeEstimate()
-            }
-
-            return
-        }
-
-        guard case .noRoute = SwapSetupQuoteState(quoteArgs: getQuoteArgs(), quoteResult: quoteResult) else {
-            return
-        }
-
-        logger.debug("Requote on new Exchanger routes")
 
         guard requireFrontmost() else {
             hasPendingPoolRequote = true

@@ -283,6 +283,7 @@ private extension SwapExchangerIssueTests {
         )
         let view = SwapSetupViewController(
             presenter: presenter, chartViewProvider: ChartStub(), placement: .swapsTab,
+            applicationHandler: ApplicationHandler(),
             localizationManager: LocalizationManager.shared
         )
         presenter.view = view
@@ -311,6 +312,7 @@ private final class FeeInteractor: SwapSetupInteractorInputProtocol {
 
     func cancelFeeCalculation() { cancellations += 1 }
     func setup() {}
+    func refreshPricesIfStale() {}
     func checkAddedPayAccount(onUnsupported _: @escaping () -> Void) {}
     func cancelPayAccountCheck() {}
     func update(receiveChainAsset _: ChainAsset?) {}

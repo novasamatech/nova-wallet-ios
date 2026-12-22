@@ -70,8 +70,6 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
                 return try checkWrapper.targetOperation.extractNoCancellableResultData() ? .available : .refused
             } catch ExchangerApiError.regionRefused {
                 return .refused
-            } catch {
-                return .inconclusive
             }
         }
 

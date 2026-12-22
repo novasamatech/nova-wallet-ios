@@ -17,6 +17,7 @@ struct ExchangerAvailabilityState: Equatable {
 
 protocol ExchangerAvailabilityProtocol: AnyObject {
     func refresh()
+    func refreshIfNeeded()
     func refreshCatalogueIfStale()
     func refuseRegion(for sendMark: ExchangerSendMark)
 
@@ -47,8 +48,14 @@ final class ExchangerAvailability {
     private let mutex = NSLock()
     private let state = Observable(state: ExchangerAvailabilityState(region: .none, catalogue: nil))
     private var isStarted = false
-    private var isCatalogueLoading = false
-    private var pendingChecks = 0
+    private var isInBackground = false
+    private var retryScheduler: Scheduler?
+    private var retryAttempt = 0
+    private var retryNotBefore: TimeInterval = 0
+    private var catalogueIntent: NovaAuthDemandIntent?
+    private var pendingChecks: [ObjectIdentifier: NovaAuthDemandIntent] = [:]
+    private var pendingDemand = (check: false, catalogue: false)
+    private var retryIntent: NovaAuthDemandIntent = .background
     private var appliedCheck: UInt64 = 0
 
     init(
@@ -71,18 +78,75 @@ final class ExchangerAvailability {
 // MARK: Private
 
 private extension ExchangerAvailability {
-    func sendCheck(intent: NovaAuthDemandIntent) {
-        mutex.lock()
-        pendingChecks += 1
-        state.state.isRefreshing = true
-        mutex.unlock()
+    enum Refresh {
+        case opening, picker, catalogue, foreground, retry
+    }
 
+    var hasObservers: Bool {
+        state.observers.contains { $0.owner != nil }
+    }
+
+    func refreshLocked(for trigger: Refresh) {
+        let intent: NovaAuthDemandIntent = trigger == .foreground || trigger == .retry ? .background : .userDriven
+        if intent == .userDriven, catalogueIntent == .background {
+            pendingDemand.catalogue = true
+        }
+        if trigger == .picker, pendingChecks.values.contains(.background), !pendingChecks.values.contains(.userDriven) {
+            pendingDemand.check = true
+        }
+
+        let current = state.state
+        let needsCheck = switch trigger {
+        case .opening, .foreground:
+            true
+        case .picker, .retry:
+            current.region == .none && pendingChecks.isEmpty
+        case .catalogue:
+            false
+        }
+
+        let needsCatalogue = catalogueIntent == nil && (current.catalogue.map {
+            trigger != .foreground && timeProvider() >= $0.freshUntil
+        } ?? true)
+
+        guard needsCheck || needsCatalogue else { return }
+
+        if trigger != .retry { retryAttempt = 0 }
+        startRefresh(check: needsCheck, catalogue: needsCatalogue, intent: intent)
+    }
+
+    func startRefresh(check: Bool, catalogue: Bool, intent: NovaAuthDemandIntent) {
+        cancelRetry()
+        let current = state.state
+        if !current.isRefreshing || (intent == .userDriven && retryIntent != intent) {
+            retryNotBefore = 0
+            retryIntent = intent
+        }
+
+        state.state = ExchangerAvailabilityState(
+            region: current.region,
+            catalogue: catalogue && current.region == .none ? nil : current.catalogue,
+            isRefreshing: true
+        )
+
+        if check { sendCheck(intent: intent) }
+        if catalogue { loadCatalogue(intent: intent) }
+    }
+
+    func sendCheck(intent: NovaAuthDemandIntent) {
+        if intent == .userDriven { pendingDemand.check = false }
         let sendMark = ExchangerSendMark()
+        pendingChecks[ObjectIdentifier(sendMark)] = intent
+
         let checkWrapper = client.createRegionCheckWrapper(intent: intent, sendMark: sendMark)
 
         let applyOperation = ClosureOperation<Void> { [weak self] in
-            let answer = try? checkWrapper.targetOperation.extractNoCancellableResultData()
-            self?.apply(answer: answer ?? .inconclusive, for: sendMark, completingCheck: true)
+            do {
+                let answer = try checkWrapper.targetOperation.extractNoCancellableResultData()
+                self?.apply(answer: answer, for: sendMark, completingCheck: true)
+            } catch {
+                self?.apply(answer: .inconclusive, for: sendMark, completingCheck: true, error: error)
+            }
         }
 
         applyOperation.addDependency(checkWrapper.targetOperation)
@@ -95,8 +159,6 @@ private extension ExchangerAvailability {
         mutex.lock()
         defer { mutex.unlock() }
 
-        isCatalogueLoading = false
-
         let catalogue: ExchangerAssetList?
 
         switch result {
@@ -104,31 +166,19 @@ private extension ExchangerAvailability {
             catalogue = list
         case let .failure(error):
             logger.warning("Exchanger catalogue unavailable: \(error)")
+            recordCooldown(for: error, intent: catalogueIntent)
             catalogue = nil
         }
 
+        catalogueIntent = nil
         state.state = ExchangerAvailabilityState(
-            region: state.state.region, catalogue: catalogue, isRefreshing: pendingChecks > 0
+            region: state.state.region, catalogue: catalogue, isRefreshing: !pendingChecks.isEmpty
         )
+        scheduleRetryIfNeeded()
     }
 
-    func loadCatalogue(intent: NovaAuthDemandIntent, refetchingStaleCopy: Bool) {
-        mutex.lock()
-
-        let needsCatalogue = state.state.catalogue.map {
-            refetchingStaleCopy && timeProvider() >= $0.freshUntil
-        } ?? true
-
-        guard !isCatalogueLoading, needsCatalogue else {
-            mutex.unlock()
-            return
-        }
-
-        isCatalogueLoading = true
-        state.state.isRefreshing = true
-
-        mutex.unlock()
-
+    func loadCatalogue(intent: NovaAuthDemandIntent) {
+        catalogueIntent = intent
         let loadWrapper = client.createAssetsWrapper(intent: intent)
 
         let applyOperation = ClosureOperation<Void> { [weak self] in
@@ -142,60 +192,144 @@ private extension ExchangerAvailability {
     }
 }
 
-// MARK: ExchangerAvailabilityProtocol
+// MARK: Recovery
 
-extension ExchangerAvailability: ExchangerAvailabilityProtocol {
-    func apply(answer: ExchangerRegionAnswer, for sendMark: ExchangerSendMark, completingCheck: Bool = false) {
+private extension ExchangerAvailability {
+    enum Constants {
+        static let retryDelays: [TimeInterval] = [2, 8, 30, 60]
+    }
+
+    func recordCooldown(for error: Error?, intent: NovaAuthDemandIntent?) {
+        guard intent == retryIntent, case let .rateLimited(delay) = error as? ExchangerApiError, let delay else {
+            return
+        }
+
+        retryNotBefore = max(retryNotBefore, timeProvider() + delay)
+    }
+
+    func cancelRetry() {
+        retryScheduler?.cancel()
+        retryScheduler = nil
+    }
+
+    func scheduleRetryIfNeeded() {
+        let current = state.state
+        guard !current.isRefreshing else { return }
+
+        let check = pendingDemand.check && current.region == .none
+        let catalogue = pendingDemand.catalogue && current.catalogue == nil
+        pendingDemand = (false, false)
+        guard current.region != .refused, current.region == .none || current.catalogue == nil else {
+            cancelRetry()
+            retryAttempt = 0
+            retryNotBefore = 0
+            return
+        }
+
+        guard isStarted, !isInBackground, hasObservers, retryScheduler == nil else { return }
+
+        if check || catalogue {
+            retryAttempt = 0
+            startRefresh(check: check, catalogue: catalogue, intent: .userDriven)
+            return
+        }
+
+        guard retryAttempt < Constants.retryDelays.count else { return }
+
+        let delay = max(Constants.retryDelays[retryAttempt], retryNotBefore - timeProvider())
+        let scheduler = Scheduler(with: self, callbackQueue: .global(qos: .utility))
+        retryScheduler = scheduler
+        scheduler.notifyAfter(delay)
+    }
+}
+
+extension ExchangerAvailability: SchedulerDelegate {
+    func didTrigger(scheduler: SchedulerProtocol) {
         mutex.lock()
         defer { mutex.unlock() }
 
-        if completingCheck {
-            pendingChecks -= 1
+        guard retryScheduler === scheduler else { return }
+
+        retryScheduler = nil
+        guard !isInBackground, hasObservers, state.state.region != .refused else { return }
+
+        retryAttempt += 1
+        refreshLocked(for: .retry)
+    }
+}
+
+// MARK: ExchangerAvailabilityProtocol
+
+extension ExchangerAvailability: ExchangerAvailabilityProtocol {
+    func apply(
+        answer: ExchangerRegionAnswer,
+        for sendMark: ExchangerSendMark,
+        completingCheck: Bool = false,
+        error: Error? = nil
+    ) {
+        mutex.lock()
+        defer {
+            scheduleRetryIfNeeded()
+            mutex.unlock()
         }
 
-        let isRefreshing = pendingChecks > 0 || isCatalogueLoading
+        let intent = pendingChecks.removeValue(forKey: ObjectIdentifier(sendMark))
+        guard !completingCheck || intent != nil || answer == .refused else { return }
+
         let checkNumber = sendMark.requestNumber
 
         guard checkNumber > appliedCheck else {
-            state.state.isRefreshing = isRefreshing
+            state.state.isRefreshing = !pendingChecks.isEmpty || catalogueIntent != nil
             return
         }
 
         if answer != .inconclusive {
             appliedCheck = checkNumber
+        } else {
+            recordCooldown(for: error, intent: intent)
         }
 
         let current = state.state
 
         let region: ExchangerRegionState = switch answer {
-        case .available:
-            .available
-        case .refused:
-            .refused
-        case .inconclusive:
-            current.region == .available ? .none : current.region
+        case .available: .available
+        case .refused: .refused
+        case .inconclusive: current.region == .available ? .none : current.region
         }
 
         if region != current.region {
             logger.debug("Exchanger region: \(region)")
         }
 
+        var catalogue = current.catalogue
+        if region == .available, current.region != .available, let held = catalogue, timeProvider() >= held.freshUntil {
+            catalogue = nil
+            if !isInBackground, hasObservers, catalogueIntent == nil, let intent {
+                loadCatalogue(intent: intent)
+            }
+        }
+
         state.state = ExchangerAvailabilityState(
-            region: region, catalogue: current.catalogue, isRefreshing: isRefreshing
+            region: region, catalogue: catalogue, isRefreshing: !pendingChecks.isEmpty || catalogueIntent != nil
         )
     }
 
     func refresh() {
-        mutex.lock()
-        isStarted = true
-        mutex.unlock()
+        mutex.withLock {
+            isStarted = true
+            refreshLocked(for: .opening)
+        }
+    }
 
-        sendCheck(intent: .userDriven)
-        refreshCatalogueIfStale()
+    func refreshIfNeeded() {
+        mutex.withLock {
+            isStarted = true
+            refreshLocked(for: .picker)
+        }
     }
 
     func refreshCatalogueIfStale() {
-        loadCatalogue(intent: .userDriven, refetchingStaleCopy: true)
+        mutex.withLock { refreshLocked(for: .catalogue) }
     }
 
     func refuseRegion(for sendMark: ExchangerSendMark) {
@@ -213,6 +347,7 @@ extension ExchangerAvailability: ExchangerAvailabilityProtocol {
         state.addObserver(with: target, sendStateOnSubscription: true, queue: queue) { _, newState in
             onChange(newState)
         }
+        scheduleRetryIfNeeded()
     }
 
     func unsubscribe(_ target: AnyObject) {
@@ -220,22 +355,41 @@ extension ExchangerAvailability: ExchangerAvailabilityProtocol {
         defer { mutex.unlock() }
 
         state.removeObserver(by: target)
+        if !hasObservers {
+            pendingDemand = (false, false)
+            cancelRetry()
+        }
     }
 }
 
 // MARK: ApplicationHandlerDelegate
 
 extension ExchangerAvailability: ApplicationHandlerDelegate {
+    func didReceiveDidEnterBackground(notification _: Notification) {
+        mutex.lock()
+        defer { mutex.unlock() }
+
+        isInBackground = true
+        pendingDemand = (false, false)
+        cancelRetry()
+    }
+
     func didReceiveWillEnterForeground(notification _: Notification) {
         mutex.lock()
-        let isStarted = isStarted
-        mutex.unlock()
+        defer { mutex.unlock() }
 
-        guard isStarted else {
-            return
+        isInBackground = false
+        guard isStarted else { return }
+
+        if hasObservers {
+            refreshLocked(for: .foreground)
+        } else {
+            pendingChecks.removeAll()
+            state.state = ExchangerAvailabilityState(
+                region: state.state.region == .refused ? .refused : .none,
+                catalogue: state.state.catalogue,
+                isRefreshing: catalogueIntent != nil
+            )
         }
-
-        sendCheck(intent: .background)
-        loadCatalogue(intent: .background, refetchingStaleCopy: false)
     }
 }

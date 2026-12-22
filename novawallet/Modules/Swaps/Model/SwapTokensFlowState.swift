@@ -11,6 +11,7 @@ protocol SwapTokensFlowStateProtocol {
     var exchangerAvailability: ExchangerAvailabilityProtocol { get }
 
     var hasExchangerEdges: Bool { get }
+    var onChainRecoveryId: UUID? { get }
 
     func fundingRouteWrapper(
         from origin: ChainAssetId?,
@@ -48,6 +49,7 @@ final class SwapTokensFlowState {
     private var delayedCallExecProvider: WalletDelayedExecutionProviding?
 
     private(set) var hasExchangerEdges = false
+    private(set) var onChainRecoveryId: UUID?
 
     init(
         assetListObservable: AssetListModelObservable,
@@ -130,6 +132,7 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
 
         currentGraphProvider = nil
         hasExchangerEdges = false
+        onChainRecoveryId = nil
         exchangeService.state.value?.throttle()
         exchangeService.state = .init(value: nil)
         delayedCallExecProvider?.throttle()
@@ -214,6 +217,7 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
             }
 
             hasExchangerEdges = graph?.hasExchangerEdges ?? false
+            onChainRecoveryId = graph?.onChainRecoveryId
         }
 
         let service = AssetsExchangeService(
