@@ -36,7 +36,8 @@ Deployment target iOS 16.0, Swift language version 5.0, dark-mode only UI.
 
 ```
 novawallet/
-  AppDelegate.swift        # launch, URL handling, push delegate
+  AppDelegate.swift        # wallet startup, single retained window, push delegate
+  SceneDelegate.swift      # scene connection, launch options, incoming URLs
   Common/                  # everything shared across modules
     Model/                 # domain models (ChainModel, ChainAsset, MetaAccountModel, ...)
     Services/              # long-lived services (ChainRegistry, ExtrinsicService, sync services)
@@ -61,7 +62,7 @@ novawallet/
 ## Runtime Shape
 
 ```
-AppDelegate
+SceneDelegate → AppDelegate.connectWindow(to:)
   └─ NovaWindow
        └─ RootPresenterFactory.createPresenter(with:)      # Modules/Root
             ├─ storage migrations + settings setup

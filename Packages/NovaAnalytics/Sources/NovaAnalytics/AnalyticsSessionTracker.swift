@@ -33,10 +33,23 @@ extension AnalyticsSessionTracker: AnalyticsSessionTracking {
 
     public func throttle() {
         applicationHandler.delegate = nil
+        mutex.lock()
+        sessionStartedAt = nil
+        mutex.unlock()
     }
 
     public func startSession() {
+        // An explicit start after consent must replace any pre-consent timestamp.
+        startSession(replacingCurrent: true)
+    }
+
+    private func startSession(replacingCurrent: Bool) {
         mutex.lock()
+        guard replacingCurrent || sessionStartedAt == nil else {
+            mutex.unlock()
+            return
+        }
+
         sessionStartedAt = timeProvider()
         mutex.unlock()
 
@@ -48,7 +61,8 @@ extension AnalyticsSessionTracker: AnalyticsSessionTracking {
 
 extension AnalyticsSessionTracker: ApplicationHandlerDelegate {
     public func didReceiveWillEnterForeground(notification _: Notification) {
-        startSession()
+        // UIKit also enters the foreground immediately after initial scene setup.
+        startSession(replacingCurrent: false)
     }
 
     public func didReceiveDidEnterBackground(notification _: Notification) {
