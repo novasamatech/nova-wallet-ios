@@ -21,8 +21,17 @@ enum EvmGiftSpendError: Error {
 }
 
 enum EvmGiftSpend: Equatable {
-    case claim(AccountId)
+    case claim(AccountId, nativeAssetId: AssetModel.Id? = nil)
     case reclaim(AccountId)
+
+    func status(for assetId: AssetModel.Id) -> GiftModel.Status? {
+        switch self {
+        case let .claim(_, nativeAssetId):
+            nativeAssetId == assetId ? .claimed : nil
+        case .reclaim:
+            .reclaimed
+        }
+    }
 }
 
 final class EvmGiftSpendCoordinator {
@@ -30,7 +39,12 @@ final class EvmGiftSpendCoordinator {
         tracking: TransactionTrackingFacade.shared,
         operationQueue: OperationManagerFacade.sharedDefaultQueue,
         repository: AccountRepositoryFactory(storageFacade: UserDataStorageFacade.shared)
-            .createGiftsRepository(for: nil)
+            .createGiftsRepository(for: nil),
+        payoutFactory: EvmGiftPayoutOperationFactory(
+            chainRegistry: ChainRegistryFacade.sharedRegistry,
+            repositoryFactory: SubstrateRepositoryFactory(),
+            operationQueue: OperationManagerFacade.sharedDefaultQueue
+        )
     )
 
     typealias Completion = (Result<Void, Error>) -> Void
@@ -38,6 +52,7 @@ final class EvmGiftSpendCoordinator {
     fileprivate final class Attempt {
         let spend: EvmGiftSpend
         var transaction: EvmSubmittedTransaction?
+        var recovered: EvmGiftSpend?
         var waiters: [Completion] = []
         var observing = false
 
@@ -49,6 +64,7 @@ final class EvmGiftSpendCoordinator {
     private let tracking: TransactionTrackingFacadeProtocol
     private let operationQueue: OperationQueue
     private let repository: AnyDataProviderRepository<GiftModel>
+    private let payoutFactory: EvmGiftPayoutOperationFactory?
     private let mutex = NSLock()
     private var attempts: [EvmGiftSpendKey: Attempt] = [:]
     private var confirmed: [EvmGiftSpendKey: EvmGiftSpend] = [:]
@@ -57,11 +73,13 @@ final class EvmGiftSpendCoordinator {
     init(
         tracking: TransactionTrackingFacadeProtocol,
         operationQueue: OperationQueue,
-        repository: AnyDataProviderRepository<GiftModel>
+        repository: AnyDataProviderRepository<GiftModel>,
+        payoutFactory: EvmGiftPayoutOperationFactory? = nil
     ) {
         self.tracking = tracking
         self.operationQueue = operationQueue
         self.repository = repository
+        self.payoutFactory = payoutFactory
     }
 
     func revision(for key: EvmGiftSpendKey) -> UUID? {
@@ -110,19 +128,17 @@ final class EvmGiftSpendCoordinator {
             return join(attempt, for: key, budget: budget)
         }
 
+        switch (confirmed[key], spend) {
+        case (.none, _), (.claim(_, nil), .reclaim):
+            break
+        default:
+            mutex.unlock()
+            return .createWithError(GiftClaimError.alreadyClaimed)
+        }
+
         guard let submission else {
             mutex.unlock()
             return nil
-        }
-
-        if let previous = confirmed[key] {
-            switch (previous, spend) {
-            case (.claim, .reclaim):
-                break
-            default:
-                mutex.unlock()
-                return .createWithError(GiftClaimError.alreadyClaimed)
-            }
         }
 
         guard revisions[key] == revision else {
@@ -196,6 +212,8 @@ private extension EvmGiftSpendCoordinator {
         let waiters = attempt.waiters
         attempt.waiters = []
 
+        var outcome = result
+        var settled: EvmGiftSpend?
         var observeLate = false
         if case let .failure(GiftClaimError.giftClaimFailed(_, error as EvmTransactionMonitorError)) = result,
            error.mayStillLand {
@@ -206,20 +224,25 @@ private extension EvmGiftSpendCoordinator {
             revisions[key] = UUID()
 
             if case .success = result {
-                confirmed[key] = attempt.spend
+                settled = attempt.spend
+            } else if let recovered = attempt.recovered, attempt.transaction == nil {
+                settled = recovered
+                outcome = .failure(GiftClaimError.alreadyClaimed)
             }
+
+            if let settled { confirmed[key] = settled }
         }
         mutex.unlock()
 
-        if case .success = result, case .reclaim = attempt.spend {
-            persistReclaim(for: key)
+        if let settled {
+            persist(settled, for: key)
         }
 
         if observeLate {
             observe(attempt, for: key, budget: Constants.observationBudget, late: true)
         }
 
-        waiters.forEach { $0(result) }
+        waiters.forEach { $0(outcome) }
     }
 
     func observe(_ attempt: Attempt, for key: EvmGiftSpendKey, budget: TimeInterval, late: Bool = false) {
@@ -271,15 +294,96 @@ private extension EvmGiftSpendCoordinator {
         }
     }
 
-    func persistReclaim(for key: EvmGiftSpendKey) {
+    func persist(_ spend: EvmGiftSpend, for key: EvmGiftSpendKey) {
+        if case .claim(_, nil) = spend { return }
+
         let fetch = repository.fetchOperation(by: key.accountId.toHex(), options: .init())
         let save = repository.saveOperation({
-            guard let gift = try fetch.extractNoCancellableResultData(), EvmGiftSpendKey(gift) == key else { return [] }
+            guard
+                let gift = try fetch.extractNoCancellableResultData(),
+                EvmGiftSpendKey(gift) == key,
+                let status = spend.status(for: gift.chainAssetId.assetId),
+                !gift.status.isCompleted
+            else { return [] }
 
-            return [gift.updating(status: .reclaimed)]
+            return [gift.updating(status: status)]
         }, { [] })
 
         save.addDependency(fetch)
         operationQueue.addOperations([fetch, save], waitUntilFinished: false)
+    }
+}
+
+extension EvmGiftSpendCoordinator {
+    func createSpentWrapper(for accountId: AccountId, chainAssetId: ChainAssetId) -> CompoundOperationWrapper<Bool> {
+        let key = EvmGiftSpendKey(chainId: chainAssetId.chainId, accountId: accountId)
+        if confirmedSpend(for: key)?.status(for: chainAssetId.assetId) != nil {
+            return .createWithResult(true)
+        }
+
+        let fetch = repository.fetchOperation(by: accountId.toHex(), options: .init())
+        let check = OperationCombiningService<Bool>.compoundNonOptionalWrapper(operationQueue: operationQueue) {
+            guard let gift = try fetch.extractNoCancellableResultData(),
+                  gift.giftAccountId == accountId, gift.chainAssetId == chainAssetId else {
+                return .createWithResult(false)
+            }
+
+            return self.createSpentWrapper(for: gift)
+        }
+        check.addDependency(operations: [fetch])
+
+        return check.insertingHead(operations: [fetch])
+    }
+
+    func createSpentWrapper(for gift: GiftModel, watching: Bool = false) -> CompoundOperationWrapper<Bool> {
+        let key = EvmGiftSpendKey(gift)
+        mutex.lock()
+
+        let isSpent = gift.status.isCompleted || confirmed[key]?.status(for: gift.chainAssetId.assetId) != nil
+        let deferToTracking = watching && attempts[key] != nil
+        let revision = revisions[key]
+        mutex.unlock()
+
+        guard !isSpent, !deferToTracking, let payoutFactory else { return .createWithResult(isSpent) }
+
+        let wrapper = payoutFactory.createWrapper(for: gift)
+        let resolve = ClosureOperation<Bool> {
+            do {
+                if let recipient = try wrapper.targetOperation.extractNoCancellableResultData() {
+                    let spend = EvmGiftSpend.claim(recipient, nativeAssetId: gift.chainAssetId.assetId)
+                    self.recover(spend, for: key, revision: revision, watching: watching)
+                    return true
+                }
+            } catch {
+                // Pruned history cannot disqualify an otherwise valid recovery.
+                if watching || wrapper.targetOperation.isCancelled { throw error }
+            }
+
+            return self.confirmedSpend(for: key)?.status(for: gift.chainAssetId.assetId) != nil
+        }
+        resolve.addDependency(wrapper.targetOperation)
+
+        return wrapper.insertingTail(operation: resolve)
+    }
+
+    private func recover(_ spend: EvmGiftSpend, for key: EvmGiftSpendKey, revision: UUID?, watching: Bool) {
+        mutex.lock()
+        guard revisions[key] == revision, confirmed[key] == nil else {
+            mutex.unlock()
+            return
+        }
+
+        if let attempt = attempts[key] {
+            // A preflight check can find a prior payout while this submission owns the reservation.
+            if !watching, attempt.transaction == nil { attempt.recovered = spend }
+            mutex.unlock()
+            return
+        }
+
+        confirmed[key] = spend
+        revisions[key] = UUID()
+        mutex.unlock()
+
+        persist(spend, for: key)
     }
 }

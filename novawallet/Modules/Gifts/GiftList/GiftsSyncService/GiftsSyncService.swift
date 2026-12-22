@@ -89,7 +89,7 @@ extension GiftsSyncService: GiftsStatusTrackerDelegate {
     ) {
         guard
             let gift = gifts.fetchValue(for: giftAccountId.toHex()),
-            gift.status != .reclaimed
+            !gift.status.isCompleted
         else { return }
 
         updateGiftStatusIfNeeded(gift: gift, newStatus: status)

@@ -146,14 +146,14 @@ extension GiftPrepareSharePresenter: GiftPrepareSharePresenterProtocol {
     }
 
     func actionShare() {
-        guard let gift, let chainAsset, !isBusy else { return }
+        guard let gift, let chainAsset, viewModel?.actionTitle != nil, !isBusy else { return }
 
         isBusy = true
         interactor.share(gift: gift, chainAsset: chainAsset)
     }
 
     func actionReclaim() {
-        guard let gift, !isBusy else { return }
+        guard let gift, viewModel?.actionTitle != nil, !isBusy else { return }
 
         isBusy = true
         view?.didReceive(reclaimLoading: true)
@@ -182,7 +182,7 @@ extension GiftPrepareSharePresenter: GiftPrepareShareInteractorOutputProtocol {
         }
 
         presentReclaimDialog(amount: amount) { [weak self] in
-            guard let self, !isBusy else { return }
+            guard let self, viewModel?.actionTitle != nil, !isBusy else { return }
 
             isBusy = true
             view?.didReceive(reclaimLoading: true)

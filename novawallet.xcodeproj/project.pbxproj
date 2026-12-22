@@ -3193,6 +3193,7 @@
 		5CB3AE303F50C771B95FC286 /* SwapAssetPairId.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77E247D321ECF4A7A688EE41 /* SwapAssetPairId.swift */; };
 		5D0DAACA6A28412C87FA2452 /* SubtensorOperationResultPresenting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33217CB880FE4E468B47CA90 /* SubtensorOperationResultPresenting.swift */; };
 		5D1F0818CD04473DABCF236F /* EvmGiftBalanceQueryFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4A0A15180F4C05A844BF10 /* EvmGiftBalanceQueryFactory.swift */; };
+		DB11A1D4AA544B718DF8FBB3 /* EvmGiftPayoutOperationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB1150262E564D0989B81427 /* EvmGiftPayoutOperationFactory.swift */; };
 		5D24C853E5A9029A020CC765 /* GiftListViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 489330E6B0521F038EF396DD /* GiftListViewController.swift */; };
 		5D466491310940F28E93DB7D /* SubtensorOperationResultViewModelFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D656F69890A4A4985A464E0 /* SubtensorOperationResultViewModelFactory.swift */; };
 		5D532A958C5C961391177C4A /* DelegationListProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29BF0B2686329E392C5DFB19 /* DelegationListProtocols.swift */; };
@@ -10108,6 +10109,7 @@
 		3A2E7A542BA8C0A6E34ADDAF /* ApplicationConfig+NovaAuth.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "ApplicationConfig+NovaAuth.swift"; sourceTree = "<group>"; };
 		3A46EE888D60C1538A0A3EFC /* NftDetailsProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NftDetailsProtocols.swift; sourceTree = "<group>"; };
 		3A4A0A15180F4C05A844BF10 /* EvmGiftBalanceQueryFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGiftBalanceQueryFactory.swift; sourceTree = "<group>"; };
+		DB1150262E564D0989B81427 /* EvmGiftPayoutOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGiftPayoutOperationFactory.swift; sourceTree = "<group>"; };
 		3A6CDEC83D8A51FD89673C31 /* SwapFeeDetailsProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwapFeeDetailsProtocols.swift; sourceTree = "<group>"; };
 		3A7235097E09C94005B091B4 /* CommonDelegationTracksPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CommonDelegationTracksPresenter.swift; sourceTree = "<group>"; };
 		3A76BDAB14EEA1C4E23B884E /* ParitySignerTxQrViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParitySignerTxQrViewController.swift; sourceTree = "<group>"; };
@@ -21314,6 +21316,7 @@
 				2D86C8AD2EBCBDBB003325FC /* GiftClaimAvailabilityCheckFactory.swift */,
 				CA14780E0AA248FFA0B09A6C /* EvmGiftSpendCoordinator.swift */,
 				3A4A0A15180F4C05A844BF10 /* EvmGiftBalanceQueryFactory.swift */,
+				DB1150262E564D0989B81427 /* EvmGiftPayoutOperationFactory.swift */,
 				2D4524192EC1DD0E00CBDD0D /* EvmTransferType.swift */,
 				2D73AD4E2EC32EE8002DE18F /* GiftWalletChoosePresentable.swift */,
 				2D73AD552EC332B3002DE18F /* WarningView.swift */,
@@ -37539,6 +37542,7 @@
 				2D86C8AE2EBCBDBB003325FC /* GiftClaimAvailabilityCheckFactory.swift in Sources */,
 				4E7F50546D3A4D4CB8742543 /* EvmGiftSpendCoordinator.swift in Sources */,
 				5D1F0818CD04473DABCF236F /* EvmGiftBalanceQueryFactory.swift in Sources */,
+				DB11A1D4AA544B718DF8FBB3 /* EvmGiftPayoutOperationFactory.swift in Sources */,
 				8499FE7B27BE58A000712589 /* IdentityMapper.swift in Sources */,
 				845B89262959627A00EE25B0 /* SecurityLayerWireframe.swift in Sources */,
 				777AE2AB2ABCB4A5004989C0 /* HtmlParsingOperationFactory.swift in Sources */,

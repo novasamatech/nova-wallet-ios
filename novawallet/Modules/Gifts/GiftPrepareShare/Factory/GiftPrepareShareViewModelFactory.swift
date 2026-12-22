@@ -88,7 +88,15 @@ extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProt
 
         let assetDisplayInfo = chainAsset.assetDisplayInfo
 
-        let title = localizedStrings.giftPreparedTitle()
+        let isCompleted = chainAsset.asset.isEvmNative && gift.status.isCompleted
+        let title: String
+        if isCompleted {
+            title = gift.status == .claimed
+                ? localizedStrings.giftStatusClaimed()
+                : localizedStrings.giftStatusReclaimed()
+        } else {
+            title = localizedStrings.giftPreparedTitle()
+        }
 
         let amount = balanceViewModelFactory.amountFromValue(
             gift.amount.decimal(assetInfo: assetDisplayInfo)
@@ -96,7 +104,7 @@ extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProt
 
         let assetIcon = assetIconViewModelFactory.createAssetIconViewModel(from: assetDisplayInfo)
 
-        let actionTitle = localizedStrings.giftPreparedShareActionTitle()
+        let actionTitle = isCompleted ? nil : localizedStrings.giftPreparedShareActionTitle()
 
         return GiftPrepareViewModel(
             title: title,
