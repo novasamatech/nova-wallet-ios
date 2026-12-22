@@ -63,6 +63,7 @@ protocol TransferSetupInteractorIntputProtocol: AnyObject {
 
 protocol TransferSetupInteractorOutputProtocol: AnyObject {
     func didReceiveAvailableXcm(peerChainAssets: [ChainAsset], xcmTransfers: XcmTransfers?)
+    func didReceiveXcm(error: Error)
     func didReceive(error: Error)
     func didReceive(metaChainAccountResponses: [MetaAccountChainResponse])
     func didReceive(recipients: [Web3TransferRecipient], for name: String)
