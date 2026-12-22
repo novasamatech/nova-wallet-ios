@@ -47,10 +47,7 @@ private extension BannersLocalizationFactory {
             filePathComponent
         ]
 
-        let path = NSString.path(withComponents: pathComponents)
-        let urlString = (bannersContentPath as NSString).appendingPathComponent(path)
-
-        return URL(string: urlString)
+        return pathComponents.reduce(URL(string: bannersContentPath)) { $0?.appending(path: $1) }
     }
 
     func createSingleBannerMapWrapper(
