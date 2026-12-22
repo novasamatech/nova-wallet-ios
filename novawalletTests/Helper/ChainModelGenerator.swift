@@ -302,6 +302,7 @@ enum ChainModelGenerator {
     static func generateAssetWithId(
         _ identifier: AssetModel.Id,
         symbol: String? = nil,
+        priceId: AssetModel.PriceId? = nil,
         assetPresicion: UInt16 = (9 ... 18).randomElement()!,
         hasStaking: Bool = false,
         type: AssetType? = nil,
@@ -317,7 +318,7 @@ enum ChainModelGenerator {
             name: UUID().uuidString,
             symbol: assetSymbol,
             precision: assetPresicion,
-            priceId: nil,
+            priceId: priceId,
             stakings: hasStaking ? [.relaychain] : nil,
             type: type?.rawValue,
             typeExtras: nil,

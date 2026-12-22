@@ -162,6 +162,7 @@ extension SwapHistoryInteractor: SelectedCurrencyDepending {
 private final class SwapHistoryPriceSubscription: PriceLocalStorageSubscriber, PriceLocalSubscriptionHandler {
     let priceLocalSubscriptionFactory: PriceProviderFactoryProtocol
     private let onChange: () -> Void
+    // SingleValueProvider stores observers weakly. Its async removeObserver would retain self past deinit.
     private var provider: AnySingleValueProvider<PriceHistory>?
     private(set) var calculator: TokenPriceCalculator?
 
@@ -174,10 +175,6 @@ private final class SwapHistoryPriceSubscription: PriceLocalStorageSubscriber, P
         priceLocalSubscriptionFactory = factory
         self.onChange = onChange
         provider = subscribeToPriceHistory(for: priceId, currency: currency)
-    }
-
-    deinit {
-        provider?.removeObserver(self)
     }
 
     func handlePriceHistory(result: Result<PriceHistory?, Error>, priceId _: AssetModel.PriceId) {

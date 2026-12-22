@@ -3405,6 +3405,7 @@
 		76CF8508C6936FC9941F3C3E /* TokensManageAddProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = C995D640129977CAB05982EC /* TokensManageAddProtocols.swift */; };
 		76D756FB38357EB7F59ADD89 /* HydraEmaPriceMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D20EB194EA42E03AA4B074 /* HydraEmaPriceMath.swift */; };
 		76E53FF488F4425D946E50E0 /* SubtensorConfirmViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46A614A032BD4517AEAC84B0 /* SubtensorConfirmViewModel.swift */; };
+		76FF9DCE822B2725733D025D /* SwapHistoryInteractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1203081B3D507BD2A09B21D /* SwapHistoryInteractorTests.swift */; };
 		76FF9DCE822B2725733D025C /* SwapOperationStepsFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1203081B3D507BD2A09B21C /* SwapOperationStepsFactoryTests.swift */; };
 		770898612BA23A7400FACD2B /* PushNotificationNamespace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770898602BA23A7300FACD2B /* PushNotificationNamespace.swift */; };
 		770898622BA23A7C00FACD2B /* PushNotificationNamespace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770898602BA23A7300FACD2B /* PushNotificationNamespace.swift */; };
@@ -14306,6 +14307,7 @@
 		E0E8F6A6F9384272AA487DBE /* SubtensorStakeChanged.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorStakeChanged.swift; sourceTree = "<group>"; };
 		E0EA7825FB14692DDB4D527A /* HydraEmaOracle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HydraEmaOracle.swift; sourceTree = "<group>"; };
 		E11575D8B4F64C2E805372A5 /* AccountExportPasswordViewFactory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountExportPasswordViewFactory.swift; sourceTree = "<group>"; };
+		E1203081B3D507BD2A09B21D /* SwapHistoryInteractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapHistoryInteractorTests.swift; sourceTree = "<group>"; };
 		E1203081B3D507BD2A09B21C /* SwapOperationStepsFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapOperationStepsFactoryTests.swift; sourceTree = "<group>"; };
 		E12E4AA5C56575FD3ABA7693 /* NPoolsClaimRewardsProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NPoolsClaimRewardsProtocols.swift; sourceTree = "<group>"; };
 		E13BDB2E7FF04670131408DB /* StakingMoreOptionsWireframe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StakingMoreOptionsWireframe.swift; sourceTree = "<group>"; };
@@ -22622,6 +22624,7 @@
 		6E9C6BDA786F0ECFBDD9483C /* SwapHistory */ = {
 			isa = PBXGroup;
 			children = (
+				E1203081B3D507BD2A09B21D /* SwapHistoryInteractorTests.swift */,
 				E1203081B3D507BD2A09B21C /* SwapOperationStepsFactoryTests.swift */,
 			);
 			path = SwapHistory;
@@ -41594,6 +41597,7 @@
 				DB5DF5A18CE14F12AA059E4D /* ExtrinsicStatusTests.swift in Sources */,
 				00B3273060B75B8D57CA5AA3 /* MevShieldSealerTests.swift in Sources */,
 				C304BBB6E42143B7C3104A45 /* SwapHistoryRecordDisplayTests.swift in Sources */,
+				76FF9DCE822B2725733D025D /* SwapHistoryInteractorTests.swift in Sources */,
 				76FF9DCE822B2725733D025C /* SwapOperationStepsFactoryTests.swift in Sources */,
 				930C14CCC90304D3A3F9469B /* ExchangerSimulationTests.swift in Sources */,
 			);
