@@ -24,6 +24,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
 
     private var externalBalancesSubscriptions: [ChainAssetId: StreamableProvider<ExternalAssetBalance>] = [:]
     private var externalBalances: [ChainAssetId: [ExternalAssetBalance]] = [:]
+    private var externalBalanceResults: AssetListExternalBalanceResults = [:]
     private var externalBalancesChainAssetIds = Set<ChainAssetId>()
 
     private(set) var priceSubscription: StreamableProvider<PriceData>?
@@ -75,6 +76,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
         externalBalancesSubscriptions.values.forEach { $0.removeObserver(self) }
         externalBalancesSubscriptions = [:]
         externalBalances = [:]
+        externalBalanceResults = [:]
         externalBalancesChainAssetIds = .init()
     }
 
@@ -284,7 +286,13 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
 
     private func updatePriceProvider(currency: Currency) {
         clear(streamableProvider: &priceSubscription)
-        priceSubscription = subscribeAllPrices(currency: currency)
+        let options = StreamableProviderObserverOptions(
+            alwaysNotifyOnRefresh: true,
+            waitsInProgressSyncOnAdd: false,
+            initialSize: 0,
+            refreshWhenEmpty: true
+        )
+        priceSubscription = subscribeAllPrices(currency: currency, options: options)
     }
 
     func updateExternalBalancesSubscription(from allChains: [ChainModel]) {
@@ -603,25 +611,22 @@ extension AssetListBaseInteractor: ExternalAssetBalanceSubscriptionHandler, Exte
             return
         }
 
-        switch result {
-        case let .failure(error):
-            baseBuilder?.applyExternalBalances(.failure(error))
-        case let .success(changes):
-            externalBalances = changes.reduce(
-                into: externalBalances
-            ) { result, change in
+        let id = chainAsset.chainAssetId
+        externalBalanceResults[id] = result.map { changes in
+            let balances = changes.reduce(into: externalBalances[id] ?? []) { items, change in
                 switch change {
-                case let .insert(externalBalance), let .update(externalBalance):
-                    var items = result[chainAsset.chainAssetId] ?? []
-                    items.addOrReplaceSingle(externalBalance)
-                    result[chainAsset.chainAssetId] = items
-                case let .delete(deletedIdentifier):
-                    result[chainAsset.chainAssetId]?.removeAll(where: { $0.identifier == deletedIdentifier })
+                case let .insert(balance), let .update(balance):
+                    items.addOrReplaceSingle(balance)
+                case let .delete(identifier):
+                    items.removeAll(where: { $0.identifier == identifier })
                 }
             }
 
-            baseBuilder?.applyExternalBalances(.success(externalBalances))
+            externalBalances[id] = balances
+            return balances
         }
+
+        baseBuilder?.applyExternalBalances(externalBalanceResults)
     }
 }
 
@@ -648,6 +653,7 @@ extension AssetListBaseInteractor: SelectedCurrencyDepending {
             return
         }
 
+        removeNotExistingPriceIds(from: [])
         updatePriceProvider(currency: selectedCurrency)
     }
 }

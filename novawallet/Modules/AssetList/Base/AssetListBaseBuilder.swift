@@ -34,7 +34,7 @@ class AssetListBaseBuilder {
     private(set) var balances: [ChainAssetId: Result<AssetBalance, Error>] = [:]
     private(set) var allChains: [ChainModel.Id: ChainModel] = [:]
     private(set) var allAssetSymbols: Set<AssetModel.Symbol> = []
-    private(set) var externalBalancesResult: Result<[ChainAssetId: [ExternalAssetBalance]], Error>?
+    private(set) var externalBalancesResult: AssetListExternalBalanceResults?
     private(set) var defaultRank: [ChainAssetId: Int] = [:]
 
     private(set) var scheduler: Scheduler?
@@ -451,7 +451,7 @@ class AssetListBaseBuilder {
         updateAssetModels()
     }
 
-    private func processExternalBalances(_ result: Result<[ChainAssetId: [ExternalAssetBalance]], Error>) {
+    private func processExternalBalances(_ result: AssetListExternalBalanceResults) {
         externalBalancesResult = result
         updateAssetModels()
     }
@@ -480,7 +480,7 @@ extension AssetListBaseBuilder {
         }
     }
 
-    func applyExternalBalances(_ result: Result<[ChainAssetId: [ExternalAssetBalance]], Error>) {
+    func applyExternalBalances(_ result: AssetListExternalBalanceResults) {
         workingQueue.async { [weak self] in
             self?.processExternalBalances(result)
 

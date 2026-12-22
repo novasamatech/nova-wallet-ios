@@ -98,10 +98,6 @@ extension SwapSetupPresenter {
         interactor.refreshPricesIfStale()
     }
 
-    func didReceive(price: PriceData?, priceId: AssetModel.PriceId) {
-        handleNewPrice(price, priceId: priceId)
-    }
-
     func provideSlippageViewModel() {
         let viewModel = viewModelFactory.slippageViewModel(
             slippage: slippage,

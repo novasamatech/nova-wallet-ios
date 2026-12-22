@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Operation_iOS
 
 protocol PriceProviderFactoryProtocol {
@@ -17,7 +17,12 @@ protocol PriceProviderFactoryProtocol {
     ) -> AnySingleValueProvider<PriceHistory>
 }
 
-class PriceProviderFactory {
+protocol PriceRefreshProviding {
+    func refreshPricesIfStale(for currency: Currency)
+    func updateDemand(_ ids: Set<AssetModel.PriceId>, for currency: Currency, owner: AnyObject)
+}
+
+class PriceProviderFactory: PriceRefreshProviding {
     static let shared = PriceProviderFactory(
         chainRegistry: ChainRegistryFacade.sharedRegistry,
         storageFacade: SubstrateDataStorageFacade.shared,
@@ -50,6 +55,10 @@ class PriceProviderFactory {
         sources[currency.coingeckoId]?.refreshIfStale()
     }
 
+    func updateDemand(_ ids: Set<AssetModel.PriceId>, for currency: Currency, owner: AnyObject) {
+        sources[currency.coingeckoId]?.updateDemand(ids, owner: owner)
+    }
+
     private func clearIfNeeded() {
         providers = providers.filter { $0.value.target != nil }
     }
@@ -72,7 +81,7 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
             return provider
         }
 
-        let source = AnyStreamableSource(self.source(for: currency))
+        let source = self.source(for: currency)
 
         let mapper = PriceDataMapper()
         let filter = NSPredicate.price(for: priceId, currencyId: currency.id)
@@ -98,12 +107,13 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
         }
 
         let provider = StreamableProvider<PriceData>(
-            source: source,
+            source: AnyStreamableSource(source),
             repository: AnyDataProviderRepository(repository),
             observable: AnyDataProviderRepositoryObservable(observable),
             operationManager: OperationManager(operationQueue: operationQueue)
         )
 
+        source.track(provider: provider)
         providers[identifier] = WeakWrapper(target: provider)
 
         return provider
@@ -119,7 +129,7 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
             return provider
         }
 
-        let source = AnyStreamableSource(self.source(for: currency))
+        let source = self.source(for: currency)
 
         let mapper = PriceDataMapper()
         let filter = NSPredicate.prices(for: currency.id)
@@ -143,12 +153,13 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
         }
 
         let provider = StreamableProvider<PriceData>(
-            source: source,
+            source: AnyStreamableSource(source),
             repository: AnyDataProviderRepository(repository),
             observable: AnyDataProviderRepositoryObservable(observable),
             operationManager: OperationManager(operationQueue: operationQueue)
         )
 
+        source.track(provider: provider)
         providers[cacheKey] = WeakWrapper(target: provider)
 
         return provider
@@ -204,7 +215,9 @@ private extension PriceProviderFactory {
                 currency: currency,
                 repository: AnyDataProviderRepository(repository),
                 operationQueue: operationQueue,
-                logger: logger
+                logger: logger,
+                currencyManager: CurrencyManager.shared,
+                isApplicationActive: UIApplication.shared.applicationState == .active
             )
             sources[cacheKey] = source
             return source

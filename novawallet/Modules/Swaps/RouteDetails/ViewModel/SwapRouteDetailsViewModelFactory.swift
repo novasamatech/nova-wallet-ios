@@ -2,6 +2,8 @@ import Foundation
 import Foundation_iOS
 
 protocol SwapRouteDetailsViewModelFactoryProtocol {
+    var priceStore: AssetExchangePriceStoring { get }
+
     func createHistoryViewModel(from context: SwapOperationContext, locale: Locale) -> SwapRouteDetailsViewModel
 
     func createViewModel(
@@ -147,12 +149,8 @@ private extension SwapRouteDetailsViewModelFactory {
             return ""
         }
 
-        let totalAmountInFiat = fee.totalInFiat(in: chain, priceStore: priceStore)
-
-        let amount = balanceViewModelFacade.priceFromFiatAmount(
-            totalAmountInFiat,
-            currencyId: priceStore.getCurrencyId()
-        ).value(for: locale)
+        let amount = AssetExchangeFee.Total.calculate(for: [fee], chains: [chain], priceStore: priceStore)
+            .formatted(using: balanceViewModelFacade, locale: locale)
 
         return R.string(preferredLanguages: locale.rLanguages).localizable.commonFeeAmountPrefixed(amount)
     }
@@ -304,16 +302,9 @@ private extension SwapRouteDetailsViewModelFactory {
     func historyFee(_ context: SwapOperationContext, locale: Locale) -> String {
         guard
             context.record.legs.count == 1,
-            let fee = context.record.networkFee,
-            let feeAsset = context.feeAsset else {
+            let amount = context.networkFeeViewModel(using: balanceViewModelFacade, locale: locale) else {
             return ""
         }
-
-        let amount = balanceViewModelFacade.balanceFromPrice(
-            targetAssetInfo: feeAsset.assetDisplayInfo,
-            amount: fee.decimal(assetInfo: feeAsset.assetDisplayInfo),
-            priceData: context.price(for: feeAsset)
-        ).value(for: locale)
 
         return R.string(preferredLanguages: locale.rLanguages).localizable.commonFeeAmountPrefixed(
             amount.price ?? amount.amount

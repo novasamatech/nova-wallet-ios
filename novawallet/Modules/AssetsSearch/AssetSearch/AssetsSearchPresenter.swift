@@ -181,7 +181,6 @@ private extension AssetsSearchPresenter {
         let params = AssetListNetworkGroupViewModelParams(
             chain: chain,
             assets: assetInfoList,
-            value: groupModel.value,
             connected: true
         )
 

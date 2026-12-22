@@ -124,19 +124,9 @@ enum AssetListModelHelpers {
             }
         }()
 
-        let externalBalancesContributionResult: Result<BigUInt, Error>? = {
-            do {
-                let allContributions = try state.externalBalances?.get()
-
-                let contribution = allContributions?[chainAssetId]?.reduce(BigUInt(0)) { accum, contribution in
-                    accum + contribution.amount
-                }
-
-                return contribution.map { .success($0) }
-            } catch {
-                return .failure(error)
-            }
-        }()
+        let externalBalancesContributionResult = state.externalBalances?[chainAssetId]?.map { balances in
+            balances.reduce(BigUInt(0)) { $0 + $1.amount }
+        }
 
         let maybeExternalBalanceContributions: Decimal? = {
             if let contributions = try? externalBalancesContributionResult?.get() {

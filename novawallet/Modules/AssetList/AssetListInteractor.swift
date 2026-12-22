@@ -1,4 +1,5 @@
 import Foundation
+import Foundation_iOS
 import Operation_iOS
 import SubstrateSdk
 import Keystore_iOS
@@ -24,6 +25,9 @@ final class AssetListInteractor: AssetListBaseInteractor {
     let walletConnect: WalletConnectDelegateInputProtocol
     let assetListModelObservable: AssetListModelObservable
     let walletNotificationService: WalletNotificationServiceProtocol
+
+    private let applicationHandler: ApplicationHandlerProtocol
+    private let priceRefreshProvider: PriceRefreshProviding
 
     private var multisigOperationsSubscription: StreamableProvider<Multisig.PendingOperation>?
 
@@ -55,6 +59,8 @@ final class AssetListInteractor: AssetListBaseInteractor {
         settingsManager: SettingsManagerProtocol,
         currencyManager: CurrencyManagerProtocol,
         walletConnect: WalletConnectDelegateInputProtocol,
+        applicationHandler: ApplicationHandlerProtocol,
+        priceRefreshProvider: PriceRefreshProviding,
         logger: LoggerProtocol? = nil
     ) {
         self.nftLocalSubscriptionFactory = nftLocalSubscriptionFactory
@@ -63,6 +69,8 @@ final class AssetListInteractor: AssetListBaseInteractor {
         self.eventCenter = eventCenter
         self.settingsManager = settingsManager
         self.walletConnect = walletConnect
+        self.applicationHandler = applicationHandler
+        self.priceRefreshProvider = priceRefreshProvider
         self.walletNotificationService = walletNotificationService
         super.init(
             selectedWalletSettings: selectedWalletSettings,
@@ -98,6 +106,7 @@ final class AssetListInteractor: AssetListBaseInteractor {
     ) {
         super.didResetWallet(allChanges: allChanges, enabledChainChanges: enabledChainChanges)
 
+        priceRefreshProvider.refreshPricesIfStale(for: selectedCurrency)
         subscribeMultisigOperationsIfNeeded()
         setupNftSubscription(from: Array(availableChains.values))
         updateLocksSubscription(from: enabledChainChanges)
@@ -132,6 +141,7 @@ final class AssetListInteractor: AssetListBaseInteractor {
 
         subscribeMultisigOperationsIfNeeded()
         super.setup()
+        applicationHandler.delegate = self
 
         eventCenter.add(observer: self, dispatchIn: .main)
 
@@ -212,6 +222,11 @@ private extension AssetListInteractor {
     }
 
     func provideAssetListModel() {
+        let priceIds = lastBuilderModel.groupListsByChain.values.joined().compactMap { asset in
+            (asset.totalAmount ?? 0) > 0 ? asset.chainAssetModel.asset.priceId : nil
+        }
+        priceRefreshProvider.updateDemand(Set(priceIds), for: selectedCurrency, owner: self)
+
         assetListModelObservable.state = .init(
             value: .init(
                 model: lastBuilderModel,
@@ -461,5 +476,11 @@ extension AssetListInteractor: WalletConnectDelegateOutputProtocol {
 
     func walletConnectDidChangeChains() {
         provideWalletConnectSessionsCount()
+    }
+}
+
+extension AssetListInteractor: ApplicationHandlerDelegate {
+    func didReceiveWillEnterForeground(notification _: Notification) {
+        priceRefreshProvider.refreshPricesIfStale(for: selectedCurrency)
     }
 }

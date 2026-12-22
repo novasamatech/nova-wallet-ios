@@ -89,7 +89,6 @@ protocol SwapSetupInteractorOutputProtocol: SwapBaseInteractorOutputProtocol {
     func didReceive(maxFeeEstimate: AssetExchangeFee, for quoteArgs: AssetConversion.QuoteArgs)
     func didReceive(selectedCurrency: Currency)
     func didReceiveSwapHistory(hasRunningExchange: Bool)
-    func didReceive(price: PriceData?, priceId: AssetModel.PriceId)
 }
 
 protocol SwapSetupWireframeProtocol: SwapBaseWireframeProtocol,

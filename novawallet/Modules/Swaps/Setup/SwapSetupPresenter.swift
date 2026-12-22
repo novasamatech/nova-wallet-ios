@@ -360,20 +360,6 @@ final class SwapSetupPresenter: SwapBasePresenter {
         handleNewFee(fee, feeChainAssetId: feeChainAssetId)
     }
 
-    override func handleNewPrice(_: PriceData?, priceId: AssetModel.PriceId) {
-        if payChainAsset?.asset.priceId == priceId {
-            providePayInputPriceViewModel()
-        }
-
-        if receiveChainAsset?.asset.priceId == priceId {
-            provideReceiveInputPriceViewModel()
-        }
-
-        if feeChainAsset?.asset.priceId == priceId {
-            provideFeeViewModel()
-        }
-    }
-
     override func handleNewBalance(_: AssetBalance?, for chainAsset: ChainAssetId) {
         if receiveChainAsset?.chainAssetId == chainAsset {
             provideReceiveTitle()
@@ -704,6 +690,12 @@ extension SwapSetupPresenter {
 extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     func setup() {
         trackScreenOpened()
+
+        priceStore.observePrices(for: self) { [weak self] in
+            self?.providePayInputPriceViewModel()
+            self?.provideReceiveInputPriceViewModel()
+            self?.provideFeeViewModel()
+        }
 
         updateViews()
 

@@ -149,7 +149,7 @@ struct SwapSetupViewFactory {
                 logger: Logger.shared
             ),
             currencyManager: currencyManager,
-            refreshPrices: PriceProviderFactory.shared.refreshPricesIfStale,
+            priceRefreshProvider: PriceProviderFactory.shared,
             selectedWallet: selectedWallet,
             operationQueue: operationQueue,
             logger: Logger.shared

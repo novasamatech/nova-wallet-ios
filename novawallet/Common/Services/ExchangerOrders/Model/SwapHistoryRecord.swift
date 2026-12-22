@@ -65,6 +65,7 @@ struct SwapHistoryLeg: Codable, Equatable {
 
     let assetOut: ChainAssetId
     let label: Label
+    var networkFees: [ChainAssetId: Balance]?
 }
 
 enum ExchangerLocalPhase: String {
@@ -113,7 +114,24 @@ extension SwapHistoryRecord: Identifiable {
     var balanceChainIds: Set<ChainModel.Id> {
         let endpoints = [payChainAssetId, receiveChainAssetId, feeChainAssetId]
 
-        return Set((endpoints + legs.map(\.assetOut)).map(\.chainId))
+        let route = Set((endpoints + legs.map(\.assetOut)).map(\.chainId))
+        return route.union(networkFeeAmounts.keys.map(\.chainId))
+    }
+
+    var networkFeeAmounts: [ChainAssetId: Balance] {
+        let amounts = legs.reduce(into: [ChainAssetId: Balance]()) { result, leg in
+            guard let fees = leg.networkFees else { return }
+
+            for (id, amount) in fees where amount > 0 {
+                result[id, default: 0] += amount
+            }
+        }
+
+        if amounts.isEmpty, let networkFee {
+            return [feeChainAssetId: networkFee]
+        }
+
+        return amounts
     }
 }
 

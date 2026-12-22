@@ -302,16 +302,17 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         ) { [weak self] result in
             switch result {
             case let .success(fee):
-                self?.basePresenter?.didReceive(
-                    fee: fee,
-                    feeChainAssetId: fee.feeAssetId
-                )
+                self?.provideFee(fee)
             case let .failure(error):
                 self?.basePresenter?.didReceive(
                     baseError: .fetchFeeFailed(error, feeAsset.chainAssetId)
                 )
             }
         }
+    }
+
+    func provideFee(_ fee: AssetExchangeFee) {
+        basePresenter?.didReceive(fee: fee, feeChainAssetId: fee.feeAssetId)
     }
 
     func chainAccountResponse(for chainAsset: ChainAsset) -> ChainAccountResponse? {

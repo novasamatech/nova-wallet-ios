@@ -90,6 +90,10 @@ extension SwapRouteDetailsPresenter: SwapRouteDetailsPresenterProtocol {
             observable.addObserver(with: self, queue: .main) { [weak self] _, _ in
                 self?.provideViewModel()
             }
+        } else {
+            viewModelFactory.priceStore.observePrices(for: self) { [weak self] in
+                self?.provideViewModel()
+            }
         }
 
         provideViewModel()

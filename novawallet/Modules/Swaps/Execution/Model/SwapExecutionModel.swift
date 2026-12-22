@@ -9,7 +9,7 @@ struct SwapExecutionModel {
 }
 
 extension SwapExecutionModel {
-    func totalFeeInFeeAsset(priceStore: AssetExchangePriceStoring) -> Balance {
+    func totalFeeInFeeAsset(priceStore: AssetExchangePriceStoring) -> Balance? {
         fee.totalInFeeAsset(feeAsset, matching: quote.metaOperations, priceStore: priceStore)
     }
 }

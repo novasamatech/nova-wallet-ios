@@ -40,15 +40,21 @@ class SwapBasePresenter {
     }
 
     var payAssetPriceData: PriceData? {
-        getPayChainAsset().flatMap { priceStore.fetchPrice(for: $0.chainAssetId) }
+        getPayChainAsset().flatMap { priceStore.displayPrice(for: $0.chainAssetId) }
     }
 
     var receiveAssetPriceData: PriceData? {
-        getReceiveChainAsset().flatMap { priceStore.fetchPrice(for: $0.chainAssetId) }
+        getReceiveChainAsset().flatMap { priceStore.displayPrice(for: $0.chainAssetId) }
     }
 
-    var feeAssetPriceData: PriceData? {
-        getFeeChainAsset().flatMap { priceStore.fetchPrice(for: $0.chainAssetId) }
+    func networkFeeViewModel(
+        using factory: SwapBaseViewModelFactoryProtocol,
+        locale: Locale
+    ) -> LoadableViewModelState<NetworkFeeInfoViewModel> {
+        guard let operations = quote?.metaOperations, let fee else { return .loading }
+
+        let total = fee.displayTotal(matching: operations, priceStore: priceStore)
+        return .loaded(value: factory.feeViewModel(total: total, locale: locale))
     }
 
     var assetBalanceExistences: [ChainAssetId: AssetBalanceExistence] = [:]
@@ -269,8 +275,6 @@ class SwapBasePresenter {
     ) {}
 
     func handleUnchangedFee(_: AssetExchangeFee, feeChainAssetId _: ChainAssetId?) {}
-
-    func handleNewPrice(_: PriceData?, priceId _: AssetModel.PriceId) {}
 
     func handleNewBalance(_: AssetBalance?, for _: ChainAssetId) {}
 

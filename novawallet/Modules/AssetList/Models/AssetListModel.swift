@@ -1,5 +1,6 @@
 import BigInt
 
+typealias AssetListExternalBalanceResults = [ChainAssetId: Result<[ExternalAssetBalance], Error>]
 typealias AssetListModelObservable = Observable<NotEqualWrapper<AssetListModel>>
 
 struct AssetListModel {
@@ -12,7 +13,7 @@ struct AssetListModel {
     let allChains: [ChainModel.Id: ChainModel]
     let balances: [ChainAssetId: Result<AssetBalance, Error>]
     let balanceResults: [ChainAssetId: Result<BigUInt, Error>]
-    let externalBalances: Result<[ChainAssetId: [ExternalAssetBalance]], Error>?
+    let externalBalances: AssetListExternalBalanceResults?
     let chainsIncludingHidden: [ChainModel.Id: ChainModel]
     let visibility: AssetVisibility?
     let visibilityPreferences: VisibilityPreferences?
@@ -22,7 +23,7 @@ struct AssetListModel {
         balances: [ChainAssetId: Result<AssetBalance, Error>] = [:],
         balanceResults: [ChainAssetId: Result<BigUInt, Error>] = [:],
         allChains: [ChainModel.Id: ChainModel] = [:],
-        externalBalances: Result<[ChainAssetId: [ExternalAssetBalance]], Error>? = nil,
+        externalBalances: AssetListExternalBalanceResults? = nil,
         chainsIncludingHidden: [ChainModel.Id: ChainModel] = [:],
         visibility: AssetVisibility? = nil,
         visibilityPreferences: VisibilityPreferences? = nil
