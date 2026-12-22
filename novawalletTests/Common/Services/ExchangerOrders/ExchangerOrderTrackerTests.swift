@@ -76,7 +76,7 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         let loaded = [list.expectRecords([later, earlier]), details.expectRecords([earlier])]
         listInteractor.setup()
         detailsInteractor.setup()
-        wait(for: loaded, timeout: 5)
+        wait(for: loaded + [list.priceLoaded, details.priceLoaded], timeout: 5)
         XCTAssertEqual(list.lostOrderIds, [earlier.localId, later.localId])
         XCTAssertEqual(details.lostOrderIds, [earlier.localId])
 
@@ -298,12 +298,25 @@ private extension ExchangerOrderTrackerTests {
         tracker: ExchangerOrderTracker,
         output: HistoryOutput
     ) -> SwapHistoryInteractor {
+        // Exercise price subscription teardown when the detail record disappears.
+        let asset = ChainModelGenerator.generateAssetWithId(0, priceId: "dot")
+        let chain = ChainModelGenerator.generateChain(assets: [asset], defaultChainId: "hydration", addressPrefix: 0)
+        let prices = PriceProviderFactoryStub()
+        prices.priceHistoryProvider = AnySingleValueProvider(SingleValueProvider<PriceHistory>(
+            targetIdentifier: "dot",
+            source: AnySingleValueProviderSource(fetch: {
+                .createWithResult(PriceHistory(currencyId: Currency.usd.id, items: []))
+            }),
+            repository: AnyDataProviderRepository(DataProviderRepositoryStub<SingleValueProviderObject>(models: [])),
+            updateTrigger: DataProviderEventTrigger.onAddObserver,
+            serialSyncQueue: .main
+        ))
         let interactor = SwapHistoryInteractor(
             recordId: recordId,
             itemsObserver: SwapHistoryItemsObserver(subscriptionFactory: historyFactory, logger: Logger.shared),
             orderTracker: tracker,
-            chainRegistry: MockChainRegistryProtocol().applyDefault(for: []),
-            priceLocalSubscriptionFactory: PriceProviderFactoryStub(),
+            chainRegistry: MockChainRegistryProtocol().applyDefault(for: [chain]),
+            priceLocalSubscriptionFactory: prices,
             metaId: metaId,
             currencyManager: CurrencyManagerStub()
         )
@@ -389,6 +402,7 @@ private extension ExchangerOrderTrackerTests {
 }
 
 private final class HistoryOutput: SwapHistoryInteractorOutputProtocol {
+    let priceLoaded = XCTestExpectation(description: "History price loaded")
     private var onRecords: (([SwapHistoryRecord]) -> Void)?
     private(set) var lostOrderIds = Set<UUID>()
 
@@ -406,7 +420,11 @@ private final class HistoryOutput: SwapHistoryInteractorOutputProtocol {
         onRecords?(model.records)
     }
 
-    func didReceive(prices _: SwapHistoryPrices) {}
+    func didReceive(prices: SwapHistoryPrices) {
+        if prices.calculators["dot"] != nil {
+            priceLoaded.fulfill()
+        }
+    }
 
     func didReceive(lostOrderIds: Set<UUID>) {
         self.lostOrderIds = lostOrderIds
