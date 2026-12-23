@@ -3,7 +3,7 @@ import NovaAnalytics
 import NovaModuleSeam
 import Operation_iOS
 
-// Settlement and deposit monitoring finish independently. Only the analytics callback waits.
+// Settlement and deposit monitoring finish independently. Only the swap result waits.
 final class ExchangerOrderOutcomes {
     static let shared = ExchangerOrderOutcomes()
 
@@ -107,32 +107,34 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
         createSwapEvent(AnalyticsEvent.swapExchangerDepositSent)
     }
 
-    func deliverFinalEvents(for order: ExchangerOrderRecord, send: @escaping ([AnalyticsEvent]) -> Void) {
+    func deliverFinalEvents(for order: ExchangerOrderRecord, send: @escaping (AnalyticsEvent) -> Void) {
         guard let status = SwapExchangerOrderStatus(rawValue: order.state.rawValue) else {
             return
         }
 
         let duration = order.tracked.analyticsDuration
 
-        let finalEvent = swap.map {
-            AnalyticsEvent.swapExchangerOrderFinal(
-                assetIn: $0.pay.asset,
-                assetOut: $0.receive.asset,
-                networkIn: $0.pay.network,
-                networkOut: $0.receive.network,
-                amountBucket: $0.amountBucket,
+        if let swap {
+            let finalEvent = AnalyticsEvent.swapExchangerOrderFinal(
+                assetIn: swap.pay.asset,
+                assetOut: swap.receive.asset,
+                networkIn: swap.pay.network,
+                networkOut: swap.receive.network,
+                amountBucket: swap.amountBucket,
                 duration: duration,
                 status: status,
                 routeKind: routeKind
             )
+            send(finalEvent)
         }
 
         let swapResult = createSwapResultEvent(for: status, duration: duration)
 
         outcomes.settle(recordId, persisted: order.localPhase) { phase in
             // A rejected deposit reports its failure through SwapExecutionAnalytics.
-            let result = phase == .depositFailed ? nil : swapResult
-            send([finalEvent, result].compactMap { $0 })
+            if phase != .depositFailed, let swapResult {
+                send(swapResult)
+            }
         }
     }
 }
@@ -258,9 +260,7 @@ final class ExchangerSettlementAnalytics: AnalyticsTracking, ExchangerOrderSettl
             let analytics = (try? result.get())
                 ?? ExchangerOrderAnalytics(record: record, payChainAsset: nil, receiveChainAsset: nil)
 
-            analytics.deliverFinalEvents(for: order) { events in
-                events.forEach { self.trackAnalytics($0) }
-            }
+            analytics.deliverFinalEvents(for: order, send: self.trackAnalytics)
         }
     }
 }
