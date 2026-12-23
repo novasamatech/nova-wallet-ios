@@ -5090,6 +5090,8 @@
 		84953F682934C8A70033F47D /* EtherscanERC20HistoryInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84953F672934C8A70033F47D /* EtherscanERC20HistoryInfo.swift */; };
 		84953F6A2934C9E20033F47D /* EtherscanERC20OperationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84953F692934C9E20033F47D /* EtherscanERC20OperationFactory.swift */; };
 		84953F6C2935E1A80033F47D /* UserAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84953F6B2935E1A80033F47D /* UserAgent.swift */; };
+		E8753F0812E624E888AC3FFF /* ConfigMirrorURLResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F5F9AE90635ACF64FCD8D8C /* ConfigMirrorURLResolver.swift */; };
+		03AA64E052AF2825F5AB3B55 /* ConfigMirrorFetchOperationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB573882824BCFF13AE1AC0 /* ConfigMirrorFetchOperationFactory.swift */; };
 		84953F6E2935E35D0033F47D /* EtherscanHistoryContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84953F6D2935E35D0033F47D /* EtherscanHistoryContext.swift */; };
 		84953F70293615D20033F47D /* AssetHistoryFactoryFacade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84953F6F293615D20033F47D /* AssetHistoryFactoryFacade.swift */; };
 		84953F72293630080033F47D /* AssetHistoryServiceType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84953F71293630080033F47D /* AssetHistoryServiceType.swift */; };
@@ -7351,6 +7353,7 @@
 		F5F74CD4110DB94902AA836A /* ParaStkRebondViewLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F21FBC9BE578A300A77E9C5 /* ParaStkRebondViewLayout.swift */; };
 		F63A83EA1CA85D7A43103098 /* DAppOperationConfirmViewFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BB7BFB2477E9F3893126931 /* DAppOperationConfirmViewFactory.swift */; };
 		F64C5FF96250F9A59875D7D6 /* ApplicationConfig+NovaAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A2E7A542BA8C0A6E34ADDAF /* ApplicationConfig+NovaAuth.swift */; };
+		7A9833340B424BE15E23B01D /* ApplicationConfig+ConfigMirror.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59280AC8ACD29DBFC552A0F2 /* ApplicationConfig+ConfigMirror.swift */; };
 		F652C0081A957CCE6266D204 /* ImportCloudPasswordWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7A6C0160599D75B208923D /* ImportCloudPasswordWireframe.swift */; };
 		F656EA6D54BF90FBBE6471D8 /* DAppBrowserTabListPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 707D69D7EC1BD4295192633F /* DAppBrowserTabListPresenter.swift */; };
 		F65CC130E018157C0778B074 /* DelegationListWireframe.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF16BF87D3DEA31E6003C969 /* DelegationListWireframe.swift */; };
@@ -7423,6 +7426,10 @@
 		FEED30000000000000000101 /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED30000000000000000001 /* PrivacyManifestTests.swift */; };
 		FEEDAA0000000000000000B2 /* AnalyticsAppWiringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDAA0000000000000000B1 /* AnalyticsAppWiringTests.swift */; };
 		FEEDAA0000000000000000D2 /* GlobalConfigProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDAA0000000000000000D1 /* GlobalConfigProviderTests.swift */; };
+		1F92B917517E40803E45DC04 /* ConfigMirrorURLResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A791F9AD28DE7E68012DB393 /* ConfigMirrorURLResolverTests.swift */; };
+		40336AD48AC9FC1E1F1CD588 /* ConfigMirrorImageSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D05319DC725F0F29C7F0C795 /* ConfigMirrorImageSourceTests.swift */; };
+		39ED263FB8A1920CFEAFA4B0 /* ConfigMirrorFetchOperationFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC7A28CFFBF499F583FCD8EF /* ConfigMirrorFetchOperationFactoryTests.swift */; };
+		E91B8D71BE7E131643482D76 /* ConfigMirrorStubURLProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69C29DEB1470FCAF25B1EE5E /* ConfigMirrorStubURLProtocol.swift */; };
 		FEEDAB0000000000000000A3 /* NovaAuth in Frameworks */ = {isa = PBXBuildFile; productRef = FEEDAB0000000000000000A2 /* NovaAuth */; };
 		FEEDAB0000000000000000C3 /* NovaAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = FEEDAB0000000000000000C2 /* NovaAnalytics */; };
 		FEEDD0000000000000000110 /* AnalyticsFacadeFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEDD0000000000000000010 /* AnalyticsFacadeFactory.swift */; };
@@ -7447,6 +7454,8 @@
 		19C50C7FF3B84ED78BB08D79 /* EvmRpcProxySocketEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17FA6351600489BB8F002BF /* EvmRpcProxySocketEngineTests.swift */; };
 		CAC1ED60FAF04D57AA7642FC /* ConnectionFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6921A2F67B44F2BA849DB44 /* ConnectionFactoryTests.swift */; };
 		F5467E84D0444C5F8C6D9410 /* EvmNativeSubscriptionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */; };
+		866C3591E625FF33D1A43055 /* ConfigMirrorImageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */; };
+		F8D64021158BEF41F08035A1 /* BannersUrlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802134EB9D1C165D14678F0A /* BannersUrlTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -10107,6 +10116,7 @@
 		39E4A6E114BBDB375D10D9EA /* HydraOmnipoolApi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HydraOmnipoolApi.swift; sourceTree = "<group>"; };
 		39FC8B18780C4B728378A731 /* SubtensorValidatorChainOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubtensorValidatorChainOperationFactory.swift; sourceTree = "<group>"; };
 		3A2E7A542BA8C0A6E34ADDAF /* ApplicationConfig+NovaAuth.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "ApplicationConfig+NovaAuth.swift"; sourceTree = "<group>"; };
+		59280AC8ACD29DBFC552A0F2 /* ApplicationConfig+ConfigMirror.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ApplicationConfig+ConfigMirror.swift"; sourceTree = "<group>"; };
 		3A46EE888D60C1538A0A3EFC /* NftDetailsProtocols.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NftDetailsProtocols.swift; sourceTree = "<group>"; };
 		3A4A0A15180F4C05A844BF10 /* EvmGiftBalanceQueryFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGiftBalanceQueryFactory.swift; sourceTree = "<group>"; };
 		DB1150262E564D0989B81427 /* EvmGiftPayoutOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmGiftPayoutOperationFactory.swift; sourceTree = "<group>"; };
@@ -12257,6 +12267,8 @@
 		84953F672934C8A70033F47D /* EtherscanERC20HistoryInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtherscanERC20HistoryInfo.swift; sourceTree = "<group>"; };
 		84953F692934C9E20033F47D /* EtherscanERC20OperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtherscanERC20OperationFactory.swift; sourceTree = "<group>"; };
 		84953F6B2935E1A80033F47D /* UserAgent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAgent.swift; sourceTree = "<group>"; };
+		0F5F9AE90635ACF64FCD8D8C /* ConfigMirrorURLResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMirrorURLResolver.swift; sourceTree = "<group>"; };
+		5EB573882824BCFF13AE1AC0 /* ConfigMirrorFetchOperationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMirrorFetchOperationFactory.swift; sourceTree = "<group>"; };
 		84953F6D2935E35D0033F47D /* EtherscanHistoryContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EtherscanHistoryContext.swift; sourceTree = "<group>"; };
 		84953F6F293615D20033F47D /* AssetHistoryFactoryFacade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetHistoryFactoryFacade.swift; sourceTree = "<group>"; };
 		84953F71293630080033F47D /* AssetHistoryServiceType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetHistoryServiceType.swift; sourceTree = "<group>"; };
@@ -14620,6 +14632,10 @@
 		FEED30000000000000000001 /* PrivacyManifestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyManifestTests.swift; sourceTree = "<group>"; };
 		FEEDAA0000000000000000B1 /* AnalyticsAppWiringTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsAppWiringTests.swift; sourceTree = "<group>"; };
 		FEEDAA0000000000000000D1 /* GlobalConfigProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalConfigProviderTests.swift; sourceTree = "<group>"; };
+		A791F9AD28DE7E68012DB393 /* ConfigMirrorURLResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMirrorURLResolverTests.swift; sourceTree = "<group>"; };
+		D05319DC725F0F29C7F0C795 /* ConfigMirrorImageSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMirrorImageSourceTests.swift; sourceTree = "<group>"; };
+		FC7A28CFFBF499F583FCD8EF /* ConfigMirrorFetchOperationFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMirrorFetchOperationFactoryTests.swift; sourceTree = "<group>"; };
+		69C29DEB1470FCAF25B1EE5E /* ConfigMirrorStubURLProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigMirrorStubURLProtocol.swift; sourceTree = "<group>"; };
 		FEEDD0000000000000000010 /* AnalyticsFacadeFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsFacadeFactory.swift; sourceTree = "<group>"; };
 		FEEDD0000000000000000011 /* AnalyticsFacadeFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsFacadeFactoryTests.swift; sourceTree = "<group>"; };
 		FF0B2F6606379CE52A1BA410 /* HydraFeeOraclePriceCalculator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HydraFeeOraclePriceCalculator.swift; sourceTree = "<group>"; };
@@ -14637,6 +14653,8 @@
 		F17FA6351600489BB8F002BF /* EvmRpcProxySocketEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmRpcProxySocketEngineTests.swift; sourceTree = "<group>"; };
 		B6921A2F67B44F2BA849DB44 /* ConnectionFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionFactoryTests.swift; sourceTree = "<group>"; };
 		6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmNativeSubscriptionManagerTests.swift; sourceTree = "<group>"; };
+		34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConfigMirrorImageSource.swift"; sourceTree = "<group>"; };
+		802134EB9D1C165D14678F0A /* BannersUrlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannersUrlTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -21897,10 +21915,22 @@
 			path = SubtensorStaking;
 			sourceTree = "<group>";
 		};
+		8A31C1ED1E6D1F44FCBA5D56 /* ConfigMirror */ = {
+			isa = PBXGroup;
+			children = (
+				A791F9AD28DE7E68012DB393 /* ConfigMirrorURLResolverTests.swift */,
+				D05319DC725F0F29C7F0C795 /* ConfigMirrorImageSourceTests.swift */,
+				FC7A28CFFBF499F583FCD8EF /* ConfigMirrorFetchOperationFactoryTests.swift */,
+				69C29DEB1470FCAF25B1EE5E /* ConfigMirrorStubURLProtocol.swift */,
+			);
+			path = ConfigMirror;
+			sourceTree = "<group>";
+		};
 		3F2839BD3CD74DFC806B7019 /* Network */ = {
 			isa = PBXGroup;
 			children = (
 				4E6359B16570F2E124CA73FB /* Exchanger */,
+				8A31C1ED1E6D1F44FCBA5D56 /* ConfigMirror */,
 				90D893CF46FE4A2D8A5BC95D /* Bittensor */,
 				6AC696AB8F7449D7BA5A8EF0 /* JSONRPC */,
 			);
@@ -26864,6 +26894,7 @@
 			children = (
 				849013D624A927E2008F705E /* ApplicationConfigs.swift */,
 				3A2E7A542BA8C0A6E34ADDAF /* ApplicationConfig+NovaAuth.swift */,
+				59280AC8ACD29DBFC552A0F2 /* ApplicationConfig+ConfigMirror.swift */,
 			);
 			path = Configs;
 			sourceTree = "<group>";
@@ -27604,10 +27635,21 @@
 			path = MainTabBar;
 			sourceTree = "<group>";
 		};
+		13E0FACADD9B597623228BDF /* ConfigMirror */ = {
+			isa = PBXGroup;
+			children = (
+				0F5F9AE90635ACF64FCD8D8C /* ConfigMirrorURLResolver.swift */,
+				5EB573882824BCFF13AE1AC0 /* ConfigMirrorFetchOperationFactory.swift */,
+				34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */,
+			);
+			path = ConfigMirror;
+			sourceTree = "<group>";
+		};
 		8490150124AB6BEA008F705E /* Network */ = {
 			isa = PBXGroup;
 			children = (
 				AF3FA6B1E516B7D343E983EA /* Exchanger */,
+				13E0FACADD9B597623228BDF /* ConfigMirror */,
 				3DB3C0C3D87A4A24AC1B6244 /* Auth */,
 				37FE7B12BB364FD781FB7463 /* Bittensor */,
 				2DD83BC12E420C1C00E83B4C /* IPAddressProvider */,
@@ -28414,9 +28456,18 @@
 			path = Preimage;
 			sourceTree = "<group>";
 		};
+		F25B9EF3ECF60B9711A919D6 /* Banners */ = {
+			isa = PBXGroup;
+			children = (
+				802134EB9D1C165D14678F0A /* BannersUrlTests.swift */,
+			);
+			path = Banners;
+			sourceTree = "<group>";
+		};
 		84B7C680289BFA78001A3566 /* Modules */ = {
 			isa = PBXGroup;
 			children = (
+				F25B9EF3ECF60B9711A919D6 /* Banners */,
 				05FEF11D0AA427172EE4888A /* TransactionHistory */,
 				A5C100000000000000000202 /* AnalyticsConsentScreen */,
 				A5C200000000000000000202 /* AnalyticsPrivacy */,
@@ -35204,6 +35255,9 @@
 				845B08012918406A005785D3 /* Gov2ActionOperationFactory.swift in Sources */,
 				88B1C34229BA046000DCA101 /* StakingRebagConfirmError.swift in Sources */,
 				84953F6C2935E1A80033F47D /* UserAgent.swift in Sources */,
+				E8753F0812E624E888AC3FFF /* ConfigMirrorURLResolver.swift in Sources */,
+				03AA64E052AF2825F5AB3B55 /* ConfigMirrorFetchOperationFactory.swift in Sources */,
+				866C3591E625FF33D1A43055 /* ConfigMirrorImageSource.swift in Sources */,
 				2D0985E62EE2BEC3007A5E54 /* PVSecretScanMatcher.swift in Sources */,
 				84906FEC28AFD23B0049B57D /* LoadableStackActionCell.swift in Sources */,
 				8487010A2907055900F2C0C3 /* ReferendumTimelineViewModelFactory.swift in Sources */,
@@ -35614,6 +35668,7 @@
 				0CA7CEFA2CE13126004328F2 /* TokenDepositEventMatcherFactory.swift in Sources */,
 				849013DC24A927E2008F705E /* ApplicationConfigs.swift in Sources */,
 				F64C5FF96250F9A59875D7D6 /* ApplicationConfig+NovaAuth.swift in Sources */,
+				7A9833340B424BE15E23B01D /* ApplicationConfig+ConfigMirror.swift in Sources */,
 				2DDC720F2E7A1C1A00480C6F /* AssetListAssetBalanceLabel.swift in Sources */,
 				84DA03DB275A31B500E8B326 /* DAppListHeaderView.swift in Sources */,
 				84ACEBFA261E684A00AAE665 /* WalletHistoryFilter.swift in Sources */,
@@ -41592,6 +41647,11 @@
 				FEEDD0000000000000000111 /* AnalyticsFacadeFactoryTests.swift in Sources */,
 				FEEDAA0000000000000000B2 /* AnalyticsAppWiringTests.swift in Sources */,
 				FEEDAA0000000000000000D2 /* GlobalConfigProviderTests.swift in Sources */,
+				1F92B917517E40803E45DC04 /* ConfigMirrorURLResolverTests.swift in Sources */,
+				40336AD48AC9FC1E1F1CD588 /* ConfigMirrorImageSourceTests.swift in Sources */,
+				39ED263FB8A1920CFEAFA4B0 /* ConfigMirrorFetchOperationFactoryTests.swift in Sources */,
+				E91B8D71BE7E131643482D76 /* ConfigMirrorStubURLProtocol.swift in Sources */,
+				F8D64021158BEF41F08035A1 /* BannersUrlTests.swift in Sources */,
 				0F9122F579FF4871B1379387 /* BittensorApiDecimalTests.swift in Sources */,
 				09008728FBB34750884450BD /* SubtensorSubnetCatalogueOperationFactoryTests.swift in Sources */,
 				70E195DB466646438C57904A /* SubtensorValidatorPresetOperationFactoryTests.swift in Sources */,

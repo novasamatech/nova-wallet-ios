@@ -42,15 +42,12 @@ private extension AHMInfoRepository {
     }
 
     func createFetchAllWrapper() -> CompoundOperationWrapper<[AHMRemoteData]> {
-        let fetchOperation = fetchOperationFactory.fetchOperation()
-        let cacheUpdateOperation = createCacheUpdateOperation(dependingOn: fetchOperation)
+        let fetchWrapper = fetchOperationFactory.createWrapper()
+        let cacheUpdateOperation = createCacheUpdateOperation(dependingOn: fetchWrapper.targetOperation)
 
-        cacheUpdateOperation.addDependency(fetchOperation)
+        cacheUpdateOperation.addDependency(fetchWrapper.targetOperation)
 
-        return CompoundOperationWrapper(
-            targetOperation: cacheUpdateOperation,
-            dependencies: [fetchOperation]
-        )
+        return fetchWrapper.insertingTail(operation: cacheUpdateOperation)
     }
 
     func createCacheUpdateOperation(

@@ -47,7 +47,7 @@ private extension BannersLocalizationFactory {
             filePathComponent
         ]
 
-        return pathComponents.reduce(URL(string: bannersContentPath)) { $0?.appending(path: $1) }
+        return pathComponents.reduce(URL(string: bannersContentPath)) { $0?.appendingPathComponent($1) }
     }
 
     func createSingleBannerMapWrapper(
@@ -117,15 +117,15 @@ extension BannersLocalizationFactory: BannersLocalizationFactoryProtocol {
             return .createWithError(BannersLocalizationFetchErrors.badURL)
         }
 
-        let fetchOperation: BaseOperation<BannersLocalizedResourcesResponse>
-        fetchOperation = fetchOperationFactory.createFetchOperation(from: url)
+        let fetchWrapper: CompoundOperationWrapper<BannersLocalizedResourcesResponse> = fetchOperationFactory
+            .createFetchWrapper(from: url)
 
         let mapOperation = createMapWrapper(
-            dependingOn: fetchOperation,
+            dependingOn: fetchWrapper.targetOperation,
             availableWidth: availableWidth
         )
 
-        mapOperation.addDependency(fetchOperation)
+        mapOperation.addDependency(fetchWrapper.targetOperation)
 
         let resultOperation = ClosureOperation<BannersLocalizedResources> {
             let mappedResources = try mapOperation.extractNoCancellableResultData()
@@ -137,7 +137,7 @@ extension BannersLocalizationFactory: BannersLocalizationFactoryProtocol {
 
         return CompoundOperationWrapper(
             targetOperation: resultOperation,
-            dependencies: [fetchOperation, mapOperation]
+            dependencies: fetchWrapper.allOperations + [mapOperation]
         )
     }
 }

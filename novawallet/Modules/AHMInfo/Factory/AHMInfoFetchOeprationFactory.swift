@@ -2,7 +2,7 @@ import Foundation
 import Operation_iOS
 
 protocol AHMInfoFetchOperationFactoryProtocol {
-    func fetchOperation() -> BaseOperation<[AHMRemoteData]>
+    func createWrapper() -> CompoundOperationWrapper<[AHMRemoteData]>
 }
 
 final class AHMInfoFetchOperationFactory: BaseFetchOperationFactory {
@@ -27,10 +27,10 @@ private extension AHMInfoFetchOperationFactory {
 // MARK: - AHMInfoFetchOperationFactoryProtocol
 
 extension AHMInfoFetchOperationFactory: AHMInfoFetchOperationFactoryProtocol {
-    func fetchOperation() -> BaseOperation<[AHMRemoteData]> {
+    func createWrapper() -> CompoundOperationWrapper<[AHMRemoteData]> {
         guard let url = createURL() else { return .createWithError(NetworkBaseError.invalidUrl) }
 
-        return createFetchOperation(from: url)
+        return createFetchWrapper(from: url)
     }
 }
 
