@@ -284,6 +284,8 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
     }
 
     func selectLoadingRow() {
+        guard routeUniverse?.isEmpty != true else { return }
+
         interactor.refreshRoutes()
     }
 

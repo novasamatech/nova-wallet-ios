@@ -110,8 +110,9 @@ private extension SwapTokenSelectInteractor {
                     provideRouteUniverse(chainAssetIds)
                 }
             case let .failure(error):
-                if error is AssetExchangeRouteLoadFailure {
+                if let failure = error as? AssetExchangeRouteLoadFailure {
                     presenter?.didReceive(routeUniverse: nil, chains: [:])
+                    if failure === reportedRouteFailure, lastRouteFailure == nil { return }
                 }
 
                 lastRouteFailure = error
@@ -123,14 +124,16 @@ private extension SwapTokenSelectInteractor {
     }
 
     func provideRouteUniverse(_ chainAssetIds: Set<ChainAssetId>) {
-        lastRouteFailure = nil
-
         let chains = Set(chainAssetIds.map(\.chainId)).reduce(into: [ChainModel.Id: ChainModel]()) {
             $0[$1] = self.chainRegistry.getChain(for: $1)
         }
 
         if !chainAssetIds.isEmpty {
             reportedRouteFailure = nil
+        }
+
+        if reportedRouteFailure == nil || !canReportRouteFailure {
+            lastRouteFailure = nil
         }
 
         presenter?.didReceive(routeUniverse: chainAssetIds, chains: chains)
