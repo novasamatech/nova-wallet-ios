@@ -1,5 +1,20 @@
 disabled_rules:
   - switch_case_alignment
+custom_rules:
+  no_provider_clear_in_deinit:
+    name: "Provider cleanup in deinit"
+    # Match the deinit keyword and report the first clear call inside it.
+    # The lookahead keeps intervening comments out of SwiftLint's syntax filter.
+    regex: |-
+      (?x) \bdeinit (?= \s*\{
+        (?: [^{}] | \{ [^{}]* \} )*? (?: \{ [^{}]*? )*?
+        (?<=[\n{;]) \h* (?:self\.)? (clear) \s*\(\s*
+        (?:singleValue|data|streamable)Provider \s*:
+      )
+    capture_group: 1
+    match_kinds: keyword
+    message: "Provider removal can retain self past deinit. Clear before resubscribing or let the weak observer expire."
+    severity: error
 excluded:
   - R.generated.swift
   - novawalletTests
