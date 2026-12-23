@@ -77,7 +77,6 @@ private extension SceneDelegate {
     }
 }
 
-// The app retains the queue across scene disconnections, just like its single wallet window.
 final class SceneActionQueue {
     private struct NotificationID: Hashable {
         let identifier: String
@@ -116,7 +115,6 @@ final class SceneActionQueue {
         NotificationCenter.default.removeObserver(self)
     }
 
-    // Both the app lock and feature PINs dismiss through AuthorizationPresentable.
     @objc private func modalAuthorizationDidFinish(_ notification: Notification) {
         if notification.object as? Bool == true {
             drain()
@@ -136,7 +134,6 @@ final class SceneActionQueue {
     }
 
     func sceneDidEnterBackground() {
-        // Cancel only scene navigation. Other services own their own pending work.
         sceneWillResignActive()
         pending.removeAll()
         received.removeAll()
@@ -166,7 +163,6 @@ final class SceneActionQueue {
         userInfo: [AnyHashable: Any],
         completion: () -> Void
     ) {
-        // Acknowledge every system callback even if its other delivery already queued the tap.
         defer { completion() }
         let id = NotificationID(identifier: identifier, date: date)
         guard received.insert(id).inserted else { return }

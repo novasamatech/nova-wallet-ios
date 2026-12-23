@@ -39,7 +39,6 @@ extension AnalyticsSessionTracker: AnalyticsSessionTracking {
     }
 
     public func startSession() {
-        // An explicit start after consent must replace any pre-consent timestamp.
         startSession(replacingCurrent: true)
     }
 
@@ -61,7 +60,6 @@ extension AnalyticsSessionTracker: AnalyticsSessionTracking {
 
 extension AnalyticsSessionTracker: ApplicationHandlerDelegate {
     public func didReceiveWillEnterForeground(notification _: Notification) {
-        // UIKit also enters the foreground immediately after initial scene setup.
         startSession(replacingCurrent: false)
     }
 

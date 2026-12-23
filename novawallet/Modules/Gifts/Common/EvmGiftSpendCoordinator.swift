@@ -355,7 +355,6 @@ extension EvmGiftSpendCoordinator {
                     return true
                 }
             } catch {
-                // Pruned history cannot disqualify an otherwise valid recovery.
                 if watching || wrapper.targetOperation.isCancelled { throw error }
             }
 
@@ -374,7 +373,6 @@ extension EvmGiftSpendCoordinator {
         }
 
         if let attempt = attempts[key] {
-            // A preflight check can find a prior payout while this submission owns the reservation.
             if !watching, attempt.transaction == nil { attempt.recovered = spend }
             mutex.unlock()
             return

@@ -289,7 +289,6 @@ private extension CoingeckoStreamableSource {
     }
 
     func scheduleRetry(afterRequest: Bool = false) {
-        // A failed endpoint can recover at any time. A partial batch can omit unsupported tokens forever.
         guard
             isApplicationActive || afterRequest,
             needsRetry, retryScheduler == nil, !cancellableStore.hasCall,

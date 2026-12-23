@@ -44,7 +44,6 @@ extension SwapSetupPresenter {
             return false
         }
 
-        // Max tracks the balance even before the first quote. Keep affordable background refreshes quiet.
         let requested = getQuoteArgs()?.amount ?? 0
 
         guard let quote else {

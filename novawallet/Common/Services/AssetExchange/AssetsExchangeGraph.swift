@@ -170,7 +170,6 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
             return false
         }
 
-        // Keep unresolved transfers and all possible in-chain swaps while metadata or pools are loading.
         let connections = xcmTransfers.reduce(into: [ChainModel.Id: Set<ChainModel.Id>]()) { result, entry in
             var targets = entry.value
             if entry.key.chainId != origin.chainId, let edges = model.connections[entry.key] {

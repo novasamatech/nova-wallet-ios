@@ -3,7 +3,6 @@ import Keystore_iOS
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    // Keep the single wallet session alive if UIKit disconnects and later reconnects its scene.
     var window: UIWindow?
 
     private(set) lazy var sceneActions = SceneActionQueue(
@@ -42,7 +41,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         rootWindow.makeKeyAndVisible()
 
-        // Root installs the URL handlers before Branch reads the first-launch flag.
         setupUrlHandling()
 
         markAppFirstTimeLaunchIfNeeded()

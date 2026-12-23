@@ -234,7 +234,6 @@ private extension SwapHistoryPatchMapper {
         if let storedStatus, SwapHistoryStatus(rawValue: storedStatus)?.isFinal == true {
             entity.status = storedStatus
 
-            // Late progress predates the failed exchange leg and cannot restore its pay asset.
             if storedStatus == SwapHistoryStatus.failed.rawValue, record.routeKind == .mixed {
                 entity.legs = storedLegs
             }

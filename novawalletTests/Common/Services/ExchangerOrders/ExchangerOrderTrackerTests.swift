@@ -298,7 +298,6 @@ private extension ExchangerOrderTrackerTests {
         tracker: ExchangerOrderTracker,
         output: HistoryOutput
     ) -> SwapHistoryInteractor {
-        // Exercise price subscription teardown when the detail record disappears.
         let asset = ChainModelGenerator.generateAssetWithId(0, priceId: "dot")
         let chain = ChainModelGenerator.generateChain(assets: [asset], defaultChainId: "hydration", addressPrefix: 0)
         let prices = PriceProviderFactoryStub()

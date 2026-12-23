@@ -86,7 +86,6 @@ final class SecuredApplicationHandlerProxy: ApplicationHandlerProtocol {
 
     @objc func didBecomeActiveHandler(notification: Notification) {
         delegate?.didReceiveDidBecomeActive?(notification: notification)
-        // Scene readiness must not wait for a feature PIN to complete the app lock's queue.
         onInactivityChecked?()
 
         securedLayer?.scheduleExecution { [weak self] isAuthorized in

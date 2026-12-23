@@ -13,7 +13,6 @@ final class ExchangerDepositSigner: SigningWrapperProtocol, ExchangerOrderApprov
     private var observer: NSObjectProtocol?
 
     init(_ local: SigningWrapper) {
-        // Each execution plan owns one deposit signer. Never share approval across attempts.
         signer = AuthorizeOnceSigningWrapper(
             signer: local,
             signaturesPerAuthorization: 1,

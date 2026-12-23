@@ -8,7 +8,6 @@ final class EvmGiftTransferSetupInteractor: EvmGiftTransferInteractor {
             return
         }
 
-        // A nonzero value exercises fresh-account gas even when the gift plus claim reserve exceeds the balance.
         super.estimateFee(for: amount.map { _ in 1 }, feeType: feeType)
     }
 }

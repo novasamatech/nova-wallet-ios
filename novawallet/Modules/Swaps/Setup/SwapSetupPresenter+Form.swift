@@ -283,7 +283,6 @@ extension SwapSetupPresenter {
         recordRouteRecovery(.onChain)
     }
 
-    // The failed quote may still be running against the graph from before recovery.
     private func recordRouteRecovery(_ scope: AssetExchangeQuoteScope) {
         guard let args = getQuoteArgs(), quote == nil else {
             return

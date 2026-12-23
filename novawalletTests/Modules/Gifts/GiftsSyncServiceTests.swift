@@ -236,7 +236,6 @@ extension GiftsSyncServiceTests {
 
 private extension GiftsSyncServiceTests {
     func assertNoSaveScheduled(file: StaticString = #filePath, line: UInt = #line, _ action: () -> Void) {
-        // Keep any unexpected save on the queue until the assertion has observed it.
         operationQueue.isSuspended = true
         defer { operationQueue.isSuspended = false }
 
@@ -285,7 +284,6 @@ private extension GiftsSyncServiceTests {
             source: AnyStreamableSource(EmptyStreamableSource()),
             repository: repository,
             observable: AnyDataProviderRepositoryObservable(DataProviderObservableStub()),
-            // Subscription reads must not affect assertions on the service's save queue.
             operationManager: OperationManager(operationQueue: OperationQueue())
         )
     }

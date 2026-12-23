@@ -107,7 +107,6 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
                 return nil
             }
 
-            // Pure EVM senders use only terminal exchanger edges. Hybrid chains can also use XCM.
             if chain.isPureEvm {
                 return availability.region == .available ? destinations.contains(destination) : nil
             }

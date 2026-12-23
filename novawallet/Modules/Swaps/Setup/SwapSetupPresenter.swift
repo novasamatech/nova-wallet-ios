@@ -922,7 +922,6 @@ extension SwapSetupPresenter: SwapSetupInteractorOutputProtocol {
             return
         }
 
-        // Without a sell amount, the pool refresh would fall back to buying and clear Max.
         if quoteArgs == nil, maxEvmTokenSellAmount == 0 {
             return
         }

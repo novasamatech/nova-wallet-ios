@@ -87,7 +87,6 @@ extension ExchangerOrderTracker: ExchangerOrderTracking {
         orderId: String,
         intent: NovaAuthDemandIntent
     ) -> CompoundOperationWrapper<ExchangerOrderStatus> {
-        // The tracker can outlive a removed wallet. Use only the key still present in history.
         let recordWrapper = store.createRecordWrapper(for: recordId)
         let statusWrapper = OperationCombiningService<ExchangerOrderStatus>.compoundNonOptionalWrapper(
             operationQueue: operationQueue

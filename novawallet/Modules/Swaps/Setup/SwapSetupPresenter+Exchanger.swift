@@ -7,8 +7,6 @@ extension SwapSetupPresenter {
         case insufficientBalance
     }
 
-    // Gas estimation simulates the full ERC-20 transfer from the wallet. Only the
-    // first step spends the current pay balance. Later steps receive their input en route.
     var exchangerFeeState: ExchangerFeeState {
         guard
             let quote,

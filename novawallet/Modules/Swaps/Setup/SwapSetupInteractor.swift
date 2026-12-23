@@ -217,7 +217,6 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         let hasExchangerEdges = flowState.hasExchangerEdges
         if hasExchangerEdges != hadExchangerEdges {
             hadExchangerEdges = hasExchangerEdges
-            // The queued request will already see the recovered graph at dispatch.
             if !hasExchangerEdges || pendingQuoteScope != .automatic {
                 presenter?.didChangeExchangerRoutes(available: hasExchangerEdges)
             }

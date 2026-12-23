@@ -137,7 +137,6 @@ private extension EvmGiftPayoutQuery {
         request(count) { next($0.wrappedValue) }
     }
 
-    // Nonce changes locate one candidate block. Only its transfer and matching receipt can prove a payout.
     func findRange(endingAt high: UInt64, nonce: BigUInt, distance: UInt64) {
         guard high > 0, distance <= Self.maximumDistance else { return finish(.success(nil)) }
 
@@ -173,7 +172,6 @@ private extension EvmGiftPayoutQuery {
             timeout: rpc.timeout
         )
         request(block) { result in
-            // An untracked reclaim can pay up to the face value, including to a self-claim destination.
             guard result.number == number, self.gift.amount > 0,
                   let transfer = result.transactions.last(where: {
                       $0.sender == self.gift.giftAccountId && $0.isNativeTransfer && $0.amount > self.gift.amount
