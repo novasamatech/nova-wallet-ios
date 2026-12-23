@@ -4,18 +4,23 @@ import Foundation_iOS
 @testable import novawallet
 
 final class TransactionHistoryPresenterTests: XCTestCase {
-    func testMigrationInfoFailureKeepsLoadingState() {
+    func testLoadingFollowsFetchingState() {
         // given
         let view = createView()
         let presenter = createPresenter(for: view)
 
         // when
-        presenter.didReceive(error: .ahmInfoFailed(CommonError.undefined))
+        presenter.didReceiveFetchingState(isComplete: false)
 
         // then
+        verify(view, times(1)).startLoading()
         verify(view, never()).stopLoading()
-        verify(view, never()).startLoading()
-        verify(view, never()).didReceive(viewModel: any())
+
+        // when
+        presenter.didReceiveFetchingState(isComplete: true)
+
+        // then
+        verify(view, times(1)).stopLoading()
     }
 
     func testHistoryFetchFailureStopsLoading() {
@@ -40,7 +45,6 @@ private extension TransactionHistoryPresenterTests {
         stub(view) { stub in
             when(stub.startLoading()).thenDoNothing()
             when(stub.stopLoading()).thenDoNothing()
-            when(stub.didReceive(viewModel: any())).thenDoNothing()
         }
 
         return view

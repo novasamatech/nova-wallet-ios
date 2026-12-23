@@ -1930,7 +1930,6 @@
 "ahm.info.feature.pay.fees" = "任意のトークンで手数料を支払う機能";
 "ahm.info.subtitle" = "Asset Hubが素晴らしい理由は？";
 "ahm.info.migration.info" = "移行は自動で行われ、アクションは不要です";
-"common.view" = "表示";
 "ahm.info.title" = "%@ から始める あなたの %@ 残高、ステーキングとガバナンスは %@ にあります";
 "ahm.info.feature.min.balance" = "最小残高が%1$lix低減されます\n（%2$@から%3$@へ）";
 "ahm.info.feature.fees" = "取引手数料が%1$lix低下します\n（%2$@から%3$@へ）";
@@ -1938,7 +1937,6 @@
 "ahm.info.feature.unified" = "％@、アセット、Staking、およびガバナンスへの統合アクセス";
 "ahm.info.history.info" = "古い取引履歴は％@で残ります";
 "ahm.info.notFound.error" = "移行情報が見つかりません";
-"ahm.info.alert.transaction.history.message" = "以前の％@ トランザクション履歴は％@で引き続き利用可能です";
 "ahm.info.in.progress.title" = "%@ の開始時点の %@ 残高、ステーキングとガバナンスは %@ 上にあります。これらの機能は最大24時間ご利用いただけない場合があります。";
 "common.rewards" = "報酬";
 "staking.validator.apy.percent" = "推定報酬 (%% APY)";

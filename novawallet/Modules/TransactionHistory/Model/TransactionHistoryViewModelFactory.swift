@@ -15,9 +15,8 @@ protocol TransactionHistoryViewModelFactoryProtocol {
         _ data: [TransactionHistoryItem],
         priceCalculator: TokenPriceCalculatorProtocol?,
         address: AccountAddress,
-        ahmInfo: AHMFullInfo?,
         locale: Locale
-    ) -> [TransactionHistorySectionModel]
+    ) -> [TransactionSectionModel]
 
     func formatHeader(date: Date, locale: Locale) -> String
 }
@@ -325,29 +324,16 @@ private extension TransactionHistoryViewModelFactory {
         }
         return R.string(preferredLanguages: locale.rLanguages).localizable.walletHistoryAmountDetails(price, time)
     }
+}
 
-    func createAHMHintModel(
-        ahmInfo: AHMFullInfo,
-        locale: Locale
-    ) -> HistoryAHMViewModel {
-        let actionTitle = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonView()
+// MARK: - TransactionHistoryViewModelFactoryProtocol
 
-        let message = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.ahmInfoAlertTransactionHistoryMessage(
-            ahmInfo.asset.symbol,
-            ahmInfo.sourceChain.name
-        )
-
-        return HistoryAHMViewModel(
-            message: message,
-            buttonTitle: actionTitle
-        )
+extension TransactionHistoryViewModelFactory: TransactionHistoryViewModelFactoryProtocol {
+    func formatHeader(date: Date, locale: Locale) -> String {
+        groupDateFormatter.value(for: locale).string(from: date)
     }
 
-    func createTransactionSections(
+    func createGroupModel(
         _ data: [TransactionHistoryItem],
         priceCalculator: TokenPriceCalculatorProtocol?,
         address: AccountAddress,
@@ -365,44 +351,6 @@ private extension TransactionHistoryViewModelFactory {
         return TransactionSectionModel.groupedByDay(items, calendar: calendar) {
             formatHeader(date: $0, locale: locale)
         }
-    }
-}
-
-// MARK: - TransactionHistoryViewModelFactoryProtocol
-
-extension TransactionHistoryViewModelFactory: TransactionHistoryViewModelFactoryProtocol {
-    func formatHeader(date: Date, locale: Locale) -> String {
-        groupDateFormatter.value(for: locale).string(from: date)
-    }
-
-    func createGroupModel(
-        _ data: [TransactionHistoryItem],
-        priceCalculator: TokenPriceCalculatorProtocol?,
-        address: AccountAddress,
-        ahmInfo: AHMFullInfo?,
-        locale: Locale
-    ) -> [TransactionHistorySectionModel] {
-        let hintModel: HistoryAHMViewModel? = if let ahmInfo {
-            createAHMHintModel(
-                ahmInfo: ahmInfo,
-                locale: locale
-            )
-        } else {
-            nil
-        }
-
-        let transactionSections = createTransactionSections(
-            data,
-            priceCalculator: priceCalculator,
-            address: address,
-            locale: locale
-        )
-
-        let ahmHintSections: [TransactionHistorySectionModel] = [hintModel]
-            .compactMap { $0 }
-            .map { .ahmHint(.ahmHint($0)) }
-
-        return ahmHintSections + transactionSections.map { .transaction($0) }
     }
 
     func createItemFromData(

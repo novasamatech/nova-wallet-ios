@@ -1,19 +1,9 @@
 import UIKit
 
-enum TransactionHistorySectionModel: Hashable {
-    case ahmHint(TransactionHistoryItemModel)
-    case transaction(TransactionSectionModel)
-}
-
-enum TransactionHistoryItemModel: Hashable {
-    case ahmHint(HistoryAHMViewModel)
-    case transaction(TransactionItemViewModel)
-}
-
 struct TransactionSectionModel: Hashable {
     let title: String
     let date: Date
-    let items: [TransactionHistoryItemModel]
+    let items: [TransactionItemViewModel]
 
     static func groupedByDay(
         _ items: [TransactionItemViewModel],
@@ -27,7 +17,7 @@ struct TransactionSectionModel: Hashable {
             TransactionSectionModel(
                 title: title(day),
                 date: day,
-                items: dayItems.sorted { $0.timestamp > $1.timestamp }.map { .transaction($0) }
+                items: dayItems.sorted { $0.timestamp > $1.timestamp }
             )
         }.sorted { $0.date > $1.date }
     }

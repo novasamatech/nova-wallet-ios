@@ -1930,7 +1930,6 @@
 "ahm.info.feature.pay.fees" = "Capacidad de pagar comisiones en cualquier token";
 "ahm.info.subtitle" = "¿Qué hace que Asset Hub sea increíble?";
 "ahm.info.migration.info" = "La migración se realiza automáticamente, no se necesita acción";
-"common.view" = "Ver";
 "ahm.info.title" = "A partir de %@ tu %@ saldo, la Participación y la Gobernanza están en %@";
 "ahm.info.feature.min.balance" = "Reducción del balance mínimo %1$lix\n(de %2$@ a %3$@)";
 "ahm.info.feature.fees" = "Comisiones de transacción %1$lix más bajas\n(de %2$@ a %3$@)";
@@ -1938,7 +1937,6 @@
 "ahm.info.feature.unified" = "Acceso unificado a %@, activos, staking y gobernanza";
 "ahm.info.history.info" = "El historial de transacciones anterior sigue en %@";
 "ahm.info.notFound.error" = "Información de migración no encontrada";
-"ahm.info.alert.transaction.history.message" = "Tu historial de transacciones anterior de %@ todavía está disponible en %@";
 "ahm.info.in.progress.title" = "A partir de %@ tu saldo de %@, el Staking y la Gobernanza estarán en %@. Es posible que estas funciones no estén disponibles durante un máximo de 24 horas.";
 "common.rewards" = "Recompensas";
 "staking.validator.apy.percent" = "Recompensa estimada (%% APY)";

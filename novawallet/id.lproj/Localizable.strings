@@ -1930,7 +1930,6 @@
 "ahm.info.feature.pay.fees" = "Kemampuan untuk membayar biaya dalam token apa pun";
 "ahm.info.subtitle" = "Apa yang membuat Asset Hub hebat?";
 "ahm.info.migration.info" = "Migrasi terjadi secara otomatis, tidak perlu tindakan";
-"common.view" = "Lihat";
 "ahm.info.title" = "Mulai dari %@ saldo %@ Anda, Staking dan Governance tersedia di %@";
 "ahm.info.feature.min.balance" = "%1$lix pengurangan saldo minimal\n(dari %2$@ ke %3$@)";
 "ahm.info.feature.fees" = "%1$lix biaya transaksi lebih rendah\n(dari %2$@ ke %3$@)";
@@ -1938,7 +1937,6 @@
 "ahm.info.feature.unified" = "Akses terpadu ke %@, aset, staking, dan tata kelola";
 "ahm.info.history.info" = "Riwayat transaksi lama tetap ada di %@";
 "ahm.info.notFound.error" = "Informasi migrasi tidak ditemukan";
-"ahm.info.alert.transaction.history.message" = "Riwayat transaksi %@ Anda sebelumnya masih tersedia di %@";
 "ahm.info.in.progress.title" = "Mulai %@ saldo %@ Anda, Staking dan Governance di %@. Fitur-fitur ini mungkin tidak tersedia hingga 24 jam.";
 "common.rewards" = "Hadiah";
 "staking.validator.apy.percent" = "Imbalan Estimasi (%% APY)";

@@ -32,7 +32,7 @@ final class TransactionHistoryViewController: UIViewController, ViewHolder, Empt
     private var originNavigationItemState: NavigationItemState?
     private var cleanNavigationItemState: NavigationItemState = .init(leftBarItem: .init())
 
-    private var viewModel: [TransactionHistorySectionModel] = []
+    private var viewModel: [TransactionSectionModel] = []
     private var isLoading: Bool = false
 
     private var compactInsets: UIEdgeInsets = .zero {
@@ -81,14 +81,8 @@ final class TransactionHistoryViewController: UIViewController, ViewHolder, Empt
         applyContentInsets(for: draggableState)
         rootView.tableView.delegate = self
         rootView.tableView.registerClassForCell(HistoryItemTableViewCell.self)
-        rootView.tableView.registerClassForCell(HistoryAHMTableViewCell.self)
-
-        dataSource = TransactionHistoryDataSource(
-            tableView: rootView.tableView,
-            ahmHintViewDelegate: self
-        )
+        dataSource = TransactionHistoryDataSource(tableView: rootView.tableView)
         rootView.tableView.dataSource = dataSource
-
         setupLocalization()
         setupHandlers()
         presenter.setup()
@@ -392,17 +386,12 @@ extension TransactionHistoryViewController: TransactionHistoryViewProtocol {
         reloadEmptyState(animated: false)
     }
 
-    func didReceive(viewModel: [TransactionHistorySectionModel]) {
+    func didReceive(viewModel: [TransactionSectionModel]) {
         self.viewModel = viewModel
-        var snapshot = NSDiffableDataSourceSnapshot<TransactionHistorySectionModel, TransactionHistoryItemModel>()
+        var snapshot = NSDiffableDataSourceSnapshot<TransactionSectionModel, TransactionItemViewModel>()
         snapshot.appendSections(viewModel)
         viewModel.forEach { section in
-            switch section {
-            case let .ahmHint(item):
-                snapshot.appendItems([item], toSection: section)
-            case let .transaction(sectionModel):
-                snapshot.appendItems(sectionModel.items, toSection: section)
-            }
+            snapshot.appendItems(section.items, toSection: section)
         }
         dataSource?.apply(snapshot, animatingDifferences: false)
         reloadEmptyState(animated: false)
@@ -414,37 +403,24 @@ extension TransactionHistoryViewController: UITableViewDelegate {
         Constants.cellHeight
     }
 
-    func tableView(_: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        guard case .transaction = dataSource?.snapshot().sectionIdentifiers[section] else {
-            return .zero
-        }
-
-        return Constants.sectionHeight
+    func tableView(_: UITableView, heightForHeaderInSection _: Int) -> CGFloat {
+        Constants.sectionHeight
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        let section = viewModel[indexPath.section]
-
-        switch section {
-        case let .transaction(sectionModel):
-            guard case let .transaction(item) = sectionModel.items[indexPath.row] else {
-                return
-            }
-            presenter.select(item: item)
-        case .ahmHint:
-            break
-        }
+        let item = viewModel[indexPath.section].items[indexPath.row]
+        presenter.select(item: item)
     }
 
     func tableView(_: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        guard case let .transaction(sectionModel) = dataSource?.snapshot().sectionIdentifiers[section] else {
+        guard let dataSource else {
             return nil
         }
 
         let headerView: TransactionHistoryHeaderView = .init(frame: .zero)
-        headerView.bind(title: sectionModel.title)
+        headerView.bind(title: dataSource.snapshot().sectionIdentifiers[section].title)
 
         return headerView
     }
@@ -523,14 +499,6 @@ extension TransactionHistoryViewController: EmptyStateDataSource {
 extension TransactionHistoryViewController: EmptyStateDelegate {
     var shouldDisplayEmptyState: Bool {
         dataSource?.snapshot().numberOfSections == 0 && isLoading == false
-    }
-}
-
-// MARK: - HistoryAHMViewDelegate
-
-extension TransactionHistoryViewController: HistoryAHMViewDelegate {
-    func didActionViewRelay() {
-        presenter.actionViewRelay()
     }
 }
 

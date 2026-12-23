@@ -5,7 +5,7 @@ import Operation_iOS
 
 final class AHMInfoTestSetup {
     let sourceChain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 0)
-    let destinationChain: ChainModel
+    let destinationChain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 0)
     let notMigratedChain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 0)
 
     let fetchOperationFactory = MockAHMInfoFetchOperationFactoryProtocol()
@@ -23,17 +23,7 @@ final class AHMInfoTestSetup {
 
     private(set) lazy var repository = AHMInfoRepository(fetchOperationFactory: fetchOperationFactory)
 
-    private(set) lazy var chainRegistry = MockChainRegistryProtocol().applyDefault(
-        for: [sourceChain, destinationChain, notMigratedChain]
-    )
-
     init() {
-        destinationChain = ChainModelGenerator.generateChain(
-            parentId: sourceChain.chainId,
-            generatingAssets: 2,
-            addressPrefix: 0
-        )
-
         let info = info
 
         stub(fetchOperationFactory) { stub in

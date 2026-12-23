@@ -172,7 +172,6 @@ sources = [
     "novawallet/Modules/AssetDetails/Container/ContainerProtocols.swift",
     "novawallet/Modules/TransactionHistory/TransactionHistoryProtocols.swift",
     "novawallet/Modules/TransactionHistory/Model/TransactionHistoryViewModelFactory.swift",
-    "novawallet/Modules/TransactionHistory/Service/TransactionHistoryFetcherFactory.swift",
 ]
 
 exclude = [

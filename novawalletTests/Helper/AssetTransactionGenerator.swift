@@ -4,7 +4,8 @@ import Foundation
 enum AssetTransactionGenerator {
     static func generateExtrinsic(
         for wallet: MetaAccountModel,
-        chainAsset: ChainAsset
+        chainAsset: ChainAsset,
+        timestamp: Int64 = Int64(Date().timeIntervalSince1970)
     ) -> TransactionHistoryItem {
         let hash = Data.random(of: 32)!.toHexWithPrefix()
         let source = TransactionHistoryItemSource.substrate
@@ -19,7 +20,7 @@ enum AssetTransactionGenerator {
             amountInPlank: String(Decimal(1).toSubstrateAmount(precision: chainAsset.assetDisplayInfo.assetPrecision)!),
             status: .success,
             txHash: hash,
-            timestamp: Int64(Date().timeIntervalSince1970),
+            timestamp: timestamp,
             fee: nil,
             feeAssetId: nil,
             blockNumber: 100, txIndex: 0,

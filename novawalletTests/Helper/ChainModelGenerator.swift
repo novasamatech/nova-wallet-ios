@@ -180,7 +180,6 @@ enum ChainModelGenerator {
 
     static func generateChain(
         defaultChainId: ChainModel.Id? = nil,
-        parentId: ChainModel.Id? = nil,
         generatingAssets count: Int,
         addressPrefix: ChainModel.AddressPrefix,
         assetPresicion: UInt16 = (9 ... 18).randomElement()!,
@@ -203,7 +202,6 @@ enum ChainModelGenerator {
         return generateChain(
             assets: assets,
             defaultChainId: defaultChainId,
-            parentId: parentId,
             addressPrefix: addressPrefix,
             assetPresicion: assetPresicion,
             hasStaking: hasStaking,
@@ -219,7 +217,6 @@ enum ChainModelGenerator {
     static func generateChain(
         assets: [AssetModel],
         defaultChainId: ChainModel.Id? = nil,
-        parentId: ChainModel.Id? = nil,
         addressPrefix: ChainModel.AddressPrefix,
         assetPresicion _: UInt16 = (9 ... 18).randomElement()!,
         hasStaking: Bool = false,
@@ -282,7 +279,7 @@ enum ChainModelGenerator {
 
         return ChainModel(
             chainId: chainId,
-            parentId: parentId,
+            parentId: nil,
             name: UUID().uuidString,
             assets: Set(assets),
             nodes: [node],

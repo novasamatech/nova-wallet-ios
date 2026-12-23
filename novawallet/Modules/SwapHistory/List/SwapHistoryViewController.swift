@@ -84,10 +84,7 @@ extension SwapHistoryViewController: UITableViewDataSource {
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell: HistoryItemTableViewCell = tableView.dequeueReusableCell(for: indexPath)
-
-        if case let .transaction(viewModel) = sections[indexPath.section].items[indexPath.row] {
-            cell.bind(transactionModel: viewModel)
-        }
+        cell.bind(transactionModel: sections[indexPath.section].items[indexPath.row])
 
         return cell
     }
@@ -111,10 +108,7 @@ extension SwapHistoryViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        guard case let .transaction(viewModel) = sections[indexPath.section].items[indexPath.row] else {
-            return
-        }
-
+        let viewModel = sections[indexPath.section].items[indexPath.row]
         presenter.selectItem(with: viewModel.identifier)
     }
 }
