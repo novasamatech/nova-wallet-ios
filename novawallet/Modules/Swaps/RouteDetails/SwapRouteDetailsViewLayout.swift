@@ -45,9 +45,9 @@ final class SwapRouteDetailsViewLayout: ScrollableContainerLayoutView {
         addArrangedSubview(exchangerTermsContainer)
     }
 
-    func setExchangerNoteVisible(_ isVisible: Bool) {
-        titleView.valueBottom.isHidden = isVisible
-        exchangerNoteLabel.isHidden = !isVisible
-        exchangerTermsContainer.isHidden = !isVisible
+    func setExchangerDetails(isExchange: Bool, isEstimate: Bool) {
+        titleView.valueBottom.isHidden = isExchange
+        exchangerNoteLabel.isHidden = !isExchange || !isEstimate
+        exchangerTermsContainer.isHidden = !isExchange
     }
 }

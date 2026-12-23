@@ -4,20 +4,14 @@ import UIKit_iOS
 final class SwapExecutionDetailsView: UIView {
     let tableView = StackTableView.createSwapReviewCard()
 
-    let rateCell: SwapReviewTextCell = .create {
-        $0.showsInfo = false
-        $0.isUserInteractionEnabled = false
-    }
+    let rateCell = SwapReviewTextCell()
 
     let routeCell: SwapReviewRouteCell = .create {
         $0.showsInfo = false
         $0.showsAccessory = true
     }
 
-    let totalFeeCell: SwapReviewTextCell = .create {
-        $0.showsInfo = false
-        $0.isUserInteractionEnabled = false
-    }
+    let totalFeeCell = SwapReviewTextCell()
 
     let exchangeIdCell: SwapReviewTextCell = .create {
         $0.showsInfo = false

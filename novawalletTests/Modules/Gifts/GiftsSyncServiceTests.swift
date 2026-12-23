@@ -202,14 +202,9 @@ extension GiftsSyncServiceTests {
         service.setup()
         service.handleAllGifts(result: .success([.insert(newItem: gift)]))
 
-        // Track initial operation count
-        let initialOperationCount = operationQueue.operationCount
-
-        // when
-        service.giftsTracker(mockStatusTracker, didReceive: .claimed, for: giftAccountId)
-
-        // then - no new operations should be added
-        XCTAssertEqual(operationQueue.operationCount, initialOperationCount)
+        assertNoSaveScheduled {
+            service.giftsTracker(mockStatusTracker, didReceive: .claimed, for: giftAccountId)
+        }
     }
 
     func testStatusTrackerDelegate_StatusDetermined_DoesNotUpdateWhenStatusSame() {
@@ -220,13 +215,9 @@ extension GiftsSyncServiceTests {
         service.setup()
         service.handleAllGifts(result: .success([.insert(newItem: gift)]))
 
-        let initialOperationCount = operationQueue.operationCount
-
-        // when
-        service.giftsTracker(mockStatusTracker, didReceive: .pending, for: giftAccountId)
-
-        // then - no save operation triggered
-        XCTAssertEqual(operationQueue.operationCount, initialOperationCount)
+        assertNoSaveScheduled {
+            service.giftsTracker(mockStatusTracker, didReceive: .pending, for: giftAccountId)
+        }
     }
 
     func testStatusTrackerDelegate_StatusDetermined_UnknownGift_DoesNothing() {
@@ -235,19 +226,24 @@ extension GiftsSyncServiceTests {
 
         service.setup()
 
-        let initialOperationCount = operationQueue.operationCount
-
-        // when
-        service.giftsTracker(mockStatusTracker, didReceive: .claimed, for: unknownAccountId)
-
-        // then - no save operation triggered
-        XCTAssertEqual(operationQueue.operationCount, initialOperationCount)
+        assertNoSaveScheduled {
+            service.giftsTracker(mockStatusTracker, didReceive: .claimed, for: unknownAccountId)
+        }
     }
 }
 
 // MARK: - Helpers
 
 private extension GiftsSyncServiceTests {
+    func assertNoSaveScheduled(file: StaticString = #filePath, line: UInt = #line, _ action: () -> Void) {
+        operationQueue.isSuspended = true
+        defer { operationQueue.isSuspended = false }
+
+        action()
+
+        XCTAssertEqual(operationQueue.operationCount, 0, file: file, line: line)
+    }
+
     func setupDefaultStubs() {
         stub(mockStatusTracker) { stub in
             when(stub.delegate.set(any())).thenDoNothing()
@@ -288,7 +284,7 @@ private extension GiftsSyncServiceTests {
             source: AnyStreamableSource(EmptyStreamableSource()),
             repository: repository,
             observable: AnyDataProviderRepositoryObservable(DataProviderObservableStub()),
-            operationManager: OperationManager(operationQueue: operationQueue)
+            operationManager: OperationManager(operationQueue: OperationQueue())
         )
     }
 }

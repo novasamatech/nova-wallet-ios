@@ -336,6 +336,8 @@ class SingleToMultiassetUserMigrationTests: XCTestCase {
 
         semaphore.wait()
 
+        try dbService.close()
+
         try accounts.forEach { account in
             try keystore.saveKey(account.privateKey, with: KeystoreTag.secretKeyTagForAddress(account.address))
 

@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaAuth
 import Operation_iOS
 
 final class ExchangerOrderTracker {
@@ -18,7 +19,7 @@ final class ExchangerOrderTracker {
     private var scheduler: SchedulerProtocol?
     private var isActivated = false
     private var isAppActive = false
-    private var orders: [UUID: ExchangerOrderRecord] = [:]
+    private var orders: [UUID: Check] = [:]
     private var pendingDeposits: [UUID: String] = [:]
     private var checkingIds: Set<UUID> = []
     private var settledIds: Set<UUID> = []
@@ -81,6 +82,29 @@ extension ExchangerOrderTracker: ExchangerOrderTracking {
         intake([record])
     }
 
+    func createOrderStatusWrapper(
+        for recordId: UUID,
+        orderId: String,
+        intent: NovaAuthDemandIntent
+    ) -> CompoundOperationWrapper<ExchangerOrderStatus> {
+        let recordWrapper = store.createRecordWrapper(for: recordId)
+        let statusWrapper = OperationCombiningService<ExchangerOrderStatus>.compoundNonOptionalWrapper(
+            operationQueue: operationQueue
+        ) { [apiClient] in
+            let record = try recordWrapper.targetOperation.extractNoCancellableResultData()
+
+            guard let order = record?.order, order.orderId == orderId, let key = order.orderKey else {
+                return .createWithError(ExchangerApiError.orderNotFound)
+            }
+
+            return apiClient.createOrderStatusWrapper(orderId: orderId, orderKey: key, intent: intent)
+        }
+
+        statusWrapper.addDependency(wrapper: recordWrapper)
+
+        return statusWrapper.insertingHead(operations: recordWrapper.allOperations)
+    }
+
     func isAwaitingDeposit(for recordId: UUID, orderId: String) -> Bool {
         mutex.lock()
         defer { mutex.unlock() }
@@ -123,7 +147,8 @@ private extension ExchangerOrderTracker {
 
     struct Check {
         let recordId: UUID
-        let order: ExchangerOrderRecord
+        let orderId: String
+        var tracked: ExchangerOrderTrackedState
     }
 
     func intake(_ records: [SwapHistoryRecord]) {
@@ -134,7 +159,9 @@ private extension ExchangerOrderTracker {
         var finalIds: [UUID] = []
 
         for record in records {
-            guard let order = record.order, !settledIds.contains(record.localId) else {
+            guard
+                let order = record.order, !settledIds.contains(record.localId),
+                order.state.isFinal || order.orderKey != nil else {
                 continue
             }
 
@@ -150,7 +177,7 @@ private extension ExchangerOrderTracker {
                     finalIds.append(record.localId)
                 }
             } else if orders[record.localId] == nil {
-                orders[record.localId] = order
+                orders[record.localId] = Check(recordId: record.localId, orderId: order.orderId, tracked: order.tracked)
             }
         }
 
@@ -163,7 +190,7 @@ private extension ExchangerOrderTracker {
         run(checks)
     }
 
-    func prepareChecks(where predicate: (UUID, ExchangerOrderRecord) -> Bool) -> [Check] {
+    func prepareChecks(where predicate: (UUID, Check) -> Bool) -> [Check] {
         guard isAppActive else {
             return []
         }
@@ -171,19 +198,23 @@ private extension ExchangerOrderTracker {
         let dueOrders = orders.filter { !checkingIds.contains($0.key) && predicate($0.key, $0.value) }
         checkingIds.formUnion(dueOrders.keys)
 
-        return dueOrders.map { Check(recordId: $0.key, order: $0.value) }
+        return Array(dueOrders.values)
     }
 
     func run(_ checks: [Check]) {
         for check in checks {
-            let statusWrapper = apiClient.createOrderStatusWrapper(orderId: check.order.orderId, intent: .background)
+            let statusWrapper = createOrderStatusWrapper(
+                for: check.recordId,
+                orderId: check.orderId,
+                intent: .background
+            )
 
             let saveWrapper = OperationCombiningService<ExchangerOrderCheckOutcome>.compoundNonOptionalWrapper(
                 operationQueue: operationQueue
             ) { [weak self, store, timeProvider] in
-                let outcome = check.order.tracked.resolving(
+                let outcome = check.tracked.resolving(
                     statusWrapper.targetOperation.result,
-                    orderId: check.order.orderId,
+                    orderId: check.orderId,
                     now: timeProvider()
                 )
 
@@ -235,7 +266,7 @@ private extension ExchangerOrderTracker {
         case .success(.failed):
             failureStreaks[recordId, default: 0] += 1
             let isObserved = observedIdsLocked().contains(recordId)
-            orders[recordId]?.tracked.nextCheckAt = check.order.tracked.retryDate(isObserved: isObserved, now: now)
+            orders[recordId]?.tracked.nextCheckAt = check.tracked.retryDate(isObserved: isObserved, now: now)
         case let .success(.updated(tracked)):
             failureStreaks[recordId] = nil
             orders[recordId]?.tracked = tracked
@@ -251,7 +282,7 @@ private extension ExchangerOrderTracker {
         case let .failure(error):
             logger.error("Exchanger record \(recordId): check not stored \(error)")
             failureStreaks[recordId] = nil
-            orders[recordId]?.tracked.nextCheckAt = check.order.tracked.retryDate(isObserved: false, now: now)
+            orders[recordId]?.tracked.nextCheckAt = check.tracked.retryDate(isObserved: false, now: now)
         }
 
         publishLostLocked()

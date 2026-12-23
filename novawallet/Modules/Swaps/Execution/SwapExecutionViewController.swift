@@ -43,6 +43,8 @@ final class SwapExecutionViewController: UIViewController, ViewHolder {
 
 private extension SwapExecutionViewController {
     func setupHandlers() {
+        rootView.rateCell.addTarget(self, action: #selector(rateAction), for: .touchUpInside)
+        rootView.totalFeeCell.addTarget(self, action: #selector(networkFeeAction), for: .touchUpInside)
         rootView.routeCell.addTarget(self, action: #selector(routeAction), for: .touchUpInside)
         rootView.closeButton.addTarget(self, action: #selector(closeAction), for: .touchUpInside)
         rootView.detailsView.exchangeIdCell.addTarget(self, action: #selector(exchangeIdAction), for: .touchUpInside)
@@ -50,6 +52,14 @@ private extension SwapExecutionViewController {
 
     func setupLocalization() {
         rootView.setup(locale: selectedLocale)
+    }
+
+    @objc func rateAction() {
+        presenter.showRateInfo()
+    }
+
+    @objc func networkFeeAction() {
+        presenter.showNetworkFeeInfo()
     }
 
     @objc func routeAction() {

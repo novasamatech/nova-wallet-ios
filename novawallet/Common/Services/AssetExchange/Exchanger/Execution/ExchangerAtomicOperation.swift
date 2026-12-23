@@ -65,19 +65,28 @@ private extension ExchangerAtomicOperation {
     }
 
     func createOrderWrapper(
-        for request: ExchangerOrderRequest,
+        for plan: ExchangerExecutionPlan,
         dependingOn feeWrapper: CompoundOperationWrapper<AssetExchangeOperationFee>
     ) -> CompoundOperationWrapper<ExchangerCreatedOrder> {
-        let sendMark = ExchangerSendMark()
+        let approval = plan.host.orderApproval
+        let approvalOperation = ClosureOperation<Void> {
+            _ = try feeWrapper.targetOperation.extractNoCancellableResultData()
+            try approval?.preauthorize()
+        }
+
+        approvalOperation.addDependency(feeWrapper.targetOperation)
+
+        let sendMark = ExchangerSendMark(validateSend: approval?.checkAuthorization)
         let creationWrapper = OperationCombiningService<ExchangerCreatedOrder>.compoundNonOptionalWrapper(
             operationQueue: context.operationQueue
         ) { [context] in
-            _ = try feeWrapper.targetOperation.extractNoCancellableResultData()
+            try approvalOperation.extractNoCancellableResultData()
+            try approval?.checkAuthorization()
 
-            return context.apiClient.createOrderWrapper(for: request, sendMark: sendMark)
+            return context.apiClient.createOrderWrapper(for: plan.orderRequest, sendMark: sendMark)
         }
 
-        creationWrapper.addDependency(wrapper: feeWrapper)
+        creationWrapper.addDependency(operations: [approvalOperation])
 
         let mappingOperation = ClosureOperation<ExchangerCreatedOrder> { [context] in
             do {
@@ -98,7 +107,9 @@ private extension ExchangerAtomicOperation {
 
         mappingOperation.addDependency(creationWrapper.targetOperation)
 
-        return creationWrapper.insertingTail(operation: mappingOperation)
+        return creationWrapper
+            .insertingHead(operations: [approvalOperation])
+            .insertingTail(operation: mappingOperation)
     }
 
     func createPersistWrapper(
@@ -168,8 +179,7 @@ private extension ExchangerAtomicOperation {
             let authorization = ExchangerDepositAuthorization(
                 orderId: persisted.order.orderId,
                 recordId: persisted.record.localId,
-                tracker: self.context.tracker,
-                apiClient: self.context.apiClient
+                tracker: self.context.tracker
             )
 
             return plan.host.createDepositWrapper(
@@ -231,7 +241,7 @@ extension ExchangerAtomicOperation: AssetExchangeAtomicOperationProtocol {
         let feeWrapper = plan.host.createFeeWrapper(
             for: createDepositRequest(amount: plan.orderRequest.payAmount, recipient: plan.orderRequest.refundAddress)
         )
-        let orderWrapper = createOrderWrapper(for: plan.orderRequest, dependingOn: feeWrapper)
+        let orderWrapper = createOrderWrapper(for: plan, dependingOn: feeWrapper)
         let persistWrapper = createPersistWrapper(for: plan, feeWrapper: feeWrapper, orderWrapper: orderWrapper)
         let depositWrapper = createDepositWrapper(for: plan, persistWrapper: persistWrapper)
 

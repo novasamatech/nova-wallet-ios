@@ -156,7 +156,7 @@ Core (novasama-maintained):
 | `hydra-math-swift`       | 0.5.0   | Hydration pool maths                         |
 | `logger-ios`             | 0.0.1   | `SDKLogger`, used by the app + local packages |
 | `WalletConnectSwiftV2`   | 1.9.9   | WalletConnect (fork)                         |
-| `web3swift`              | 3.3.1   | EVM (fork)                                   |
+| `web3swift`              | 3.3.2   | EVM (fork)                                   |
 | `Starscream`             | 4.0.13  | WebSocket (fork)                             |
 
 Third-party: `SnapKit` 5.0.1, `Kingfisher` 6.3.0, `SwiftyBeaver` 2.1.1, `R.swift` 7.8.0,

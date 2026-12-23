@@ -10,6 +10,8 @@ protocol AssetListCollectionManagerProtocol {
     var delegate: AssetListCollectionManagerDelegate? { get set }
 
     func setupCollectionView()
+    func reloadData()
+    func reloadSection(_ section: Int)
     func updateAlertViewModel(with model: InlinableAlertView.Model?)
     func updateGroupsViewModel(with model: AssetListViewModel)
     func updateHeaderViewModel(with model: AssetListHeaderViewModel?)
@@ -54,8 +56,8 @@ protocol AssetListCollectionSelectionDelegate: AnyObject {
 protocol AssetListCollectionViewLayoutDelegate: AnyObject {
     func groupExpanded(for symbol: String) -> Bool
     func groupExpandable(for symbol: String) -> Bool
-    func expandAssetGroup(for symbol: String)
-    func collapseAssetGroup(for symbol: String)
+    func expandAssetGroup(for symbol: String, in section: Int)
+    func collapseAssetGroup(for symbol: String, in section: Int)
     func sectionInsets(
         for type: AssetListFlowLayout.SectionType,
         section: Int

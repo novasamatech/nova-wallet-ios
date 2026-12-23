@@ -15,10 +15,10 @@ final class ExchangerEvmDepositHost {
     let transactionService: EvmTransactionServiceProtocol
     let trackedSubmissionFactory: EvmTrackedSubmissionFactoryProtocol
     let trackingFacade: TransactionTrackingFacadeProtocol
-    let signingWrapper: SigningWrapperProtocol
     let persistenceFilter: ExtrinsicPersistenceFilterProtocol
     let operationQueue: OperationQueue
 
+    private let signingWrapper: SigningWrapperProtocol
     private let transferCommandFactory = EvmTransferCommandFactory()
 
     init(
@@ -194,6 +194,10 @@ extension ExchangerEvmDepositHost {
 }
 
 extension ExchangerEvmDepositHost: ExchangerDepositHosting {
+    var orderApproval: ExchangerOrderApproving? {
+        signingWrapper as? ExchangerOrderApproving
+    }
+
     func createFeeWrapper(for request: ExchangerDepositRequest) -> CompoundOperationWrapper<AssetExchangeOperationFee> {
         var estimateRequest = request
 

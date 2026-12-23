@@ -302,6 +302,7 @@ private extension SwapHistoryOnChainRecorderTests {
         record.analyticsAmountBucket = "10_to_100"
         record.order = ExchangerOrderRecord(
             orderId: "order0000000001",
+            orderKey: ExchangerApiExamples.orderCredential,
             payAsset: payAsset,
             receiveAsset: record.receiveChainAssetId,
             payAmount: ExchangerAmount(units: 1, scale: 0),

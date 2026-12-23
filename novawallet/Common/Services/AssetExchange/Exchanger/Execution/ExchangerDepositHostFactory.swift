@@ -5,6 +5,7 @@ enum ExchangerDepositHostFactoryError: Error {
     case unsupportedAsset
     case noAccount
     case connectionUnavailable
+    case unsupportedLocalSigner
 }
 
 struct ExchangerDepositHostFactory {
@@ -17,6 +18,23 @@ struct ExchangerDepositHostFactory {
     let trackingFacade: TransactionTrackingFacadeProtocol
     let operationQueue: OperationQueue
     let logger: LoggerProtocol
+}
+
+extension ExchangerDepositHostFactory {
+    static func depositSigner(
+        _ signer: SigningWrapperProtocol,
+        for accountType: MetaAccountModelType
+    ) throws -> SigningWrapperProtocol {
+        guard accountType == .secrets else {
+            return signer
+        }
+
+        guard let local = signer as? SigningWrapper else {
+            throw ExchangerDepositHostFactoryError.unsupportedLocalSigner
+        }
+
+        return ExchangerDepositSigner(local)
+    }
 }
 
 private extension ExchangerDepositHostFactory {
@@ -50,7 +68,10 @@ private extension ExchangerDepositHostFactory {
                 customFeeEstimatingFactory: feeEstimatingFactory
             ),
             submissionMonitorFactory: serviceFactory.createExtrinsicSubmissionMonitor(with: extrinsicService),
-            signingWrapper: signingWrapperFactory.createSigningWrapper(for: wallet.metaId, accountResponse: account),
+            signingWrapper: try Self.depositSigner(
+                signingWrapperFactory.createSigningWrapper(for: wallet.metaId, accountResponse: account),
+                for: account.type
+            ),
             runtimeService: runtimeService,
             assetStorageInfoFactory: AssetStorageInfoOperationFactory(
                 chainRegistry: chainRegistry,
@@ -98,7 +119,10 @@ private extension ExchangerDepositHostFactory {
             transactionService: transactionService,
             trackedSubmissionFactory: trackedSubmissionFactory,
             trackingFacade: trackingFacade,
-            signingWrapper: signingWrapperFactory.createSigningWrapper(for: ethereumAccount),
+            signingWrapper: try Self.depositSigner(
+                signingWrapperFactory.createSigningWrapper(for: ethereumAccount),
+                for: ethereumAccount.type
+            ),
             persistenceFilter: AccountTypeExtrinsicPersistenceFilter(),
             operationQueue: operationQueue
         )

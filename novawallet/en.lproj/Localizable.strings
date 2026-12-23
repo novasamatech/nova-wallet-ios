@@ -531,6 +531,7 @@
 "common.yesterday" = "Yesterday";
 "common.tx.details" = "Transaction details";
 "common.unknown" = "Unknown";
+"common.value.unknown" = "—";
 "staking.month.period.title" = "Monthly";
 "staking.year.period.title" = "Yearly";
 "common.positive.amount" = "Amount must be positive";

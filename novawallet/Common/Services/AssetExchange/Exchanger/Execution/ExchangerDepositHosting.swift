@@ -17,6 +17,7 @@ enum ExchangerDepositOutcome {
 
 protocol ExchangerDepositHosting {
     var senderAccount: ChainAccountResponse { get }
+    var orderApproval: ExchangerOrderApproving? { get }
 
     func createFeeWrapper(for request: ExchangerDepositRequest) -> CompoundOperationWrapper<AssetExchangeOperationFee>
 

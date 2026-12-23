@@ -43,8 +43,27 @@ extension ExchangerOrderState: Decodable {
     }
 }
 
+struct ExchangerOrderKey: Equatable, CustomStringConvertible {
+    let value: String
+    let origin: String
+
+    var description: String { "ExchangerOrderKey" }
+
+    init?(value: String?, origin: String?) {
+        guard
+            let value, let origin, !origin.isEmpty,
+            value.range(of: #"^k[1-9][0-9]?_[A-Za-z0-9_-]{22}\z"#, options: .regularExpression) != nil else {
+            return nil
+        }
+
+        self.value = value
+        self.origin = origin
+    }
+}
+
 struct ExchangerCreatedOrder: Equatable {
     let orderId: String
+    let orderKey: ExchangerOrderKey
     let state: ExchangerOrderState
     let pollAfterSeconds: Int
     let depositAddress: String
@@ -56,8 +75,20 @@ struct ExchangerCreatedOrder: Equatable {
 }
 
 extension ExchangerCreatedOrder {
-    init(order: ExchangerApi.CreatedOrder, sentPayAmount: ExchangerAmount, receivePrecision: UInt16) {
+    init(
+        order: ExchangerApi.CreatedOrder,
+        origin: String,
+        sentPayAmount: ExchangerAmount,
+        receivePrecision: UInt16
+    ) throws {
+        guard
+            ExchangerApi.isValidOrderId(order.orderId),
+            let key = ExchangerOrderKey(value: order.orderKey, origin: origin) else {
+            throw ExchangerApiError.orderMayExist
+        }
+
         orderId = order.orderId
+        orderKey = key
         state = order.state
         pollAfterSeconds = order.pollAfterSeconds
         depositAddress = order.depositAddress

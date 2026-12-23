@@ -249,6 +249,13 @@ extension SubtensorStakeSetupViewModelFactory {
     ) -> SubtensorSetupActionViewModel {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
 
+        if input.amountState == .exceedsBalance {
+            return SubtensorSetupActionViewModel(
+                title: strings.swapsSetupDepositButtonTitle(chainAsset.asset.symbol),
+                isEnabled: true
+            )
+        }
+
         if input.needsValidatorPick, input.amountState != .noTao {
             return SubtensorSetupActionViewModel(title: strings.stakingSubtensorSelectValidator(), isEnabled: true)
         }

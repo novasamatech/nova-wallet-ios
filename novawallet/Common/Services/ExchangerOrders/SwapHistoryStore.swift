@@ -227,11 +227,16 @@ private extension SwapHistoryPatchMapper {
         }
 
         let storedStatus = entity.status
+        let storedLegs = entity.legs
 
         try SwapHistoryRecordMapper().populate(entity: entity, from: record, using: context)
 
         if let storedStatus, SwapHistoryStatus(rawValue: storedStatus)?.isFinal == true {
             entity.status = storedStatus
+
+            if storedStatus == SwapHistoryStatus.failed.rawValue, record.routeKind == .mixed {
+                entity.legs = storedLegs
+            }
         }
     }
 

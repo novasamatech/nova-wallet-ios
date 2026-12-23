@@ -69,6 +69,19 @@ final class SwapExecutionWireframe: SwapExecutionWireframeProtocol {
         flowHandler.retryFlow(from: view, initState: initState)
     }
 
+    func showFeeDetails(
+        from view: ControllerBackedProtocol?,
+        operations: [AssetExchangeMetaOperationProtocol],
+        fee: AssetExchangeFee
+    ) {
+        guard let feeView = SwapFeeDetailsViewFactory.createView(for: operations, fee: fee, state: flowState) else {
+            return
+        }
+
+        let navigationController = NovaNavigationController(rootViewController: feeView.controller)
+        view?.controller.presentWithCardLayout(navigationController, animated: true)
+    }
+
     func showRouteDetails(
         from view: ControllerBackedProtocol?,
         quote: AssetExchangeQuote,

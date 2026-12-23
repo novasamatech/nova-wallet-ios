@@ -11,19 +11,27 @@ final class BannersInteractor {
     private let settingsManager: SettingsManagerProtocol
     private let operationQueue: OperationQueue
     private let logger: LoggerProtocol
+    private let domain: Banners.Domain
+    private let fetchCallStore = CancellableCallStore()
 
     init(
+        domain: Banners.Domain,
         bannersFactory: BannersFetchOperationFactoryProtocol,
         localizationFactory: BannersLocalizationFactoryProtocol,
         settingsManager: SettingsManagerProtocol,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
+        self.domain = domain
         self.bannersFactory = bannersFactory
         self.localizationFactory = localizationFactory
         self.settingsManager = settingsManager
         self.operationQueue = operationQueue
         self.logger = logger
+    }
+
+    deinit {
+        fetchCallStore.cancel()
     }
 }
 
@@ -39,19 +47,26 @@ private extension BannersInteractor {
             availableTextWidth: availableTextWidth
         )
 
-        execute(
+        fetchCallStore.cancel()
+        executeCancellable(
             wrapper: fullFetchWrapper,
             inOperationQueue: operationQueue,
+            backingCallIn: fetchCallStore,
             runningCallbackIn: .main
         ) { [weak self] result in
             switch result {
             case let .success(fetchResult):
                 self?.presenter?.didReceive(fetchResult)
             case let .failure(error):
-                self?.logger.error("Banners fetch failed with error: \(error)")
-                self?.presenter?.didReceive(error)
+                self?.handleFailure(error, source: "fetch")
             }
         }
+    }
+
+    func handleFailure(_ error: Error, source: String) {
+        let failure = error as NSError
+        logger.error("Banners \(domain.rawValue) \(source) failed: \(failure.domain) (\(failure.code))")
+        presenter?.didReceive(error)
     }
 
     func createFullFetchWrapper(
@@ -114,17 +129,18 @@ extension BannersInteractor: BannersInteractorInputProtocol {
             availableWidth: availableTextWidth
         )
 
-        execute(
+        fetchCallStore.cancel()
+        executeCancellable(
             wrapper: localizationFetchWrapper,
             inOperationQueue: operationQueue,
+            backingCallIn: fetchCallStore,
             runningCallbackIn: .main
         ) { [weak self] result in
             switch result {
             case let .success(fetchResult):
                 self?.presenter?.didReceive(fetchResult)
             case let .failure(error):
-                self?.logger.error("Localization fetch failed with error: \(error)")
-                self?.presenter?.didReceive(error)
+                self?.handleFailure(error, source: "localization")
             }
         }
     }

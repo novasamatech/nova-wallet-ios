@@ -98,6 +98,8 @@ extension SwapHistoryRecordMapper {
 
     static func apply(_ order: ExchangerOrderRecord, to entity: CoreDataEntity) throws {
         entity.orderId = order.orderId
+        entity.orderKey = order.orderKey?.value
+        entity.orderKeyOrigin = order.orderKey?.origin
         entity.orderPayChainId = order.payAsset.chainId
         entity.orderPayAssetId = Int32(bitPattern: order.payAsset.assetId)
         entity.orderReceiveChainId = order.receiveAsset.chainId
@@ -158,6 +160,7 @@ private extension SwapHistoryRecordMapper {
 
         return ExchangerOrderRecord(
             orderId: orderId,
+            orderKey: ExchangerOrderKey(value: entity.orderKey, origin: entity.orderKeyOrigin),
             payAsset: chainAssetId(chainId: payChainId, assetId: entity.orderPayAssetId),
             receiveAsset: chainAssetId(chainId: receiveChainId, assetId: entity.orderReceiveAssetId),
             payAmount: payAmount,

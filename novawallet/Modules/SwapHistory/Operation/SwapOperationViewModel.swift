@@ -1,4 +1,5 @@
 import UIKit
+import Kingfisher
 
 struct SwapOperationViewModel {
     enum Action {
@@ -17,6 +18,8 @@ struct SwapOperationRecipientViewModel {
     let walletName: String
     let details: String
 }
+
+typealias SwapOperationContextObservable = Observable<NotEqualWrapper<SwapOperationContext>>
 
 struct SwapOperationContext {
     let record: SwapHistoryRecord
@@ -46,7 +49,7 @@ struct SwapOperationStatusViewModel {
     let color: UIColor?
     let icon: UIImage?
 
-    init(status: SwapHistoryDisplayStatus, locale: Locale) {
+    init(status: SwapHistoryDisplayStatus, locale: Locale, showsStages: Bool = false) {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let pendingIcon = R.image.iconPending()?.withRenderingMode(.alwaysTemplate)
             .tinted(with: R.color.colorIconSecondary()!)
@@ -54,8 +57,9 @@ struct SwapOperationStatusViewModel {
         switch status {
         case .pending:
             title = strings.transactionStatusPending()
-            color = R.color.colorTextSecondary()
-            icon = pendingIcon
+            color = showsStages ? R.color.colorButtonTextAccent() : R.color.colorTextSecondary()
+            let size = CGSize(width: 12, height: 12)
+            icon = showsStages ? R.image.countdownTimerImage()?.kf.resize(to: size) : pendingIcon
         case .onHold:
             title = strings.swapsExchangeStatusOnHold()
             color = R.color.colorTextWarning()

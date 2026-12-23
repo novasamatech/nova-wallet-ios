@@ -3,12 +3,6 @@ import SubstrateSdk
 import Foundation_iOS
 import BigInt
 
-struct AssetListAssetAccountPrice {
-    let assetInfo: AssetBalanceDisplayInfo
-    let balance: BigUInt
-    let price: PriceData
-}
-
 struct AssetListHeaderParams {
     struct Wallet {
         let identifier: String
@@ -20,8 +14,8 @@ struct AssetListHeaderParams {
 
     let title: String
     let wallet: Wallet
-    let prices: LoadableViewModelState<[AssetListAssetAccountPrice]>?
-    let locks: [AssetListAssetAccountPrice]?
+    let prices: LoadableViewModelState<[AssetListAssetAccountInfo]>?
+    let locks: [AssetListAssetAccountInfo]?
     let hasSwaps: Bool
     let hasGifts: Bool
 }
@@ -72,61 +66,15 @@ final class AssetListViewModelFactory: AssetListAssetViewModelFactory {
 // MARK: - Private
 
 private extension AssetListViewModelFactory {
-    func formatPrice(
-        amount: Decimal,
-        priceData: PriceData?,
-        locale: Locale
-    ) -> String {
-        let currencyId = priceData?.currencyId ?? currencyManager.selectedCurrency.id
-        let assetDisplayInfo = priceAssetInfoFactory.createAssetBalanceDisplayInfo(from: currencyId)
-
-        return formattingCache.formatPrice(
-            amount,
-            info: assetDisplayInfo,
-            locale: locale
-        )
-    }
-
-    func calculateTotalPrice(from prices: [AssetListAssetAccountPrice]) -> Decimal {
-        prices.reduce(Decimal(0)) { result, item in
-            let balance = Decimal.fromSubstrateAmount(
-                item.balance,
-                precision: item.assetInfo.assetPrecision
-            ) ?? 0.0
-
-            let price = Decimal(string: item.price.price) ?? 0.0
-
-            return result + balance * price
-        }
-    }
-
-    func createTotalPriceString(
-        from price: Decimal,
-        priceData: PriceData?,
-        locale: Locale
-    ) -> String {
-        let currencyId = priceData?.currencyId ?? currencyManager.selectedCurrency.id
-        let assetDisplayInfo = priceAssetInfoFactory.createAssetBalanceDisplayInfo(from: currencyId)
-
-        return formattingCache.formatPrice(
-            price,
-            info: assetDisplayInfo,
-            useSuffixForBigNumbers: false,
-            locale: locale
-        )
-    }
-
     func createTotalPrice(
-        from prices: LoadableViewModelState<[AssetListAssetAccountPrice]>,
+        from prices: LoadableViewModelState<[AssetListAssetAccountInfo]>,
         genericParams: ViewModelFactoryGenericParams
     ) -> LoadableViewModelState<SecuredViewModel<AssetListTotalAmountViewModel>> {
-        switch prices {
-        case .loading:
-            return .loading
-        case let .cached(value):
-            let formattedPrice = createTotalPriceString(
-                from: calculateTotalPrice(from: value),
-                priceData: value.first?.price,
+        prices.map { items in
+            let formattedPrice = formatPrice(
+                from: items,
+                currencyId: items.compactMap { $0.priceData?.currencyId }.first,
+                useSuffixForBigNumbers: false,
                 locale: genericParams.locale
             )
             let viewModel = AssetListTotalAmountViewModel(
@@ -134,35 +82,19 @@ private extension AssetListViewModelFactory {
                 decimalSeparator: genericParams.locale.decimalSeparator
             )
 
-            return .cached(value: .wrapped(viewModel, with: genericParams.privacyModeEnabled))
-        case let .loaded(value):
-            let formattedPrice = createTotalPriceString(
-                from: calculateTotalPrice(from: value),
-                priceData: value.first?.price,
-                locale: genericParams.locale
-            )
-            let viewModel = AssetListTotalAmountViewModel(
-                amount: formattedPrice,
-                decimalSeparator: genericParams.locale.decimalSeparator
-            )
-
-            return .loaded(value: .wrapped(viewModel, with: genericParams.privacyModeEnabled))
+            return .wrapped(viewModel, with: genericParams.privacyModeEnabled)
         }
     }
 
     func createLocksViewModel(
-        for locks: [AssetListAssetAccountPrice]?,
+        for locks: [AssetListAssetAccountInfo]?,
         genericParams: ViewModelFactoryGenericParams
     ) -> SecuredViewModel<String>? {
-        guard let amount = locks.map({ lock in
-            formatPrice(
-                amount: calculateTotalPrice(from: lock),
-                priceData: lock.first?.price,
-                locale: genericParams.locale
-            )
-        }) else { return nil }
-
-        return .wrapped(amount, with: genericParams.privacyModeEnabled)
+        locks.map { items in
+            let currencyId = items.compactMap { $0.priceData?.currencyId }.first
+            let amount = formatPrice(from: items, currencyId: currencyId, locale: genericParams.locale)
+            return .wrapped(amount, with: genericParams.privacyModeEnabled)
+        }
     }
 
     func createNftsViewModel(
@@ -244,38 +176,19 @@ extension AssetListViewModelFactory: AssetListViewModelFactoryProtocol {
             nil
         }
 
-        if let prices = params.prices {
-            let totalPrice = createTotalPrice(
-                from: prices,
-                genericParams: genericParams
-            )
-            let locksAmount = createLocksViewModel(
-                for: params.locks,
-                genericParams: genericParams
-            )
+        let amount = createTotalPrice(from: params.prices ?? .loading, genericParams: genericParams)
+        let locks = params.prices == nil ? nil : createLocksViewModel(for: params.locks, genericParams: genericParams)
 
-            return AssetListHeaderViewModel(
-                walletConnectSessionsCount: formattedWalletConnectSessionsCount,
-                title: params.title,
-                amount: totalPrice,
-                locksAmount: locksAmount,
-                walletSwitch: walletSwitch,
-                hasSwaps: params.hasSwaps,
-                hasGifts: params.hasGifts,
-                privacyModelEnabled: genericParams.privacyModeEnabled
-            )
-        } else {
-            return AssetListHeaderViewModel(
-                walletConnectSessionsCount: formattedWalletConnectSessionsCount,
-                title: params.title,
-                amount: .loading,
-                locksAmount: nil,
-                walletSwitch: walletSwitch,
-                hasSwaps: params.hasSwaps,
-                hasGifts: params.hasGifts,
-                privacyModelEnabled: genericParams.privacyModeEnabled
-            )
-        }
+        return AssetListHeaderViewModel(
+            walletConnectSessionsCount: formattedWalletConnectSessionsCount,
+            title: params.title,
+            amount: amount,
+            locksAmount: locks,
+            walletSwitch: walletSwitch,
+            hasSwaps: params.hasSwaps,
+            hasGifts: params.hasGifts,
+            privacyModelEnabled: genericParams.privacyModeEnabled
+        )
     }
 
     func createOrganizerViewModel(

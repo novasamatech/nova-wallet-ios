@@ -1,6 +1,29 @@
 import Foundation
 
 extension SwapSetupPresenter {
+    enum ExchangerFeeState {
+        case ready
+        case awaitingBalance
+        case insufficientBalance
+    }
+
+    var exchangerFeeState: ExchangerFeeState {
+        guard
+            let quote,
+            let first = quote.metaOperations.first,
+            first.label == .exchange,
+            first.assetIn.chain.isPureEvm,
+            first.assetIn.asset.isEvmAsset else {
+            return .ready
+        }
+
+        guard let payAssetBalance else {
+            return .awaitingBalance
+        }
+
+        return payAssetBalance.transferable < quote.route.amountIn ? .insufficientBalance : .ready
+    }
+
     func didReceive(exchangerRefusal: ExchangerRegionRefusal?) {
         self.exchangerRefusal = exchangerRefusal
 
@@ -18,6 +41,7 @@ extension SwapSetupPresenter {
 
         let viewModel = SwapExchangerDetailsViewModel(
             showsExecutionTime: details?.durationMinutes != nil,
+            showsNetworkFee: exchangerFeeState != .insufficientBalance,
             showsSlippage: quote.hasOnChainSwapOperation,
             warning: details?.warning
         )

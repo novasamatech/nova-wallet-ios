@@ -104,8 +104,11 @@ enum ExchangerApiExamples {
     "durationMinutes":{"min":10,"max":60},"warning":null}
     """
 
+    static let orderKey = "k1_syntheticOrderKey0000A"
+    static let orderCredential = ExchangerOrderKey(value: orderKey, origin: "https://exchanger.test")
+
     static let createdOrder = """
-    {"orderId":"0123456789abcd","state":"awaiting_deposit","pollAfterSeconds":30,\
+    {"orderId":"0123456789abcd","orderKey":"\(orderKey)","state":"awaiting_deposit","pollAfterSeconds":30,\
     "depositAddress":"14Sy…","payAmount":"100","receiveAmount":"0.0421139",\
     "payoutAddress":"0x…","refundAddress":"14Gj…"}
     """

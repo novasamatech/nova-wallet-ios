@@ -86,6 +86,9 @@ private extension GiftPrepareShareViewController {
 extension GiftPrepareShareViewController: GiftPrepareShareViewProtocol {
     func didReceive(viewModel: GiftPrepareViewModel) {
         rootView.bind(viewModel: viewModel)
+        if viewModel.actionTitle == nil {
+            navigationItem.setRightBarButton(nil, animated: false)
+        }
     }
 
     func didReceive(reclaimLoading: Bool) {

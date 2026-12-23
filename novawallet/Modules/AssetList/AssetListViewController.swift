@@ -143,17 +143,17 @@ extension AssetListViewController: AssetListViewProtocol {
 
     func didReceiveAlert(viewModel: InlinableAlertView.Model?) {
         updateAlertViewModel(with: viewModel)
-        rootView.collectionView.reloadData()
+        collectionViewManager.reloadData()
     }
 
     func didReceiveOrganizer(viewModel: AssetListOrganizerViewModel?) {
         updateOrganizer(viewModel: viewModel)
-        rootView.collectionView.reloadData()
+        collectionViewManager.reloadData()
     }
 
     func didReceiveHeader(viewModel: AssetListHeaderViewModel) {
         updateHeader(viewModel: viewModel)
-        rootView.collectionView.reloadData()
+        collectionViewManager.reloadData()
         updateTotalBalanceViewHeight(viewModel: viewModel)
     }
 
@@ -172,7 +172,7 @@ extension AssetListViewController: AssetListViewProtocol {
                 to: newViewModel
             )
         } else {
-            rootView.collectionView.reloadData()
+            collectionViewManager.reloadData()
         }
     }
 
@@ -191,11 +191,7 @@ extension AssetListViewController: AssetListViewProtocol {
             deactivatePromotion()
         }
 
-        rootView.collectionView.performBatchUpdates {
-            self.rootView.collectionView.reloadSections(
-                [AssetListFlowLayout.SectionType.banners.index]
-            )
-        }
+        collectionViewManager.reloadSection(AssetListFlowLayout.SectionType.banners.index)
     }
 
     func didReceiveAssetListStyle(_ style: AssetListGroupsStyle) {
@@ -282,7 +278,7 @@ extension AssetListViewController: Localizable {
     func applyLocalization() {
         if isViewLoaded {
             collectionViewManager.updateSelectedLocale(with: selectedLocale)
-            rootView.collectionView.reloadData()
+            collectionViewManager.reloadData()
         }
     }
 }

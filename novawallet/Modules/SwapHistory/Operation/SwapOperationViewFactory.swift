@@ -31,8 +31,7 @@ struct SwapOperationViewFactory {
             networkViewModelFactory: NetworkViewModelFactory(),
             assetIconViewModelFactory: AssetIconViewModelFactory(),
             priceDifferenceModelFactory: SwapPriceDifferenceModelFactory(config: .defaultConfig),
-            percentFormatter: NumberFormatter.percentSingle.localizableResource(),
-            assetIconAppearance: .white
+            percentFormatter: NumberFormatter.percentSingle.localizableResource()
         )
 
         let presenter = SwapOperationPresenter(

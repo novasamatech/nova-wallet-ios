@@ -3,6 +3,7 @@ import BigInt
 import Operation_iOS
 
 final class EvmGiftReclaimWrapperFactory {
+    let coordinator: EvmGiftSpendCoordinator
     let chainRegistry: ChainRegistryProtocol
     let walletChecker: GiftReclaimWalletCheckerProtocol
     let claimOperationFactory: EvmGiftClaimFactoryProtocol
@@ -13,6 +14,7 @@ final class EvmGiftReclaimWrapperFactory {
     let workingQueue: DispatchQueue
 
     init(
+        coordinator: EvmGiftSpendCoordinator,
         chainRegistry: ChainRegistryProtocol,
         walletChecker: GiftReclaimWalletCheckerProtocol,
         claimOperationFactory: EvmGiftClaimFactoryProtocol,
@@ -22,6 +24,7 @@ final class EvmGiftReclaimWrapperFactory {
         balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol,
         workingQueue: DispatchQueue
     ) {
+        self.coordinator = coordinator
         self.chainRegistry = chainRegistry
         self.walletChecker = walletChecker
         self.claimOperationFactory = claimOperationFactory
@@ -122,8 +125,13 @@ extension EvmGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
             let gasBalance = chainAsset.asset.isEvmAsset
                 ? balanceQueryFactory.queryGiftGasBalance(for: gift.giftAccountId, chain: chain)
                 : nil
+            let spent = chainAsset.asset.isEvmNative ? coordinator.createSpentWrapper(for: gift) : nil
             let result = ClosureOperation {
-                try GiftSpendQuote(
+                if try spent?.targetOperation.extractNoCancellableResultData() == true {
+                    throw GiftClaimError.alreadyClaimed
+                }
+
+                return try GiftSpendQuote(
                     amount: gift.amount,
                     balance: balance.targetOperation.extractNoCancellableResultData().transferable,
                     fee: feeOperation.extractNoCancellableResultData(),
@@ -135,12 +143,17 @@ extension EvmGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
             result.addDependency(feeOperation)
             result.addDependency(balance.targetOperation)
 
+            if let spent {
+                result.addDependency(spent.targetOperation)
+            }
+
             if let gasBalance {
                 result.addDependency(gasBalance.targetOperation)
             }
 
             return balance
                 .insertingHead(operations: [feeOperation] + (gasBalance?.allOperations ?? []))
+                .insertingHeadIfExists(operations: spent?.allOperations)
                 .insertingTail(operation: result)
         } catch {
             return .createWithError(error)

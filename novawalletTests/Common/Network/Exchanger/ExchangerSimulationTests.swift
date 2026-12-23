@@ -7,15 +7,25 @@ final class ExchangerSimulationTests: XCTestCase {
     func testStoredScenarioIsSentOnQuoteOrderAndStatusOnly() throws {
         let context = try ExchangerApiTestContext()
         let client = context.createClient(simulation: makeSimulation(scenario: .onHold))
+        let body = ExchangerApiExamples.createdOrder.replacingOccurrences(
+            of: "0123456789abcd",
+            with: "simulated0123456789abcd"
+        )
+        context.replies = [.success(ExchangerApiExamples.quote), .success(body)]
 
         _ = try? context.run(client.createQuoteWrapper(for: ExchangerApiExamples.quoteRequest))
-        _ = try? context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
-        _ = try? context.run(client.createOrderStatusWrapper(orderId: "simulated0123456789abcd", intent: .background))
+        let order = try context.run(client.createOrderWrapper(for: ExchangerApiExamples.orderRequest))
+        _ = try? context.run(client.createOrderStatusWrapper(
+            orderId: order.orderId,
+            orderKey: order.orderKey,
+            intent: .background
+        ))
         _ = try? context.run(client.createRegionCheckWrapper(intent: .userDriven))
         _ = try? context.run(client.createAssetsWrapper(intent: .userDriven))
 
         let simulated = ["X-Nova-Simulation": "on_hold"]
-        XCTAssertEqual(context.sentRequests.map(\.headers), [simulated, simulated, simulated, [:], [:]])
+        let status = ["X-Nova-Simulation": "on_hold", "X-Order-Key": ExchangerApiExamples.orderKey]
+        XCTAssertEqual(context.sentRequests.map(\.headers), [simulated, simulated, status, [:], [:]])
     }
 
     func testSimulationAtDispatchRejectsRealOrderIdEvenIfDisabledLater() throws {

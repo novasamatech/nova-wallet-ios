@@ -43,10 +43,14 @@ final class LocksPresenter {
         ])
     }
 
+    private func percentage(for amount: Decimal?, total: Decimal?) -> String {
+        guard let amount, let total, total > 0 else { return "" }
+
+        return formatter.stringFromDecimal(amount / total) ?? ""
+    }
+
     private func createTranferrableSection(balanceModel: FormattedBalance) -> LocksViewSectionModel {
-        let percent = balanceModel.totalPrice > 0 ?
-            balanceModel.transferrablePrice / balanceModel.totalPrice : 0
-        let displayPercent = formatter.stringFromDecimal(percent) ?? ""
+        let displayPercent = percentage(for: balanceModel.transferrablePrice, total: balanceModel.totalPrice)
         return LocksViewSectionModel(
             header: .init(
                 icon: R.image.iconTransferable(),
@@ -59,9 +63,7 @@ final class LocksPresenter {
     }
 
     private func createLocksSection(balanceModel: FormattedBalance) -> LocksViewSectionModel {
-        let percent = balanceModel.totalPrice > 0 ?
-            balanceModel.locksPrice / balanceModel.totalPrice : 0
-        let displayPercent = formatter.stringFromDecimal(percent) ?? ""
+        let displayPercent = percentage(for: balanceModel.locksPrice, total: balanceModel.totalPrice)
         let locksCells = createLocksCells().sorted {
             $0.priceValue > $1.priceValue
         }
