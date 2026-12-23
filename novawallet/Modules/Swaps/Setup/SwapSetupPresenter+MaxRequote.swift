@@ -30,7 +30,7 @@ extension SwapSetupPresenter {
         guard
             payAmountInput?.isMax == true,
             let asset = getPayChainAsset(),
-            asset.chain.isPureEvm, asset.asset.isEvmAsset,
+            asset.chain.isPureEvm, asset.asset.isAnyEvm,
             !maxBalanceRequote.isAwaitingPayBalance,
             getQuoteArgs()?.direction != .buy else {
             return nil
