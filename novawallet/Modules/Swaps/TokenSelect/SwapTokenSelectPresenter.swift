@@ -137,9 +137,9 @@ private extension SwapTokenSelectPresenter {
     }
 
     func showNetworkSelection() {
-        guard let networks = list?.networks else {
-            return
-        }
+        guard !isFinished, let networks = list?.networks else { return }
+
+        clearPendingSelection()
 
         let viewModels = viewModelFactory.createNetworkViewModels(
             from: SwapTokenSelectNetworksArranger.sheetOrder(of: networks),
