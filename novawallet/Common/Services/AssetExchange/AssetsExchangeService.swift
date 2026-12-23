@@ -4,6 +4,7 @@ import Operation_iOS
 protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
     func subscribeUpdates(for target: AnyObject, notifyingIn queue: DispatchQueue, closure: @escaping () -> Void)
     func unsubscribeUpdates(for target: AnyObject)
+    func retryFailedExchanges()
 
     func fetchAssetsInWrapper(given assetOutId: ChainAssetId?) -> CompoundOperationWrapper<Set<ChainAssetId>>
     func fetchAssetsOutWrapper(given assetInId: ChainAssetId?) -> CompoundOperationWrapper<Set<ChainAssetId>>
@@ -116,6 +117,10 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
         }
     }
 
+    func retryFailedExchanges() {
+        graphProvider.retryFailedExchanges()
+    }
+
     func unsubscribeUpdates(for target: AnyObject) {
         graphProvider.unsubscribeGraph(target)
     }
@@ -140,6 +145,10 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
         let directionsOperation = ClosureOperation<Set<ChainAssetId>> {
             let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+            if assetOutId == nil, let failure = graph.routeLoadFailure {
+                throw failure
+            }
+
             return graph.fetchAssetsIn(given: assetOutId)
         }
 
@@ -153,6 +162,10 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
         let directionsOperation = ClosureOperation<Set<ChainAssetId>> {
             let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+            if assetInId == nil, let failure = graph.routeLoadFailure {
+                throw failure
+            }
+
             return graph.fetchAssetsOut(given: assetInId)
         }
 

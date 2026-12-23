@@ -1,12 +1,11 @@
 import UIKit
-import NovaAnalytics
 
 protocol SwapFormReloading {
-    func reloadForm(with initState: SwapSetupInitState, source: SwapSource)
+    func reloadForm(with initState: SwapSetupInitState, visit: SwapSetupVisit)
 }
 
 extension SwapExecutionTabFlowHandler {
-    func reloadForm(with initState: SwapSetupInitState, source _: SwapSource) {
-        formHost?.resetForm(prefilledWith: initState, source: .swapsTab)
+    func reloadForm(with initState: SwapSetupInitState, visit: SwapSetupVisit) {
+        formHost?.resetForm(prefilledWith: initState, visit: visit)
     }
 }

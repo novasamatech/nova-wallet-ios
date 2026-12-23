@@ -1,5 +1,6 @@
 import Foundation
 import NovaAuth
+import SubstrateSdk
 
 enum ExchangerApiRoute {
     case regionCheck
@@ -26,6 +27,7 @@ enum ExchangerApiError: Error, Equatable {
     case invalidAddress
     case notCreated
     case serviceUnavailable
+    case transportUnavailable
     case rateLimited(retryAfter: TimeInterval?)
     case orderMayExist
     case contractMismatch
@@ -74,6 +76,10 @@ enum ExchangerApiResponseGrader {
                 return .rateLimited(retryAfter: retryAfter)
             }
 
+            if route == .quote, error.isSwapTransportFailure {
+                return .transportUnavailable
+            }
+
             return .serviceUnavailable
         }
 
@@ -102,6 +108,59 @@ private extension ExchangerApiResponseGrader {
             return .serviceUnavailable
         default:
             return nil
+        }
+    }
+}
+
+extension Error {
+    var isSwapTransportFailure: Bool {
+        var cause: Error? = self
+        var visited = Set<ObjectIdentifier>()
+
+        while let error = cause {
+            let wrapped = error as NSError
+            guard visited.insert(ObjectIdentifier(wrapped)).inserted else { break }
+
+            if case .timeout = error as? JSONRPCOperationError {
+                return true
+            }
+
+            if case let .transport(code) = error as? NovaAuthError, code.isTransportFailure {
+                return true
+            }
+
+            if wrapped.domain == NSURLErrorDomain, URLError.Code(rawValue: wrapped.code).isTransportFailure {
+                return true
+            }
+
+            if
+                wrapped.domain == NSPOSIXErrorDomain,
+                let code = POSIXErrorCode(rawValue: Int32(clamping: wrapped.code)) {
+                switch code {
+                case .EIO, .ETIMEDOUT, .ENETDOWN, .ENETUNREACH, .ENETRESET, .ECONNABORTED, .ECONNRESET,
+                     .ECONNREFUSED, .EHOSTDOWN, .EHOSTUNREACH, .ENOTCONN, .EPIPE:
+                    return true
+                default:
+                    break
+                }
+            }
+
+            cause = wrapped.userInfo[NSUnderlyingErrorKey] as? Error
+        }
+
+        return false
+    }
+}
+
+private extension URLError.Code {
+    var isTransportFailure: Bool {
+        switch self {
+        case .timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost, .dnsLookupFailed,
+             .notConnectedToInternet, .internationalRoamingOff, .callIsActive, .dataNotAllowed,
+             .secureConnectionFailed, .cannotLoadFromNetwork:
+            true
+        default:
+            false
         }
     }
 }

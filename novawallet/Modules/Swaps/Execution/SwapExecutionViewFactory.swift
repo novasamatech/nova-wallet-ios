@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 
 struct SwapExecutionViewFactory {
     static func createView(
@@ -29,9 +30,7 @@ struct SwapExecutionViewFactory {
         )
 
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
-        let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(
-            priceAssetInfoFactory: priceAssetInfoFactory
-        )
+        let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(priceAssetInfoFactory: priceAssetInfoFactory)
 
         let priceDiffModelFactory = SwapPriceDifferenceModelFactory(config: .defaultConfig)
         let percentFormatter = NumberFormatter.percentSingle.localizableResource()
@@ -45,9 +44,12 @@ struct SwapExecutionViewFactory {
             percentFormatter: percentFormatter
         )
 
+        let analytics = SwapExecutionAnalytics(model: model, prices: flowState.priceStore)
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = SwapExecutionPresenter(
             model: model,
-            interactor: interactor,
+            interactor: SwapExecutionInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: wireframe,
             executionViewModelFactory: SwapExecutionViewModelFactory(),
             detailsViewModelFactory: detailsViewModelFactory,
@@ -56,12 +58,14 @@ struct SwapExecutionViewFactory {
         )
 
         let view = SwapExecutionViewController(
-            presenter: presenter,
+            presenter: SwapExecutionPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: LocalizationManager.shared
         )
 
+        let outputSeam = SwapExecutionInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
         presenter.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
 
         return view
     }

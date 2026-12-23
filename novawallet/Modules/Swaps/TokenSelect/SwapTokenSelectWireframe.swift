@@ -4,6 +4,7 @@ import Foundation_iOS
 
 final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
     private weak var networksView: SwapTokenSelectNetworksViewProtocol?
+    private weak var routesRetry: UIAlertController?
 
     func close(view: SwapTokenSelectViewProtocol?) {
         let isCoveredByAddAccountFlow = view?.controller.view.window == nil
@@ -33,9 +34,14 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
         retryAction: @escaping () -> Void,
         skipAction: @escaping () -> Void
     ) -> Bool {
-        let rootController = view?.controller.viewIfLoaded?.window?.rootViewController
-        let topControllerBefore = rootController?.topModalViewController
         let presentingView: ControllerBackedProtocol? = networksView ?? view
+
+        guard
+            let controller = presentingView?.controller,
+            controller.viewIfLoaded?.window != nil,
+            controller.presentedViewController == nil,
+            !controller.isBeingDismissed,
+            !controller.isBeingPresented else { return false }
 
         presentRequestStatus(
             on: presentingView,
@@ -44,7 +50,37 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
             skipAction: skipAction
         )
 
-        return rootController?.topModalViewController !== topControllerBefore
+        routesRetry = controller.presentedViewController as? UIAlertController
+        return routesRetry != nil
+    }
+
+    func dismissRoutesRetry(completion: @escaping () -> Void) {
+        guard let alert = routesRetry else { return }
+
+        let dismissIfReady = { [weak self, weak alert] in
+            guard let self, routesRetry === alert else { return true }
+
+            if let alert, alert.presentingViewController?.presentedViewController === alert {
+                guard
+                    alert.presentedViewController == nil, alert.transitionCoordinator == nil,
+                    !alert.isBeingPresented, !alert.isBeingDismissed else { return false }
+
+                routesRetry = nil
+                alert.dismiss(animated: true, completion: completion)
+            } else {
+                completion()
+            }
+
+            return true
+        }
+
+        guard !dismissIfReady() else { return }
+
+        Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { timer in
+            if dismissIfReady() {
+                timer.invalidate()
+            }
+        }
     }
 
     func showNotAvailable(from view: SwapTokenSelectViewProtocol?, viewModel: TitleDetailsSheetViewModel) {

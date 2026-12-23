@@ -1,11 +1,10 @@
 import Foundation
 import Keystore_iOS
-import NovaAnalytics
 
 extension SwapSetupViewFactory {
     static func createSwapsTabView(
         initState: SwapSetupInitState,
-        source: SwapSource,
+        visit: SwapSetupVisit,
         assetListObservable: AssetListModelObservable,
         formHost: SwapsTabFlowHosting & SwapSetupModuleInputOwnerProtocol
     ) -> SwapSetupViewProtocol? {
@@ -19,7 +18,7 @@ extension SwapSetupViewFactory {
         return createView(
             state: state,
             initState: initState,
-            source: source,
+            visit: visit,
             placement: .swapsTab,
             flowHandler: SwapExecutionTabFlowHandler(
                 formHost: formHost,

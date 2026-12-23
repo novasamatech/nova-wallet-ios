@@ -12,7 +12,7 @@ protocol AssetsExchangeProviding: AnyObject {
     func subscribeExchanges(
         _ target: AnyObject,
         notifyingIn queue: DispatchQueue,
-        onChange: @escaping ([AssetsExchangeProtocol]) -> Void
+        onChange: @escaping ([AssetsExchangeProtocol]?) -> Void
     )
 
     func unsubscribeExchanges(_ target: AnyObject)
@@ -46,12 +46,11 @@ extension AssetsExchangeGraphProviding {
                     subscriber,
                     notifyingIn: workingQueue
                 ) { graph in
-                    self?.unsubscribeGraph(subscriber)
-
                     guard let graph else {
                         return
                     }
 
+                    self?.unsubscribeGraph(subscriber)
                     completion(.success(graph))
                 }
             },

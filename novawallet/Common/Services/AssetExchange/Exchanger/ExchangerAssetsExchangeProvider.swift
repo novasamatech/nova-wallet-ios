@@ -10,8 +10,8 @@ final class ExchangerAssetsExchangeProvider: AssetsExchangeBaseProvider {
     private lazy var executionTimeEstimator = AssetExchangeTimeEstimator(chainRegistry: chainRegistry)
 
     private var availabilityState = ExchangerAvailabilityState(region: .none, catalogue: nil)
-    private var chains: [ChainModel.Id: ChainModel] = [:]
-    private var publishedPairs: Set<ExchangerPair> = []
+    private var chains: [ChainModel.Id: ChainModel]?
+    private var publishedPairs: Set<ExchangerPair>?
 
     init(
         availability: ExchangerAvailabilityProtocol,
@@ -48,7 +48,7 @@ final class ExchangerAssetsExchangeProvider: AssetsExchangeBaseProvider {
         ) { [weak self] changes in
             guard let self else { return }
 
-            chains = changes.mergeToDict(chains)
+            chains = changes.mergeToDict(chains ?? [:])
             updateExchanges()
         }
     }
@@ -56,14 +56,34 @@ final class ExchangerAssetsExchangeProvider: AssetsExchangeBaseProvider {
     override func performThrottle() {
         availability.unsubscribe(self)
         chainRegistry.chainsUnsubscribe(self)
+        syncQueue.async { [weak self] in
+            self?.chains = nil
+            self?.publishedPairs = nil
+            self?.availabilityState = .init(region: .none, catalogue: nil)
+        }
     }
 }
 
 // MARK: Private
 
 private extension ExchangerAssetsExchangeProvider {
+    var isPending: Bool {
+        if availabilityState.isRefreshing {
+            return true
+        }
+
+        switch availabilityState.region {
+        case .none:
+            return !availabilityState.hasStarted
+        case .available:
+            return chains == nil && availabilityState.catalogue?.assets.isEmpty == false
+        case .refused:
+            return false
+        }
+    }
+
     func deriveTargetAssets() -> [ChainAssetId: ExchangerAdmittedAsset] {
-        guard availabilityState.region == .available, let catalogue = availabilityState.catalogue else {
+        guard availabilityState.region == .available, let catalogue = availabilityState.catalogue, let chains else {
             return [:]
         }
 
@@ -73,6 +93,14 @@ private extension ExchangerAssetsExchangeProvider {
     func updateExchanges() {
         let targetAssets = deriveTargetAssets()
         let pairs = gate.admittedPairs(in: targetAssets)
+
+        if pairs.isEmpty, isPending {
+            if publishedPairs != nil {
+                publishedPairs = nil
+                updateState(with: nil)
+            }
+            return
+        }
 
         guard pairs != publishedPairs else {
             return

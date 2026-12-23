@@ -2,7 +2,7 @@ import UIKit
 import NovaAnalytics
 
 protocol SwapsTabFormResetting: AnyObject {
-    func resetForm(prefilledWith initState: SwapSetupInitState?, source: SwapSource)
+    func resetForm(prefilledWith initState: SwapSetupInitState?, visit: SwapSetupVisit)
 }
 
 protocol SwapsTabAssetDetailsShowing: AnyObject {
@@ -48,7 +48,7 @@ private extension SwapExecutionTabFlowHandler {
     ) {
         flowHost(of: view)?.dismiss(animated: true, completion: completion)
 
-        formHost?.resetForm(prefilledWith: initState, source: source)
+        formHost?.resetForm(prefilledWith: initState, visit: .init(source: source))
     }
 
     func finishSwappedFlow(
@@ -141,7 +141,7 @@ extension SwapExecutionTabFlowHandler: SwapExecutionFlowHandling {
                 payChainAsset: payChainAsset,
                 receiveChainAsset: receiveChainAsset
             ),
-            source: .swapsTab
+            visit: .init(source: .swapsTab)
         )
     }
 }

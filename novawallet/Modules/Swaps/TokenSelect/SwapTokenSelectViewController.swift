@@ -13,6 +13,7 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
     private var listSignature: [String]?
     private var chipsSignature: [String]?
     private var emptyStateText: String?
+    private var frontmostCheck: Timer?
 
     init(presenter: SwapTokenSelectPresenterProtocol, localizationManager: LocalizationManagerProtocol) {
         self.presenter = presenter
@@ -46,19 +47,43 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
         setupKeyboardHandler()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+
+        stopFrontmostCheck()
+        presenter.didBecomeFrontmost()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        presenter.clearPendingSelection()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 
+        stopFrontmostCheck()
         clearKeyboardHandler()
+    }
+
+    override func present(_ controller: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        presenter.clearPendingSelection()
+        super.present(controller, animated: animated, completion: completion)
     }
 }
 
 // MARK: Private
 
 private extension SwapTokenSelectViewController {
+    func stopFrontmostCheck() {
+        frontmostCheck?.invalidate()
+        frontmostCheck = nil
+    }
+
     func setupTableView() {
         rootView.tableView.registerClassForCell(SwapTokenSelectTokenCell.self)
         rootView.tableView.registerClassForCell(SwapTokenSelectSkeletonCell.self)
+        rootView.tableView.registerClassForCell(ModalPickerActionTableViewCell.self)
         rootView.tableView.registerHeaderFooterView(withClass: SwapTokenSelectSectionHeaderView.self)
         rootView.tableView.dataSource = self
         rootView.tableView.delegate = self
@@ -110,9 +135,15 @@ private extension SwapTokenSelectViewController {
             return
         }
 
+        let scrollToRetry = newSections.first?.isRetry == true && sections.first?.isRetry != true
+
         sections = newSections
         listSignature = newSignature
         rootView.tableView.reloadData()
+
+        if scrollToRetry {
+            scrollListToTop()
+        }
     }
 
     @objc func actionClose() {
@@ -133,6 +164,8 @@ private extension SwapTokenSelectViewController {
 // MARK: SwapTokenSelectViewProtocol
 
 extension SwapTokenSelectViewController: SwapTokenSelectViewProtocol {
+    var isFrontmost: Bool { viewIfLoaded?.window != nil && presentedViewController == nil && !isBeingDismissed }
+
     func didReceive(title: String) {
         rootView.titleLabel.text = title
     }
@@ -162,6 +195,23 @@ extension SwapTokenSelectViewController: SwapTokenSelectViewProtocol {
         }
     }
 
+    func notifyWhenFrontmost() {
+        // Custom sheets can dismiss without another viewDidAppear on the picker.
+        guard frontmostCheck == nil, viewIfLoaded?.window != nil else { return }
+
+        frontmostCheck = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+
+            guard presentedViewController == nil, transitionCoordinator == nil else { return }
+
+            stopFrontmostCheck()
+            presenter.didBecomeFrontmost()
+        }
+    }
+
     func didCompleteNetworkSelection() {
         rootView.chipsView.scrollToSelection()
         scrollListToTop()
@@ -183,6 +233,13 @@ extension SwapTokenSelectViewController: UITableViewDataSource {
         switch sections[indexPath.section].rows[indexPath.row] {
         case let .token(viewModel):
             let cell = tableView.dequeueReusableCellWithType(SwapTokenSelectTokenCell.self, forIndexPath: indexPath)
+            cell.bind(viewModel: viewModel)
+            return cell
+        case let .retry(viewModel):
+            let cell = tableView.dequeueReusableCellWithType(
+                ModalPickerActionTableViewCell.self,
+                forIndexPath: indexPath
+            )
             cell.bind(viewModel: viewModel)
             return cell
         case .loading:
@@ -225,8 +282,8 @@ extension SwapTokenSelectViewController: UITableViewDelegate {
         switch sections[indexPath.section].rows[indexPath.row] {
         case let .token(viewModel):
             presenter.selectToken(with: viewModel.chainAssetId)
-        case .loading:
-            presenter.selectLoadingRow()
+        case .loading, .retry:
+            presenter.retryRoutes()
         }
     }
 }
@@ -303,6 +360,11 @@ private extension SwapTokenSelectSectionViewModel {
         )
     }
 
+    var isRetry: Bool {
+        guard case .retry = rows.first else { return false }
+        return true
+    }
+
     var signature: [String] {
         [title] + rows.map { row in
             switch row {
@@ -315,6 +377,8 @@ private extension SwapTokenSelectSectionViewModel {
                     String(viewModel.isCurrent),
                     String(viewModel.isPending)
                 ].joined(with: .slash)
+            case let .retry(viewModel):
+                viewModel.title
             case .loading:
                 "loading"
             }

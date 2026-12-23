@@ -246,7 +246,7 @@ private extension SwapExchangerIssueTests {
         let flow = SwapExecutionPresentedFlowHandler(flowState: state, completionClosure: nil)
         let wireframe = SwapSetupWireframe(
             state: state,
-            tokenSelectionFlow: SwapTokenSelectFlow(state: state, formReloader: flow, source: .swapsTab),
+            tokenSelectionFlow: SwapTokenSelectFlow(state: state, formReloader: flow, visit: .init(source: .swapsTab)),
             flowHandler: flow
         )
         let prices = PriceAssetInfoFactory(currencyManager: CurrencyManagerStub())
@@ -260,6 +260,7 @@ private extension SwapExchangerIssueTests {
             ),
             interactor: interactor,
             wireframe: wireframe,
+            confirmation: wireframe,
             viewModelFactory: SwapsSetupViewModelFactory(
                 balanceViewModelFactoryFacade: balances,
                 priceAssetInfoFactory: prices,
@@ -277,7 +278,6 @@ private extension SwapExchangerIssueTests {
             localizationManager: LocalizationManager.shared,
             selectedWallet: wallet,
             slippageConfig: .defaultConfig,
-            source: .swapsTab,
             placement: .swapsTab,
             logger: Logger.shared
         )

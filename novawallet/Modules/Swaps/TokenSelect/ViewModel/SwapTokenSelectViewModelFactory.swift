@@ -7,6 +7,7 @@ struct SwapTokenSelectListViewModelParams {
     let counterpartSymbol: String?
     let isSearching: Bool
     let isFiltering: Bool
+    let hasRoutesFailure: Bool
 }
 
 protocol SwapTokenSelectViewModelFactoryProtocol {
@@ -184,6 +185,17 @@ extension SwapTokenSelectViewModelFactory: SwapTokenSelectViewModelFactoryProtoc
         params: SwapTokenSelectListViewModelParams,
         locale: Locale
     ) -> SwapTokenSelectListViewModel {
+        if params.hasRoutesFailure {
+            let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+            let action = IconWithTitleViewModel(icon: R.image.iconRefresh(), title: strings.commonRetry())
+            let retry = SwapTokenSelectSectionViewModel(
+                title: strings.commonErrorNoDataRetrieved(),
+                rows: [.retry(action)]
+            )
+            let sections = list.map { createSections(from: $0, params: params, locale: locale) } ?? []
+            return .sections([retry] + sections)
+        }
+
         guard let list else {
             return .loading
         }

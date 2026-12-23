@@ -1,19 +1,18 @@
 import UIKit
-import NovaAnalytics
 
 final class SwapTokenSelectFlow {
     let state: SwapTokensFlowStateProtocol
     let formReloader: SwapFormReloading
-    let source: SwapSource
+    let visit: SwapSetupVisit
 
     init(
         state: SwapTokensFlowStateProtocol,
         formReloader: SwapFormReloading,
-        source: SwapSource
+        visit: SwapSetupVisit
     ) {
         self.state = state
         self.formReloader = formReloader
-        self.source = source
+        self.visit = visit
     }
 }
 
@@ -27,7 +26,7 @@ extension SwapTokenSelectFlow: SwapTokenSelectionFlowProtocol {
         completion: @escaping (SwapTokenSelectionResult) -> Void
     ) {
         let formReloader = formReloader
-        let source = source
+        let visit = visit
 
         guard let selectionView = SwapTokenSelectViewFactory.createView(
             state: state,
@@ -37,7 +36,7 @@ extension SwapTokenSelectFlow: SwapTokenSelectionFlowProtocol {
             accountAddedCompletion: { result in
                 formReloader.reloadForm(
                     with: result.formInitState(side: side, context: context),
-                    source: source
+                    visit: visit
                 )
             }
         ) else {

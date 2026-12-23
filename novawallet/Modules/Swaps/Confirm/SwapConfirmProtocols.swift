@@ -1,5 +1,6 @@
 import Foundation
 import BigInt
+import NovaModuleSeam
 
 protocol SwapConfirmViewProtocol: ControllerBackedProtocol {
     func didReceiveAssetIn(viewModel: SwapAssetAmountViewModel)
@@ -19,6 +20,7 @@ protocol SwapConfirmViewProtocol: ControllerBackedProtocol {
     func didReceiveStopLoading()
 }
 
+@ModuleSeam
 protocol SwapConfirmPresenterProtocol: AnyObject {
     func setup()
     func showRateInfo()
@@ -31,10 +33,12 @@ protocol SwapConfirmPresenterProtocol: AnyObject {
     func confirm()
 }
 
+@ModuleSeam
 protocol SwapConfirmInteractorInputProtocol: SwapBaseInteractorInputProtocol {
     func initiateSwapSubmission(of model: SwapExecutionModel)
 }
 
+@ModuleSeam
 protocol SwapConfirmInteractorOutProtocol: SwapBaseInteractorOutputProtocol {
     func didCompleteSwapSubmission(with result: Result<ExtrinsicSubmittedModel, Error>)
     func didDecideMonitoredExecution(for model: SwapExecutionModel)

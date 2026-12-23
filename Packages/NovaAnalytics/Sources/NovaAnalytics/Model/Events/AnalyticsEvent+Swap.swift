@@ -5,6 +5,21 @@ public extension AnalyticsEvent {
         AnalyticsEvent(name: .swapScreenOpened, properties: [.source: source])
     }
 
+    static func swapNetworkFilterChanged(
+        source: SwapNetworkFilterSource,
+        mode: SwapNetworkFilterMode
+    ) -> AnalyticsEvent {
+        AnalyticsEvent(name: .swapNetworkFilterChanged, properties: [.source: source, .mode: mode])
+    }
+
+    static func swapTokenPickerLoadFailed(side: SwapTokenPickerSide, reason: SwapLoadFailureReason) -> AnalyticsEvent {
+        AnalyticsEvent(name: .swapTokenPickerLoadFailed, properties: [.side: side, .reason: reason])
+    }
+
+    static func swapQuoteFailed(reason: SwapLoadFailureReason) -> AnalyticsEvent {
+        AnalyticsEvent(name: .swapQuoteFailed, properties: [.reason: reason])
+    }
+
     static func swapInitiated(
         source: SwapSource,
         assetIn: AnalyticsContentValue,

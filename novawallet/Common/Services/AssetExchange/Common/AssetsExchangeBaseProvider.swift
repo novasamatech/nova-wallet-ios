@@ -4,8 +4,8 @@ class AssetsExchangeBaseProvider {
     let chainRegistry: ChainRegistryProtocol
     let graphProxy: AssetExchangeGraphProxy
 
-    private var observableState: Observable<NotEqualWrapper<[AssetsExchangeProtocol]>> = .init(
-        state: .init(value: [])
+    private let observableState: Observable<NotEqualWrapper<[AssetsExchangeProtocol]?>> = .init(
+        state: .init(value: nil)
     )
 
     let operationQueue: OperationQueue
@@ -31,7 +31,7 @@ class AssetsExchangeBaseProvider {
         )
     }
 
-    func updateState(with newExchanges: [AssetsExchangeProtocol]) {
+    func updateState(with newExchanges: [AssetsExchangeProtocol]?) {
         observableState.state = .init(value: newExchanges)
     }
 
@@ -51,12 +51,15 @@ extension AssetsExchangeBaseProvider: AssetsExchangeProviding {
 
     func throttle() {
         performThrottle()
+        syncQueue.async { [weak self] in
+            self?.updateState(with: nil)
+        }
     }
 
     func subscribeExchanges(
         _ target: AnyObject,
         notifyingIn queue: DispatchQueue,
-        onChange: @escaping ([AssetsExchangeProtocol]) -> Void
+        onChange: @escaping ([AssetsExchangeProtocol]?) -> Void
     ) {
         syncQueue.async { [weak self] in
             self?.observableState.addObserver(

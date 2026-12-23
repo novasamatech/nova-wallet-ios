@@ -1,7 +1,7 @@
 import Foundation
 import Operation_iOS
 
-final class ExchangerAtomicOperation: AnalyticsTracking {
+final class ExchangerAtomicOperation {
     let payAsset: ChainAsset
     let receiveAsset: ChainAsset
     let operationArgs: AssetExchangeAtomicOperationArgs
@@ -143,13 +143,12 @@ private extension ExchangerAtomicOperation {
 
         saveWrapper.addDependency(operations: [persistedOperation])
 
-        let registerOperation = ClosureOperation<ExchangerPersistedOrder> { [weak self, context] in
+        let registerOperation = ClosureOperation<ExchangerPersistedOrder> {
             try saveWrapper.targetOperation.extractNoCancellableResultData()
 
             let persisted = try persistedOperation.extractNoCancellableResultData()
 
-            context.tracker.register(persisted.record)
-            self?.trackAnalytics(persisted.analytics.orderCreatedEvent)
+            persisted.registration.register(persisted.record)
 
             return persisted
         }

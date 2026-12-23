@@ -176,6 +176,62 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         verify(apiClient, times(5)).createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())
     }
 
+    func testOnlySwapResultWaitsForLiveDepositOutcome() throws {
+        enum DepositResolution: CaseIterable {
+            case beforeSettlement, afterSettlement, pending, recovered
+        }
+
+        for phase in [ExchangerLocalPhase.depositFailed, .handedOff] {
+            for resolution in DepositResolution.allCases {
+                let outcomes = ExchangerOrderOutcomes()
+                var record = makeRecord(metaId: "wallet", tracked: pendingState())
+                record.analyticsAmountBucket = "1_to_10"
+                record.order?.localPhase = resolution == .recovered ? phase : .depositSigning
+                let analytics = ExchangerOrderAnalytics(
+                    record: record,
+                    payChainAsset: CommissionTestFixtures.chainAsset(0),
+                    receiveChainAsset: CommissionTestFixtures.chainAsset(1),
+                    outcomes: outcomes
+                )
+                var order = try XCTUnwrap(record.order)
+                let state: ExchangerOrderState = phase == .depositFailed ? .failed : .expired
+                order.tracked = order.tracked.merging(status(of: record, state: state), now: now)
+                order.tracked.payAmountActual = nil
+                XCTAssertEqual(order.hasDepositEvidence, state == .failed)
+
+                if resolution != .recovered { outcomes.begin(record.localId) }
+                if resolution == .beforeSettlement {
+                    outcomes.resolve(record.localId, phase: phase)
+                }
+
+                var events: [String] = []
+                analytics.deliverFinalEvents(for: order) { events.append($0.name.rawValue) }
+
+                if resolution == .pending || resolution == .afterSettlement {
+                    XCTAssertEqual(events, ["swap_exchanger_order_final"])
+                    if resolution == .pending { continue }
+                    outcomes.resolve(record.localId, phase: phase)
+                }
+
+                let expected = phase == .handedOff ? ["swap_exchanger_order_final", "swap_failed"] :
+                    ["swap_exchanger_order_final"]
+                XCTAssertEqual(events, expected)
+
+                outcomes.resolve(record.localId, phase: .handedOff)
+                XCTAssertEqual(events, expected)
+            }
+        }
+    }
+
+    func testRecoveredOrderUsesPersistedPhaseWithoutLiveExecution() {
+        let outcomes = ExchangerOrderOutcomes()
+        for phase in [ExchangerLocalPhase.depositSigning, .handedOff, .depositFailed] {
+            var resolved: ExchangerLocalPhase?
+            outcomes.settle(UUID(), persisted: phase) { resolved = $0 }
+            XCTAssertEqual(resolved, phase)
+        }
+    }
+
     func testPollDuringSigningRevokesDepositEvenIfStaleRecordReturns() throws {
         let deposit = try makeDeposit()
         let answer = status(of: deposit.record, state: .expired)

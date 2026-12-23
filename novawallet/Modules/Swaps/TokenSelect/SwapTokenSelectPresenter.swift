@@ -15,18 +15,19 @@ final class SwapTokenSelectPresenter {
     let chainAccountCreationService = ChainAccountCreationService.createDefault()
 
     private var assetList: AssetListModel?
-    private var routeUniverse: Set<ChainAssetId>?
+    private(set) var routeUniverse: Set<ChainAssetId>?
     private var routeChains: [ChainModel.Id: ChainModel] = [:]
-    private var swappable: Set<ChainAssetId>?
+    private(set) var swappable: Set<ChainAssetId>?
+    private var knownIncompatible: Set<ChainAssetId>?
     private var exchangerRefusal: ExchangerRegionRefusal?
     private var savedNetworks: [ChainModel.Id] = []
-    private var selectedNetworks: Set<ChainModel.Id> = []
+    private(set) var selectedNetworks: Set<ChainModel.Id> = []
     private var query: String = ""
     private var list: SwapTokenSelectList?
     private var pendingChainAssetId: ChainAssetId?
     private var isFinished = false
-    private var needsRoutesRefresh = false
-    private var isRoutesRetryShown = false
+    private(set) var isRoutesRetryShown = false
+    private var hasRoutesFailure = false
     private var balancesLoadingTimedOut = false
     private lazy var balancesLoadingScheduler = Scheduler(with: self, callbackQueue: .main)
 
@@ -61,17 +62,16 @@ private extension SwapTokenSelectPresenter {
     func provideTitle() {
         let strings = R.string(preferredLanguages: selectedLocale.rLanguages).localizable
 
-        let title = switch side {
-        case .pay:
-            strings.swapsSetupAssetActionSelectPay()
-        case .receive:
-            strings.swapsSetupAssetActionSelectReceive()
-        }
+        let title = side == .pay
+            ? strings.swapsSetupAssetActionSelectPay()
+            : strings.swapsSetupAssetActionSelectReceive()
 
         view?.didReceive(title: title)
     }
 
     func rebuildList() {
+        let displayedSwappable = swappable ?? knownIncompatible.flatMap { routeUniverse?.subtracting($0) }
+
         list = assetList.flatMap { assetList in
             SwapTokenSelectListBuilder.build(
                 from: SwapTokenSelectListParams(
@@ -79,9 +79,9 @@ private extension SwapTokenSelectPresenter {
                     context: context,
                     assetList: assetList,
                     wallet: wallet,
-                    routeUniverse: routeUniverse,
+                    routeUniverse: hasRoutesFailure ? [] : routeUniverse,
                     routeChains: routeChains,
-                    swappable: swappable,
+                    swappable: hasRoutesFailure ? [] : displayedSwappable,
                     query: query,
                     networkFilter: selectedNetworks,
                     showsPendingBalances: !balancesLoadingTimedOut,
@@ -96,9 +96,7 @@ private extension SwapTokenSelectPresenter {
     }
 
     func scheduleBalancesLoadingTimeoutIfNeeded() {
-        guard list?.balancesLoading == true, !balancesLoadingScheduler.isScheduled else {
-            return
-        }
+        guard list?.balancesLoading == true, !balancesLoadingScheduler.isScheduled else { return }
 
         balancesLoadingScheduler.notifyAfter(Constants.balancesLoadingTimeout)
     }
@@ -109,15 +107,11 @@ private extension SwapTokenSelectPresenter {
             pendingChainAssetId: pendingChainAssetId,
             counterpartSymbol: context.counterpart?.asset.symbol,
             isSearching: !query.isEmpty,
-            isFiltering: !selectedNetworks.isEmpty
+            isFiltering: !selectedNetworks.isEmpty,
+            hasRoutesFailure: hasRoutesFailure
         )
 
-        let viewModel = viewModelFactory.createListViewModel(
-            from: list,
-            params: params,
-            locale: selectedLocale
-        )
-
+        let viewModel = viewModelFactory.createListViewModel(from: list, params: params, locale: selectedLocale)
         view?.didReceive(list: viewModel)
     }
 
@@ -137,9 +131,9 @@ private extension SwapTokenSelectPresenter {
     }
 
     func showNetworkSelection() {
-        guard let networks = list?.networks else {
-            return
-        }
+        guard !isFinished, let networks = list?.networks else { return }
+
+        clearPendingSelection()
 
         let viewModels = viewModelFactory.createNetworkViewModels(
             from: SwapTokenSelectNetworksArranger.sheetOrder(of: networks),
@@ -159,20 +153,11 @@ private extension SwapTokenSelectPresenter {
     }
 
     func findChainAsset(for chainAssetId: ChainAssetId) -> ChainAsset? {
-        guard let list else {
-            return nil
-        }
+        guard let list else { return nil }
 
         let items = list.yourTokens + list.otherTokens + list.notAvailable + list.notSwappable
 
         return items.first { $0.chainAsset.chainAssetId == chainAssetId }?.chainAsset
-    }
-
-    func clearPendingSelection() {
-        if pendingChainAssetId != nil {
-            pendingChainAssetId = nil
-            provideList()
-        }
     }
 
     func completeSelectionIfPossible(of chainAsset: ChainAsset) {
@@ -184,7 +169,7 @@ private extension SwapTokenSelectPresenter {
         guard let swappable else {
             pendingChainAssetId = chainAsset.chainAssetId
             provideList()
-            refreshRoutesIfFailed()
+            interactor.refreshRoutes()
             return
         }
 
@@ -196,9 +181,7 @@ private extension SwapTokenSelectPresenter {
     }
 
     func complete(with result: SwapTokenSelectionResult, afterAddingAccount: Bool = false) {
-        guard !isFinished else {
-            return
-        }
+        guard !isFinished else { return }
 
         finish()
         (afterAddingAccount ? accountAddedCompletion : completion)(result)
@@ -217,17 +200,6 @@ private extension SwapTokenSelectPresenter {
     func showNotAvailableExplanation(for chainAsset: ChainAsset) {
         let viewModel = viewModelFactory.createNotAvailableViewModel(for: chainAsset)
         wireframe.showNotAvailable(from: view, viewModel: viewModel)
-    }
-
-    func refreshRoutesIfFailed() {
-        isRoutesRetryShown = false
-
-        guard needsRoutesRefresh else {
-            return
-        }
-
-        needsRoutesRefresh = false
-        interactor.refreshRoutes()
     }
 }
 
@@ -248,6 +220,10 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
         provideChips()
 
         interactor.setup()
+    }
+
+    func didBecomeFrontmost() {
+        interactor.enableRouteFailureReporting()
     }
 
     func search(query: String) {
@@ -276,9 +252,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
     func selectToken(with chainAssetId: ChainAssetId) {
         clearPendingSelection()
 
-        guard !isFinished, let chainAsset = findChainAsset(for: chainAssetId) else {
-            return
-        }
+        guard !isFinished, let chainAsset = findChainAsset(for: chainAssetId) else { return }
 
         if isNotAvailable(chainAssetId) {
             showNotAvailableExplanation(for: chainAsset)
@@ -291,14 +265,27 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
         }
     }
 
-    func selectLoadingRow() {
-        refreshRoutesIfFailed()
+    func clearPendingSelection() {
+        if pendingChainAssetId != nil {
+            pendingChainAssetId = nil
+            provideList()
+        }
+    }
+
+    func retryRoutes() {
+        guard !isFinished, isRoutesRetryShown || routeUniverse?.isEmpty != true else { return }
+
+        isRoutesRetryShown = false
+        if hasRoutesFailure {
+            hasRoutesFailure = false
+            rebuildList()
+        }
+
+        interactor.refreshRoutes()
     }
 
     func close() {
-        guard !isFinished else {
-            return
-        }
+        guard !isFinished else { return }
 
         finish()
     }
@@ -312,9 +299,24 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         rebuildList()
     }
 
-    func didReceive(routeUniverse: Set<ChainAssetId>, chains: [ChainModel.Id: ChainModel]) {
+    func didReceive(routeUniverse: Set<ChainAssetId>?, chains: [ChainModel.Id: ChainModel]) {
+        hasRoutesFailure = routeUniverse == nil
         self.routeUniverse = routeUniverse
         routeChains = chains
+        swappable = nil
+        knownIncompatible = routeUniverse.flatMap { knownIncompatible?.intersection($0) }
+
+        if isRoutesRetryShown, routeUniverse?.isEmpty == false {
+            isRoutesRetryShown = false
+            wireframe.dismissRoutesRetry { [weak self] in
+                self?.interactor.enableRouteFailureReporting()
+            }
+        }
+
+        if let pendingChainAssetId, routeUniverse?.contains(pendingChainAssetId) != true {
+            self.pendingChainAssetId = nil
+        }
+
         rebuildList()
     }
 
@@ -322,17 +324,16 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         let pendingId = pendingChainAssetId
         pendingChainAssetId = nil
         self.swappable = swappable
+        knownIncompatible = routeUniverse.flatMap { $0.isEmpty ? nil : $0.subtracting(swappable) }
         rebuildList()
 
-        if let pendingId {
+        if let pendingId, view?.isFrontmost == true {
             selectToken(with: pendingId)
         }
     }
 
     func didReceive(exchangerRefusal: ExchangerRegionRefusal?) {
-        guard self.exchangerRefusal != exchangerRefusal else {
-            return
-        }
+        guard self.exchangerRefusal != exchangerRefusal else { return }
 
         self.exchangerRefusal = exchangerRefusal
         rebuildList()
@@ -343,27 +344,26 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         rebuildList()
     }
 
-    func didReceive(error: SwapTokenSelectError) {
+    func didReceive(error: SwapTokenSelectError) -> Bool {
+        guard !isFinished, !isRoutesRetryShown else { return true }
+
         logger.error("Token select error: \(error)")
-
-        needsRoutesRefresh = true
-
         clearPendingSelection()
-
-        guard !isRoutesRetryShown else {
-            return
-        }
 
         isRoutesRetryShown = wireframe.presentRoutesRetry(
             on: view,
             locale: selectedLocale,
             retryAction: { [weak self] in
-                self?.refreshRoutesIfFailed()
+                guard let self, isRoutesRetryShown else { return }
+                retryRoutes()
             },
             skipAction: { [weak self] in
                 self?.isRoutesRetryShown = false
             }
         )
+
+        if !isRoutesRetryShown { view?.notifyWhenFrontmost() }
+        return isRoutesRetryShown
     }
 }
 
@@ -380,9 +380,7 @@ extension SwapTokenSelectPresenter: SchedulerDelegate {
 
 extension SwapTokenSelectPresenter: Localizable {
     func applyLocalization() {
-        guard view?.isSetup == true else {
-            return
-        }
+        guard view?.isSetup == true else { return }
 
         provideTitle()
         provideList()

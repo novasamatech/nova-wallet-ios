@@ -12,9 +12,10 @@ final class SwapTokenSelectInteractor {
     let operationQueue: OperationQueue
 
     private var assetExchangeService: AssetsExchangeServiceProtocol?
-    private let universeCallStore = CancellableCallStore()
-    private let swappableCallStore = CancellableCallStore()
-    private var hasReportedRoutesFailure = false
+    private let routesCallStore = CancellableCallStore()
+    private var canReportRouteFailure = false
+    private var lastRouteFailure: Error?
+    private var reportedRouteFailure: AssetExchangeRouteLoadFailure?
     private var hasRetriedVisibility = false
 
     init(
@@ -34,8 +35,7 @@ final class SwapTokenSelectInteractor {
     }
 
     deinit {
-        universeCallStore.cancel()
-        swappableCallStore.cancel()
+        routesCallStore.cancel()
         state.exchangerAvailability.unsubscribe(self)
     }
 }
@@ -78,73 +78,83 @@ private extension SwapTokenSelectInteractor {
         assetExchangeService = service
 
         service.subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
-            self?.refreshRoutes()
+            self?.fetchRoutes()
         }
     }
 
-    func fetchRouteUniverse(using service: AssetsExchangeServiceProtocol) {
+    func fetchRoutes(given counterpartId: ChainAssetId? = nil) {
+        guard let assetExchangeService else { return }
+
+        routesCallStore.cancel()
+
         let wrapper = switch side {
         case .pay:
-            service.fetchAssetsInWrapper(given: nil)
+            assetExchangeService.fetchAssetsInWrapper(given: counterpartId)
         case .receive:
-            service.fetchAssetsOutWrapper(given: nil)
+            assetExchangeService.fetchAssetsOutWrapper(given: counterpartId)
         }
-
-        fetch(wrapper: wrapper, callStore: universeCallStore) { [weak self] chainAssetIds in
-            guard let self else {
-                return
-            }
-
-            let chains = Set(chainAssetIds.map(\.chainId)).reduce(into: [ChainModel.Id: ChainModel]()) {
-                $0[$1] = self.chainRegistry.getChain(for: $1)
-            }
-
-            presenter?.didReceive(routeUniverse: chainAssetIds, chains: chains)
-        }
-    }
-
-    func fetchSwappable(with counterpartId: ChainAssetId, using service: AssetsExchangeServiceProtocol) {
-        let wrapper = switch side {
-        case .pay:
-            service.fetchAssetsInWrapper(given: counterpartId)
-        case .receive:
-            service.fetchAssetsOutWrapper(given: counterpartId)
-        }
-
-        fetch(wrapper: wrapper, callStore: swappableCallStore) { [weak self] chainAssetIds in
-            self?.presenter?.didReceive(swappable: chainAssetIds)
-        }
-    }
-
-    func fetch(
-        wrapper: CompoundOperationWrapper<Set<ChainAssetId>>,
-        callStore: CancellableCallStore,
-        completion: @escaping (Set<ChainAssetId>) -> Void
-    ) {
-        callStore.cancel()
 
         executeCancellable(
             wrapper: wrapper,
             inOperationQueue: operationQueue,
-            backingCallIn: callStore,
+            backingCallIn: routesCallStore,
             runningCallbackIn: .main
         ) { [weak self] result in
+            guard let self else { return }
+
             switch result {
             case let .success(chainAssetIds):
-                completion(chainAssetIds)
+                if counterpartId != nil {
+                    presenter?.didReceive(swappable: chainAssetIds)
+                } else {
+                    provideRouteUniverse(chainAssetIds)
+                }
             case let .failure(error):
-                self?.reportRoutesFailure(error)
+                if let failure = error as? AssetExchangeRouteLoadFailure {
+                    if failure === reportedRouteFailure, lastRouteFailure == nil { return }
+                    presenter?.didReceive(routeUniverse: nil, chains: [:])
+                }
+
+                lastRouteFailure = error
+                if canReportRouteFailure {
+                    deliverRouteFailure(error)
+                }
             }
         }
     }
 
-    func reportRoutesFailure(_ error: Error) {
-        guard !hasReportedRoutesFailure else {
-            return
+    func provideRouteUniverse(_ chainAssetIds: Set<ChainAssetId>) {
+        let chains = Set(chainAssetIds.map(\.chainId)).reduce(into: [ChainModel.Id: ChainModel]()) {
+            $0[$1] = self.chainRegistry.getChain(for: $1)
         }
 
-        hasReportedRoutesFailure = true
-        presenter?.didReceive(error: .routes(error))
+        if !chainAssetIds.isEmpty {
+            reportedRouteFailure = nil
+        }
+
+        if reportedRouteFailure == nil || !canReportRouteFailure {
+            lastRouteFailure = nil
+        }
+
+        presenter?.didReceive(routeUniverse: chainAssetIds, chains: chains)
+
+        guard let counterpartId = counterpart?.chainAssetId else { return }
+
+        if chainAssetIds.isEmpty {
+            presenter?.didReceive(swappable: [])
+        } else {
+            fetchRoutes(given: counterpartId)
+        }
+    }
+
+    func deliverRouteFailure(_ error: Error) {
+        let failure = error as? AssetExchangeRouteLoadFailure
+        guard failure == nil || failure !== reportedRouteFailure else { return }
+
+        canReportRouteFailure = presenter?.didReceive(error: .routes(failure?.cause ?? error)) == true
+        if canReportRouteFailure {
+            reportedRouteFailure = failure
+        }
     }
 }
 
@@ -155,21 +165,28 @@ extension SwapTokenSelectInteractor: SwapTokenSelectInteractorInputProtocol {
         presenter?.didReceive(savedNetworks: networksStore.savedNetworks)
 
         subscribeAssetList()
-        subscribeRoutes()
         subscribeExchangerAvailability()
+        subscribeRoutes()
+    }
+
+    func enableRouteFailureReporting() {
+        guard !canReportRouteFailure else { return }
+
+        canReportRouteFailure = true
+        if let lastRouteFailure, !routesCallStore.hasCall {
+            deliverRouteFailure(lastRouteFailure)
+        }
     }
 
     func refreshRoutes() {
-        guard let assetExchangeService else {
-            return
-        }
+        guard let failure = lastRouteFailure else { return }
 
-        hasReportedRoutesFailure = false
-
-        fetchRouteUniverse(using: assetExchangeService)
-
-        if let counterpartId = counterpart?.chainAssetId {
-            fetchSwappable(with: counterpartId, using: assetExchangeService)
+        lastRouteFailure = nil
+        if let failure = failure as? AssetExchangeRouteLoadFailure {
+            reportedRouteFailure = failure
+            assetExchangeService?.retryFailedExchanges()
+        } else {
+            fetchRoutes()
         }
     }
 
