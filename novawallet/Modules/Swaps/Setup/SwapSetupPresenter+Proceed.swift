@@ -23,9 +23,7 @@ extension SwapSetupPresenter {
                     maxAmountFeeModel: self?.quotedMaxAmountFee
                 )
 
-                self?.trackProceededToConfirmation(for: swapModel, quote: quote)
-
-                self?.wireframe.showConfirmation(
+                self?.confirmation.showConfirmation(
                     from: self?.view,
                     initState: confirmInitState,
                     onReturn: { [weak self] in

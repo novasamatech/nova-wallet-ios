@@ -260,6 +260,7 @@ private extension SwapExchangerIssueTests {
             ),
             interactor: interactor,
             wireframe: wireframe,
+            confirmation: wireframe,
             viewModelFactory: SwapsSetupViewModelFactory(
                 balanceViewModelFactoryFacade: balances,
                 priceAssetInfoFactory: prices,
@@ -277,7 +278,6 @@ private extension SwapExchangerIssueTests {
             localizationManager: LocalizationManager.shared,
             selectedWallet: wallet,
             slippageConfig: .defaultConfig,
-            source: .swapsTab,
             placement: .swapsTab,
             logger: Logger.shared
         )

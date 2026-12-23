@@ -1,4 +1,5 @@
 import UIKit
+import NovaModuleSeam
 
 protocol SwapTokenSelectViewProtocol: ControllerBackedProtocol {
     func didReceive(title: String)
@@ -7,6 +8,7 @@ protocol SwapTokenSelectViewProtocol: ControllerBackedProtocol {
     func didCompleteNetworkSelection()
 }
 
+@ModuleSeam
 protocol SwapTokenSelectPresenterProtocol: AnyObject {
     func setup()
     func search(query: String)
@@ -16,12 +18,14 @@ protocol SwapTokenSelectPresenterProtocol: AnyObject {
     func close()
 }
 
+@ModuleSeam
 protocol SwapTokenSelectInteractorInputProtocol: AnyObject {
     func setup()
     func refreshRoutes()
     func save(networks: [ChainModel.Id], replacing shownNetworks: Set<ChainModel.Id>)
 }
 
+@ModuleSeam
 protocol SwapTokenSelectInteractorOutputProtocol: AnyObject {
     func didReceive(assetList: AssetListModel)
     func didReceive(routeUniverse: Set<ChainAssetId>, chains: [ChainModel.Id: ChainModel])

@@ -1,6 +1,7 @@
 import UIKit
 import UIKit_iOS
 import Foundation_iOS
+import NovaModuleSeam
 
 enum GetTokenOptionsViewFactory {
     static func createView(
@@ -19,14 +20,19 @@ enum GetTokenOptionsViewFactory {
 
         let wireframe = GetTokenOptionsWireframe(completion: completion)
 
+        let analytics = GetTokenOptionsAnalytics(destination: destinationChainAsset)
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = GetTokenOptionsPresenter(
             interactor: interactor,
-            wireframe: wireframe,
+            wireframe: GetTokenOptionsWireframeProtocolSeam(wireframe, scope: scope, role: .member),
             destinationChainAsset: destinationChainAsset,
             allOperations: interactor.allOperations
         )
 
-        let view = GetTokenOptionsViewController(operationPresenter: presenter)
+        let view = GetTokenOptionsViewController(
+            operationPresenter: GetTokenOptionsPresenterProtocolSeam(presenter, scope: scope, role: .anchor)
+        )
 
         view.localizedTitle = .init {
             R.string(

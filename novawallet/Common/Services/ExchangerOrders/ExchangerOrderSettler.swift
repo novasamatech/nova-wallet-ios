@@ -1,14 +1,14 @@
 import Foundation
+import NovaModuleSeam
 import Operation_iOS
 
-final class ExchangerOrderSettler: AnalyticsTracking {
+final class ExchangerOrderSettler {
     let store: SwapHistoryStoreProtocol
     let eventCenter: EventCenterProtocol
     let visibilityWriter: AssetVisibilityWriting
-    let chainRegistry: ChainRegistryProtocol
+    private let output: ExchangerOrderSettlementOutput
     let operationQueue: OperationQueue
     let timeProvider: () -> Date
-    let logger: LoggerProtocol
 
     init(
         store: SwapHistoryStoreProtocol,
@@ -22,10 +22,14 @@ final class ExchangerOrderSettler: AnalyticsTracking {
         self.store = store
         self.eventCenter = eventCenter
         self.visibilityWriter = visibilityWriter
-        self.chainRegistry = chainRegistry
         self.operationQueue = operationQueue
         self.timeProvider = timeProvider
-        self.logger = logger
+        let analytics = ExchangerSettlementAnalytics(chainRegistry: chainRegistry, operationQueue: operationQueue)
+        output = ExchangerOrderSettlementOutputSeam(
+            ExchangerOrderSettlementLogger(logger: logger),
+            scope: ModuleSeamScope(observer: analytics),
+            role: .anchor
+        )
     }
 }
 
@@ -51,22 +55,16 @@ extension ExchangerOrderSettler: ExchangerOrderSettling {
 
         markWrapper.addDependency(wrapper: recordWrapper)
 
-        let wrapper = markWrapper
-            .insertingHead(operations: recordWrapper.allOperations)
-            .mapped { [weak self] record in record.map { self?.reportFinal(of: $0) } }
+        let wrapper = markWrapper.insertingHead(operations: recordWrapper.allOperations)
 
-        execute(wrapper: wrapper, inOperationQueue: operationQueue, runningCallbackIn: nil) { [weak self] result in
-            if case let .failure(error) = result {
-                self?.logger.error("Exchanger record \(recordId): final hook failed \(error)")
-            }
+        execute(wrapper: wrapper, inOperationQueue: operationQueue, runningCallbackIn: nil) { [output] result in
+            output.didFinishSettlement(for: recordId, result: result)
         }
     }
 }
 
 private extension ExchangerOrderSettler {
     func handleFinal(of record: SwapHistoryRecord, order: ExchangerOrderRecord) {
-        logger.debug("Exchanger record \(record.localId): final \(order.state)")
-
         visibilityWriter.apply(
             event: .userInitiatedReceipt,
             metaId: record.metaId,
@@ -77,41 +75,28 @@ private extension ExchangerOrderSettler {
 
         eventCenter.notify(with: SwapExecutionFinished(chainIds: record.balanceChainIds))
     }
+}
 
-    func reportFinal(of record: SwapHistoryRecord) {
-        guard let order = record.order else {
-            return
-        }
+@ModuleSeam
+protocol ExchangerOrderSettlementOutput: AnyObject {
+    func didFinishSettlement(for recordId: UUID, result: Result<SwapHistoryRecord?, Error>)
+}
 
-        let payWrapper = chainRegistry.asyncWaitChainAssetOrError(for: record.payChainAssetId)
-        let receiveWrapper = chainRegistry.asyncWaitChainAssetOrError(for: record.receiveChainAssetId)
+private final class ExchangerOrderSettlementLogger: ExchangerOrderSettlementOutput {
+    private let logger: LoggerProtocol
 
-        let analyticsOperation = ClosureOperation<ExchangerOrderAnalytics> {
-            ExchangerOrderAnalytics(
-                record: record,
-                payChainAsset: try payWrapper.targetOperation.extractNoCancellableResultData(),
-                receiveChainAsset: try receiveWrapper.targetOperation.extractNoCancellableResultData()
-            )
-        }
+    init(logger: LoggerProtocol) {
+        self.logger = logger
+    }
 
-        analyticsOperation.addDependency(payWrapper.targetOperation)
-        analyticsOperation.addDependency(receiveWrapper.targetOperation)
-
-        execute(
-            wrapper: CompoundOperationWrapper(
-                targetOperation: analyticsOperation,
-                dependencies: payWrapper.allOperations + receiveWrapper.allOperations
-            ),
-            inOperationQueue: operationQueue,
-            runningCallbackIn: nil
-        ) { [weak self] result in
-            let analytics = (try? result.get())
-                ?? ExchangerOrderAnalytics(record: record, payChainAsset: nil, receiveChainAsset: nil)
-
-            analytics.createFinalEvents(
-                for: order,
-                reportsSwapResult: order.localPhase != .depositFailed
-            ).forEach { self?.trackAnalytics($0) }
+    func didFinishSettlement(for recordId: UUID, result: Result<SwapHistoryRecord?, Error>) {
+        switch result {
+        case let .success(record):
+            if let order = record?.order {
+                logger.debug("Exchanger record \(recordId): final \(order.state)")
+            }
+        case let .failure(error):
+            logger.error("Exchanger record \(recordId): final hook failed \(error)")
         }
     }
 }

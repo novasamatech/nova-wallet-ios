@@ -1,7 +1,6 @@
 import Foundation
 import BigInt
 import Foundation_iOS
-import NovaAnalytics
 
 final class SwapConfirmPresenter: SwapBasePresenter {
     weak var view: SwapConfirmViewProtocol?
@@ -23,11 +22,6 @@ final class SwapConfirmPresenter: SwapBasePresenter {
 
     private var waitsForCollateralLimit = false
 
-    private let abandonTracker = AnalyticsAbandonTracker {
-        AnalyticsEvent.swapAbandoned(stage: .confirm)
-    }
-
-    var confirmedAt: Date?
     var exchangerState = SwapConfirmExchangerState()
 
     init(
@@ -391,10 +385,6 @@ extension SwapConfirmPresenter {
             return
         }
 
-        abandonTracker.markProceeded()
-
-        trackSwapConfirmed()
-
         submit(fee: fee, quote: quote)
     }
 }
@@ -485,8 +475,6 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
             return
         }
 
-        confirmedAt = Date()
-
         runValidation(
             interactor: interactor,
             locale: selectedLocale,
@@ -507,8 +495,6 @@ extension SwapConfirmPresenter: SwapConfirmInteractorOutProtocol {
     func didCompleteSwapSubmission(with result: Result<ExtrinsicSubmittedModel, Error>) {
         switch result {
         case let .success(model):
-            trackSwapCompleted()
-
             wireframe.completeDelayedSubmission(
                 from: view,
                 sender: model.sender,
@@ -521,13 +507,6 @@ extension SwapConfirmPresenter: SwapConfirmInteractorOutProtocol {
             view?.didReceiveStopLoading()
 
             logger.error("Swap failed: \(error)")
-
-            trackAnalytics(
-                .swapFailed(
-                    reason: error.analyticsSwapFailureReason,
-                    routeKind: (quote ?? initState.quote).analyticsRouteKind
-                )
-            )
 
             _ = wireframe.handleExtrinsicSigningErrorPresentation(
                 error,

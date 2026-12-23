@@ -1,6 +1,5 @@
 import Foundation
 import Foundation_iOS
-import NovaAnalytics
 
 final class SwapExecutionPresenter {
     weak var view: SwapExecutionViewProtocol?
@@ -68,8 +67,6 @@ final class SwapExecutionPresenter {
     var isStatusConnectionLost = false
 
     private(set) var onChainCompletedAt: Date?
-
-    var executionStartedAt: Date?
 
     init(
         model: SwapExecutionModel,
@@ -298,8 +295,6 @@ extension SwapExecutionPresenter: SwapExecutionPresenterProtocol {
 
         updateInProgressStateIfNeeded(for: 0)
 
-        executionStartedAt = Date()
-
         interactor.submit(using: model.fee, networkFee: model.totalFeeInFeeAsset(priceStore: priceStore))
     }
 
@@ -361,15 +356,9 @@ extension SwapExecutionPresenter: SwapExecutionInteractorOutputProtocol {
 
     func didCompleteFullExecution(spent amountIn: Balance?, received amountOut: Balance?) {
         updateCompletedStateIfNeeded(spentAmount: amountIn, receivedAmount: amountOut)
-
-        trackSwapCompleted()
     }
 
     func didFailExecution(with failure: AssetExchangeOperationFailure) {
-        trackAnalytics(
-            .swapFailed(reason: failure.error.analyticsSwapFailureReason, routeKind: quote.analyticsRouteKind)
-        )
-
         updateFailedStateIfNeeded(with: failure)
 
         _ = wireframe.handleExtrinsicSigningErrorPresentation(

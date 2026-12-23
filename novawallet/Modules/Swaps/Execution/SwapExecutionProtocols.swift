@@ -1,4 +1,5 @@
 import Foundation
+import NovaModuleSeam
 
 protocol SwapExecutionViewProtocol: ControllerBackedProtocol {
     func didReceiveExecution(viewModel: SwapExecutionViewModel)
@@ -12,6 +13,7 @@ protocol SwapExecutionViewProtocol: ControllerBackedProtocol {
     func didReceiveExchangeId(_ exchangeId: String?)
 }
 
+@ModuleSeam
 protocol SwapExecutionPresenterProtocol: AnyObject {
     func setup()
     func showRateInfo()
@@ -26,10 +28,12 @@ protocol SwapExecutionPresenterProtocol: AnyObject {
     func copyExchangeId()
 }
 
+@ModuleSeam
 protocol SwapExecutionInteractorInputProtocol: AnyObject {
     func submit(using estimation: AssetExchangeFee, networkFee: Balance?)
 }
 
+@ModuleSeam
 protocol SwapExecutionInteractorOutputProtocol: AnyObject {
     func didStartExecution(for operationIndex: Int)
     func didCompleteFullExecution(spent amountIn: Balance?, received amountOut: Balance?)

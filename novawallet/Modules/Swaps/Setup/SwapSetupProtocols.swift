@@ -1,7 +1,9 @@
 import Foundation
 import BigInt
 import Foundation_iOS
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SwapSetupViewProtocol: ControllerBackedProtocol {
     var isChartShownExpanded: Bool { get }
     var isFrontmost: Bool { get }
@@ -35,8 +37,10 @@ protocol SwapSetupViewProtocol: ControllerBackedProtocol {
     func notifyWhenFrontmost()
 }
 
+@ModuleSeam
 protocol SwapSetupPresenterProtocol: AnyObject {
     func setup()
+    func didChangeVisibility(_ isVisible: Bool)
     func refreshPricesIfStale()
     func selectPayToken()
     func selectReceiveToken()
@@ -67,8 +71,8 @@ protocol SwapSetupModuleInputOwnerProtocol: AnyObject {
     var swapSetupModule: SwapSetupModuleInputProtocol? { get set }
 }
 
+@ModuleSeam
 protocol SwapSetupInteractorInputProtocol: SwapBaseInteractorInputProtocol {
-    func setup()
     func refreshPricesIfStale()
     func checkAddedPayAccount(onUnsupported: @escaping () -> Void)
     func cancelPayAccountCheck()
@@ -80,6 +84,7 @@ protocol SwapSetupInteractorInputProtocol: SwapBaseInteractorInputProtocol {
     func saveChartPeriod(_ period: PriceHistoryPeriod)
 }
 
+@ModuleSeam
 protocol SwapSetupInteractorOutputProtocol: SwapBaseInteractorOutputProtocol {
     func didReceiveCanPayFeeInPayAsset(_ value: Bool, chainAssetId: ChainAssetId)
     func didReceiveQuoteDataChanged()
@@ -89,6 +94,15 @@ protocol SwapSetupInteractorOutputProtocol: SwapBaseInteractorOutputProtocol {
     func didReceive(maxFeeEstimate: AssetExchangeFee, for quoteArgs: AssetConversion.QuoteArgs)
     func didReceive(selectedCurrency: Currency)
     func didReceiveSwapHistory(hasRunningExchange: Bool)
+}
+
+@ModuleSeam
+protocol SwapConfirmationPresenting: AnyObject {
+    func showConfirmation(
+        from view: ControllerBackedProtocol?,
+        initState: SwapConfirmInitState,
+        onReturn: @escaping () -> Void
+    )
 }
 
 protocol SwapSetupWireframeProtocol: SwapBaseWireframeProtocol,
@@ -110,11 +124,6 @@ protocol SwapSetupWireframeProtocol: SwapBaseWireframeProtocol,
         percent: BigRational?,
         chainAsset: ChainAsset,
         completionHandler: @escaping (BigRational) -> Void
-    )
-    func showConfirmation(
-        from view: ControllerBackedProtocol?,
-        initState: SwapConfirmInitState,
-        onReturn: @escaping () -> Void
     )
 
     func showRouteDetails(

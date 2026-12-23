@@ -37,7 +37,7 @@ private extension ExchangerExchangeEdge {
         case .pairUnavailable:
             availability.refreshCatalogueIfStale()
             return error
-        case .serviceUnavailable, .rateLimited:
+        case .serviceUnavailable, .transportUnavailable, .rateLimited:
             return ExchangerQuoteError.unavailable(error)
         default:
             return error

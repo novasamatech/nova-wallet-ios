@@ -2,6 +2,7 @@ import Foundation
 import Foundation_iOS
 import Operation_iOS
 import Keystore_iOS
+import NovaModuleSeam
 
 struct SwapConfirmViewFactory {
     static func createView(
@@ -48,8 +49,11 @@ struct SwapConfirmViewFactory {
             exchangerRateBand: .standard
         )
 
+        let analytics = SwapConfirmAnalytics(initState: initState, prices: flowState.priceStore)
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = SwapConfirmPresenter(
-            interactor: interactor,
+            interactor: SwapConfirmInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: wireframe,
             initState: initState,
             selectedWallet: wallet,
@@ -64,13 +68,15 @@ struct SwapConfirmViewFactory {
         )
 
         let view = SwapConfirmViewController(
-            presenter: presenter,
+            presenter: SwapConfirmPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: LocalizationManager.shared
         )
 
+        let outputSeam = SwapConfirmInteractorOutProtocolSeam(presenter, scope: scope, role: .member)
+
         presenter.view = view
         dataValidatingFactory.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
 
         return view
     }

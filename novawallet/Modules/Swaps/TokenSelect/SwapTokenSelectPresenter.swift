@@ -15,18 +15,18 @@ final class SwapTokenSelectPresenter {
     let chainAccountCreationService = ChainAccountCreationService.createDefault()
 
     private var assetList: AssetListModel?
-    private var routeUniverse: Set<ChainAssetId>?
+    private(set) var routeUniverse: Set<ChainAssetId>?
     private var routeChains: [ChainModel.Id: ChainModel] = [:]
-    private var swappable: Set<ChainAssetId>?
+    private(set) var swappable: Set<ChainAssetId>?
     private var exchangerRefusal: ExchangerRegionRefusal?
     private var savedNetworks: [ChainModel.Id] = []
-    private var selectedNetworks: Set<ChainModel.Id> = []
+    private(set) var selectedNetworks: Set<ChainModel.Id> = []
     private var query: String = ""
     private var list: SwapTokenSelectList?
     private var pendingChainAssetId: ChainAssetId?
     private var isFinished = false
     private var needsRoutesRefresh = false
-    private var isRoutesRetryShown = false
+    private(set) var isRoutesRetryShown = false
     private var balancesLoadingTimedOut = false
     private lazy var balancesLoadingScheduler = Scheduler(with: self, callbackQueue: .main)
 

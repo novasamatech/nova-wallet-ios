@@ -1,6 +1,8 @@
 import Foundation
 import BigInt
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SwapBaseInteractorInputProtocol: AnyObject {
     func setup()
     func calculateQuote(for args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope)
@@ -29,6 +31,7 @@ protocol SwapBaseInteractorInputProtocol: AnyObject {
     )
 }
 
+@ModuleSeam
 protocol SwapBaseInteractorOutputProtocol: AnyObject {
     func didReceive(quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs)
     func didReceive(fee: AssetExchangeFee, feeChainAssetId: ChainAssetId?)

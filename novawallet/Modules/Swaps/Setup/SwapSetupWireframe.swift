@@ -3,7 +3,7 @@ import Foundation
 import Foundation_iOS
 import UIKit_iOS
 
-final class SwapSetupWireframe: SwapSetupWireframeProtocol {
+final class SwapSetupWireframe: SwapSetupWireframeProtocol, SwapConfirmationPresenting {
     let state: SwapTokensFlowStateProtocol
     let tokenSelectionFlow: SwapTokenSelectionFlowProtocol
     let flowHandler: SwapExecutionFlowHandling

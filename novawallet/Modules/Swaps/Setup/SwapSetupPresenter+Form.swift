@@ -94,6 +94,12 @@ extension SwapSetupPresenter {
         refreshOrigin = .background
     }
 
+    func didChangeVisibility(_ isVisible: Bool) {
+        if isVisible {
+            refreshPricesIfStale()
+        }
+    }
+
     func refreshPricesIfStale() {
         interactor.refreshPricesIfStale()
     }

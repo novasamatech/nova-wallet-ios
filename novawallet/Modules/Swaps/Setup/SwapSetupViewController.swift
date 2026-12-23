@@ -71,7 +71,7 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
 
         isOnScreen = true
         applicationHandler.delegate = self
-        presenter.refreshPricesIfStale()
+        presenter.didChangeVisibility(true)
         applyPendingFocus()
         presenter.didChangeChartVisibility()
         updateFrontmostCheck()
@@ -89,6 +89,7 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewDidDisappear(animated)
 
         clearKeyboardHandler()
+        presenter.didChangeVisibility(false)
     }
 }
 

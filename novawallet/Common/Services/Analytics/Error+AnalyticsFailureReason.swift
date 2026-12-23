@@ -15,6 +15,14 @@ extension Error {
         return .unknown
     }
 
+    var analyticsSwapLoadFailureReason: SwapLoadFailureReason {
+        if case .unavailable(.transportUnavailable) = self as? ExchangerQuoteError {
+            return .networkError
+        }
+
+        return isSwapTransportFailure ? .networkError : .unknown
+    }
+
     var analyticsSwapFailureReason: SwapFailureReason {
         if isAnalyticsUserCancellation {
             return .userCancelled

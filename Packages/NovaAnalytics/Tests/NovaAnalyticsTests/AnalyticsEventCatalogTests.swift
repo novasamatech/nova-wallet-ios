@@ -97,6 +97,26 @@ final class AnalyticsEventCatalogTests: XCTestCase {
         )
     }
 
+    func testSwapFilterAndLoadEvents() throws {
+        let cases: [(AnalyticsEvent, String, String)] = [
+            (.swapNetworkFilterChanged(source: .chip, mode: .all),
+             "swap_network_filter_changed", #"{"mode":"all","source":"chip"}"#),
+            (.swapNetworkFilterChanged(source: .networksSheet, mode: .filtered),
+             "swap_network_filter_changed", #"{"mode":"filtered","source":"networks_sheet"}"#),
+            (.swapTokenPickerLoadFailed(side: .pay, reason: .unknown),
+             "swap_token_picker_load_failed", #"{"reason":"unknown","side":"pay"}"#),
+            (.swapTokenPickerLoadFailed(side: .receive, reason: .networkError),
+             "swap_token_picker_load_failed", #"{"reason":"network_error","side":"receive"}"#),
+            (.swapQuoteFailed(reason: .networkError), "swap_quote_failed", #"{"reason":"network_error"}"#),
+            (.swapQuoteFailed(reason: .unknown), "swap_quote_failed", #"{"reason":"unknown"}"#)
+        ]
+
+        for (event, name, json) in cases {
+            XCTAssertEqual(event.name.rawValue, name)
+            XCTAssertEqual(try wireJson(of: event), json)
+        }
+    }
+
     func testSwapCompletedFromPriceMatchesBucketOverload() throws {
         let assetIn = try XCTUnwrap(AnalyticsContentValue.assetSymbol("DOT"))
         let assetOut = try XCTUnwrap(AnalyticsContentValue.assetSymbol("ETH"))

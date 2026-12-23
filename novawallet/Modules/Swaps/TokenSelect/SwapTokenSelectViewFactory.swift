@@ -1,6 +1,7 @@
 import Foundation
 import Foundation_iOS
 import Keystore_iOS
+import NovaModuleSeam
 
 enum SwapTokenSelectViewFactory {
     static func createView(
@@ -28,17 +29,18 @@ enum SwapTokenSelectViewFactory {
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
 
         let viewModelFactory = SwapTokenSelectViewModelFactory(
-            balanceViewModelFactoryFacade: BalanceViewModelFactoryFacade(
-                priceAssetInfoFactory: priceAssetInfoFactory
-            ),
+            balanceViewModelFactoryFacade: BalanceViewModelFactoryFacade(priceAssetInfoFactory: priceAssetInfoFactory),
             networkViewModelFactory: NetworkViewModelFactory(),
             assetIconViewModelFactory: AssetIconViewModelFactory(),
             formattingCache: AssetFormattingCache(factory: AssetBalanceFormatterFactory()),
             quantityFormatter: NumberFormatter.quantity.localizableResource()
         )
 
+        let analytics = SwapTokenSelectAnalytics(side: side)
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = SwapTokenSelectPresenter(
-            interactor: interactor,
+            interactor: SwapTokenSelectInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: SwapTokenSelectWireframe(),
             viewModelFactory: viewModelFactory,
             side: side,
@@ -57,12 +59,15 @@ enum SwapTokenSelectViewFactory {
         )
 
         let view = SwapTokenSelectViewController(
-            presenter: presenter,
+            presenter: SwapTokenSelectPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: LocalizationManager.shared
         )
 
+        let outputSeam = SwapTokenSelectInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
+        analytics.source = presenter
         presenter.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
 
         return view
     }

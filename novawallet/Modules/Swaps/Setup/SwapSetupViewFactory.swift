@@ -2,6 +2,7 @@ import Foundation
 import Foundation_iOS
 import Operation_iOS
 import NovaAnalytics
+import NovaModuleSeam
 
 struct SwapSetupViewFactory {
     static func createView(
@@ -55,10 +56,18 @@ struct SwapSetupViewFactory {
             percentFormatter: percentFormatter
         )
 
+        let analytics = SwapSetupAnalytics(
+            entry: source, placement: placement,
+            initialPair: initState,
+            prices: state.priceStore
+        )
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = SwapSetupPresenter(
             initState: initState,
-            interactor: interactor,
+            interactor: SwapSetupInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: wireframe,
+            confirmation: SwapConfirmationPresentingSeam(wireframe, scope: scope, role: .member),
             viewModelFactory: viewModelFactory,
             priceDiffModelFactory: priceDiffModelFactory,
             dataValidatingFactory: dataValidatingFactory,
@@ -66,25 +75,37 @@ struct SwapSetupViewFactory {
             localizationManager: LocalizationManager.shared,
             selectedWallet: selectedWallet,
             slippageConfig: .defaultConfig,
-            source: source,
             placement: placement,
             logger: Logger.shared
         )
 
+        guard let view = createViewController(for: presenter, scope: scope) else { return nil }
+
+        let outputSeam = SwapSetupInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+        analytics.source = presenter
+        interactor.basePresenter = outputSeam
+        dataValidatingFactory.view = view
+        inputOwner?.swapSetupModule = presenter
+
+        return view
+    }
+
+    private static func createViewController(
+        for presenter: SwapSetupPresenter,
+        scope: ModuleSeamScope
+    ) -> SwapSetupViewController? {
         guard let chartView = createChartView(for: presenter) else { return nil }
 
         let view = SwapSetupViewController(
-            presenter: presenter,
+            presenter: SwapSetupPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             chartViewProvider: chartView,
-            placement: placement,
+            placement: presenter.placement,
             applicationHandler: ApplicationHandler(),
             localizationManager: LocalizationManager.shared
         )
 
-        presenter.view = view
-        interactor.basePresenter = presenter
-        dataValidatingFactory.view = view
-        inputOwner?.swapSetupModule = presenter
+        let viewSeam = SwapSetupViewProtocolSeam(view, scope: scope, role: .weakMember)
+        presenter.view = viewSeam
 
         return view
     }

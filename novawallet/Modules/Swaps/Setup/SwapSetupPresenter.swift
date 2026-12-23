@@ -1,18 +1,14 @@
 import Foundation
 import Foundation_iOS
 import BigInt
-import NovaAnalytics
 
 final class SwapSetupPresenter: SwapBasePresenter {
     weak var view: SwapSetupViewProtocol?
     let wireframe: SwapSetupWireframeProtocol
+    let confirmation: SwapConfirmationPresenting
     let interactor: SwapSetupInteractorInputProtocol
     let initState: SwapSetupInitState
-    var source: SwapSource
     let placement: SwapSetupPlacement
-    let abandonTracker = AnalyticsAbandonTracker {
-        AnalyticsEvent.swapAbandoned(stage: .setup)
-    }
 
     private(set) var viewModelFactory: SwapsSetupViewModelFactoryProtocol
 
@@ -52,7 +48,6 @@ final class SwapSetupPresenter: SwapBasePresenter {
             provideQuoteState()
             provideMinReceivedViewModel()
             provideExchangerDetailsViewModel()
-            trackExchangerQuoteShownIfNeeded()
         }
     }
 
@@ -75,7 +70,6 @@ final class SwapSetupPresenter: SwapBasePresenter {
     var pendingRouteRecovery: RouteRecovery?
     private var needsPayAccountCheck = false
     var exchangerRefusal: ExchangerRegionRefusal?
-    var exchangerQuoteShownPairs = Set<ExchangerPair>()
     private(set) var receiveAmountInput: Decimal?
 
     private(set) var payAssetFeeSupport: (chainAssetId: ChainAssetId, canPayFee: Bool)?
@@ -102,6 +96,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
         initState: SwapSetupInitState,
         interactor: SwapSetupInteractorInputProtocol,
         wireframe: SwapSetupWireframeProtocol,
+        confirmation: SwapConfirmationPresenting,
         viewModelFactory: SwapsSetupViewModelFactoryProtocol,
         priceDiffModelFactory: SwapPriceDifferenceModelFactoryProtocol,
         dataValidatingFactory: SwapDataValidatorFactoryProtocol,
@@ -109,7 +104,6 @@ final class SwapSetupPresenter: SwapBasePresenter {
         localizationManager: LocalizationManagerProtocol,
         selectedWallet: MetaAccountModel,
         slippageConfig: SlippageConfig,
-        source: SwapSource,
         placement: SwapSetupPlacement,
         logger: LoggerProtocol
     ) {
@@ -120,11 +114,11 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
         self.interactor = interactor
         self.wireframe = wireframe
+        self.confirmation = confirmation
         self.viewModelFactory = viewModelFactory
         slippage = slippageConfig.defaultSlippage
         slippageBounds = SlippageBounds(config: slippageConfig)
 
-        self.source = source
         self.placement = placement
 
         super.init(
@@ -689,8 +683,6 @@ extension SwapSetupPresenter {
 
 extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     func setup() {
-        trackScreenOpened()
-
         priceStore.observePrices(for: self) { [weak self] in
             self?.providePayInputPriceViewModel()
             self?.provideReceiveInputPriceViewModel()
@@ -759,7 +751,6 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
             }
 
             self?.armQuoteFailureAlert()
-            self?.endRetryAttemptIfPairChanged()
         }
     }
 
@@ -791,7 +782,6 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
             }
 
             self?.armQuoteFailureAlert()
-            self?.endRetryAttemptIfPairChanged()
         }
     }
 
@@ -861,7 +851,6 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
         }
 
         armQuoteFailureAlert()
-        endRetryAttemptIfPairChanged()
 
         providePayAssetViews()
         provideReceiveAssetViews()

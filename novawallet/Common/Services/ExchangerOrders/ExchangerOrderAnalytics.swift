@@ -1,13 +1,16 @@
 import Foundation
 import NovaAnalytics
+import NovaModuleSeam
+import Operation_iOS
 
-struct ExchangerOrderAnalytics {
+final class ExchangerOrderAnalytics: AnalyticsTracking {
     struct Swap {
         let pay: AnalyticsChainAssetContent
         let receive: AnalyticsChainAssetContent
         let amountBucket: AmountBucket
     }
 
+    private var registeredPhase: ExchangerLocalPhase?
     let swap: Swap?
     let routeKind: SwapRouteKind
 
@@ -99,5 +102,86 @@ private extension ExchangerOrderTrackedState {
         }
 
         return updatedAt.timeIntervalSince(createdAt)
+    }
+}
+
+extension ExchangerExecutionContext {
+    func amountBucket(of amount: Balance, in chainAssetId: ChainAssetId) -> String? {
+        guard let chainAsset = chainAsset(for: chainAssetId) else {
+            return nil
+        }
+
+        return AmountBucket(
+            amount: amount.decimal(precision: chainAsset.asset.precision),
+            rate: priceStore.fetchPrice(for: chainAssetId)?.analyticsRate
+        )?.rawValue
+    }
+}
+
+extension ExchangerOrderAnalytics: ExchangerOrderRegisteringObserver {
+    func observe(_ call: ExchangerOrderRegisteringCall, phase: ModuleSeamPhase) {
+        guard phase == .did, case let .register(record) = call, let order = record.order else { return }
+
+        // The first registration is the saved order, even when verification rejected its deposit.
+        if registeredPhase == nil {
+            trackAnalytics(orderCreatedEvent)
+        } else if registeredPhase == .depositSigning, order.localPhase == .handedOff {
+            trackAnalytics(depositSentEvent)
+        }
+
+        registeredPhase = order.localPhase
+    }
+}
+
+final class ExchangerSettlementAnalytics: AnalyticsTracking, ExchangerOrderSettlementOutputObserver {
+    private let chainRegistry: ChainRegistryProtocol
+    private let operationQueue: OperationQueue
+
+    init(chainRegistry: ChainRegistryProtocol, operationQueue: OperationQueue) {
+        self.chainRegistry = chainRegistry
+        self.operationQueue = operationQueue
+    }
+
+    func observe(_ call: ExchangerOrderSettlementOutputCall, phase: ModuleSeamPhase) {
+        guard phase == .did, case let .didFinishSettlement(_, .success(record?)) = call else { return }
+
+        reportFinal(of: record)
+    }
+
+    private func reportFinal(of record: SwapHistoryRecord) {
+        guard let order = record.order else {
+            return
+        }
+
+        let payWrapper = chainRegistry.asyncWaitChainAssetOrError(for: record.payChainAssetId)
+        let receiveWrapper = chainRegistry.asyncWaitChainAssetOrError(for: record.receiveChainAssetId)
+
+        let analyticsOperation = ClosureOperation<ExchangerOrderAnalytics> {
+            try ExchangerOrderAnalytics(
+                record: record,
+                payChainAsset: payWrapper.targetOperation.extractNoCancellableResultData(),
+                receiveChainAsset: receiveWrapper.targetOperation.extractNoCancellableResultData()
+            )
+        }
+
+        analyticsOperation.addDependency(payWrapper.targetOperation)
+        analyticsOperation.addDependency(receiveWrapper.targetOperation)
+
+        execute(
+            wrapper: CompoundOperationWrapper(
+                targetOperation: analyticsOperation,
+                dependencies: payWrapper.allOperations + receiveWrapper.allOperations
+            ),
+            inOperationQueue: operationQueue,
+            runningCallbackIn: nil
+        ) { result in
+            let analytics = (try? result.get())
+                ?? ExchangerOrderAnalytics(record: record, payChainAsset: nil, receiveChainAsset: nil)
+
+            analytics.createFinalEvents(
+                for: order,
+                reportsSwapResult: order.localPhase != .depositFailed
+            ).forEach { self.trackAnalytics($0) }
+        }
     }
 }

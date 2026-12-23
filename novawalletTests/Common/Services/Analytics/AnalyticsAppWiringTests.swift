@@ -2,6 +2,15 @@ import XCTest
 @testable import novawallet
 
 final class AnalyticsAppWiringTests: XCTestCase {
+    func testSwapLoadFailureReasons() {
+        let wrapped = NSError(domain: "Wrapper", code: 1, userInfo: [NSUnderlyingErrorKey: URLError(.timedOut)])
+        XCTAssertEqual(wrapped.analyticsSwapLoadFailureReason, .networkError)
+        XCTAssertEqual(ExchangerQuoteError.unavailable(.transportUnavailable).analyticsSwapLoadFailureReason, .networkError)
+        XCTAssertEqual(ExchangerQuoteError.unavailable(.serviceUnavailable).analyticsSwapLoadFailureReason, .unknown)
+        XCTAssertEqual(URLError(.badURL).analyticsSwapLoadFailureReason, .unknown)
+        XCTAssertEqual(URLError(.cancelled).analyticsSwapLoadFailureReason, .unknown)
+    }
+
     func testAnalyticsQueueIsSerial() {
         XCTAssertEqual(OperationManagerFacade.analyticsQueue.maxConcurrentOperationCount, 1)
     }

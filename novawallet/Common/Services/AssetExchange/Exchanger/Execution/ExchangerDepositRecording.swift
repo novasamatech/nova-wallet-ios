@@ -1,7 +1,7 @@
 import Foundation
 import Operation_iOS
 
-struct ExchangerDepositRecording: AnalyticsTracking {
+struct ExchangerDepositRecording {
     let context: ExchangerExecutionContext
 
     func createRecordingWrapper(
@@ -29,12 +29,10 @@ struct ExchangerDepositRecording: AnalyticsTracking {
                 context.logger.error("Exchanger record \(recordId): deposit result not stored \(error)")
             }
 
-            context.tracker.register(persisted.replacingDeposit(phase: phase, txHash: txHash))
+            persisted.registration.register(persisted.replacingDeposit(phase: phase, txHash: txHash))
 
             switch outcome {
             case .sent, .unconfirmed:
-                trackAnalytics(persisted.analytics.depositSentEvent)
-
                 return .handedOff(recordId)
             case let .failed(txHash, error):
                 throw AssetExchangeOperationFailure(

@@ -1,12 +1,17 @@
 import Foundation
 import NovaAuth
 import Operation_iOS
+import NovaModuleSeam
 
-protocol ExchangerOrderTracking: AnyObject {
+@ModuleSeam
+protocol ExchangerOrderRegistering: AnyObject {
+    func register(_ record: SwapHistoryRecord)
+}
+
+protocol ExchangerOrderTracking: ExchangerOrderRegistering {
     var lostConnectionOrders: Observable<Set<UUID>> { get }
 
     func activate()
-    func register(_ record: SwapHistoryRecord)
     func createOrderStatusWrapper(
         for recordId: UUID,
         orderId: String,

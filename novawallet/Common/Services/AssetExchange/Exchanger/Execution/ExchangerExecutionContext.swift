@@ -1,5 +1,5 @@
 import Foundation
-import NovaAnalytics
+import NovaModuleSeam
 
 enum ExchangerExecutionError: Error {
     case handOffRequired
@@ -27,17 +27,6 @@ extension ExchangerExecutionContext {
     func chainAsset(for chainAssetId: ChainAssetId) -> ChainAsset? {
         chainRegistry.getChain(for: chainAssetId.chainId)?.chainAsset(for: chainAssetId.assetId)
     }
-
-    func amountBucket(of amount: Balance, in chainAssetId: ChainAssetId) -> String? {
-        guard let chainAsset = chainAsset(for: chainAssetId) else {
-            return nil
-        }
-
-        return AmountBucket(
-            amount: amount.decimal(precision: chainAsset.asset.precision),
-            rate: priceStore.fetchPrice(for: chainAssetId)?.analyticsRate
-        )?.rawValue
-    }
 }
 
 struct ExchangerExecutionPlan {
@@ -49,7 +38,7 @@ struct ExchangerPersistedOrder {
     let record: SwapHistoryRecord
     let order: ExchangerOrderRecord
     let verificationError: Error?
-    let analytics: ExchangerOrderAnalytics
+    let registration: ExchangerOrderRegistering
 }
 
 extension ExchangerPersistedOrder {
@@ -103,10 +92,15 @@ extension ExchangerPersistedOrder {
             createdAt: now
         )
 
-        analytics = ExchangerOrderAnalytics(
+        let analytics = ExchangerOrderAnalytics(
             record: record,
             payChainAsset: context.chainAsset(for: record.payChainAssetId),
             receiveChainAsset: request.receiveAsset
+        )
+        registration = ExchangerOrderRegisteringSeam(
+            context.tracker,
+            scope: ModuleSeamScope(observer: analytics),
+            role: .anchor
         )
     }
 

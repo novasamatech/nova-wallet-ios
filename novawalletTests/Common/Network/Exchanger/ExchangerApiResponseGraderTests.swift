@@ -34,7 +34,10 @@ final class ExchangerApiResponseGraderTests: XCTestCase {
     }
 
     func testFailuresWithoutAnAnswer() {
-        XCTAssertEqual(map(URLError(.timedOut), route: .quote, wasSent: true), .serviceUnavailable)
+        XCTAssertEqual(map(URLError(.timedOut), route: .quote, wasSent: true), .transportUnavailable)
+        XCTAssertEqual(map(NovaAuthError.transport(.timedOut), route: .quote, wasSent: true), .transportUnavailable)
+        XCTAssertEqual(map(NovaAuthError.invalidResponse, route: .quote, wasSent: true), .serviceUnavailable)
+        XCTAssertEqual(map(URLError(.timedOut), route: .order, wasSent: true), .orderMayExist)
         XCTAssertEqual(map(NovaAuthError.unsupported, route: .order, wasSent: false), .notCreated)
         XCTAssertEqual(
             map(ExchangerApiError.rateLimited(retryAfter: 1), route: .order, wasSent: false),
