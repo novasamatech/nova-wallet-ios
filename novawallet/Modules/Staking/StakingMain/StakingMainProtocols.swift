@@ -10,7 +10,6 @@ protocol StakingMainViewProtocol: ControllerBackedProtocol {
     func expandNetworkInfoView(_ isExpanded: Bool)
     func didReceiveStatics(viewModel: StakingMainStaticViewModelProtocol)
     func didReceiveSelectedEntity(_ entity: StakingSelectedEntityViewModel)
-    func didReceiveAHMAlert(viewModel: InlinableAlertView.Model?)
     func didReceiveAnnouncement(viewModel: AnnouncementViewModel?)
     func didEditRewardFilters()
 }
@@ -24,8 +23,6 @@ protocol StakingMainPresenterProtocol: AnyObject {
     func performManageAction(_ action: StakingManageOption)
     func performAlertAction(_ alert: StakingAlert)
     func selectPeriod()
-    func handleAHMAlertClose()
-    func handleAHMAlertLearnMore()
     func selectAnnouncementLink()
 }
 
@@ -33,13 +30,11 @@ protocol StakingMainInteractorInputProtocol: AnyObject {
     func setup()
     func saveNetworkInfoViewExpansion(isExpanded: Bool)
     func save(filter: StakingRewardFiltersPeriod)
-    func closeAHMAlert()
 }
 
 protocol StakingMainInteractorOutputProtocol: AnyObject {
     func didReceiveExpansion(_ isExpanded: Bool)
     func didReceiveRewardFilter(_ filter: StakingRewardFiltersPeriod)
-    func didReceiveAHMInfo(_ ahmInfo: AHMFullInfo?)
     func didReceiveAnnouncements(_ announcements: [Announcement])
 }
 

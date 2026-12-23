@@ -1938,11 +1938,7 @@
 "ahm.info.feature.unified" = "统一访问 %@，资产，质押和治理";
 "ahm.info.history.info" = "旧的交易历史仍然保留在 %@";
 "ahm.info.notFound.error" = "未找到迁移信息";
-"ahm.info.alert.asset.details.title" = "您的 %@ 代币现已在 %@ 上";
-"ahm.info.alert.asset.details.message" = "从 %@ 开始，您的 %@ 余额、质押和治理将移至 %@ — 提升性能，降低成本。";
-"ahm.info.alert.asset.details.action" = "前往 %@";
 "ahm.info.alert.transaction.history.message" = "您的之前 %@ 交易历史仍可在 %@ 上查阅";
-"ahm.info.alert.staking.details.message" = "%@ 质押在 %@ 上线，始于 %@";
 "ahm.info.in.progress.title" = "从 %@ 您的 %@ 余额开始，质押和治理在 %@ 上可用。这些功能可能在长达 24 小时内不可用。";
 "common.rewards" = "奖励";
 "staking.validator.apy.percent" = "预计奖励（%% APY）";

@@ -30,8 +30,6 @@ enum SettingsKey: String {
     case assetVisibilitySeeded
     case defaultAssetsConfiguration
     case multisigNotificationsPromoSeen
-    case ahmAssetDetailsAlertClosedChains
-    case ahmStakingAlertClosedChains
     case privacyModeSettings
     case legalConsentAcceptedVersions
     case legalConsentPendingSync
@@ -396,36 +394,6 @@ extension SettingsManagerProtocol {
             set(
                 value: newValue,
                 for: SettingsKey.privacyModeSettings.rawValue
-            )
-        }
-    }
-
-    var ahmAssetDetailsAlertClosedChains: AHMInfoExcludedChains {
-        get {
-            value(
-                of: AHMInfoExcludedChains.self,
-                for: SettingsKey.ahmAssetDetailsAlertClosedChains.rawValue
-            ) ?? AHMInfoExcludedChains(chainIds: Set())
-        }
-        set {
-            set(
-                value: newValue,
-                for: SettingsKey.ahmAssetDetailsAlertClosedChains.rawValue
-            )
-        }
-    }
-
-    var ahmStakingAlertClosedChains: AHMInfoExcludedChains {
-        get {
-            value(
-                of: AHMInfoExcludedChains.self,
-                for: SettingsKey.ahmStakingAlertClosedChains.rawValue
-            ) ?? AHMInfoExcludedChains(chainIds: Set())
-        }
-        set {
-            set(
-                value: newValue,
-                for: SettingsKey.ahmStakingAlertClosedChains.rawValue
             )
         }
     }

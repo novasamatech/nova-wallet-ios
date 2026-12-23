@@ -15,8 +15,6 @@ extension InlinableAlertView {
 
 extension InlinableAlertView.Model {
     enum AlertType {
-        case ahmAssetDetails
-        case ahmStakingDetails
         case watchOnlyAssetList
     }
 }

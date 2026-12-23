@@ -8,14 +8,12 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
     weak var assetPriceChartModule: AssetPriceChartModuleInputProtocol?
 
     let wireframe: AssetDetailsWireframeProtocol
-    let ahmViewModelFactory: AHMInfoViewModelFactoryProtocol
     let viewModelFactory: AssetDetailsViewModelFactoryProtocol
     let interactor: AssetDetailsInteractorInputProtocol
     let chainAsset: ChainAsset
     let selectedAccount: MetaAccountModel
     let logger: LoggerProtocol?
 
-    private var ahmInfo: AHMFullInfo?
     private var priceData: PriceData?
     private var balance: AssetBalance?
     private var locks: [AssetLock] = []
@@ -30,7 +28,6 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
         localizableManager: LocalizationManagerProtocol,
         chainAsset: ChainAsset,
         selectedAccount: MetaAccountModel,
-        ahmViewModelFactory: AHMInfoViewModelFactoryProtocol,
         viewModelFactory: AssetDetailsViewModelFactoryProtocol,
         wireframe: AssetDetailsWireframeProtocol,
         logger: LoggerProtocol?
@@ -39,7 +36,6 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
         self.wireframe = wireframe
         self.chainAsset = chainAsset
         self.selectedAccount = selectedAccount
-        self.ahmViewModelFactory = ahmViewModelFactory
         self.viewModelFactory = viewModelFactory
         self.logger = logger
         localizationManager = localizableManager
@@ -79,17 +75,6 @@ private extension AssetDetailsPresenter {
         view.didReceive(balance: balanceModel)
         view.didReceive(availableOperations: availableOperations)
         view.didReceive(swapUnavailableReason: createSwapUnavailableReason())
-
-        let ahmAlertModel: InlinableAlertView.Model? = if let ahmInfo {
-            ahmViewModelFactory.createAssetDetailsAlertViewModel(
-                info: ahmInfo,
-                locale: selectedLocale
-            )
-        } else {
-            nil
-        }
-
-        view.didReceive(ahmAlert: ahmAlertModel)
     }
 
     func createSwapUnavailableReason() -> String? {
@@ -237,52 +222,11 @@ extension AssetDetailsPresenter: AssetDetailsPresenterProtocol {
 
         wireframe.showSwaps(from: view, initState: initState)
     }
-
-    func handleAHMAlertClose() {
-        interactor.closeAHMAlert()
-    }
-
-    func handleAHMAlertAction() {
-        guard
-            let destinationChain = ahmInfo?.destinationChain,
-            let asset = ahmInfo?.asset
-        else { return }
-
-        let chainAsset = ChainAsset(
-            chain: destinationChain,
-            asset: asset
-        )
-
-        wireframe.showAssetDetails(
-            from: view,
-            chainAsset: chainAsset
-        )
-    }
-
-    func handleAHMAlertLearnMore() {
-        guard
-            let view,
-            let ahmWikiUrl = ahmInfo?.info.wikiURL
-        else { return }
-
-        wireframe.showWeb(
-            url: ahmWikiUrl,
-            from: view,
-            style: .automatic
-        )
-    }
 }
 
 // MARK: AssetDetailsInteractorOutputProtocol
 
 extension AssetDetailsPresenter: AssetDetailsInteractorOutputProtocol {
-    func didReceive(ahmInfo: AHMFullInfo?) {
-        guard ahmInfo != self.ahmInfo else { return }
-
-        self.ahmInfo = ahmInfo
-        updateView()
-    }
-
     func didReceive(rampActions: [RampAction]) {
         self.rampActions = rampActions
         updateView()

@@ -1,5 +1,4 @@
 import Foundation
-import Keystore_iOS
 import Operation_iOS
 
 protocol AHMFullInfoFactoryProtocol {
@@ -8,30 +7,14 @@ protocol AHMFullInfoFactoryProtocol {
 
 final class AHMFullInfoFactory {
     private let chainRegistry: ChainRegistryProtocol
-    private let settingsManager: SettingsManagerProtocol
     private let ahmInfoRepository: AHMInfoRepositoryProtocol
-    private let filterSetKeypath: FilterSetKeyPath?
 
     init(
         chainRegistry: ChainRegistryProtocol = ChainRegistryFacade.sharedRegistry,
-        settingsManager: SettingsManagerProtocol = SettingsManager.shared,
-        ahmInfoRepository: AHMInfoRepositoryProtocol = AHMInfoRepository.shared,
-        filterSetKeypath: FilterSetKeyPath? = nil
+        ahmInfoRepository: AHMInfoRepositoryProtocol = AHMInfoRepository.shared
     ) {
         self.chainRegistry = chainRegistry
-        self.settingsManager = settingsManager
         self.ahmInfoRepository = ahmInfoRepository
-        self.filterSetKeypath = filterSetKeypath
-    }
-}
-
-// MARK: - Private
-
-private extension AHMFullInfoFactory {
-    func checkClosedByUser(for chainId: ChainModel.Id) -> Bool {
-        guard let filterSetKeypath else { return false }
-
-        return settingsManager[keyPath: filterSetKeypath].chainIds.contains(chainId)
     }
 }
 
@@ -39,10 +22,6 @@ private extension AHMFullInfoFactory {
 
 extension AHMFullInfoFactory: AHMFullInfoFactoryProtocol {
     func fetch(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMFullInfo?> {
-        guard !checkClosedByUser(for: chainId) else {
-            return .createWithResult(nil)
-        }
-
         let infoFetchWrapper = ahmInfoRepository.fetch(by: chainId)
 
         let mapOperation = ClosureOperation<AHMFullInfo?> { [weak self] in
@@ -72,13 +51,4 @@ extension AHMFullInfoFactory: AHMFullInfoFactoryProtocol {
 
         return infoFetchWrapper.insertingTail(operation: mapOperation)
     }
-}
-
-// MARK: - Internal types
-
-extension AHMFullInfoFactory {
-    typealias FilterSetKeyPath = KeyPath<
-        SettingsManagerProtocol,
-        AHMInfoExcludedChains
-    >
 }

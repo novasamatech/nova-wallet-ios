@@ -1938,11 +1938,7 @@
 "ahm.info.feature.unified" = "Birleşik erişim: %@, varlıklar, staking ve yönetim";
 "ahm.info.history.info" = "Eski işlem geçmişi %@ üzerinde kalıyor";
 "ahm.info.notFound.error" = "Taşıma bilgisi bulunamadı";
-"ahm.info.alert.asset.details.title" = "%@ tokenleriniz artık %@ üzerinde";
-"ahm.info.alert.asset.details.message" = "%@ itibariyle, %@ bakiyeniz, Staking ve Yönetim artık %@ üzerinde olacak - daha iyi performans ve daha düşük maliyetlerle.";
-"ahm.info.alert.asset.details.action" = "Git %@";
 "ahm.info.alert.transaction.history.message" = "Önceki %@ işlem geçmişiniz hâlâ %@ üzerinde mevcut";
-"ahm.info.alert.staking.details.message" = "%@ staking %@ itibariyle %@ üzerinde canlı";
 "ahm.info.in.progress.title" = "%@ bakiyeniz %@ ile başlayarak, Staking ve Governance %@ üzerinde. Bu özellikler 24 saate kadar kullanılamayabilir.";
 "common.rewards" = "Ödüller";
 "staking.validator.apy.percent" = "Tahmini ödül (%% APY)";

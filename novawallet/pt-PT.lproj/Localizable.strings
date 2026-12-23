@@ -1938,11 +1938,7 @@
 "ahm.info.feature.unified" = "Acesso unificado a %@, ativos, staking e governança";
 "ahm.info.history.info" = "O histórico de transações antigo permanece em %@";
 "ahm.info.notFound.error" = "Informações de migração não encontradas";
-"ahm.info.alert.asset.details.title" = "Seus tokens %@ agora estão em %@";
-"ahm.info.alert.asset.details.message" = "A partir de %@, seu saldo de %@, Staking e Governança estarão em %@ — com desempenho aprimorado e custos menores.";
-"ahm.info.alert.asset.details.action" = "Ir para %@";
 "ahm.info.alert.transaction.history.message" = "Seu histórico de transações %@ anterior ainda está disponível em %@";
-"ahm.info.alert.staking.details.message" = "Staking de %@ está ativo em %@ a partir de %@";
 "ahm.info.in.progress.title" = "A partir de %@ o seu saldo %@, Staking e Governança estão em %@. Esses recursos podem ficar indisponíveis por até 24 horas.";
 "common.rewards" = "Recompensas";
 "staking.validator.apy.percent" = "Recompensa estimada (%% APY)";

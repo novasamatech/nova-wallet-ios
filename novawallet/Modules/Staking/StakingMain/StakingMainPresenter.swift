@@ -9,12 +9,10 @@ final class StakingMainPresenter {
 
     let childPresenterFactory: StakingMainPresenterFactoryProtocol
     let viewModelFactory: StakingMainViewModelFactoryProtocol
-    let ahmViewModelFactory: AHMInfoViewModelFactoryProtocol
     let announcementViewModelFactory: AnnouncementViewModelFactoryProtocol
     let stakingOption: Multistaking.ChainAssetOption
     let logger: LoggerProtocol?
 
-    private var ahmInfo: AHMFullInfo?
     private var announcements: [Announcement] = []
     private var childPresenter: StakingMainChildPresenterProtocol?
     private var period: StakingRewardFiltersPeriod?
@@ -25,7 +23,6 @@ final class StakingMainPresenter {
         stakingOption: Multistaking.ChainAssetOption,
         childPresenterFactory: StakingMainPresenterFactoryProtocol,
         viewModelFactory: StakingMainViewModelFactoryProtocol,
-        ahmViewModelFactory: AHMInfoViewModelFactoryProtocol,
         announcementViewModelFactory: AnnouncementViewModelFactoryProtocol,
         localizationManager: LocalizationManagerProtocol,
         logger: LoggerProtocol?
@@ -35,7 +32,6 @@ final class StakingMainPresenter {
         self.stakingOption = stakingOption
         self.childPresenterFactory = childPresenterFactory
         self.viewModelFactory = viewModelFactory
-        self.ahmViewModelFactory = ahmViewModelFactory
         self.announcementViewModelFactory = announcementViewModelFactory
         self.logger = logger
         self.localizationManager = localizationManager
@@ -49,19 +45,6 @@ private extension StakingMainPresenter {
         let viewModel = viewModelFactory.createMainViewModel(chainAsset: stakingOption.chainAsset)
 
         view?.didReceive(viewModel: viewModel)
-    }
-
-    func provideAHMAlertModel() {
-        let ahmAlertModel: InlinableAlertView.Model? = if let ahmInfo {
-            ahmViewModelFactory.createStakingDetailsAlertViewModel(
-                info: ahmInfo,
-                locale: selectedLocale
-            )
-        } else {
-            nil
-        }
-
-        view?.didReceiveAHMAlert(viewModel: ahmAlertModel)
     }
 
     func createAnnouncementViewModel() -> AnnouncementViewModel? {
@@ -132,16 +115,6 @@ extension StakingMainPresenter: StakingMainPresenterProtocol {
         }
     }
 
-    func handleAHMAlertClose() {
-        interactor.closeAHMAlert()
-    }
-
-    func handleAHMAlertLearnMore() {
-        guard let ahmInfo else { return }
-
-        wireframe.openBrowser(with: .query(string: ahmInfo.info.wikiURL.absoluteString))
-    }
-
     func selectAnnouncementLink() {
         guard let url = createAnnouncementViewModel()?.link?.url else { return }
 
@@ -161,14 +134,6 @@ extension StakingMainPresenter: StakingMainInteractorOutputProtocol {
         childPresenter?.selectPeriod(period)
     }
 
-    func didReceiveAHMInfo(_ ahmInfo: AHMFullInfo?) {
-        guard self.ahmInfo != ahmInfo else { return }
-
-        self.ahmInfo = ahmInfo
-
-        provideAHMAlertModel()
-    }
-
     func didReceiveAnnouncements(_ announcements: [Announcement]) {
         guard self.announcements != announcements else { return }
 
@@ -183,7 +148,6 @@ extension StakingMainPresenter: StakingMainInteractorOutputProtocol {
 extension StakingMainPresenter: Localizable {
     func applyLocalization() {
         if let view = view, view.isSetup {
-            provideAHMAlertModel()
             provideAnnouncementModel()
         }
     }

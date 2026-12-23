@@ -2332,8 +2332,6 @@
 		2DC002DF2E86D27D00D49A42 /* ObservableInMemoryCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002DD2E86D27D00D49A42 /* ObservableInMemoryCache.swift */; };
 		2DC002E12E86D59900D49A42 /* AHMInfoRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E02E86D59900D49A42 /* AHMInfoRepository.swift */; };
 		2DC002E32E895DB200D49A42 /* AHMInfoFetchOeprationFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E22E895DB200D49A42 /* AHMInfoFetchOeprationFactory.swift */; };
-		2DC002E92E8A6E4500D49A42 /* AHMInfoShownChains.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */; };
-		2DC002EA2E8A6E6E00D49A42 /* AHMInfoShownChains.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */; };
 		2DC002EF2E8B05CD00D49A42 /* StackIconChainCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002EE2E8B05CD00D49A42 /* StackIconChainCell.swift */; };
 		2DC002F22E8B9F8800D49A42 /* InlinableAlertView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002F12E8B9F8800D49A42 /* InlinableAlertView.swift */; };
 		2DC002F42E8BB65900D49A42 /* AHMFullInfoFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC002F32E8BB65900D49A42 /* AHMFullInfoFactory.swift */; };
@@ -9795,7 +9793,6 @@
 		2DC002DD2E86D27D00D49A42 /* ObservableInMemoryCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObservableInMemoryCache.swift; sourceTree = "<group>"; };
 		2DC002E02E86D59900D49A42 /* AHMInfoRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoRepository.swift; sourceTree = "<group>"; };
 		2DC002E22E895DB200D49A42 /* AHMInfoFetchOeprationFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoFetchOeprationFactory.swift; sourceTree = "<group>"; };
-		2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoShownChains.swift; sourceTree = "<group>"; };
 		2DC002EE2E8B05CD00D49A42 /* StackIconChainCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackIconChainCell.swift; sourceTree = "<group>"; };
 		2DC002F12E8B9F8800D49A42 /* InlinableAlertView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InlinableAlertView.swift; sourceTree = "<group>"; };
 		2DC002F32E8BB65900D49A42 /* AHMFullInfoFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMFullInfoFactory.swift; sourceTree = "<group>"; };
@@ -20797,7 +20794,6 @@
 				2DC002E02E86D59900D49A42 /* AHMInfoRepository.swift */,
 				2DC002F32E8BB65900D49A42 /* AHMFullInfoFactory.swift */,
 				2DC002F52E8BB6BB00D49A42 /* AHMFullInfo.swift */,
-				2DC002E82E8A6E4500D49A42 /* AHMInfoShownChains.swift */,
 				2DC002CE2E867BB500D49A42 /* AHMInfoViewModel.swift */,
 				2DC002D42E867CCD00D49A42 /* AHMRemoteData.swift */,
 				2DC002D62E869D2000D49A42 /* AHMNavigation.swift */,
@@ -34299,7 +34295,6 @@
 				2DEDF0192E4D1594008F07B2 /* Treasury+CodingPath.swift in Sources */,
 				2DE8B0A22E54490B00F8BD40 /* CDRuntimeMetadataItem+CoreDataCodable.swift in Sources */,
 				2DEDF01A2E4D1594008F07B2 /* Treasury+Calls.swift in Sources */,
-				2DC002EA2E8A6E6E00D49A42 /* AHMInfoShownChains.swift in Sources */,
 				2DEDF01B2E4D1594008F07B2 /* SupportPallet.swift in Sources */,
 				2DEDF01C2E4D1594008F07B2 /* ConvictionVoting.swift in Sources */,
 				2DE8B0B92E54846B00F8BD40 /* MultisigApprovalHandler.swift in Sources */,
@@ -36914,7 +36909,6 @@
 				2D42A0EE2D27E00100EB46CE /* UIScreen+Corners.swift in Sources */,
 				0CE360232C343300006A6CE4 /* PriorityQueue.swift in Sources */,
 				848CC93D28D9F6D8009EB4B0 /* OnChainDispatchTime.swift in Sources */,
-				2DC002E92E8A6E4500D49A42 /* AHMInfoShownChains.swift in Sources */,
 				841E5534282CD9A900C8438F /* StakingType.swift in Sources */,
 				F436BB9E2726FBF7004B1794 /* Coordinator.swift in Sources */,
 				0C0387952D0CD120000A2F24 /* SwapOperationFeeView.swift in Sources */,

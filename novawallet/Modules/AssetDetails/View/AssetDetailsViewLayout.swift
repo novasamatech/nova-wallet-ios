@@ -13,27 +13,6 @@ final class AssetDetailsViewLayout: ScrollableContainerLayoutView {
         duration: 0.2,
         options: [.curveEaseInOut]
     )
-    private let alertLayoutChangesAnimator: BlockViewAnimatorProtocol = BlockViewAnimator(
-        duration: 0.3,
-        delay: 0.2,
-        options: [.curveEaseInOut]
-    )
-    private let alertAppearanceAnimator: ViewAnimatorProtocol = FadeAnimator(
-        from: 0.0,
-        to: 1.0,
-        duration: 0.3,
-        options: [.curveEaseInOut]
-    )
-    private let alertDisappearanceAnimator: ViewAnimatorProtocol = FadeAnimator(
-        from: 1.0,
-        to: 0.0,
-        duration: 0.15,
-        options: [.curveLinear]
-    )
-
-    lazy var ahmAlertView: InlinableAlertView = .create { view in
-        view.isHidden = true
-    }
 
     let chartContainerView: UIView = .create { view in
         view.backgroundColor = R.color.colorBlockBackground()
@@ -65,7 +44,6 @@ final class AssetDetailsViewLayout: ScrollableContainerLayoutView {
     let swapButton = createOperationButton(icon: R.image.iconActionChange())
 
     private var currentBalanceHeight: CGFloat = AssetDetailsBalanceWidget.Constants.collapsedStateHeight
-    private var currentAHMAlertHeight: CGFloat = .zero
     private var swapUnavailableView: InlineAlertView?
     private var currentSwapUnavailableHeight: CGFloat = .zero
 
@@ -130,7 +108,6 @@ final class AssetDetailsViewLayout: ScrollableContainerLayoutView {
             + Constants.chartWidgetInset * 2
             + chartViewHeight
             + Constants.bottomOffset
-            + currentAHMAlertHeight
             + currentSwapUnavailableHeight
     }
 }
@@ -172,55 +149,6 @@ private extension AssetDetailsViewLayout {
             $0.height.equalTo(44)
             $0.bottom.equalTo(self.safeAreaLayoutGuide.snp.top)
         }
-    }
-
-    func hideAlertWithAnimation() {
-        alertDisappearanceAnimator.animate(
-            view: ahmAlertView,
-            completionBlock: nil
-        )
-        layoutChangesAnimator.animate(
-            block: { [weak self] in
-                self?.ahmAlertView.isHidden = true
-                self?.containerView.stackView.layoutIfNeeded()
-            },
-            completionBlock: { [weak self] _ in
-                self?.ahmAlertView.removeFromSuperview()
-            }
-        )
-
-        currentAHMAlertHeight = .zero
-        delegate?.didUpdateHeight(prefferedHeight)
-    }
-
-    func showAlertWithAnimation() {
-        ahmAlertView.alpha = 0
-
-        insertArrangedSubview(
-            ahmAlertView,
-            before: balanceWidget,
-            spacingAfter: Constants.alertSpacingAfter
-        )
-
-        alertLayoutChangesAnimator.animate(
-            block: { [weak self] in
-                guard let self else { return }
-
-                ahmAlertView.isHidden = false
-                containerView.stackView.layoutIfNeeded()
-            },
-            completionBlock: { [weak self] _ in
-                guard let self else { return }
-
-                alertAppearanceAnimator.animate(
-                    view: ahmAlertView,
-                    completionBlock: nil
-                )
-            }
-        )
-
-        currentAHMAlertHeight = ahmAlertView.frame.height
-        delegate?.didUpdateHeight(prefferedHeight)
     }
 }
 
@@ -290,25 +218,6 @@ extension AssetDetailsViewLayout {
         currentSwapUnavailableHeight = swapUnavailableView.map { $0.frame.height + Constants.sectionSpace } ?? .zero
         delegate?.didUpdateHeight(prefferedHeight)
     }
-
-    func setAHMAlert(with model: InlinableAlertView.Model?) {
-        if let model {
-            guard ahmAlertView.superview == nil else {
-                ahmAlertView.bind(model)
-                return
-            }
-
-            ahmAlertView.bind(model)
-
-            showAlertWithAnimation()
-        } else {
-            guard ahmAlertView.superview != nil else {
-                return
-            }
-
-            hideAlertWithAnimation()
-        }
-    }
 }
 
 // MARK: - AssetDetailsBalanceWidgetDelegate
@@ -343,7 +252,6 @@ extension AssetDetailsViewLayout {
         static let assetIconSize: CGFloat = 21
         static let priceBottomSpace: CGFloat = 8
         static let chartWidgetInset: CGFloat = 16
-        static let alertSpacingAfter: CGFloat = 8
         static let swapUnavailableInsets = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
     }
 }
