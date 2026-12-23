@@ -63,7 +63,7 @@ extension SwapHistoryRecord {
     }
 
     func isRunningExchange(at date: Date) -> Bool {
-        guard routeGroup == .changeNow, order != nil else {
+        guard routeGroup == .changeNow, order?.orderKey != nil else {
             return false
         }
 
@@ -148,6 +148,10 @@ private extension SwapHistoryRecord {
 
         if status == .onHold {
             return .onHold
+        }
+
+        if let order, order.orderKey == nil {
+            return .statusUnavailable
         }
 
         let isStale = resultUnknownDate.map { date >= $0 } ?? false

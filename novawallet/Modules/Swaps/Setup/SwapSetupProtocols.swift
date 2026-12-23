@@ -37,6 +37,7 @@ protocol SwapSetupViewProtocol: ControllerBackedProtocol {
 
 protocol SwapSetupPresenterProtocol: AnyObject {
     func setup()
+    func refreshPricesIfStale()
     func selectPayToken()
     func selectReceiveToken()
     func proceed()
@@ -68,6 +69,9 @@ protocol SwapSetupModuleInputOwnerProtocol: AnyObject {
 
 protocol SwapSetupInteractorInputProtocol: SwapBaseInteractorInputProtocol {
     func setup()
+    func refreshPricesIfStale()
+    func checkAddedPayAccount(onUnsupported: @escaping () -> Void)
+    func cancelPayAccountCheck()
     func update(receiveChainAsset: ChainAsset?)
     func update(payChainAsset: ChainAsset?)
     func update(feeChainAsset: ChainAsset?)
@@ -79,12 +83,12 @@ protocol SwapSetupInteractorInputProtocol: SwapBaseInteractorInputProtocol {
 protocol SwapSetupInteractorOutputProtocol: SwapBaseInteractorOutputProtocol {
     func didReceiveCanPayFeeInPayAsset(_ value: Bool, chainAssetId: ChainAssetId)
     func didReceiveQuoteDataChanged()
-    func didReceiveExchangerRoutes()
+    func didChangeExchangerRoutes(available: Bool)
+    func didRecoverOnChainRoutes()
     func didReceive(exchangerRefusal: ExchangerRegionRefusal?)
     func didReceive(maxFeeEstimate: AssetExchangeFee, for quoteArgs: AssetConversion.QuoteArgs)
     func didReceive(selectedCurrency: Currency)
     func didReceiveSwapHistory(hasRunningExchange: Bool)
-    func didReceive(price: PriceData?, priceId: AssetModel.PriceId)
 }
 
 protocol SwapSetupWireframeProtocol: SwapBaseWireframeProtocol,

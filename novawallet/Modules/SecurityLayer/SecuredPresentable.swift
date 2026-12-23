@@ -33,7 +33,7 @@ extension SecuredPresentable {
     }
 
     private var presentationView: UIView? {
-        UIApplication.shared.keyWindow
+        UIApplication.shared.novaWindow
     }
 }
 

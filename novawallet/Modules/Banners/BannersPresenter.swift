@@ -16,6 +16,7 @@ final class BannersPresenter {
     private var banners: [Banner]?
     private var closedBanners: ClosedBanners?
     private var localizedResources: BannersLocalizedResources?
+    private var hasLoadError = false
     private var setUp: Bool = false
 
     init(
@@ -83,6 +84,7 @@ extension BannersPresenter: BannersPresenterProtocol {
 
 extension BannersPresenter: BannersInteractorOutputProtocol {
     func didReceive(_ bannersFetchResult: BannersFetchResult) {
+        hasLoadError = false
         banners = bannersFetchResult.banners
         closedBanners = bannersFetchResult.closedBanners
         localizedResources = bannersFetchResult.localizedResources
@@ -93,6 +95,7 @@ extension BannersPresenter: BannersInteractorOutputProtocol {
     }
 
     func didReceive(_ updatedLocalizedResources: BannersLocalizedResources?) {
+        hasLoadError = false
         localizedResources = updatedLocalizedResources
         provideBanners()
 
@@ -120,7 +123,15 @@ extension BannersPresenter: BannersInteractorOutputProtocol {
     }
 
     func didReceive(_ error: any Error) {
-        moduleOutput?.didReceive(error)
+        switch domain {
+        case .assets, .dApps:
+            guard localizedResources == nil else { return }
+
+            hasLoadError = true
+            moduleOutput?.didReceiveBanners(state: bannersState)
+        case .ahmKusama, .ahmPolkadot:
+            moduleOutput?.didReceive(error)
+        }
     }
 }
 
@@ -128,15 +139,24 @@ extension BannersPresenter: BannersInteractorOutputProtocol {
 
 extension BannersPresenter: BannersModuleInputProtocol {
     var bannersState: BannersState {
+        guard !hasLoadError else { return .unavailable }
+
         guard let banners, let closedBanners else {
             return .loading
         }
 
-        return banners
-            .filter { !closedBanners.contains($0.id) }
-            .isEmpty
-            ? .unavailable
-            : .available
+        let hasVisibleBanner = banners.contains { banner in
+            guard !closedBanners.contains(banner.id) else { return false }
+
+            switch domain {
+            case .assets, .dApps:
+                return localizedResources?[banner.id] != nil
+            case .ahmKusama, .ahmPolkadot:
+                return true
+            }
+        }
+
+        return hasVisibleBanner ? .available : .unavailable
     }
 
     func refresh() {
@@ -151,7 +171,19 @@ extension BannersPresenter: BannersModuleInputProtocol {
     func updateLocale(_ newLocale: Locale) {
         guard let availableTextWidth = view?.getAvailableTextWidth() else { return }
 
+        if locale != newLocale, domain == .assets || domain == .dApps {
+            localizedResources = nil
+            provideBanners()
+        }
+
         locale = newLocale
+
+        guard setUp else { return }
+
+        guard banners != nil else {
+            refresh()
+            return
+        }
 
         interactor.updateResources(
             for: newLocale,

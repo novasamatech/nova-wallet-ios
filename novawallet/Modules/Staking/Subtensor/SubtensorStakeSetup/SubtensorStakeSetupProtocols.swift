@@ -67,6 +67,8 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         source: SubnetListSource
     )
 
+    func showGetTaoOptions(from view: SubtensorStakeSetupViewProtocol?, locale: Locale)
+
     func showConfirmation(
         from view: ControllerBackedProtocol?,
         model: SubtensorConfirmModel

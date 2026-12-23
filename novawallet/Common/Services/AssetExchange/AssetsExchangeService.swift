@@ -107,6 +107,7 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
     }
 
     func subscribeUpdates(for target: AnyObject, notifyingIn queue: DispatchQueue, closure: @escaping () -> Void) {
+        graphProvider.retryFailedExchanges()
         graphProvider.subscribeGraph(
             target,
             notifyingIn: queue

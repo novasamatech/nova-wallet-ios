@@ -22,17 +22,20 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
     var hasRate = false
     var pendingFocus: TextFieldFocus?
 
+    private let applicationHandler: ApplicationHandlerProtocol
     private var detailsAnimationGeneration = 0
 
     init(
         presenter: SwapSetupPresenterProtocol,
         chartViewProvider: AssetPriceChartCompactProviderProtocol,
         placement: SwapSetupPlacement,
+        applicationHandler: ApplicationHandlerProtocol,
         localizationManager: LocalizationManager
     ) {
         self.presenter = presenter
         self.chartViewProvider = chartViewProvider
         self.placement = placement
+        self.applicationHandler = applicationHandler
         super.init(nibName: nil, bundle: nil)
         self.localizationManager = localizationManager
     }
@@ -67,6 +70,8 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewDidAppear(animated)
 
         isOnScreen = true
+        applicationHandler.delegate = self
+        presenter.refreshPricesIfStale()
         applyPendingFocus()
         presenter.didChangeChartVisibility()
         updateFrontmostCheck()
@@ -76,6 +81,7 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewWillDisappear(animated)
 
         isOnScreen = false
+        applicationHandler.delegate = nil
         updateFrontmostCheck()
     }
 
@@ -83,6 +89,12 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewDidDisappear(animated)
 
         clearKeyboardHandler()
+    }
+}
+
+extension SwapSetupViewController: ApplicationHandlerDelegate {
+    func didReceiveWillEnterForeground(notification _: Notification) {
+        presenter.refreshPricesIfStale()
     }
 }
 

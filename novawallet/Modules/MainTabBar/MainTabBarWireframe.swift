@@ -6,6 +6,8 @@ import NovaAnalytics
 typealias FlowStatusPresentingClosure = (ModalAlertPresenting, ControllerBackedProtocol?) -> Void
 
 final class MainTabBarWireframe {
+    let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
+
     private let cardScreenNavigationFactory: CardScreenNavigationFactoryProtocol
 
     init(cardScreenNavigationFactory: CardScreenNavigationFactoryProtocol) {
@@ -95,10 +97,7 @@ private extension MainTabBarWireframe {
         navigationController?.popToRootViewController(animated: true)
 
         // TODO: Check navigation logic here
-        let operationState = AssetOperationState(
-            assetListObservable: .init(state: .init(value: .init())),
-            swapCompletionClosure: nil
-        )
+        let operationState = AssetOperationState(assetListObservable: assetListObservable, swapCompletionClosure: nil)
 
         guard let detailsView = AssetDetailsContainerViewFactory.createView(
             chainAsset: chainAsset,

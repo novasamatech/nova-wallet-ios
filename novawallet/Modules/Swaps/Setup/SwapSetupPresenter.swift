@@ -23,6 +23,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
     private(set) var quoteArgs: AssetConversion.QuoteArgs? {
         didSet {
+            pendingRouteRecovery = nil
             if quoteArgs != oldValue {
                 invalidateValidation()
             }
@@ -38,9 +39,14 @@ final class SwapSetupPresenter: SwapBasePresenter {
             updateRefreshOrigin(replacing: oldValue)
 
             if quote != nil {
+                pendingRouteRecovery = nil
                 isFeePending = true
-            } else if quoteResult.hasError() {
+            } else {
+                if isFeePending {
+                    interactor.cancelFeeCalculation()
+                }
                 isFeePending = false
+                lastExchangerFeeState = .ready
             }
 
             provideQuoteState()
@@ -66,6 +72,8 @@ final class SwapSetupPresenter: SwapBasePresenter {
     private(set) lazy var maxBalanceRequoteScheduler = Scheduler(with: self, callbackQueue: .main)
     let payBalanceWaitDebouncer = Debouncer(delay: SwapMaxBalanceRequote.payBalanceTimeout)
     var hasPendingPoolRequote = false
+    var pendingRouteRecovery: RouteRecovery?
+    private var needsPayAccountCheck = false
     var exchangerRefusal: ExchangerRegionRefusal?
     var exchangerQuoteShownPairs = Set<ExchangerPair>()
     private(set) var receiveAmountInput: Decimal?
@@ -76,6 +84,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     private var feeChainAsset: ChainAsset?
 
     private(set) var isFeePending = false
+    private var lastExchangerFeeState: ExchangerFeeState = .ready
     private(set) var wasShowingInsufficientBalance = false
 
     private(set) var slippage: BigRational
@@ -177,20 +186,26 @@ final class SwapSetupPresenter: SwapBasePresenter {
             return
         }
 
-        if !isQuietMaxRequote {
+        lastExchangerFeeState = exchangerFeeState
+        if lastExchangerFeeState != .ready || !isQuietMaxRequote {
             fee = nil
         }
 
-        isFeePending = true
+        isFeePending = lastExchangerFeeState != .insufficientBalance
         provideFeeViewModel()
         provideCommissionDisclosureViewModel()
         updateReceiveAmountFromQuote()
         provideButtonState()
 
-        interactor.calculateFee(for: quote.route, slippage: slippage, feeAsset: feeChainAsset)
+        if lastExchangerFeeState == .ready {
+            interactor.calculateFee(for: quote.route, slippage: slippage, feeAsset: feeChainAsset)
+        } else {
+            interactor.cancelFeeCalculation()
+        }
     }
 
     override func applySwapMax() {
+        cancelPayAccountCheck()
         payAmountInput = .rate(1)
         providePayAssetViews()
         refreshQuote(direction: .sell)
@@ -232,6 +247,10 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
         provideCommissionDisclosureViewModel()
         startQuoteFailureEpisodeIfNeeded(for: error)
+
+        if case let .quote(_, args) = error, args == quoteArgs {
+            retryRecoveredRouteIfNeeded()
+        }
     }
 
     override func handleExchangerRouteChange(
@@ -260,6 +279,7 @@ final class SwapSetupPresenter: SwapBasePresenter {
     }
 
     override func handleNewQuote(_ quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs) {
+        cancelPayAccountCheck()
         logger.debug("New quote: \(quote)")
 
         armQuoteFailureAlert()
@@ -340,20 +360,6 @@ final class SwapSetupPresenter: SwapBasePresenter {
         handleNewFee(fee, feeChainAssetId: feeChainAssetId)
     }
 
-    override func handleNewPrice(_: PriceData?, priceId: AssetModel.PriceId) {
-        if payChainAsset?.asset.priceId == priceId {
-            providePayInputPriceViewModel()
-        }
-
-        if receiveChainAsset?.asset.priceId == priceId {
-            provideReceiveInputPriceViewModel()
-        }
-
-        if feeChainAsset?.asset.priceId == priceId {
-            provideFeeViewModel()
-        }
-    }
-
     override func handleNewBalance(_: AssetBalance?, for chainAsset: ChainAssetId) {
         if receiveChainAsset?.chainAssetId == chainAsset {
             provideReceiveTitle()
@@ -361,6 +367,13 @@ final class SwapSetupPresenter: SwapBasePresenter {
 
         if payChainAsset?.chainAssetId == chainAsset {
             providePayTitle()
+
+            if shouldReplaceMaxTokenQuote {
+                replaceMaxTokenQuote()
+            } else if exchangerFeeState != lastExchangerFeeState {
+                estimateFee()
+                provideExchangerDetailsViewModel()
+            }
 
             if case .rate = payAmountInput {
                 providePayInputPriceViewModel()
@@ -442,6 +455,27 @@ extension SwapSetupPresenter {
         provideButtonState()
     }
 
+    private func replaceMaxTokenQuote() {
+        fee = nil
+        clearReceiveAmount()
+
+        guard requireFrontmost() else {
+            quoteResult = nil
+            quoteArgs = nil
+            deferMaxBalanceRequote()
+            return
+        }
+
+        refreshQuote(direction: .sell)
+        armQuoteFailureAlert()
+    }
+
+    private func clearReceiveAmount() {
+        receiveAmountInput = nil
+        provideReceiveAmountInputViewModel()
+        provideReceiveInputPriceViewModel()
+    }
+
     private func updateReceiveAmountFromQuote() {
         guard
             quote != nil,
@@ -473,6 +507,8 @@ extension SwapSetupPresenter {
 
         if forceUpdate {
             invalidateValidation()
+            quoteResult = nil
+        } else if case let .failure(error) = quoteResult, SwapQuoteFailure(error: error) == .noRoute {
             quoteResult = nil
         }
 
@@ -545,9 +581,7 @@ extension SwapSetupPresenter {
             quoteArgs = nil
 
             if forceUpdate || maxBalanceRequote.isAwaitingPayBalance {
-                receiveAmountInput = nil
-                provideReceiveAmountInputViewModel()
-                provideReceiveInputPriceViewModel()
+                clearReceiveAmount()
                 provideIssues()
                 provideFeeViewModel()
             } else {
@@ -605,6 +639,29 @@ extension SwapSetupPresenter {
         restartMaxFeeEstimate()
     }
 
+    func checkAddedPayAccountIfNeeded() {
+        guard needsPayAccountCheck, let payChainAsset else { return }
+
+        needsPayAccountCheck = false
+        interactor.checkAddedPayAccount { [weak self] in
+            guard let self else { return }
+
+            guard requireFrontmost() else {
+                needsPayAccountCheck = true
+                return
+            }
+
+            clearCounterpartIfNeeded(for: .selectedClearingCounterpart(payChainAsset), pickedSide: .pay)
+            restartMaxForNewPair()
+            provideChartAsset()
+        }
+    }
+
+    private func cancelPayAccountCheck() {
+        needsPayAccountCheck = false
+        interactor.cancelPayAccountCheck()
+    }
+
     private func clearCounterpartIfNeeded(for result: SwapTokenSelectionResult, pickedSide: SwapTokenSelectionSide) {
         guard result.clearsCounterpart else {
             return
@@ -634,6 +691,12 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     func setup() {
         trackScreenOpened()
 
+        priceStore.observePrices(for: self) { [weak self] in
+            self?.providePayInputPriceViewModel()
+            self?.provideReceiveInputPriceViewModel()
+            self?.provideFeeViewModel()
+        }
+
         updateViews()
 
         interactor.setup()
@@ -655,13 +718,18 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
             }
         }
 
+        needsPayAccountCheck = initState.checksAddedPayAccount
+        checkAddedPayAccountIfNeeded()
+
         provideInitialFocus()
     }
 
     func selectPayToken() {
         invalidateValidation()
+        refreshPricesIfStale()
         let context = createTokenSelectionContext(current: payChainAsset, counterpart: receiveChainAsset)
         wireframe.showPayTokenSelection(from: view, context: context) { [weak self] result in
+            self?.cancelPayAccountCheck()
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .pay)
             let chainAsset = result.chainAsset
             self?.payChainAsset = chainAsset
@@ -697,8 +765,10 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
 
     func selectReceiveToken() {
         invalidateValidation()
+        refreshPricesIfStale()
         let context = createTokenSelectionContext(current: receiveChainAsset, counterpart: payChainAsset)
         wireframe.showReceiveTokenSelection(from: view, context: context) { [weak self] result in
+            self?.cancelPayAccountCheck()
             self?.clearCounterpartIfNeeded(for: result, pickedSide: .receive)
             let chainAsset = result.chainAsset
             self?.receiveChainAsset = chainAsset
@@ -726,6 +796,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func updatePayAmount(_ amount: Decimal?) {
+        cancelPayAccountCheck()
         payAmountInput = amount.map { .absolute($0) }
         cancelMaxFeeEstimate(onEntering: amount)
         refreshQuote(direction: .sell)
@@ -737,6 +808,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func updateReceiveAmount(_ amount: Decimal?) {
+        cancelPayAccountCheck()
         receiveAmountInput = amount
         cancelMaxFeeEstimate(onEntering: amount)
         refreshQuote(direction: .buy)
@@ -748,6 +820,7 @@ extension SwapSetupPresenter: SwapSetupPresenterProtocol {
     }
 
     func flip(currentFocus: TextFieldFocus?) {
+        cancelPayAccountCheck()
         let payAmount = getSpendingInputAmount()
         let receiveAmount = receiveAmountInput.map { AmountInputResult.absolute($0) }
 
@@ -849,28 +922,9 @@ extension SwapSetupPresenter: SwapSetupInteractorOutputProtocol {
             return
         }
 
-        guard requireFrontmost() else {
-            hasPendingPoolRequote = true
+        if quoteArgs == nil, maxEvmTokenSellAmount == 0 {
             return
         }
-
-        requoteOnPoolChange()
-    }
-
-    func didReceiveExchangerRoutes() {
-        guard getQuoteArgs() != nil else {
-            if getPayChainAsset() != nil, getReceiveChainAsset() != nil, getMaxFeeEstimate() == nil {
-                restartMaxFeeEstimate()
-            }
-
-            return
-        }
-
-        guard case .noRoute = SwapSetupQuoteState(quoteArgs: getQuoteArgs(), quoteResult: quoteResult) else {
-            return
-        }
-
-        logger.debug("Requote on new Exchanger routes")
 
         guard requireFrontmost() else {
             hasPendingPoolRequote = true

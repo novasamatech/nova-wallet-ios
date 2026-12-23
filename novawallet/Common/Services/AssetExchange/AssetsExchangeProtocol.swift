@@ -23,6 +23,7 @@ protocol AssetsExchangeProviding: AnyObject {
 protocol AssetsExchangeGraphProviding: AnyObject {
     func setup()
     func throttle()
+    func retryFailedExchanges()
 
     func subscribeGraph(
         _ target: AnyObject,

@@ -1,6 +1,10 @@
 import UIKit
 
 extension UIApplication {
+    var novaWindow: UIWindow? {
+        delegate?.window ?? nil
+    }
+
     var tabBarController: MainTabBarViewController? {
         rootContainer?
             .children
@@ -8,8 +12,6 @@ extension UIApplication {
     }
 
     var rootContainer: NovaMainAppContainerViewController? {
-        delegate?
-            .window??
-            .rootViewController as? NovaMainAppContainerViewController
+        novaWindow?.rootViewController as? NovaMainAppContainerViewController
     }
 }

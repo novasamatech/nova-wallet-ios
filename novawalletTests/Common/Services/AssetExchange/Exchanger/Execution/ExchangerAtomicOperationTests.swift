@@ -248,6 +248,7 @@ private final class ExchangerOperationTestSetup {
         )
         return ExchangerCreatedOrder(
             orderId: "a1b2c3d4e5f6a7b8",
+            orderKey: try XCTUnwrap(ExchangerApiExamples.orderCredential),
             state: .awaitingDeposit,
             pollAfterSeconds: 30,
             depositAddress: try AccountId(repeating: 3, count: 32).toAddress(using: payAsset.chain.chainFormat),
@@ -349,6 +350,7 @@ private final class ExchangerOperationTestSetup {
 
         stub(host) { stub in
             when(stub.senderAccount.get).thenReturn(sender)
+            when(stub.orderApproval.get).thenReturn(nil)
             when(stub.createFeeWrapper(for: any())).thenReturn(.createWithResult(fee))
             when(stub.createDepositWrapper(for: any(), submissionGuard: any()))
                 .then { [unowned self] request, submissionGuard in

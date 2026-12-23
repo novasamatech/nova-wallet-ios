@@ -48,10 +48,6 @@ enum BrowserNavigationFactory {
     }
 
     private static func findMainContainer() -> NovaMainAppContainerViewProtocol? {
-        UIApplication
-            .shared
-            .windows
-            .first { $0.isKeyWindow }?
-            .rootViewController as? NovaMainAppContainerViewProtocol
+        UIApplication.shared.novaWindow?.rootViewController as? NovaMainAppContainerViewProtocol
     }
 }

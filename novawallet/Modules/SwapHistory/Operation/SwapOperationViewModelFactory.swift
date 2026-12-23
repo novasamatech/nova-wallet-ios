@@ -41,7 +41,14 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
                 assetOut: createAsset(context.receiveAsset, amount: receiveAmount, context: context, locale: locale)
                     .approximated(!isReceiveFinal),
                 isReceiveFinal: isReceiveFinal,
-                steps: order.map { stepsFactory.createSteps(for: $0, refundDetails: refund, locale: locale) } ?? [],
+                steps: order.map {
+                    stepsFactory.createSteps(
+                        for: $0,
+                        directSwapCreatedAt: context.presentation.directSwapCreatedAt,
+                        refundDetails: refund,
+                        locale: locale
+                    )
+                } ?? [],
                 connectionMessage: context.presentation.connectionMessage(locale: locale),
                 message: createMessage(for: context, locale: locale),
                 rate: detailsViewModelFactory.rateViewModel(
@@ -54,7 +61,7 @@ extension SwapOperationViewModelFactory: SwapOperationViewModelFactoryProtocol {
                     locale: locale
                 ),
                 route: context.record.routeGroup == .changeNow ? createRoute(for: context) : [],
-                fee: createFee(for: context, locale: locale),
+                fee: context.networkFeeViewModel(using: balanceViewModelFactoryFacade, locale: locale),
                 wallet: context.wallet.fetchMetaChainAccount(for: context.payAsset.chain.accountRequest()).flatMap {
                     detailsViewModelFactory.walletViewModel(metaAccountResponse: $0)
                 },
@@ -117,14 +124,6 @@ private extension SwapOperationViewModelFactory {
             priceData: context.price(for: chainAsset),
             locale: locale
         )
-    }
-
-    func createFee(for context: SwapOperationContext, locale: Locale) -> BalanceViewModelProtocol? {
-        guard let fee = context.record.networkFee, let feeAsset = context.feeAsset else {
-            return nil
-        }
-
-        return createBalance(fee, chainAsset: feeAsset, context: context, locale: locale)
     }
 
     func createRecipient(
@@ -199,5 +198,45 @@ private extension SwapOperationViewModelFactory {
         }
 
         return [.pending, .statusUnavailable].contains(context.status) ? nil : .repeatOperation
+    }
+}
+
+extension SwapOperationContext {
+    func networkFeeViewModel(
+        using factory: BalanceViewModelFactoryFacadeProtocol,
+        locale: Locale
+    ) -> BalanceViewModelProtocol? {
+        let fees = record.networkFeeAmounts
+        guard !fees.isEmpty else { return nil }
+
+        let unknown = R.string(preferredLanguages: locale.rLanguages).localizable.commonValueUnknown()
+        var total: Decimal = 0
+
+        for (id, amount) in fees {
+            guard
+                let asset = chains[id.chainId]?.chainAsset(for: id.assetId),
+                let value = Decimal.fromSubstrateAmount(amount, precision: asset.assetDisplayInfo.assetPrecision)
+            else {
+                return BalanceViewModel(amount: unknown, price: nil)
+            }
+
+            let priceData = price(for: asset)
+            if fees.count == 1 {
+                return factory.balanceFromPrice(
+                    targetAssetInfo: asset.assetDisplayInfo,
+                    amount: value,
+                    priceData: priceData
+                ).value(for: locale)
+            }
+
+            guard let rate = priceData?.decimalRate, rate > 0 else {
+                return BalanceViewModel(amount: unknown, price: nil)
+            }
+
+            total += value * rate
+        }
+
+        let fiat = factory.priceFromFiatAmount(total, currencyId: prices?.currencyId).value(for: locale)
+        return BalanceViewModel(amount: fiat, price: nil)
     }
 }

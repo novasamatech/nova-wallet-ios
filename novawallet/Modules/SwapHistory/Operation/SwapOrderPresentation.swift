@@ -3,6 +3,7 @@ import Foundation
 struct SwapOrderPresentation {
     let status: SwapHistoryDisplayStatus
     let order: ExchangerOrderRecord?
+    let directSwapCreatedAt: Date?
     let receivedAmount: Balance?
     let refundedAmount: Balance?
     let isConnectionLost: Bool
@@ -16,6 +17,7 @@ struct SwapOrderPresentation {
     ) {
         status = record?.displayStatus(at: date) ?? .pending
         order = record?.order
+        directSwapCreatedAt = record?.routeKind == .exchanger ? record?.createdAt : nil
         receivedAmount = status == .completed ? record?.receivedAmount(precision: receivePrecision) : nil
         refundedAmount = status == .refunded
             ? order?.tracked.refundAmount?.balance(precision: depositPrecision, rounding: .floor)
@@ -42,7 +44,7 @@ struct SwapOrderPresentation {
         case .expired where order != nil:
             return strings.swapsExchangeMessageExpired()
         case .statusUnavailable:
-            return strings.swapsExchangeMessageUnavailable()
+            return order?.orderKey == nil ? nil : strings.swapsExchangeMessageUnavailable()
         case .pending, .completed, .failed, .refunded, .expired, .resultUnknown:
             return nil
         }

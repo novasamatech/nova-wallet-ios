@@ -31,6 +31,13 @@ final class OperationManagerFacade {
         return operationQueue
     }()
 
+    static let giftPayoutQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 2
+        queue.qualityOfService = .utility
+        return queue
+    }()
+
     static let assetsRepositoryQueue: OperationQueue = {
         let operationQueue = OperationQueue()
         operationQueue.qualityOfService = .userInitiated

@@ -139,6 +139,15 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
 
         if let txHash {
             record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex, kind: .failed)
+        } else if
+            operationIndex > 0,
+            record.routeKind == .mixed,
+            record.order == nil,
+            failure.error as? SigningWrapperError == .pinCheckNotPassed,
+            let edge = fee.firstEdge(ofOperation: operationIndex),
+            edge.type == .exchanger,
+            let index = record.legs.firstIndex(where: { $0.label == .exchange }) {
+            record.legs[index].failedStepPayAsset = edge.origin
         }
 
         save(record)
@@ -184,6 +193,15 @@ extension SwapHistoryRecord {
 
         let operations = try? AssetExchangeMetaOperationFactory().createMetaOperations(for: fee.route)
         let estimate = operations?.netAmountOut(commission: fee.commission) ?? fee.route.amountOut
+        var legs = edges.map { SwapHistoryLeg(assetOut: $0.destination, label: .init(edgeType: $0.type)) }
+
+        if let operations, fee.operationFees.count == operations.operations.count {
+            for (index, operationFee) in fee.operationFees.enumerated() {
+                if let edge = operations.indexByEdge.firstIndex(of: index) {
+                    legs[edge].networkFees = operationFee.groupedAmountByAsset()
+                }
+            }
+        }
 
         self.init(
             localId: localId,
@@ -196,7 +214,7 @@ extension SwapHistoryRecord {
             amountOutEstimate: estimate,
             networkFee: networkFee,
             routeKind: edges.contains(where: { $0.type == .exchanger }) ? .mixed : .onChain,
-            legs: edges.map { SwapHistoryLeg(assetOut: $0.destination, label: .init(edgeType: $0.type)) }
+            legs: legs
         )
     }
 }

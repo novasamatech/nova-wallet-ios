@@ -40,6 +40,7 @@ private extension OpenScreenUrlParsingServiceFactory {
             operationQueue: operationQueue
         )
         let claimAvailabilityChecker = GiftClaimAvailabilityCheckFactory(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
             giftSecretsManager: secretManager,
             balanceQueryFactory: balanceQueryFactory,

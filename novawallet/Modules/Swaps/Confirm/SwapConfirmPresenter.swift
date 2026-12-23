@@ -203,20 +203,6 @@ final class SwapConfirmPresenter: SwapBasePresenter {
         provideRateViewModel()
     }
 
-    override func handleNewPrice(_: PriceData?, priceId: AssetModel.PriceId) {
-        if initState.chainAssetIn.asset.priceId == priceId {
-            provideAssetInViewModel()
-        }
-
-        if initState.chainAssetOut.asset.priceId == priceId {
-            provideAssetOutViewModel()
-        }
-
-        if initState.feeChainAsset.asset.priceId == priceId {
-            provideFeeViewModel()
-        }
-    }
-
     override func handleNewCollateralLimit(for _: ChainAssetId) {
         guard waitsForCollateralLimit else {
             return
@@ -347,21 +333,8 @@ extension SwapConfirmPresenter {
     }
 
     private func provideFeeViewModel() {
-        guard
-            let operations = quote?.metaOperations,
-            let fee = fee?.calculateTotalFeeInFiat(matching: operations, priceStore: priceStore) else {
-            view?.didReceiveNetworkFee(viewModel: .loading)
-            return
-        }
-
-        let viewModel = viewModelFactory.feeViewModel(
-            amountInFiat: fee,
-            isEditable: false,
-            currencyId: feeAssetPriceData?.currencyId,
-            locale: selectedLocale
-        )
-
-        view?.didReceiveNetworkFee(viewModel: .loaded(value: viewModel))
+        let viewModel = networkFeeViewModel(using: viewModelFactory, locale: selectedLocale)
+        view?.didReceiveNetworkFee(viewModel: viewModel)
     }
 
     private func provideWalletViewModel() {
@@ -431,6 +404,12 @@ extension SwapConfirmPresenter: SwapConfirmPresenterProtocol {
         waitsForCollateralLimit = isPayAssetCollateralLimitPending
         exchangerState.showsTerms = initState.quote.hasExchangeOperation
             && !exchangerDependencies.settingsManager.exchangerTermsAccepted
+
+        priceStore.observePrices(for: self) { [weak self] in
+            self?.provideAssetInViewModel()
+            self?.provideAssetOutViewModel()
+            self?.provideFeeViewModel()
+        }
 
         interactor.setup()
         estimateFee()

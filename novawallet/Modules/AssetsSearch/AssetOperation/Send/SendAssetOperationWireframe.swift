@@ -35,8 +35,18 @@ final class SendAssetOperationWireframe: AssetOperationWireframe, SendAssetOpera
     }
 
     func showSendTokens(from view: ControllerBackedProtocol?, chainAsset: ChainAsset) {
+        let model = stateObservable.state.value
+
+        guard
+            model.visibility?.isVisible(chainAsset.chainAssetId) == true,
+            let chain = model.chainsIncludingHidden[chainAsset.chain.chainId],
+            chain.assets.contains(chainAsset.asset),
+            chain.utilityAsset() != nil else {
+            return
+        }
+
         guard let transferSetupView = TransferSetupViewFactory.createView(
-            from: chainAsset,
+            from: ChainAsset(chain: chain, asset: chainAsset.asset),
             recepient: nil,
             transferCompletion: transferCompletion
         ) else {

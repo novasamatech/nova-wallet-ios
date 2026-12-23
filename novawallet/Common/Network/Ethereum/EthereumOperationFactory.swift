@@ -45,6 +45,7 @@ enum EthereumMethod: String {
     case transactionCount = "eth_getTransactionCount"
     case sendRawTransaction = "eth_sendRawTransaction"
     case transactionReceipt = "eth_getTransactionReceipt"
+    case blockNumber = "eth_blockNumber"
     case blockByNumber = "eth_getBlockByNumber"
     case maxPriorityFeePerGas = "eth_maxPriorityFeePerGas"
     case chainId = "eth_chainId"

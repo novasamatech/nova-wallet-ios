@@ -25,11 +25,11 @@ final class SwapExecutionPresenter {
     }
 
     var payAssetPrice: PriceData? {
-        priceStore.fetchPrice(for: model.chainAssetIn.chainAssetId)
+        priceStore.displayPrice(for: model.chainAssetIn.chainAssetId)
     }
 
     var receiveAssetPrice: PriceData? {
-        priceStore.fetchPrice(for: model.chainAssetOut.chainAssetId)
+        priceStore.displayPrice(for: model.chainAssetOut.chainAssetId)
     }
 
     var netAmountOut: Balance {
@@ -60,10 +60,6 @@ final class SwapExecutionPresenter {
         default:
             nil
         }
-    }
-
-    var feeAssetPrice: PriceData? {
-        priceStore.fetchPrice(for: model.feeAsset.chainAssetId)
     }
 
     private(set) var state: SwapExecutionState?
@@ -192,15 +188,8 @@ final class SwapExecutionPresenter {
     }
 
     private func provideFeeViewModel() {
-        let feeInFiat = model.fee.calculateTotalFeeInFiat(
-            matching: model.quote.metaOperations,
-            priceStore: priceStore
-        )
-
         let viewModel = detailsViewModelFactory.feeViewModel(
-            amountInFiat: feeInFiat,
-            isEditable: false,
-            currencyId: feeAssetPrice?.currencyId,
+            total: model.fee.displayTotal(matching: model.quote.metaOperations, priceStore: priceStore),
             locale: selectedLocale
         )
 
@@ -298,6 +287,11 @@ extension SwapExecutionPresenter: CountdownTimerDelegate {
 
 extension SwapExecutionPresenter: SwapExecutionPresenterProtocol {
     func setup() {
+        priceStore.observePrices(for: self) { [weak self] in
+            self?.updateSwapAssets()
+            self?.provideFeeViewModel()
+        }
+
         provideExecutionViewModel()
         updateSwapDetails()
         updateSwapAssets()
@@ -307,6 +301,19 @@ extension SwapExecutionPresenter: SwapExecutionPresenterProtocol {
         executionStartedAt = Date()
 
         interactor.submit(using: model.fee, networkFee: model.totalFeeInFeeAsset(priceStore: priceStore))
+    }
+
+    func showRateInfo() {
+        if quote.hasExchangeOperation {
+            wireframe.showExchangerRateInfo(from: view)
+        } else {
+            let rate = quote.commission.map { _ in AssetExchangeCommissionConstants.rate }
+            wireframe.showRateInfo(from: view, commissionRate: rate)
+        }
+    }
+
+    func showNetworkFeeInfo() {
+        wireframe.showFeeDetails(from: view, operations: quote.metaOperations, fee: model.fee)
     }
 
     func showRouteDetails() {

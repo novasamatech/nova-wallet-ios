@@ -50,6 +50,7 @@ final class GiftClaimFactoryFacade {
         )
 
         let claimAvailabilityCheckFactory = GiftClaimAvailabilityCheckFactory(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
             giftSecretsManager: giftSecretsManager,
             balanceQueryFactory: balanceQueryFactory,

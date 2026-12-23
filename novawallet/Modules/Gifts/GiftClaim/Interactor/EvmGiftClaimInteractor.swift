@@ -72,7 +72,7 @@ final class EvmGiftClaimInteractor: GiftClaimInteractor {
 
         let timing = EvmTransactionMonitorTiming(chain: giftDescription.chainAsset.chain)
         guard let wrapper = coordinator.perform(
-            .claim(recipient),
+            .claim(recipient, nativeAssetId: transferType.isNative ? claimableGift.chainAssetId.assetId : nil),
             for: spendKey,
             revision: revision,
             budget: timing.waitBudget,

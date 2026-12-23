@@ -48,7 +48,10 @@ protocol SwapExecutionViewModelFactoryProtocol {
 
     func createOrderViewModel(from context: SwapExecutionOrderContext, locale: Locale) -> SwapExecutionOrderViewModel
 
-    func createExchangeStepsViewModel(for order: ExchangerOrderRecord?, locale: Locale) -> [SwapExecutionStepViewModel]
+    func createExchangeStepsViewModel(
+        for presentation: SwapOrderPresentation?,
+        locale: Locale
+    ) -> [SwapExecutionStepViewModel]
 
     func createFailureMessage(
         for failure: SwapExecutionState.Failure,

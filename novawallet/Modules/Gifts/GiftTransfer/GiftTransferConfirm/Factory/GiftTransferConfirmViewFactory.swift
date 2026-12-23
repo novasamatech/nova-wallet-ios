@@ -86,6 +86,14 @@ final class GiftTransferConfirmViewFactory {
             localizationManager: localizationManager
         )
 
+        if chainAsset.asset.isEvmNative {
+            view.onReturnToSetup = { [weak presenter] in
+                if presenter?.fee == nil {
+                    refreshAfterReserveFailure()
+                }
+            }
+        }
+
         if chainAsset.asset.isAnyEvm {
             dataValidatingFactory.onInsufficientEvmReserve = { [weak view] amount, offer, locale in
                 guard let view else { return }
@@ -166,7 +174,6 @@ private extension GiftTransferConfirmViewFactory {
         )
     }
 
-    // swiftlint:disable:next function_body_length
     static func createEvmTransferConfirmInteractor(
         for chainAsset: ChainAsset,
         wallet: MetaAccountModel,
@@ -187,12 +194,7 @@ private extension GiftTransferConfirmViewFactory {
 
         let operationFactory = EvmWebSocketOperationFactory(connection: connection)
 
-        let gasLimitProvider = EvmGasLimitProviderFactory.createGasLimitProvider(
-            for: asset,
-            operationFactory: operationFactory,
-            operationQueue: operationQueue,
-            logger: Logger.shared
-        )
+        let gasLimitProvider = EvmDefaultGasLimitProvider(operationFactory: operationFactory)
 
         let nonceProvider = EvmDefaultNonceProvider(operationFactory: operationFactory)
 

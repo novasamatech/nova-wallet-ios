@@ -18,6 +18,7 @@ protocol ExchangerApiClientProtocol: AnyObject {
     ) -> CompoundOperationWrapper<ExchangerCreatedOrder>
     func createOrderStatusWrapper(
         orderId: String,
+        orderKey: ExchangerOrderKey?,
         intent: NovaAuthDemandIntent
     ) -> CompoundOperationWrapper<ExchangerOrderStatus>
 }
@@ -58,10 +59,9 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
     ) -> CompoundOperationWrapper<ExchangerRegionAnswer> {
         let checkWrapper = createWrapper(
             .regionCheck,
-            path: "/region-check",
             intent: intent,
             sendMark: sendMark
-        ) { response in
+        ) { response, _ in
             try ExchangerApi.decode(ExchangerApi.RegionCheck.self, from: response).available
         }
 
@@ -70,8 +70,6 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
                 return try checkWrapper.targetOperation.extractNoCancellableResultData() ? .available : .refused
             } catch ExchangerApiError.regionRefused {
                 return .refused
-            } catch {
-                return .inconclusive
             }
         }
 
@@ -81,7 +79,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
     }
 
     func createAssetsWrapper(intent: NovaAuthDemandIntent) -> CompoundOperationWrapper<ExchangerAssetList> {
-        createWrapper(.assets, path: "/assets", intent: intent) { [timeProvider, logger] response in
+        createWrapper(.assets, intent: intent) { [timeProvider, logger] response, _ in
             let list = try ExchangerApi.decode(ExchangerApi.AssetList.self, from: response)
 
             if list.skippedCount > 0 {
@@ -108,7 +106,7 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
             return .createWithError(error)
         }
 
-        return createWrapper(.quote, path: "/quotes", body: body, sendMark: sendMark) { response in
+        return createWrapper(.quote, body: body, sendMark: sendMark) { response, _ in
             try ExchangerQuoteAnswer(
                 answer: ExchangerApi.decode(ExchangerApi.QuoteAnswer.self, from: response),
                 request: request
@@ -135,9 +133,10 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
         }
 
         // Order creation is not idempotent: this request is sent once and never retried here.
-        return createWrapper(.order, path: "/orders", body: body, sendMark: sendMark) { response in
+        return createWrapper(.order, body: body, sendMark: sendMark) { response, origin in
             try ExchangerCreatedOrder(
                 order: ExchangerApi.decode(ExchangerApi.CreatedOrder.self, from: response),
+                origin: origin.value,
                 sentPayAmount: sentPayAmount,
                 receivePrecision: request.receiveAsset.asset.precision
             )
@@ -146,13 +145,18 @@ extension ExchangerApiClient: ExchangerApiClientProtocol {
 
     func createOrderStatusWrapper(
         orderId: String,
+        orderKey: ExchangerOrderKey?,
         intent: NovaAuthDemandIntent
     ) -> CompoundOperationWrapper<ExchangerOrderStatus> {
         guard ExchangerApi.isValidOrderId(orderId) else {
             return .createWithError(ExchangerApiError.invalidRequest)
         }
 
-        return createWrapper(.orderStatus, path: "/orders/" + orderId, intent: intent) { response in
+        guard let orderKey else {
+            return .createWithError(ExchangerApiError.orderNotFound)
+        }
+
+        return createWrapper(.orderStatus, order: (orderId, orderKey), intent: intent) { response, _ in
             try ExchangerApi.decode(ExchangerOrderStatus.self, from: response)
         }
     }
@@ -162,10 +166,13 @@ final class ExchangerSendMark {
     private static let mutex = NSLock()
     private static var nextNumber: UInt64 = 0
 
+    fileprivate let validateSend: (() throws -> Void)?
     private var sent = false
     private var number: UInt64
 
-    init() {
+    init(validateSend: (() throws -> Void)? = nil) {
+        self.validateSend = validateSend
+
         // Unsent, inconclusive checks still need an ordering relative to later answers.
         Self.mutex.lock()
         defer { Self.mutex.unlock() }
@@ -199,21 +206,36 @@ final class ExchangerSendMark {
 }
 
 private extension ExchangerApiClient {
+    typealias StatusRequest = (id: String, key: ExchangerOrderKey)
+
+    struct SendRefusal: Error {
+        let underlying: Error
+    }
+
     func createWrapper<T>(
         _ route: ExchangerApiRoute,
-        path: String,
+        order: StatusRequest? = nil,
         body: Data? = nil,
         intent: NovaAuthDemandIntent = .userDriven,
         sendMark: ExchangerSendMark = ExchangerSendMark(),
-        decode: @escaping (NovaAuthResponse) throws -> T
+        decode: @escaping (NovaAuthResponse, NovaAuthOrigin) throws -> T
     ) -> CompoundOperationWrapper<T> {
-        let responseWrapper = createResponseWrapper(route, path: path, body: body, intent: intent, sendMark: sendMark)
+        let responseWrapper = createResponseWrapper(
+            route,
+            order: order,
+            body: body,
+            intent: intent,
+            sendMark: sendMark
+        )
 
         let mapOperation = ClosureOperation<T> { [logger] in
             let response: NovaAuthResponse
+            let origin: NovaAuthOrigin
 
             do {
-                response = try responseWrapper.targetOperation.extractNoCancellableResultData()
+                (response, origin) = try responseWrapper.targetOperation.extractNoCancellableResultData()
+            } catch let refusal as SendRefusal {
+                throw refusal.underlying
             } catch {
                 throw ExchangerApiResponseGrader.map(error, route: route, wasSent: sendMark.isSent)
             }
@@ -232,7 +254,7 @@ private extension ExchangerApiClient {
             }
 
             do {
-                return try decode(response)
+                return try decode(response, origin)
             } catch {
                 logger.error("Exchanger \(route): answer breaks the contract \(response.requestID ?? "-")")
                 throw route == .order ? ExchangerApiError.orderMayExist : ExchangerApiError.contractMismatch
@@ -246,18 +268,30 @@ private extension ExchangerApiClient {
 
     func createResponseWrapper(
         _ route: ExchangerApiRoute,
-        path: String,
+        order: StatusRequest?,
         body: Data?,
         intent: NovaAuthDemandIntent,
         sendMark: ExchangerSendMark
-    ) -> CompoundOperationWrapper<NovaAuthResponse> {
+    ) -> CompoundOperationWrapper<(NovaAuthResponse, NovaAuthOrigin)> {
         let endpointWrapper = provider.createEndpointWrapper()
 
-        let responseWrapper = OperationCombiningService<NovaAuthResponse>.compoundNonOptionalWrapper(
+        let responseWrapper = OperationCombiningService<(NovaAuthResponse, NovaAuthOrigin)>.compoundNonOptionalWrapper(
             operationQueue: operationQueue
         ) { [simulation] in
             let endpoint = try endpointWrapper.targetOperation.extractNoCancellableResultData()
             let simulationHeaders = simulation?.headers(for: route) ?? [:]
+            var headers = simulationHeaders
+            var path = route.path
+
+            if route == .orderStatus {
+                guard let order, order.key.origin == endpoint.context.origin.value else {
+                    throw ExchangerApiError.orderNotFound
+                }
+
+                path += "/" + order.id
+                headers["X-Order-Key"] = order.key.value
+            }
+
             let request = try NovaAuthRequest(
                 context: endpoint.context,
                 method: body != nil ? .post : .get,
@@ -266,25 +300,41 @@ private extension ExchangerApiClient {
                 body: body,
                 contentType: body != nil ? HttpContentType.json.rawValue : nil,
                 intent: intent,
-                headers: simulationHeaders
+                headers: headers
             )
 
             let sendWrapper = endpoint.client.createResponseWrapper(for: request) {
+                do {
+                    try sendMark.validateSend?()
+                } catch {
+                    throw SendRefusal(underlying: error)
+                }
+
                 sendMark.markSent()
             }
 
-            guard let simulation, !simulationHeaders.isEmpty else {
-                return sendWrapper
-            }
-
             return sendWrapper.mapped { response in
-                try simulation.check(response, for: route)
-                return response
+                if !simulationHeaders.isEmpty {
+                    try simulation?.check(response, for: route)
+                }
+
+                return (response, endpoint.context.origin)
             }
         }
 
         responseWrapper.addDependency(wrapper: endpointWrapper)
 
         return responseWrapper.insertingHead(operations: endpointWrapper.allOperations)
+    }
+}
+
+private extension ExchangerApiRoute {
+    var path: String {
+        switch self {
+        case .regionCheck: "/region-check"
+        case .assets: "/assets"
+        case .quote: "/quotes"
+        case .order, .orderStatus: "/orders"
+        }
     }
 }

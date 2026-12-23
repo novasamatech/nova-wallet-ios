@@ -32,6 +32,7 @@ final class SwapOperationViewController: UIViewController, ViewHolder {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        navigationItem.leftBarButtonItem = .swapCloseButton(for: self)
         setupDetailsView()
 
         presenter.setup()
@@ -41,11 +42,13 @@ final class SwapOperationViewController: UIViewController, ViewHolder {
 private extension SwapOperationViewController {
     func setupDetailsView() {
         let detailsView: OperationDetailsSwapView = rootView.setupLocalizableView()
+        detailsView.pairsView.showArrowCutout()
         detailsView.locale = selectedLocale
         self.detailsView = detailsView
 
         rowControls = [
             (detailsView.rateCell, .rate),
+            (detailsView.routeCell, .route),
             (detailsView.networkFeeCell, .networkFee),
             (detailsView.accountCell, .account),
             (detailsView.recipientCell, .recipient),
@@ -79,7 +82,11 @@ private extension SwapOperationViewController {
             : R.color.colorTextSecondary()
         rootView.priceLabel.text = viewModel.amount.price
 
-        let status = SwapOperationStatusViewModel(status: viewModel.status, locale: selectedLocale)
+        let status = SwapOperationStatusViewModel(
+            status: viewModel.status,
+            locale: selectedLocale,
+            showsStages: !viewModel.details.steps.isEmpty
+        )
         rootView.statusView.detailsLabel.text = status.title.uppercased()
         rootView.statusView.detailsLabel.textColor = status.color
         rootView.statusView.imageView.image = status.icon

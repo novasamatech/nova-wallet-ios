@@ -201,6 +201,7 @@ private extension SwapHistoryRecordDisplayTests {
     ) -> ExchangerOrderRecord {
         ExchangerOrderRecord(
             orderId: "order0000000001",
+            orderKey: ExchangerApiExamples.orderCredential,
             payAsset: ChainAssetId(chainId: "polkadot", assetId: 0),
             receiveAsset: ChainAssetId(chainId: "ethereum", assetId: 0),
             payAmount: ExchangerAmount(units: 1, scale: 0),

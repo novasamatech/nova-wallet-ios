@@ -26,22 +26,17 @@ struct SwapOperationStepsFactory {
     }
 
     static func completedStages(of order: ExchangerOrderRecord) -> Int {
-        let implied: Int = switch order.state {
-        case .confirming: 1
-        case .exchanging: 2
-        case .completed: SwapOperationStage.allCases.count
-        default: 0
+        let lastCompleted = SwapOperationStage.allCases.last { stage in
+            let state = stage.completionState
+            return order.state == state || order.tracked.stageReachedAt[state.rawValue] != nil
         }
 
-        let reached = SwapOperationStage.allCases.prefix {
-            order.tracked.stageReachedAt[$0.completionState.rawValue] != nil
-        }.count
-
-        return max(implied, reached)
+        return lastCompleted.map { $0.rawValue + 1 } ?? 0
     }
 
     func createSteps(
         for order: ExchangerOrderRecord,
+        directSwapCreatedAt: Date? = nil,
         refundDetails: String?,
         locale: Locale
     ) -> [SwapExecutionStepViewModel] {
@@ -49,14 +44,23 @@ struct SwapOperationStepsFactory {
         let stages = SwapOperationStage.allCases
         let completed = Self.completedStages(of: order)
 
+        let depositStartedAt = order.tracked.createdAt ??
+            directSwapCreatedAt ??
+            order.tracked.stageReachedAt[ExchangerOrderState.awaitingDeposit.rawValue]
+
+        let entryDates = [depositStartedAt] + stages.map { order.tracked.stageReachedAt[$0.completionState.rawValue] }
+        let formatter = timeFormatter.value(for: locale)
+
         let doneSteps = stages.prefix(completed).map { stage in
-            SwapExecutionStepViewModel(
-                title: title(for: stage, locale: locale),
-                status: .done,
-                time: order.tracked.stageReachedAt[stage.completionState.rawValue].map {
-                    timeFormatter.value(for: locale).string(from: $0)
-                }
-            )
+            let time: String?
+            if let date = entryDates[stage.rawValue] {
+                time = formatter.string(from: date)
+            } else {
+                let next = entryDates.dropFirst(stage.rawValue + 1).compactMap { $0 }.min()
+                time = next.map { formatter.string(from: $0).approximatelyEqual() }
+            }
+
+            return SwapExecutionStepViewModel(title: title(for: stage, locale: locale), status: .done, time: time)
         }
 
         guard completed < stages.count else {

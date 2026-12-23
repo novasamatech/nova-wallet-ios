@@ -1,11 +1,65 @@
 import UIKit
 import Operation_iOS
+import NovaCrypto
+
+protocol ExchangerOrderApproving: SigningPreauthorizing {
+    func checkAuthorization() throws
+}
+
+final class ExchangerDepositSigner: SigningWrapperProtocol, ExchangerOrderApproving {
+    private let signer: AuthorizeOnceSigningWrapper
+    private let mutex = NSLock()
+    private var interrupted = false
+    private var observer: NSObjectProtocol?
+
+    init(_ local: SigningWrapper) {
+        signer = AuthorizeOnceSigningWrapper(
+            signer: local,
+            signaturesPerAuthorization: 1,
+            settingsManager: local.settingsManager
+        )
+    }
+
+    deinit {
+        if let observer {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    func preauthorize() throws {
+        guard signer.settingsManager.pinConfirmationEnabled == true else {
+            return
+        }
+
+        observer = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.mutex.withLock { self.interrupted = true }
+        }
+
+        try signer.preauthorize()
+    }
+
+    func checkAuthorization() throws {
+        guard !mutex.withLock({ interrupted }) else {
+            throw SigningWrapperError.pinCheckNotPassed
+        }
+    }
+
+    func sign(_ originalData: Data, context: ExtrinsicSigningContext) throws -> IRSignatureProtocol {
+        try checkAuthorization()
+
+        return try signer.sign(originalData, context: context)
+    }
+}
 
 final class ExchangerDepositAuthorization {
     private let orderId: String
     private let tracker: ExchangerOrderTracking
     private let recordId: UUID
-    private let apiClient: ExchangerApiClientProtocol
     private let notificationCenter: NotificationCenter
     private let mutex = NSLock()
     private var observer: NSObjectProtocol?
@@ -15,13 +69,11 @@ final class ExchangerDepositAuthorization {
         orderId: String,
         recordId: UUID,
         tracker: ExchangerOrderTracking,
-        apiClient: ExchangerApiClientProtocol,
         notificationCenter: NotificationCenter = .default
     ) {
         self.orderId = orderId
         self.recordId = recordId
         self.tracker = tracker
-        self.apiClient = apiClient
         self.notificationCenter = notificationCenter
 
         observer = notificationCenter.addObserver(
@@ -71,7 +123,7 @@ private extension ExchangerDepositAuthorization {
             return .createWithResult(())
         }
 
-        let statusWrapper = apiClient.createOrderStatusWrapper(orderId: orderId, intent: .userDriven)
+        let statusWrapper = tracker.createOrderStatusWrapper(for: recordId, orderId: orderId, intent: .userDriven)
         let verification = ClosureOperation<Void> {
             let status = try statusWrapper.targetOperation.extractNoCancellableResultData()
 

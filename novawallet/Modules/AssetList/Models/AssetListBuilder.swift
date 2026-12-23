@@ -25,27 +25,11 @@ final class AssetListBuilder: AssetListBaseBuilder {
     }
 
     override func rebuildModel() {
-        var groupListByChain: [ChainModel.Id: [AssetListAssetModel]] = [:]
-        var groupListsByChainDiff: [ChainModel.Id: [ListDifference<AssetListAssetModel>]] = [:]
-
-        groupListsByChain.forEach { key, value in
-            groupListByChain[key] = value.allItems
-            groupListsByChainDiff[key] = value.lastDifferences
-        }
-
-        var groupListByAsset: [AssetModel.Symbol: [AssetListAssetModel]] = [:]
-        var groupListsByAssetDiff: [AssetModel.Symbol: [ListDifference<AssetListAssetModel>]] = [:]
-
-        groupListsByAsset.forEach { key, value in
-            groupListByAsset[key] = value.allItems
-            groupListsByAssetDiff[key] = value.lastDifferences
-        }
-
-        let model = AssetListBuilderResult.Model(
+        currentModel = AssetListBuilderResult.Model(
             chainGroups: chainGroups.allItems,
             assetGroups: assetGroups.allItems,
-            groupListsByChain: groupListByChain,
-            groupListsByAsset: groupListByAsset,
+            groupListsByChain: groupListsByChain.mapValues(\.allItems),
+            groupListsByAsset: groupListsByAsset.mapValues(\.allItems),
             priceResult: priceResult,
             balanceResults: balanceResults,
             allChains: allChains,
@@ -57,49 +41,17 @@ final class AssetListBuilder: AssetListBaseBuilder {
             holdsResult: holdsResult
         )
 
-        currentModel = model
-
-        let result = AssetListBuilderResult(
-            walletId: wallet?.metaId,
-            model: model,
-            changeKind: .reload
-        )
-
-        callbackQueue.async { [weak self] in
-            self?.resultClosure(result)
-        }
+        publish(.reload)
     }
 
     func rebuildPendingOperationsOnly() {
-        let model = currentModel.replacing(
-            pendingOperations: Array(pendingOperations.values)
-        )
-        currentModel = model
-
-        let result = AssetListBuilderResult(
-            walletId: wallet?.metaId,
-            model: model,
-            changeKind: .pendingOperations
-        )
-
-        callbackQueue.async { [weak self] in
-            self?.resultClosure(result)
-        }
+        currentModel = currentModel.replacing(pendingOperations: Array(pendingOperations.values))
+        publish(.pendingOperations)
     }
 
     func rebuildNftOnly() {
-        let model = currentModel.replacing(nfts: nftList.allItems)
-        currentModel = model
-
-        let result = AssetListBuilderResult(
-            walletId: wallet?.metaId,
-            model: model,
-            changeKind: .nfts
-        )
-
-        callbackQueue.async { [weak self] in
-            self?.resultClosure(result)
-        }
+        currentModel = currentModel.replacing(nfts: nftList.allItems)
+        publish(.nfts)
     }
 
     override func resetStorages() {
@@ -108,7 +60,22 @@ final class AssetListBuilder: AssetListBaseBuilder {
         nftList = AssetListModelHelpers.createNftDiffCalculator()
         pendingOperations = [:]
         locksResult = nil
+        holdsResult = nil
         currentModel = .init()
+    }
+}
+
+private extension AssetListBuilder {
+    func publish(_ changeKind: AssetListBuilderResult.ChangeKind) {
+        let result = AssetListBuilderResult(
+            walletId: wallet?.metaId,
+            model: currentModel,
+            changeKind: changeKind
+        )
+
+        callbackQueue.async { [weak self] in
+            self?.resultClosure(result)
+        }
     }
 }
 

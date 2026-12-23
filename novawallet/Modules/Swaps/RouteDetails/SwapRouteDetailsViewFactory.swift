@@ -7,9 +7,17 @@ struct SwapRouteDetailsViewFactory {
         fee: AssetExchangeFee?,
         state: SwapTokensFlowStateProtocol
     ) -> SwapRouteDetailsViewProtocol? {
-        guard let currencyManager = CurrencyManager.shared else { return nil }
+        createView(
+            source: .quote(quote, fee: fee, recipient: createExchangerRecipient(for: quote)),
+            state: state
+        )
+    }
 
-        let prices = (try? state.assetListObservable.state.value.priceResult?.get()) ?? [:]
+    static func createView(
+        source: SwapRouteDetailsPresenter.Source,
+        state: SwapTokensFlowStateProtocol
+    ) -> SwapRouteDetailsViewProtocol? {
+        guard let currencyManager = CurrencyManager.shared else { return nil }
 
         let viewModelFactory = SwapRouteDetailsViewModelFactory(
             priceAssetInfoFactory: PriceAssetInfoFactory(currencyManager: currencyManager),
@@ -19,10 +27,7 @@ struct SwapRouteDetailsViewFactory {
 
         let presenter = SwapRouteDetailsPresenter(
             wireframe: SwapRouteDetailsWireframe(),
-            quote: quote,
-            fee: fee,
-            prices: prices,
-            exchangerRecipient: createExchangerRecipient(for: quote),
+            source: source,
             exchangerTermsURL: ApplicationConfig.shared.exchangerTermsURL,
             viewModelFactory: viewModelFactory,
             localizationManager: LocalizationManager.shared
