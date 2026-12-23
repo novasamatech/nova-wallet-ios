@@ -52,7 +52,6 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupInteractorOutputProto
             return
         }
 
-        dataAnalytics.trackFailure(error, endpoint: .recommendations)
         presetError = error
         validatorState = .none
         provideViewModel()
@@ -75,9 +74,7 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupInteractorOutputProto
             return
         }
 
-        dataAnalytics.trackFailure(error, endpoint: .chainRpc)
         wireframe.presentRequestStatus(on: view, locale: selectedLocale) { [weak self] in
-            self?.dataAnalytics.trackRetry(.chainRpc)
             self?.interactor.loadSubnet(netuid: position.netuid)
         }
     }

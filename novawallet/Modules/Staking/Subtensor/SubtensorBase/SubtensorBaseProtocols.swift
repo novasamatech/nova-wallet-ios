@@ -1,4 +1,5 @@
 import Foundation
+import NovaModuleSeam
 
 enum SubtensorFlowConstants {
     static let priceImpactWarningThreshold = BigRational(numerator: 1, denominator: 100)
@@ -44,6 +45,7 @@ protocol SubtensorBaseInteractorInputProtocol: AnyObject {
     func retryRootHolds()
 }
 
+@ModuleSeam
 protocol SubtensorBaseInteractorOutputProtocol: AnyObject {
     func didReceiveAssetBalance(_ balance: AssetBalance?)
     func didReceivePrice(_ priceData: PriceData?)

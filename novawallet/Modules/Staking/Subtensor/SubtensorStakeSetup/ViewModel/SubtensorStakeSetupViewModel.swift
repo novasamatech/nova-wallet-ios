@@ -120,6 +120,22 @@ enum SubtensorStakeSetupAmountState: Equatable {
             self = .sufficient
         }
     }
+
+    init(mode: SubtensorStakeSetupMode, transferable: Balance?, maxAmount: Balance?, amount: Balance?) {
+        if let transferable, transferable > 0 || mode.isLocked, let amount, amount > transferable {
+            self = .exceedsBalance
+            return
+        }
+
+        let state: Self = transferable == 0 ? .noTao : Self(maxAmount: maxAmount, amount: amount)
+
+        guard state == .noTao, mode.isLocked else {
+            self = state
+            return
+        }
+
+        self = (amount ?? 0) > 0 ? .insufficient : .sufficient
+    }
 }
 
 struct SubtensorStakeSetupSubnetData {
@@ -159,18 +175,7 @@ struct SubtensorStakeSetupViewModelInput {
     }
 
     var amountState: SubtensorStakeSetupAmountState {
-        if let transferable, transferable > 0 || mode.isLocked, let amount, amount > transferable {
-            return .exceedsBalance
-        }
-
-        let state: SubtensorStakeSetupAmountState = transferable == 0
-            ? .noTao : SubtensorStakeSetupAmountState(maxAmount: maxAmount, amount: amount)
-
-        guard state == .noTao, mode.isLocked else {
-            return state
-        }
-
-        return (amount ?? 0) > 0 ? .insufficient : .sufficient
+        SubtensorStakeSetupAmountState(mode: mode, transferable: transferable, maxAmount: maxAmount, amount: amount)
     }
 
     var needsValidatorPick: Bool {

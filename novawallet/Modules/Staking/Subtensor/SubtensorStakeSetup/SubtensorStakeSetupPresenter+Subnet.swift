@@ -104,8 +104,6 @@ extension SubtensorStakeSetupPresenter {
         if input.amountState == .noTao {
             interactor.observeTaoFunding()
         }
-
-        trackNoBalanceIfNeeded(input.amountState)
     }
 
     func selectCardHeader() {

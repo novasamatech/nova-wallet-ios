@@ -89,7 +89,11 @@ private extension RampFlowManaging {
 
         let closeTitle = R.string(preferredLanguages: locale.rLanguages).localizable.commonCancel()
         let continueTitle = R.string(preferredLanguages: locale.rLanguages).localizable.commonContinue()
-        let continueAction = AlertPresentableAction(title: continueTitle) {
+        let continueAction = AlertPresentableAction(title: continueTitle) { [weak view] in
+            guard let view else {
+                return
+            }
+
             wireframe?.showRampAction(
                 from: view,
                 action: action,

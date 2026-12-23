@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import NovaAnalytics
 
-final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
+final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol, GetTokenOptionsPresentable {
     let state: SubtensorSharedStateProtocol
 
     var assetListObservable: AssetListModelObservable { state.flowState.assetListObservable }
@@ -15,12 +15,35 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
         from view: SubtensorStakeSetupViewProtocol?,
         browseState: SubtensorSubnetBrowseState,
         delegate: SubtensorSubnetSelectDelegate,
-        source: SubnetListSource
+        mode: SubtensorStakeSetupMode,
+        rootEntryPresentation: SubtensorRootEntryPresentation
     ) {
+        let source = Self.subnetListSource(mode: mode, rootEntryPresentation: rootEntryPresentation)
+
         guard let picker = SubtensorSubnetSelectViewFactory.createPicker(
             for: state, delegate: delegate, browseState: browseState, source: source
         ) else { return }
         view?.controller.presentWithCardLayout(picker, animated: true)
+    }
+
+    func showTaoFunding(
+        from view: SubtensorStakeSetupViewProtocol?,
+        funding: SubtensorTaoFunding,
+        account: MetaChainAccountResponse
+    ) {
+        let chainAsset = state.stakingOption.chainAsset
+
+        switch funding {
+        case let .swap(swapState):
+            pushSwapFlow(
+                from: view,
+                state: swapState,
+                initState: SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset),
+                source: .getToken
+            )
+        case .receive:
+            showGetTokensByReceive(from: view, chainAsset: chainAsset, metaChainAccountResponse: account)
+        }
     }
 
     func showGetTaoOptions(from view: SubtensorStakeSetupViewProtocol?, locale: Locale) {
@@ -47,14 +70,14 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
         from view: SubtensorStakeSetupViewProtocol?,
         target: SubtensorStakeTarget,
         selectedHotkey: AccountId?,
-        analytics: SubtensorValidatorSelectAnalytics,
+        recommendedHotkey: AccountId?,
         delegate: SubtensorValidatorSelectDelegate
     ) {
         guard let selectView = SubtensorValidatorSelectViewFactory.createView(
             for: state,
             target: target,
             selectedHotkey: selectedHotkey,
-            analytics: analytics,
+            analytics: Self.validatorSelectAnalytics(recommendedHotkey: recommendedHotkey),
             delegate: delegate
         ) else {
             return
@@ -109,5 +132,22 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
         }
 
         view?.controller.present(settingsView.controller, animated: true)
+    }
+}
+
+extension SubtensorStakeSetupWireframe {
+    static func subnetListSource(
+        mode: SubtensorStakeSetupMode,
+        rootEntryPresentation: SubtensorRootEntryPresentation
+    ) -> SubnetListSource {
+        if case .rootDetails = mode, rootEntryPresentation == .standard {
+            return .seeAllSubnets
+        }
+
+        return .setupCard
+    }
+
+    static func validatorSelectAnalytics(recommendedHotkey: AccountId?) -> SubtensorValidatorSelectAnalytics {
+        SubtensorValidatorSelectAnalytics(recommendedHotkey: recommendedHotkey, abandonTracker: nil)
     }
 }

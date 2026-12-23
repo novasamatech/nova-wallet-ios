@@ -13,7 +13,7 @@ extension SwapSetupPresenter {
             let first = quote.metaOperations.first,
             first.label == .exchange,
             first.assetIn.chain.isPureEvm,
-            first.assetIn.asset.isEvmAsset else {
+            first.assetIn.asset.isAnyEvm else {
             return .ready
         }
 

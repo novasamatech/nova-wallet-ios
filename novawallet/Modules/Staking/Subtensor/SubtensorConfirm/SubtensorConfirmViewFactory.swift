@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 import Operation_iOS
 
 enum SubtensorConfirmViewFactory {
@@ -17,7 +18,15 @@ enum SubtensorConfirmViewFactory {
 
         let interactor = SubtensorBaseInteractor(flowServices: services, state: state, logger: Logger.shared)
 
-        let wireframe = SubtensorConfirmWireframe(state: state)
+        let analytics = SubtensorConfirmAnalytics(model: model, chainAsset: chainAsset)
+
+        let scope = ModuleSeamScope(observer: analytics)
+
+        let wireframe = SubtensorConfirmWireframeProtocolSeam(
+            SubtensorConfirmWireframe(state: state),
+            scope: scope,
+            role: .member
+        )
 
         let localizationManager = LocalizationManager.shared
 
@@ -45,14 +54,18 @@ enum SubtensorConfirmViewFactory {
         )
 
         let view = SubtensorConfirmViewController(
-            presenter: presenter,
+            presenter: SubtensorConfirmPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             mode: createViewMode(for: model),
             localizationManager: localizationManager
         )
 
-        presenter.view = view
-        interactor.basePresenter = presenter
+        let viewSeam = SubtensorConfirmViewProtocolSeam(view, scope: scope, role: .weakMember)
+        let outputSeam = SubtensorBaseInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
+        presenter.view = viewSeam
+        interactor.basePresenter = outputSeam
         dataValidationFactory.view = view
+        analytics.source = presenter
 
         return view
     }

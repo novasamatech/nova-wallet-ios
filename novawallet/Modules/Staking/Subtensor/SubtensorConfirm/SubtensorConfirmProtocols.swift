@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SubtensorConfirmViewProtocol: ControllerBackedProtocol, LoadableViewProtocol {
     func didReceiveWallet(viewModel: DisplayWalletViewModel)
     func didReceiveAccount(viewModel: DisplayAddressViewModel)
@@ -9,6 +11,7 @@ protocol SubtensorConfirmViewProtocol: ControllerBackedProtocol, LoadableViewPro
     func didReceiveShield(viewModel: SubtensorConfirmShieldViewModel?)
 }
 
+@ModuleSeam
 protocol SubtensorConfirmPresenterProtocol: AnyObject {
     func setup()
     func confirm()
@@ -22,6 +25,7 @@ protocol SubtensorConfirmPresenterProtocol: AnyObject {
     func toggleShield()
 }
 
+@ModuleSeam
 protocol SubtensorConfirmWireframeProtocol: AlertPresentable, ErrorPresentable, FeeRetryable,
     CommonRetryable, MessageSheetPresentable, SubtensorErrorPresentable, SubtensorClaimErrorPresentable,
     AddressOptionsPresentable, SubtensorInfoSheetPresentable, SubtensorValidatorInfoPresentable,

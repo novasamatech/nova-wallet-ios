@@ -17,7 +17,6 @@ extension SubtensorStakeSetupPresenter {
     func didReceiveQuickPickSnapshot(_ result: Result<SubtensorQuickPickSnapshot, Error>) {
         guard let quickPickVisit, !quickPickVisit.isManuallyReplaced, target == nil else { return }
         if let target = quickPickVisit.resolve(result) {
-            trackQuickPickSelected(target, order: quickPickVisit.order)
             mode = .subnetPick(target: target, validator: nil)
             startMode()
         } else {
@@ -27,7 +26,13 @@ extension SubtensorStakeSetupPresenter {
 
     func showAllSubnets() {
         guard !mode.isLocked else { return }
-        wireframe.showAllSubnets(from: view, browseState: browseState, delegate: self, source: subnetListSource)
+        wireframe.showAllSubnets(
+            from: view,
+            browseState: browseState,
+            delegate: self,
+            mode: mode,
+            rootEntryPresentation: rootEntryPresentation
+        )
     }
 }
 
