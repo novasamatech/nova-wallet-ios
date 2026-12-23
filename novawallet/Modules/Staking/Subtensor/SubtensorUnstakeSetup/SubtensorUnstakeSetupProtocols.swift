@@ -37,3 +37,7 @@ protocol SubtensorUnstakeSetupInteractorOutputProtocol: SubtensorBaseInteractorO
     func didFailValidators(for hotkeys: [AccountId])
     func didReceiveGroupHotkeys(_ info: [AccountId: SubtensorGroupHotkeyInfo])
 }
+
+extension SubtensorUnstakeSetupViewProtocolSeam: SubtensorUnstakeSetupViewProtocolForwarding {}
+extension SubtensorUnstakeSetupPresenterProtocolSeam: SubtensorUnstakeSetupPresenterProtocolForwarding {}
+extension SubtensorUnstakeSetupInteractorOutputProtocolSeam: SubtensorUnstakeSetupInteractorOutputProtocolForwarding {}

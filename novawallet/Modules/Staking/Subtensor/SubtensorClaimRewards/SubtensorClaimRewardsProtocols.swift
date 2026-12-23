@@ -19,3 +19,6 @@ protocol SubtensorClaimRewardsInteractorInputProtocol: SubtensorBaseInteractorIn
 protocol SubtensorClaimRewardsInteractorOutputProtocol: SubtensorBaseInteractorOutputProtocol {
     func didReceive(pendingClaimHotkeys: Set<AccountId>)
 }
+
+extension SubtensorClaimRewardsPresenterProtocolSeam: SubtensorClaimRewardsPresenterProtocolForwarding {}
+extension SubtensorClaimRewardsInteractorOutputProtocolSeam: SubtensorClaimRewardsInteractorOutputProtocolForwarding {}

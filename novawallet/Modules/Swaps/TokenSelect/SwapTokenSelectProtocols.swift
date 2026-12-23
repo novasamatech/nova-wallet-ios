@@ -71,3 +71,7 @@ protocol SwapTokenSelectWireframeProtocol: AlertPresentable, ErrorPresentable, C
 enum SwapTokenSelectError: Error {
     case routes(Error)
 }
+
+extension SwapTokenSelectPresenterProtocolSeam: SwapTokenSelectPresenterProtocolForwarding {}
+extension SwapTokenSelectInteractorInputProtocolSeam: SwapTokenSelectInteractorInputProtocolForwarding {}
+extension SwapTokenSelectInteractorOutputProtocolSeam: SwapTokenSelectInteractorOutputProtocolForwarding {}

@@ -106,3 +106,5 @@ protocol AssetPriceChartInteractorOutputProtocol: AnyObject {
     func didReceive(price: PriceData?)
     func didReceive(_ error: AssetPriceChartInteractorError)
 }
+
+extension AssetPriceChartModuleOutputProtocolSeam: AssetPriceChartModuleOutputProtocolForwarding {}

@@ -30,3 +30,7 @@ protocol SubtensorConfirmWireframeProtocol: AlertPresentable, ErrorPresentable, 
     CommonRetryable, MessageSheetPresentable, SubtensorErrorPresentable, SubtensorClaimErrorPresentable,
     AddressOptionsPresentable, SubtensorInfoSheetPresentable, SubtensorValidatorInfoPresentable,
     SubtensorOperationResultPresenting {}
+
+extension SubtensorConfirmViewProtocolSeam: SubtensorConfirmViewProtocolForwarding {}
+extension SubtensorConfirmPresenterProtocolSeam: SubtensorConfirmPresenterProtocolForwarding {}
+extension SubtensorConfirmWireframeProtocolSeam: SubtensorConfirmWireframeProtocolForwarding {}

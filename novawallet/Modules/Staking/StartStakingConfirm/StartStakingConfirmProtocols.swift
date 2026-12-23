@@ -45,3 +45,7 @@ protocol StartStakingConfirmWireframeProtocol: AlertPresentable, ErrorPresentabl
 protocol StartStakingDirectConfirmWireframeProtocol: StartStakingConfirmWireframeProtocol {
     func showSelectedValidators(from view: StartStakingConfirmViewProtocol?, validators: PreparedValidators)
 }
+
+extension StartStakingConfirmPresenterProtocolSeam: StartStakingConfirmPresenterProtocolForwarding {}
+extension StartStakingConfirmInteractorInputProtocolSeam: StartStakingConfirmInteractorInputProtocolForwarding {}
+extension StartStakingConfirmInteractorOutputProtocolSeam: StartStakingConfirmInteractorOutputProtocolForwarding {}

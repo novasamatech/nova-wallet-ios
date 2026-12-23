@@ -84,3 +84,5 @@ extension SubtensorBaseError {
         }
     }
 }
+
+extension SubtensorBaseInteractorOutputProtocolSeam: SubtensorBaseInteractorOutputProtocolForwarding {}

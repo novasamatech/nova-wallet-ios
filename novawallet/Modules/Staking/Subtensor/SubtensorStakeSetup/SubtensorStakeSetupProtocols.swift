@@ -110,3 +110,8 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         completion: @escaping (BigRational) -> Void
     )
 }
+
+extension SubtensorStakeSetupViewProtocolSeam: SubtensorStakeSetupViewProtocolForwarding {}
+extension SubtensorStakeSetupPresenterProtocolSeam: SubtensorStakeSetupPresenterProtocolForwarding {}
+extension SubtensorStakeSetupInteractorOutputProtocolSeam: SubtensorStakeSetupInteractorOutputProtocolForwarding {}
+extension SubtensorStakeSetupWireframeProtocolSeam: SubtensorStakeSetupWireframeProtocolForwarding {}
