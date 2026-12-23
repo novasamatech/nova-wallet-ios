@@ -28,7 +28,7 @@
 | Wireframes, presentables, deep links, modal presentation       | code/navigation.md                                            |
 | Strings, `LocalizableResource`, locale-aware view models       | code/localization.md                                          |
 | Errors, validation runners, logging                            | code/error-handling.md                                        |
-| Analytics events, `@ModuleSeam`, companions, funnels           | code/analytics.md                                             |
+| Analytics, user-facing changes and reviews, `@ModuleSeam`      | [code/analytics.md](code/analytics.md)                        |
 | Naming, comments, dead code, file size                         | code/naming-and-hygiene.md                                    |
 | Unit tests, integration tests, Cuckoo mocks                    | code/testing.md                                               |
 | Build commands, configurations, flags, codegen, CI, fastlane   | code/build-and-tooling.md                                     |
