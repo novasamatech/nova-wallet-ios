@@ -45,7 +45,6 @@ public enum AnalyticsEventName: String, CaseIterable {
     case sellCompleted = "sell_completed"
     case assetFundingDappOpened = "asset_funding_dapp_opened"
     case bannerClicked = "banner_clicked"
-    case novaCardOpened = "nova_card_opened"
     case nftSectionOpened = "nft_section_opened"
     case signRequestShown = "sign_request_shown"
     case signApproved = "sign_approved"

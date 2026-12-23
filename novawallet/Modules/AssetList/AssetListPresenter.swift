@@ -352,15 +352,6 @@ extension AssetListPresenter: AssetListPresenterProtocol {
         wireframe.showTokensManage(from: view)
     }
 
-    func presentCard() {
-        guard let wallet else { return }
-
-        wireframe.showCard(
-            from: view,
-            wallet: wallet
-        )
-    }
-
     func presentLocks() {
         guard let params = AssetListPresenterHelpers.lockInput(from: model) else { return }
 

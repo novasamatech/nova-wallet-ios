@@ -9,9 +9,7 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
         let preSyncServiceCoordinator = PreSyncServiceCoordinator.createDefault()
         let serviceCoordinator = ServiceCoordinator.createDefault(for: URLHandlingServiceFacade.shared)
 
-        let wireframe = MainTabBarWireframe(
-            cardScreenNavigationFactory: CardScreenNavigationFactory()
-        )
+        let wireframe = MainTabBarWireframe()
 
         guard
             let interactor = createInteractor(
