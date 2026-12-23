@@ -14,7 +14,6 @@ final class AHMInfoTestSetup {
     private(set) lazy var info = AHMRemoteData(
         sourceData: .init(chainId: sourceChain.chainId, assetId: 0, minBalance: 100, averageFee: 10),
         destinationData: .init(chainId: destinationChain.chainId, assetId: 0, minBalance: 1, averageFee: 1),
-        blockNumber: 1000,
         timestamp: 1_762_243_200,
         newTokenNames: ["USDT"],
         bannerPath: .ahmPolkadot,

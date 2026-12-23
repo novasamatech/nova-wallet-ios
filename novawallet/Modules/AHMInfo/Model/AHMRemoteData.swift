@@ -12,7 +12,6 @@ struct AHMRemoteData: Codable, Equatable {
 
     let sourceData: ChainData
     let destinationData: ChainData
-    let blockNumber: BlockNumber
     let timestamp: UInt64
     let newTokenNames: [String]
     let bannerPath: Banners.Domain
