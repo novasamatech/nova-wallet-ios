@@ -182,7 +182,8 @@ extension SwapTokenSelectInteractor: SwapTokenSelectInteractorInputProtocol {
         guard let failure = lastRouteFailure else { return }
 
         lastRouteFailure = nil
-        if failure is AssetExchangeRouteLoadFailure {
+        if let failure = failure as? AssetExchangeRouteLoadFailure {
+            reportedRouteFailure = failure
             assetExchangeService?.retryFailedExchanges()
         } else {
             fetchRoutes()
