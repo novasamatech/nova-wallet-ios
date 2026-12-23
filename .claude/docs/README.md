@@ -65,6 +65,5 @@ These terms carry specific meaning in this codebase. Use them precisely:
 - `CLAUDE.md` — routing entry point (always loaded)
 - `Templates/viper-code-layout/` — canonical VIPER module templates used by Generamba
 - `Cuckoofile.toml` — the source list for generated test mocks
-- `.claude/harness/analytics-capture/README.md` — the analytics capture kit (when to use it: code/analytics.md)
 - `novawallet.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — resolved dependency versions
 - `README.md` — public setup instructions

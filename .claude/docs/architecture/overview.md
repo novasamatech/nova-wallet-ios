@@ -1,8 +1,8 @@
 # Architecture Overview
 
 Nova Wallet iOS is a non-custodial multi-chain wallet for the Polkadot/Kusama ecosystem plus EVM
-chains. It is a single Xcode project plus four local SPM packages (NovaAuth, NovaAnalytics, NovaOperationSupport, and NovaModuleSeam — the `@ModuleSeam` macro, linked by the app target only) under `Packages/`, with one app
-target, one notification service extension, and two test targets.
+chains. One Xcode project contains the app, notification service extension and two test targets.
+Local packages under `Packages/` are NovaAuth, NovaAnalytics, NovaOperationSupport and NovaModuleSeam.
 
 ## Stack
 

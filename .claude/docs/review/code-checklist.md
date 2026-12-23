@@ -26,24 +26,9 @@ give a concrete fix.
 
 ## Analytics
 
-- [ ] No `import NovaAnalytics`, `trackAnalytics`, `AnalyticsEvent` or `AnalyticsAbandonTracker` in
-      a seam-based screen's `*Presenter*`, `*Interactor*` or validation files
-- [ ] Inherited calls handled through the declaring protocol's `Observer`; a missing conformance drops
-      events silently
-- [ ] Each event uses the phase (`.will`/`.did`) that keeps the existing order
-- [ ] `switch` over a `*Call` names ignored cases instead of `default:`
-- [ ] `beginFailureHandling` in `.will`, `endFailureHandling` in `.did` of the same output call
-- [ ] Companion `deinit` reads no presenter state; abandon values snapshotted earlier
-- [ ] State reached from `.released` is lock-protected (it may arrive off the main thread)
-- [ ] Source-protocol members are read-only; the presenter never references the companion
-- [ ] `@ModuleSeam` protocols avoid unsupported requirements, a zero-argument overload beside a
-      labelled one, overloads with a `_` first label, and `Swift.Void`/`Swift.Optional` spellings
-- [ ] No analytics tests for presenters, interactors, view controllers, companions or flows; budget
-      ≤10% of added production lines
-- [ ] No capture-kit leftovers (kit not reverted with `bin/revert.sh`): `novawalletTests/AnalyticsCapture/`,
-      `CA97C0DE` ids in the pbxproj, the `captureFacade` hook in `AnalyticsFacadeFactory.swift`
-
-**Ref:** code/analytics.md
+- [ ] [Seam observers](../code/analytics.md) use the declaring protocol and correct call phase.
+- [ ] Validation IDs, retries and abandonment preserve their original triggers.
+- [ ] Event order, payloads and object lifetimes were checked against the baseline.
 
 ## Concurrency
 

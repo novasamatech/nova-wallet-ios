@@ -105,24 +105,9 @@ push-notifications.md
 
 ## Analytics
 
-- [ ] New screens with analytics, and migrated screens, use a companion (`<Module>Analytics.swift`);
-      their presenter, interactor and validation files carry no tracking calls, abandon trackers,
-      analytics state, analytics parameters or `import NovaAnalytics`
-- [ ] Companion uses only seam calls, scope-captured reports and read-only presenter state through a
-      source protocol; any other trigger was escalated, not worked around
-- [ ] Companion, its `FunnelTracker`s and the `ModuleSeamScope` are built in the ViewFactory;
-      presenter seam `.anchor`, view seam `.weakMember`, other seams `.member`
-- [ ] No seam is held outside the anchor → scope chain (presenter's `weak var view`; stored
-      closures capture `view` weakly)
-- [ ] Every parent of an annotated protocol is annotated; `refining:` covers the constraints of every
-      constrained default extension
-- [ ] Validator ids set where validators are built; companion filters by allowlist; no validator wrappers
-- [ ] Analytics values for unmigrated child modules built in the wireframe from domain values
-- [ ] New or changed events: constructor in `NovaAnalytics`, wire names unchanged, Android parity
-- [ ] Capture kit (`.claude/harness/analytics-capture/README.md`) baseline vs. after-change
-      `diff.sh` is `IDENTICAL` for every scenario the change can affect, or shows only intended lines
-
-**Ref:** code/analytics.md
+- [ ] New and migrated screens keep tracking in a [companion](../code/analytics.md).
+- [ ] The ViewFactory creates one scope per screen with a presenter anchor and weak view.
+- [ ] Events preserve the shared wire contract and match Android behavior.
 
 ## Cross-Cutting
 

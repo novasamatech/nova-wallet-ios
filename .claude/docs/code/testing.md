@@ -119,11 +119,9 @@ Conventions:
 Every behaviour change in a module with existing tests must update those tests — Presenter and
 mapper suites are the usual peers.
 
-**Analytics** is verified with the capture kit, not with committed tests (see code/analytics.md and
-`.claude/harness/analytics-capture/README.md`): no presenter, interactor, view controller,
-companion or flow tests for analytics.
-Its tests cover only the seam macro and runtime, funnels, runner reporting and shared helpers, within
-10% of the feature's added production lines — see code/analytics.md.
+For [screen analytics](analytics.md), commit tests for the macro, runtime, funnels,
+validation reporting and shared helpers only. Keep those tests within 10% of added
+production lines. Verify screen behavior by comparing event streams.
 
 ## Integration Tests
 
