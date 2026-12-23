@@ -48,7 +48,6 @@ final class GiftPrepareShareInteractor {
     }
 
     deinit {
-        clear(streamableProvider: &giftsProvider)
         quoteCall.cancel()
     }
 }
