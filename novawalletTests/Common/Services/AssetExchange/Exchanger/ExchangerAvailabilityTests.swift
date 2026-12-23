@@ -5,6 +5,16 @@ import Operation_iOS
 @testable import novawallet
 
 final class ExchangerAvailabilityTests: XCTestCase {
+    func testEmptyProviderDistinguishesIdleRefreshingAndFinishedChecks() {
+        let context = ExchangerEdgesTestContext(answers: [.inconclusive, .refused])
+        XCTAssertEqual(context.settle(), [0])
+        context.availability.refresh()
+        XCTAssertEqual(context.settle(), [0, 0])
+        context.availability.refresh()
+        XCTAssertEqual(context.settle(), [0, 0, 0, 0])
+        XCTAssertEqual(context.pendingStates, [true, false, true, false])
+    }
+
     func testChainChangesPublishOnlyWhenPairsChange() throws {
         let context = ExchangerEdgesTestContext(answers: [.available])
         context.availability.refresh()
@@ -118,6 +128,7 @@ private final class ExchangerEdgesTestContext {
     private(set) var publishChanges: (([DataProviderChange<ChainModel>]) -> Void)?
     private(set) var edges: [ExchangerExchangeEdge] = []
     private(set) var edgeCounts: [Int] = []
+    private(set) var pendingStates: [Bool] = []
 
     init(answers: [ExchangerRegionAnswer]) {
         let assetHub = ChainModelGenerator.generateChain(
@@ -204,6 +215,7 @@ private final class ExchangerEdgesTestContext {
         provider.setup()
         provider.subscribeExchanges(self, notifyingIn: syncQueue) { [weak self] exchanges in
             guard let self else { return }
+            pendingStates.append(exchanges == nil)
             edges = (exchanges ?? []).compactMap { $0 as? ExchangerAssetsExchange }.flatMap(\.edges)
             edgeCounts.append(edges.count)
         }

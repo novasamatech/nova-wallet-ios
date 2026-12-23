@@ -7,18 +7,23 @@ final class AssetsExchangeQuoteScopeTests: XCTestCase {
         let queue = OperationQueue()
         let registry = MockChainRegistryProtocol().applyDefault(for: [CommissionTestFixtures.chain])
         let estimator = MockAssetsExchangePathCostEstimator()
-        let provider = PickerExchangeProvider(
-            chainRegistry: registry,
-            pathCostEstimator: estimator,
-            operationQueue: queue,
-            syncQueue: .main,
-            logger: Logger.shared
-        )
+        func makeProvider() -> PickerExchangeProvider {
+            PickerExchangeProvider(
+                chainRegistry: registry,
+                pathCostEstimator: estimator,
+                operationQueue: queue,
+                syncQueue: .main,
+                logger: Logger.shared
+            )
+        }
+
+        let provider = makeProvider()
+        let delayed = makeProvider()
         let dependencies = PickerGraphDependencies()
         let graph = AssetsExchangeGraphProvider(
             selectedWallet: AccountGenerator.generateMetaAccount(),
             chainRegistry: registry,
-            supportedExchangeProviders: [provider],
+            supportedExchangeProviders: [provider, delayed],
             feeSupportProvider: dependencies,
             suffiencyProvider: AssetExchangeSufficiencyProvider(),
             delayedCallExecProvider: dependencies,
@@ -35,13 +40,18 @@ final class AssetsExchangeQuoteScopeTests: XCTestCase {
             logger: Logger.shared
         )
 
-        let exhausted = expectation(description: "Initial load and automatic retry failed")
+        let pending = expectation(description: "Provider pending through initial load and automatic retry")
+        pending.expectedFulfillmentCount = 3
+        let partial = expectation(description: "Delayed provider supplied a route")
+        let exhausted = expectation(description: "Last working route withdrawn")
         let retried = expectation(description: "Manual retry failed")
         let recovered = expectation(description: "One exchange recovered")
+        var hasPartialRoute = false
         var firstFailure: AssetExchangeRouteLoadFailure?
         graph.subscribeGraph(self, notifyingIn: .main) { snapshot in
             guard let snapshot else { return }
             if let failure = snapshot.routeLoadFailure {
+                XCTAssertTrue(hasPartialRoute)
                 if let firstFailure {
                     XCTAssertFalse(firstFailure === failure)
                     retried.fulfill()
@@ -50,13 +60,27 @@ final class AssetsExchangeQuoteScopeTests: XCTestCase {
                     exhausted.fulfill()
                 }
             } else if !snapshot.fetchAssetsIn(given: nil).isEmpty {
-                recovered.fulfill()
+                if hasPartialRoute {
+                    recovered.fulfill()
+                } else {
+                    hasPartialRoute = true
+                    partial.fulfill()
+                }
+            } else if !hasPartialRoute {
+                pending.fulfill()
             }
         }
         service.setup()
         defer { service.throttle() }
 
-        wait(for: [exhausted], timeout: 5)
+        DispatchQueue.main.async {
+            provider.updateState(with: [PickerExchange(failures: 3), PickerExchange(failures: 4)])
+        }
+        wait(for: [pending], timeout: 5)
+        delayed.updateState(with: [PickerExchange(failures: 0)])
+        wait(for: [partial], timeout: 2)
+        delayed.updateState(with: [])
+        wait(for: [exhausted], timeout: 2)
         for wrapper in [service.fetchAssetsInWrapper(given: nil), service.fetchAssetsOutWrapper(given: nil)] {
             queue.addOperations(wrapper.allOperations, waitUntilFinished: true)
             XCTAssertThrowsError(try wrapper.targetOperation.extractNoCancellableResultData()) { error in
@@ -173,9 +197,7 @@ private extension AssetsExchangeQuoteScopeTests {
 }
 
 private final class PickerExchangeProvider: AssetsExchangeBaseProvider {
-    override func performSetup() {
-        updateState(with: [PickerExchange(failures: 3), PickerExchange(failures: 4)])
-    }
+    override func performSetup() {}
 
     override func performThrottle() {}
 }
