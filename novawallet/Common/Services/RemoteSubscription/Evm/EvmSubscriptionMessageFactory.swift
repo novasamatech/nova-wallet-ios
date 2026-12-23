@@ -19,13 +19,9 @@ final class EvmSubscriptionMessageFactory: EvmSubscriptionMessageFactoryProtocol
         for holder: AccountAddress,
         contracts: Set<AccountAddress>
     ) throws -> EvmSubscriptionMessage.ERC20Transfer {
-        let erc20Abi = try EthereumContract(Web3.Utils.erc20ABI)
-
-        guard let event = erc20Abi.events[ERC20TransferEvent.name] else {
+        guard let eventTopic = ERC20TransferEvent.topic else {
             throw EvmSubscriptionMessageFactoryError.trasferEventNotFound
         }
-
-        let eventTopic = event.topic
 
         guard
             let addressTopic = ABIEncoder.encodeSingleType(
@@ -59,4 +55,11 @@ final class EvmSubscriptionMessageFactory: EvmSubscriptionMessageFactoryProtocol
 
         return .init(incomingFilter: incomingFilter, outgoingFilter: outgoingFilter)
     }
+}
+
+extension ERC20TransferEvent {
+    static let topic: Data? = {
+        let contract = try? EthereumContract(Web3.Utils.erc20ABI)
+        return contract?.events[name]?.topic
+    }()
 }

@@ -48,30 +48,27 @@ class EvmGiftTransferInteractor: GiftTransferBaseInteractor {
     override func estimateFee(
         for amount: OnChainTransferAmount<BigUInt>,
         transactionId: GiftTransactionFeeId,
-        recepientAccountId: AccountId
+        recepientAccountId _: AccountId
     ) {
         guard let transferType else { return }
 
-        do {
-            let recepientAddress = try recepientAccountId.toAddress(using: chain.chainFormat)
+        pendingFees = pendingFees.filter { $0.key == transactionId.rawValue }
 
-            lastFeeModel = nil
+        lastFeeModel = nil
 
-            feeProxy.estimateFee(
-                using: transactionService,
-                reuseIdentifier: transactionId.rawValue
-            ) { [weak self] builder in
-                let (newBuilder, _) = try self?.transferCommandFactory.addingTransferCommand(
-                    to: builder,
-                    amount: amount,
-                    recipient: recepientAddress,
-                    type: transferType
-                ) ?? (builder, nil)
+        feeProxy.estimateFee(
+            using: transactionService,
+            reuseIdentifier: transactionId.rawValue
+        ) { [chain, transferCommandFactory] builder in
+            let recipient = try chain.emptyAccountId().toAddress(using: chain.chainFormat)
+            let (newBuilder, _) = try transferCommandFactory.addingTransferCommand(
+                to: builder,
+                amount: amount,
+                recipient: recipient,
+                type: transferType
+            )
 
-                return newBuilder
-            }
-        } catch {
-            setupPresenter?.didReceiveFee(result: .failure(error))
+            return newBuilder
         }
     }
 }
@@ -102,7 +99,12 @@ private extension EvmGiftTransferInteractor {
         guard let giftTransactionFeeId = GiftTransactionFeeId(rawValue: transactionFeeId) else { return }
 
         // We take buffer to account possible fee fluctuations
-        let feeValue = ExtrinsicFee(amount: feeModel.fee * 2, payer: nil, weight: .zero)
+        let feeValue = ExtrinsicFee(
+            amount: feeModel.fee * 2,
+            payer: nil,
+            originAccountId: selectedAccount.accountId,
+            weight: .zero
+        )
 
         let amount = giftTransactionFeeId.amount.map { $0 + feeValue.amount }
         let newBuilder = giftFeeDescriptionBuilder.with(claimFee: feeValue)
@@ -115,7 +117,13 @@ private extension EvmGiftTransferInteractor {
     ) {
         lastFeeModel = feeModel
 
-        let feeValue = ExtrinsicFee(amount: feeModel.fee, payer: nil, weight: .zero)
+        let feeValue = ExtrinsicFee(
+            amount: feeModel.reserve,
+            displayAmount: feeModel.fee,
+            payer: nil,
+            originAccountId: selectedAccount.accountId,
+            weight: .zero
+        )
 
         guard let giftFeeDescription = giftFeeDescriptionBuilder
             .with(createFee: feeValue)
@@ -125,16 +133,10 @@ private extension EvmGiftTransferInteractor {
         do {
             let totalFee = try giftFeeDescription.createAccumulatedFee()
 
-            let totalEvmFee = EvmFeeModel(
-                gasLimit: totalFee.amount / feeModel.gasPrice,
-                defaultGasPrice: feeModel.defaultGasPrice,
-                maxPriorityGasPrice: feeModel.maxPriorityGasPrice
-            )
+            let validationProvider = validationProviderFactory.createGasPriceValidation(for: feeModel)
+            let feeOutputModel = FeeOutputModel(value: totalFee, validationProvider: validationProvider)
 
-            let validationProvider = validationProviderFactory.createGasPriceValidation(for: totalEvmFee)
-            let feeModel = FeeOutputModel(value: totalFee, validationProvider: validationProvider)
-
-            setupPresenter?.didReceiveFee(result: .success(feeModel))
+            setupPresenter?.didReceiveFee(result: .success(feeOutputModel))
             setupPresenter?.didReceiveFee(description: giftFeeDescription)
         } catch {
             logger.error("Error calculating accumulated fee: \(error)")
@@ -185,6 +187,7 @@ extension EvmGiftTransferInteractor: EvmTransactionFeeProxyDelegate {
                 giftFeeDescriptionBuilder: builder
             )
         case let (.failure(error), _):
+            feeProxy.invalidate()
             setupPresenter?.didReceiveFee(result: .failure(error))
         }
     }

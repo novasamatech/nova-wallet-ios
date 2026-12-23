@@ -1,8 +1,8 @@
 import Foundation
 
 struct EvmGasValidatedParams {
-    let maxPriorityFee: String
-    let defaultFee: String
+    let maximum: String
+    let automatic: String
 }
 
 protocol EvmValidationErrorPresentable {
@@ -25,9 +25,9 @@ extension EvmValidationErrorPresentable where Self: AlertPresentable {
     ) {
         let title = R.string(preferredLanguages: locale.rLanguages).localizable.evmTransactionFeeTooHighTitle()
 
-        let message = R.string(preferredLanguages: locale.rLanguages).localizable.evmTransactionFeeTooHighMessage(
-            params.maxPriorityFee,
-            params.defaultFee
+        let message = R.string(preferredLanguages: locale.rLanguages).localizable.evmDappHighFeeMessage(
+            params.maximum,
+            params.automatic
         )
 
         let refreshAction = AlertPresentableAction(

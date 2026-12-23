@@ -59,8 +59,12 @@ final class TransferSetupInteractor: AccountFetching, AnyCancellableCleaning {
             case let .success(xcmTransfers):
                 self?.xcmTransfers = xcmTransfers
                 self?.provideAvailableTransfers()
+            case .failure(BaseOperationError.parentOperationCancelled):
+                return
             case let .failure(error):
-                self?.presenter?.didReceive(error: error)
+                guard (error as? URLError)?.code != .cancelled else { return }
+
+                self?.presenter?.didReceiveXcm(error: error)
             }
         }
 

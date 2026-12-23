@@ -1,4 +1,5 @@
 import Foundation
+import BigInt
 import Operation_iOS
 
 final class SubstrateGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
@@ -29,9 +30,17 @@ final class SubstrateGiftReclaimWrapperFactory: GiftReclaimStatusUpdating {
 // MARK: - GiftReclaimWrapperFactoryProtocol
 
 extension SubstrateGiftReclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol {
+    func quoteGift(
+        _ gift: GiftModel,
+        selectedWallet _: MetaAccountModel
+    ) -> CompoundOperationWrapper<GiftSpendQuote> {
+        .createWithResult(GiftSpendQuote(amount: gift.amount))
+    }
+
     func reclaimGift(
         _ gift: GiftModel,
-        selectedWallet: MetaAccountModel
+        selectedWallet: MetaAccountModel,
+        confirmedAmount _: BigUInt
     ) -> CompoundOperationWrapper<Void> {
         do {
             let chain = try chainRegistry.getChainOrError(for: gift.chainAssetId.chainId)

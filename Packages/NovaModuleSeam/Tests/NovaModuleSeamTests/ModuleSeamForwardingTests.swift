@@ -25,6 +25,14 @@ final class ModuleSeamForwardingTests: XCTestCase {
         XCTAssertTrue(fired)
     }
 
+    func testOverloadsWithSharedLeadingLabelsUseTheFirstDistinctLabel() {
+        let recorder = FeeAlertRecorder()
+        let seam = ProbeFeeAlertSeam(recorder, scope: ModuleSeamScope(observer: recorder), role: .anchor)
+        seam.present(from: "view", fee: 1) { recorder.log.append("apply") }
+        seam.present(from: "view", fee: 2, getToken: true)
+        XCTAssertEqual(recorder.log, ["max", "apply", "token", "offer true"])
+    }
+
     func testWeakMemberStopsForwardingOnceTheTargetIsReleased() throws {
         var target: ProbeRecorder? = ProbeRecorder()
         weak let releasedTarget = target
@@ -44,5 +52,24 @@ final class ModuleSeamForwardingTests: XCTestCase {
         opener.finish()
         let current = await task.value
         XCTAssertNil(current)
+    }
+}
+
+@ModuleSeam protocol ProbeFeeAlert {
+    func present(from view: String, fee: Int, maxClosure: @escaping () -> Void)
+    func present(from view: String, fee: Int, getToken: Bool)
+}
+
+private final class FeeAlertRecorder: ProbeFeeAlert, ProbeFeeAlertObserver {
+    var log: [String] = []
+    func present(from _: String, fee _: Int, maxClosure: @escaping () -> Void) { maxClosure() }
+    func present(from _: String, fee _: Int, getToken: Bool) { log.append("offer \(getToken)") }
+
+    func observe(_ call: ProbeFeeAlertCall, phase: ModuleSeamPhase) {
+        guard phase == .will else { return }
+        switch call {
+        case .presentMaxClosure: log.append("max")
+        case .presentGetToken: log.append("token")
+        }
     }
 }

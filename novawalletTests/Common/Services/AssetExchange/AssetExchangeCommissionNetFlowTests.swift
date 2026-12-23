@@ -61,16 +61,18 @@ final class AssetExchangeCommissionNetFlowTests: XCTestCase {
         XCTAssertEqual(flow.netFinalAmountOut, 999_995_785_821)
     }
 
-    func testSwapAfterChargingScalesTheDeduction() {
-        let flow = AssetExchangeCommissionNetFlow(
-            operations: [
-                CommissionTestFixtures.metaOperation(amountIn: 1000, amountOut: 2000, label: .swap),
-                CommissionTestFixtures.metaOperation(amountIn: 2000, amountOut: 1000, label: .swap)
-            ],
-            commission: CommissionTestFixtures.makeCommission(chargingEdgeIndex: 0, amount: 100),
-            chargingOperationIndex: 0
-        )
+    func testSwapAndExchangeAfterChargingScaleTheDeduction() {
+        for label in [AssetExchangeMetaOperationLabel.swap, .exchange] {
+            let flow = AssetExchangeCommissionNetFlow(
+                operations: [
+                    CommissionTestFixtures.metaOperation(amountIn: 1000, amountOut: 2000, label: .swap),
+                    CommissionTestFixtures.metaOperation(amountIn: 2000, amountOut: 1000, label: label)
+                ],
+                commission: CommissionTestFixtures.makeCommission(chargingEdgeIndex: 0, amount: 100),
+                chargingOperationIndex: 0
+            )
 
-        XCTAssertEqual(flow.netFinalAmountOut, 950)
+            XCTAssertEqual(flow.netFinalAmountOut, 950, "\(label)")
+        }
     }
 }

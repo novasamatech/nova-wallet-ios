@@ -62,7 +62,7 @@ struct SubtensorPickCardViewModel {
     let browseTitle: String?
     let header: SubtensorPickCardHeaderViewModel?
     let chips: [String]
-    let receive: SubtensorRowState<String>
+    let receive: SubtensorRowState<BalanceViewModelProtocol>
     let swapRate: SubtensorRowState<String>
     let networkFee: BalanceViewModelProtocol?
     let isRoot: Bool
@@ -102,6 +102,7 @@ enum SubtensorStakeSetupValidatorState: Equatable {
 enum SubtensorStakeSetupAmountState: Equatable {
     case loading
     case noTao
+    case exceedsBalance
     case insufficient
     case sufficient
 
@@ -121,6 +122,11 @@ enum SubtensorStakeSetupAmountState: Equatable {
     }
 
     init(mode: SubtensorStakeSetupMode, transferable: Balance?, maxAmount: Balance?, amount: Balance?) {
+        if let transferable, transferable > 0 || mode.isLocked, let amount, amount > transferable {
+            self = .exceedsBalance
+            return
+        }
+
         let state: Self = transferable == 0 ? .noTao : Self(maxAmount: maxAmount, amount: amount)
 
         guard state == .noTao, mode.isLocked else {
@@ -148,6 +154,7 @@ struct SubtensorStakeSetupViewModelInput {
     let target: SubtensorStakeTarget?
     let subnetData: SubtensorStakeSetupSubnetData
     let transferable: Balance?
+    let taoFunding: SubtensorTaoFunding?
     let maxAmount: Balance?
     let amount: Balance?
     let validator: SubtensorStakeSetupValidatorState

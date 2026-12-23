@@ -4,12 +4,20 @@ import Foundation_iOS
 struct SwapRouteDetailsViewFactory {
     static func createView(
         for quote: AssetExchangeQuote,
-        fee: AssetExchangeFee,
+        fee: AssetExchangeFee?,
+        state: SwapTokensFlowStateProtocol
+    ) -> SwapRouteDetailsViewProtocol? {
+        createView(
+            source: .quote(quote, fee: fee, recipient: createExchangerRecipient(for: quote)),
+            state: state
+        )
+    }
+
+    static func createView(
+        source: SwapRouteDetailsPresenter.Source,
         state: SwapTokensFlowStateProtocol
     ) -> SwapRouteDetailsViewProtocol? {
         guard let currencyManager = CurrencyManager.shared else { return nil }
-
-        let prices = (try? state.assetListObservable.state.value.priceResult?.get()) ?? [:]
 
         let viewModelFactory = SwapRouteDetailsViewModelFactory(
             priceAssetInfoFactory: PriceAssetInfoFactory(currencyManager: currencyManager),
@@ -18,9 +26,9 @@ struct SwapRouteDetailsViewFactory {
         )
 
         let presenter = SwapRouteDetailsPresenter(
-            quote: quote,
-            fee: fee,
-            prices: prices,
+            wireframe: SwapRouteDetailsWireframe(),
+            source: source,
+            exchangerTermsURL: ApplicationConfig.shared.exchangerTermsURL,
             viewModelFactory: viewModelFactory,
             localizationManager: LocalizationManager.shared
         )
@@ -33,5 +41,15 @@ struct SwapRouteDetailsViewFactory {
         presenter.view = view
 
         return view
+    }
+
+    private static func createExchangerRecipient(for quote: AssetExchangeQuote) -> AccountAddress? {
+        guard
+            let receiveChain = quote.metaOperations.first(where: { $0.label == .exchange })?.assetOut.chain,
+            let wallet = SelectedWalletSettings.shared.value else {
+            return nil
+        }
+
+        return wallet.fetch(for: receiveChain.accountRequest())?.toAddress()
     }
 }

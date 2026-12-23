@@ -7,7 +7,7 @@ protocol InAppUpdatesServiceWireframeProtocol {
 final class InAppUpdatesServiceWireframe: InAppUpdatesServiceWireframeProtocol {
     func showUpdates(notInstalledVersions: [Release]) {
         guard
-            let window = UIApplication.shared.windows.first(where: { $0.isKeyWindow }),
+            let window = UIApplication.shared.novaWindow,
             let view = InAppUpdatesViewFactory.createView(versions: notInstalledVersions),
             let topViewController = window.rootViewController?.topModalViewController else {
             return

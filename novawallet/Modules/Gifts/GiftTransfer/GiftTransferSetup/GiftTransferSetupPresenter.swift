@@ -11,6 +11,7 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
     let issueViewModelFactory: GiftSetupIssueViewModelFactoryProtocol
 
     var inputResult: AmountInputResult?
+    private var isEstimatingMaxReserve = false
 
     init(
         interactor: GiftTransferSetupInteractorInputProtocol,
@@ -47,19 +48,18 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
     // MARK: Overrides
 
     override func refreshFee() {
+        let isNative = chainAsset.asset.isEvmNative
         let inputAmount = inputResult?.absoluteValue(from: balanceMinusFee()) ?? 0
-        let assetInfo = chainAsset.assetDisplayInfo
+        let precision = chainAsset.assetDisplayInfo.assetPrecision
+        guard let amountValue = inputAmount.toSubstrateAmount(precision: precision) else { return }
 
-        guard let amountValue = inputAmount.toSubstrateAmount(
-            precision: assetInfo.assetPrecision
-        ) else {
-            return
-        }
-
+        isEstimatingMaxReserve = isNative && inputResult?.isMax == true && fee == nil
         updateFee(nil)
         updateFeeView()
 
-        interactor.estimateFee(for: .all(value: amountValue))
+        if isNative, (assetBalance?.transferable ?? 0) == 0 { return }
+
+        interactor.estimateFee(for: .all(value: isEstimatingMaxReserve ? 1 : amountValue))
     }
 
     override func askFeeRetry() {
@@ -72,9 +72,19 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
     }
 
     override func didReceiveSendingAssetSenderBalance(_ balance: AssetBalance) {
+        let refresh = chainAsset.asset.isEvmNative && assetBalance?.transferable != balance.transferable
+
         super.didReceiveSendingAssetSenderBalance(balance)
 
+        if refresh {
+            invalidateAndRefreshFee()
+        }
+
         updateTransferableBalance()
+
+        if chainAsset.asset.isAnyEvm {
+            updateAmountAfterFee()
+        }
     }
 
     override func didReceiveFee(result: Result<FeeOutputModel, Error>) {
@@ -83,9 +93,22 @@ final class GiftTransferSetupPresenter: GiftTransferPresenter, GiftTransferSetup
         switch result {
         case .success:
             updateFeeView()
-            updateAmountPriceView()
+
+            if chainAsset.asset.isAnyEvm {
+                updateAmountAfterFee()
+            } else {
+                updateAmountPriceView()
+            }
         case let .failure(error):
             logger?.error("Did receive fee error: \(error)")
+        }
+    }
+
+    override func didReceiveFee(description: GiftFeeDescription) {
+        super.didReceiveFee(description: description)
+
+        if isEstimatingMaxReserve, balanceMinusFee() > 0 {
+            refreshFee()
         }
     }
 
@@ -117,6 +140,15 @@ private extension GiftTransferSetupPresenter {
         view?.didReceiveInputChainAsset(viewModel: viewModel)
     }
 
+    func updateAmountAfterFee() {
+        if case .rate = inputResult {
+            provideAmountInputViewModel()
+        }
+
+        updateAmountPriceView()
+        provideIssues()
+    }
+
     func provideAmountInputViewModel() {
         let inputAmount = inputResult?.absoluteValue(from: balanceMinusFee())
 
@@ -127,32 +159,37 @@ private extension GiftTransferSetupPresenter {
         view?.didReceiveAmount(inputViewModel: viewModel)
     }
 
+    func invalidateAndRefreshFee() {
+        interactor.invalidateFee()
+
+        if chainAsset.asset.isEvmNative {
+            updateFee(nil)
+        }
+
+        refreshFee()
+    }
+
     func updateFeeView() {
-        guard let fee else {
+        let balanceViewModel: BalanceViewModelProtocol
+
+        if chainAsset.asset.isEvmNative, assetBalance?.transferable == 0 {
+            let unavailable = R.string(preferredLanguages: selectedLocale.rLanguages).localizable.commonNotAvailable()
+            balanceViewModel = BalanceViewModel(amount: unavailable, price: nil)
+        } else if let fee {
+            let precision = chainAsset.asset.displayInfo.assetPrecision
+            let amount = Decimal.fromSubstrateAmount(fee.value.displayAmount, precision: precision) ?? 0
+
+            balanceViewModel = balanceViewModelFactory.balanceFromPrice(
+                amount,
+                priceData: assetPrice
+            ).value(for: selectedLocale)
+        } else {
             view?.didReceiveFee(viewModel: .loading)
             return
         }
 
-        let assetInfo = chainAsset.asset.displayInfo
-
-        let feeDecimal = Decimal.fromSubstrateAmount(
-            fee.value.amount,
-            precision: assetInfo.assetPrecision
-        ) ?? 0.0
-
-        let balanceViewModel = balanceViewModelFactory.balanceFromPrice(
-            feeDecimal,
-            priceData: assetPrice
-        ).value(for: selectedLocale)
-
-        let viewModel = NetworkFeeInfoViewModel(
-            isEditable: false,
-            balanceViewModel: balanceViewModel
-        )
-
-        let loadableViewModel = LoadableViewModelState<NetworkFeeInfoViewModel>.loaded(value: viewModel)
-
-        view?.didReceiveFee(viewModel: loadableViewModel)
+        let viewModel = NetworkFeeInfoViewModel(isEditable: false, balanceViewModel: balanceViewModel)
+        view?.didReceiveFee(viewModel: .loaded(value: viewModel))
     }
 
     func updateTransferableBalance() {
@@ -301,7 +338,9 @@ extension GiftTransferSetupPresenter: GiftTransferSetupPresenterProtocol {
                 from: view,
                 chainAsset: chainAsset,
                 sendingAmount: amount
-            )
+            ) { [weak self] in
+                self?.invalidateAndRefreshFee()
+            }
         }
     }
 
@@ -310,7 +349,8 @@ extension GiftTransferSetupPresenter: GiftTransferSetupPresenterProtocol {
             from: view,
             purchaseHandler: self,
             destinationChainAsset: chainAsset,
-            locale: selectedLocale
+            locale: selectedLocale,
+            offersSwap: true
         )
     }
 

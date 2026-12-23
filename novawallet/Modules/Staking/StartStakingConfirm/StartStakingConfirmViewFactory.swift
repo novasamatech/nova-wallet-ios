@@ -66,6 +66,7 @@ struct StartStakingConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let analytics = StartStakingConfirmAnalytics(
             stakingOption: .direct(validators),
@@ -132,6 +133,7 @@ struct StartStakingConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let analytics = StartStakingConfirmAnalytics(
             stakingOption: .pool(pool),

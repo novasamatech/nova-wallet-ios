@@ -60,15 +60,22 @@ extension SeamRequirement {
 
 private extension SeamRequirement {
     static func caseNames(of functions: [FunctionDeclSyntax]) throws -> [SyntaxIdentifier: String] {
-        let sharedBaseNames = duplicates(in: functions.map(\.name.text))
+        let grouped = Dictionary(grouping: functions, by: \.name.text)
         let names = functions.map { function -> String? in
             let baseName = function.name.text
 
-            guard sharedBaseNames.contains(baseName) else {
+            guard let overloads = grouped[baseName], overloads.count > 1 else {
                 return baseName
             }
 
-            guard let label = function.signature.parameterClause.parameters.first?.firstName.text, label != "_" else {
+            let labels = function.signature.parameterClause.parameters.map(\.firstName.text)
+            let otherLabels = overloads.filter { $0.id != function.id }.map {
+                $0.signature.parameterClause.parameters.map(\.firstName.text)
+            }
+
+            guard labels.first != "_", let (_, label) = labels.enumerated().first(where: { index, label in
+                label != "_" && otherLabels.allSatisfy { !$0.indices.contains(index) || $0[index] != label }
+            }) else {
                 return nil
             }
 

@@ -5,25 +5,28 @@ import Web3Core
 import SubstrateSdk
 import BigInt
 
-typealias EvmNativeUpdateServiceCompletionClosure = (Bool) -> Void
+typealias EvmNativeUpdateServiceCompletionClosure = (Bool?) -> Void
+
+protocol EvmNativeHeadUpdateProtocol: ApplicationServiceProtocol {
+    func expireUnansweredReadIfNeeded()
+}
 
 final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     let chainAssetId: ChainAssetId
     let holder: AccountAddress
-    let connection: JSONRPCEngine
+    private let read: EvmBalanceRead
     let updateHandler: EvmBalanceUpdateHandling
     let operationQueue: OperationQueue
     let workQueue: DispatchQueue
     let block: EvmBalanceUpdateBlock
     let completion: EvmNativeUpdateServiceCompletionClosure?
 
-    private var queryId: UInt16?
     private let callStore = CancellableCallStore()
 
     init(
         holder: AccountAddress,
         chainAssetId: ChainAssetId,
-        connection: JSONRPCEngine,
+        read: EvmBalanceRead,
         updateHandler: EvmBalanceUpdateHandling,
         operationQueue: OperationQueue,
         workQueue: DispatchQueue,
@@ -33,7 +36,7 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
     ) {
         self.holder = holder
         self.chainAssetId = chainAssetId
-        self.connection = connection
+        self.read = read
         self.updateHandler = updateHandler
         self.operationQueue = operationQueue
         self.workQueue = workQueue
@@ -41,6 +44,31 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
         self.completion = completion
 
         super.init(logger: logger)
+    }
+
+    private var isCoalescedHeadUpdate: Bool {
+        chainAssetId.chainId == KnowChainId.ethereum && block.updateDetectedAt != nil
+    }
+
+    private func finishUpdate(hasChanges: Bool?) {
+        completeImmediate(nil)
+
+        workQueue.async { [weak self] in
+            guard let self, getIsActive() else {
+                return
+            }
+
+            completion?(hasChanges)
+        }
+    }
+
+    private func didFail(_ error: Error) {
+        if isCoalescedHeadUpdate {
+            logger.error("Native balance update failed: \(error)")
+            finishUpdate(hasChanges: nil)
+        } else {
+            completeImmediate(error)
+        }
     }
 
     private func handleAndComplete(balance: Balance, holder: AccountAddress) {
@@ -59,70 +87,61 @@ final class EvmNativeBalanceUpdateService: BaseSyncService, AnyCancellableCleani
             runningCallbackIn: workQueue,
             mutex: mutex
         ) { [weak self] result in
+            guard let self else {
+                return
+            }
+
             switch result {
             case let .success(hasChanges):
-                self?.completeImmediate(nil)
-                self?.completion?(hasChanges)
+                finishUpdate(hasChanges: hasChanges)
             case let .failure(error):
-                self?.completeImmediate(error)
+                didFail(error)
             }
-        }
-    }
-
-    private func extractBalance(from result: Result<String, Error>) -> BigUInt? {
-        switch result {
-        case let .success(balance):
-            let balanceValue = BigUInt.fromHexString(balance)
-
-            if balanceValue == nil {
-                logger.warning("Unexpected nil balance: \(chainAssetId)")
-            }
-
-            return balanceValue
-        case let .failure(error):
-            logger.error("Unexpected error: \(error)")
-            return nil
-        }
-    }
-
-    private func fetchBalance(for holder: AccountAddress) {
-        do {
-            let params = EvmBalanceMessage.Params(holder: holder, block: block.fetchRequestedAt)
-            queryId = try connection.callMethod(
-                EvmBalanceMessage.method,
-                params: params,
-                options: .init(resendOnReconnect: true)
-            ) { [weak self] (result: Result<String, Error>) in
-                guard let self else {
-                    return
-                }
-
-                dispatchInQueueWhenPossible(workQueue, locking: mutex) { [weak self] in
-                    guard let self else {
-                        return
-                    }
-
-                    guard let balance = extractBalance(from: result) else {
-                        return
-                    }
-
-                    handleAndComplete(balance: balance, holder: holder)
-                }
-            }
-        } catch {
-            complete(error)
         }
     }
 
     override func performSyncUp() {
-        fetchBalance(for: holder)
+        guard isActive else { return }
+
+        let params = EvmBalanceMessage.Params(holder: holder, block: block.fetchRequestedAt)
+        let request: EvmBalanceRead.Request<String> = { connection, receive in
+            let identifier = try connection.callMethod(
+                EvmBalanceMessage.method,
+                params: params,
+                options: .init(resendOnReconnect: true),
+                completion: receive
+            )
+            return [identifier]
+        }
+
+        read.start(on: workQueue, locking: mutex, request: request) { [weak self] result in
+            guard let self, isActive, isSyncing else { return }
+
+            do {
+                let value = try result.get()
+                guard let balance = BigUInt.fromHexString(value) else {
+                    throw WalletRemoteQueryWrapperFactoryError.unexpectedBalanceValue
+                }
+
+                handleAndComplete(balance: balance, holder: holder)
+            } catch {
+                didFail(error)
+            }
+        }
     }
 
     override func stopSyncUp() {
-        if let queryId = queryId {
-            connection.cancelForIdentifier(queryId)
-        }
-
+        read.cancel()
         callStore.cancel()
+    }
+}
+
+extension EvmNativeBalanceUpdateService: EvmNativeHeadUpdateProtocol {
+    func expireUnansweredReadIfNeeded() {
+        mutex.withLock {
+            guard isActive, isSyncing, isCoalescedHeadUpdate, read.expireOverdueSocketRead() else { return }
+
+            didFail(JSONRPCOperationError.timeout)
+        }
     }
 }

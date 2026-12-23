@@ -35,6 +35,7 @@ enum SubtensorUnstakeSetupViewFactory {
             assetDisplayInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let presenter = SubtensorUnstakeSetupPresenter(
             interactor: interactor,

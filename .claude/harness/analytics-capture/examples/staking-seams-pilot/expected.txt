@@ -598,13 +598,12 @@ EVENT staking_validation_shown {"flow":"stake","kind":"fee_in_progress","outcome
 STEP 7 drop alert
 STEP 8 fee and balance below amount
 STEP 9 proceed
+NAV showGetTaoOptions
+STEP 10 balance covers amount but not fee
+STEP 11 proceed
 EVENT staking_validation_shown {"flow":"stake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
-STEP 10 drop alert
-STEP 11 balance covers amount but not fee
-STEP 12 proceed
-EVENT staking_validation_shown {"flow":"stake","kind":"insufficient_balance","outcome":"blocked","stage":"setup","staking_type":"subtensor","target":"root"}
-STEP 13 drop alert
-STEP 14 release
+STEP 12 drop alert
+STEP 13 release
 EVENT staking_abandoned {"stage":"setup","staking_type":"subtensor","target":"root"}
 ## -[AnalyticsSeamsHarnessTests testS18_BuyMoreInitiated]
 STEP 1 make

@@ -73,6 +73,7 @@ final class HarnessConfirmWireframe: SubtensorConfirmWireframeProtocol, CaptureA
 final class HarnessStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol, CaptureAlertPresenting {
     let alerts = CaptureAlerts()
     private(set) var confirmations = 0
+    private(set) var taoOptionsShown = 0
     private(set) var subnetListPushes = 0
     private(set) var validatorSelections = 0
     private(set) weak var subnetSelectDelegate: SubtensorSubnetSelectDelegate?
@@ -82,8 +83,22 @@ final class HarnessStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol, Ca
         fatalError("the harness wireframe has no shared state")
     }
 
-    var assetListObservable: AssetListModelObservable {
-        fatalError("the harness wireframe has no asset list")
+    func showTaoFunding(
+        from _: SubtensorStakeSetupViewProtocol?,
+        funding: SubtensorTaoFunding,
+        account _: MetaChainAccountResponse
+    ) {
+        switch funding {
+        case .swap:
+            CaptureRecorder.nav("showTaoFunding swap")
+        case .receive:
+            CaptureRecorder.nav("showTaoFunding receive")
+        }
+    }
+
+    func showGetTaoOptions(from _: SubtensorStakeSetupViewProtocol?, locale _: Locale) {
+        taoOptionsShown += 1
+        CaptureRecorder.nav("showGetTaoOptions")
     }
 
     func showAllSubnets(

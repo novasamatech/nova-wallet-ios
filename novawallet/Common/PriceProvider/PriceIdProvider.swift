@@ -13,7 +13,7 @@ class PriceIdProvider: PriceIdProviderProtocol {
 
     init(
         chainRegistry: ChainRegistryProtocol,
-        queue: DispatchQueue = DispatchQueue.global(qos: .utility)
+        queue: DispatchQueue = DispatchQueue(label: "io.novasama.priceids", qos: .utility)
     ) {
         self.chainRegistry = chainRegistry
         self.queue = queue
@@ -32,8 +32,11 @@ class PriceIdProvider: PriceIdProviderProtocol {
                 chainRegistry.getChain(for: $0)
             } ?? []
 
-            let priceIds = allChains.flatMap { $0.assets.compactMap(\.priceId) }
-            self?.priceIdsObservable.state = Set(priceIds)
+            let priceIds = Set(allChains.flatMap { $0.assets.compactMap(\.priceId) })
+
+            DispatchQueue.main.async { [weak self] in
+                self?.priceIdsObservable.state = priceIds
+            }
         }
     }
 

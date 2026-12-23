@@ -40,6 +40,7 @@ private extension OpenScreenUrlParsingServiceFactory {
             operationQueue: operationQueue
         )
         let claimAvailabilityChecker = GiftClaimAvailabilityCheckFactory(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
             giftSecretsManager: secretManager,
             balanceQueryFactory: balanceQueryFactory,
@@ -71,8 +72,6 @@ extension OpenScreenUrlParsingServiceFactory: OpenScreenUrlParsingServiceFactory
             )
         case .dApp:
             return OpenDAppUrlParsingService()
-        case .card:
-            return OpenCardUrlParsingService()
         case .assetHubMigration:
             return OpenAHMUrlParsingService(operationQueue: operationQueue)
         case .gift:

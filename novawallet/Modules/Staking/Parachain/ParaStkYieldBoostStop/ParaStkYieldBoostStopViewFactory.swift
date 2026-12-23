@@ -25,6 +25,7 @@ struct ParaStkYieldBoostStopViewFactory {
             presentable: wireframe,
             assetBalanceFormatterFactory: AssetBalanceFormatterFactory()
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let balanceViewModelFactory = BalanceViewModelFactory(
             targetAssetInfo: chainAsset.assetDisplayInfo,

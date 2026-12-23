@@ -2,7 +2,7 @@ import Foundation
 
 protocol NetworkDetailsViewProtocol: ControllerBackedProtocol {
     func update(with viewModel: NetworkDetailsViewLayout.Model)
-    func updateNodes(with viewModel: NetworkDetailsViewLayout.Section)
+    func updateNode(with viewModel: NetworkDetailsViewLayout.NodeModel)
 }
 
 protocol NetworkDetailsPresenterProtocol: AnyObject {
@@ -16,7 +16,7 @@ protocol NetworkDetailsPresenterProtocol: AnyObject {
 
 protocol NetworkDetailsInteractorInputProtocol: AnyObject {
     func setup()
-    func setSetNetworkConnection(enabled: Bool)
+    func setNetworkConnection(enabled: Bool)
     func setAutoBalance(enabled: Bool)
     func selectNode(_ node: ChainNodeModel)
     func deleteNode(_ node: ChainNodeModel)
@@ -24,15 +24,8 @@ protocol NetworkDetailsInteractorInputProtocol: AnyObject {
 }
 
 protocol NetworkDetailsInteractorOutputProtocol: AnyObject {
-    func didReceive(
-        _ chain: ChainModel,
-        filteredNodes: Set<ChainNodeModel>
-    )
-    func didReceive(
-        _ connectionState: NetworkDetailsPresenter.ConnectionState,
-        for nodeURL: String,
-        selected: Bool
-    )
+    func didReceive(_ chain: ChainModel, nodes: NetworkDetailsNodes)
+    func didReceive(_ state: NetworkNodeConnectionState, for node: ChainNodeModel)
     func didDeleteNetwork()
     func didReceive(_ error: Error)
 }

@@ -65,6 +65,7 @@ final class HarnessSubtensorInteractor: SubtensorStakeSetupInteractorInputProtoc
         calls.append("loadQuickPickSnapshot")
     }
 
+    func observeTaoFunding() { calls.append("observeTaoFunding") }
     func cancelQuickPickSnapshot() { calls.append("cancelQuickPickSnapshot") }
     func loadBlockTime() { calls.append("loadBlockTime") }
 

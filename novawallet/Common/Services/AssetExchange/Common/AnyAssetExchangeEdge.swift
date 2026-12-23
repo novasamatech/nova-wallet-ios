@@ -9,10 +9,17 @@ class AnyAssetExchangeEdge {
     private let fetchDestination: () -> ChainAssetId
     private let fetchQuote: (Balance, AssetConversion.Direction) -> CompoundOperationWrapper<Balance>
 
+    private let fetchQuoteWithDetails: (
+        Balance,
+        AssetConversion.Direction
+    ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote>
+
     private let fetchTradeLimitVerdict: (
         Balance,
         AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeTradeLimitVerdict>
+
+    private let usesRouterAccountClosure: (Bool) -> Bool
 
     private let beginOperationClosure: (AssetExchangeAtomicOperationArgs) throws -> AssetExchangeAtomicOperationProtocol
     private let appendToOperationClosure: (
@@ -42,7 +49,9 @@ class AnyAssetExchangeEdge {
         fetchOrigin = { edge.origin }
         fetchDestination = { edge.destination }
         fetchQuote = edge.quote
+        fetchQuoteWithDetails = edge.quoteWithDetails
         fetchTradeLimitVerdict = edge.tradeLimitVerdict
+        usesRouterAccountClosure = edge.usesRouterAccount
         beginOperationClosure = edge.beginOperation
         appendToOperationClosure = edge.appendToOperation
         shouldIgnoreFeeRequirementClosure = edge.shouldIgnoreFeeRequirement
@@ -63,11 +72,22 @@ extension AnyAssetExchangeEdge: AssetExchangableGraphEdge {
         fetchQuote(amount, direction)
     }
 
+    func quoteWithDetails(
+        amount: Balance,
+        direction: AssetConversion.Direction
+    ) -> CompoundOperationWrapper<AssetExchangeEdgeQuote> {
+        fetchQuoteWithDetails(amount, direction)
+    }
+
     func tradeLimitVerdict(
         amount: Balance,
         direction: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeTradeLimitVerdict> {
         fetchTradeLimitVerdict(amount, direction)
+    }
+
+    func usesRouterAccount(inMultiHopRun: Bool) -> Bool {
+        usesRouterAccountClosure(inMultiHopRun)
     }
 
     var origin: ChainAssetId { fetchOrigin() }

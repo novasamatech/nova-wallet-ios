@@ -120,6 +120,11 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupInteractorOutputProto
 
     func didReceiveRootHolds(_: [AccountId: SubtensorRootHold]) {}
 
+    func didReceiveTaoFunding(_ funding: SubtensorTaoFunding?) {
+        taoFunding = funding
+        provideViewModel()
+    }
+
     func didReceiveAssetBalance(_ balance: AssetBalance?) {
         self.balance = balance
         isBalanceLoaded = true

@@ -40,7 +40,7 @@ For a protocol `P` (the full name, e.g. `StartStakingConfirmInteractorOutputProt
 
 | Generated | Content |
 |---|---|
-| `enum PCall` | One case per method, named after the base name. Methods sharing a base name get the first label appended in UpperCamel: `didReceive(price:)` → `.didReceivePrice`; so overloads need distinct, non-`_` first labels (`didReceive(_:)` overloads fail with "cannot name the call case"). Associated values are the parameter types without `@escaping`, `@autoclosure`, `@Sendable`. Properties get no case |
+| `enum PCall` | One case per method, named after the base name. Methods sharing a base name append the first label distinct at its position in UpperCamel: `didReceive(price:)` → `.didReceivePrice`; a shared prefix like `presentUpToForFee(from:available:fee:…)` uses `maxClosure` or `getToken`. The first label must be named (`didReceive(_:)` overloads fail with "cannot name the call case"). Associated values are the parameter types without `@escaping`, `@autoclosure`, `@Sendable`. Properties get no case |
 | `protocol PObserver: AnyObject` | `func observe(_ call: PCall, phase: ModuleSeamPhase)` |
 | `protocol PForwarding` | Refines `ModuleSeamForwarding`, each parent's `Forwarding`, each `refining:` protocol and its `Forwarding` |
 | `final class PSeam: ModuleSeamBase, P, PForwarding` | `init(_ target: any P & AnyObject, scope: ModuleSeamScope, role: ModuleSeamRole)` |
@@ -255,9 +255,9 @@ Migrated: StartStakingConfirm, SubtensorConfirm, SubtensorStakeSetup, SubtensorU
 SubtensorClaimRewards. Everything else is legacy:
 
 ```bash
-find novawallet -name '*Presenter+Analytics.swift'                          # 32 extensions
-grep -rl AnalyticsAbandonTracker novawallet --include='*Presenter*.swift'   # 22 files
-grep -rl 'trackAnalytics(' novawallet --include='*Presenter*.swift'         # 43 files
+find novawallet -name '*Presenter+Analytics.swift'
+grep -rl AnalyticsAbandonTracker novawallet --include='*Presenter*.swift'
+grep -rl 'trackAnalytics(' novawallet --include='*Presenter*.swift'
 ```
 
 Six unmigrated Subtensor presenters still use `dataAnalytics` (`SubtensorDataAnalytics`). No lint

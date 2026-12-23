@@ -4,7 +4,9 @@
 
 ```
 AppDelegate.didFinishLaunching
-  ├─ UNUserNotificationCenter.delegate = self       (must happen before returning)
+  └─ UNUserNotificationCenter.delegate = self       (must happen before returning)
+
+SceneDelegate.scene(_:willConnectTo:options:) → AppDelegate.connectWindow(to:)
   ├─ NovaWindow + RootPresenterFactory.createPresenter(with:)
   │    └─ RootInteractor.setup()
   │         ├─ run migrators (SerialMigrator: shared settings, user DB, substrate DB)
@@ -13,8 +15,18 @@ AppDelegate.didFinishLaunching
   │         └─ decide onboarding vs. main flow
   ├─ presenter.loadOnLaunch()
   ├─ URLHandlingServiceFacade.shared.configure()   (after Root wired dependencies)
-  └─ markAppFirstTimeLaunchIfNeeded()
+  ├─ markAppFirstTimeLaunchIfNeeded()
+  └─ queue the launch notification and links
 ```
+
+The app supports one window scene. On reconnection the app delegate reattaches the existing
+window without rerunning Root or migrations. Use `UIApplication.shared.novaWindow` for the
+wallet window even when a temporary system window has key status.
+
+`SceneActionQueue` waits for both scene activation and the security layer's inactivity check.
+It holds navigation while a modal PIN is visible. Successful dismissal resumes delivery.
+Cancellation and backgrounding discard waiting scene actions without cancelling other services'
+work. Root PIN and onboarding flows still use each handler's existing pending-route behavior.
 
 `RootPresenterFactory` is the composition root: migrations, keychain, `SettingsManager`,
 `SelectedWalletSettings`, `EventCenter`, and the chain registry closure are all resolved there.
@@ -113,6 +125,7 @@ never reach for `.shared` inside a Presenter/Interactor method body.
 | `PushNotificationsServiceFacade.shared`       | Push registration and sync                   |
 | `NovaAuthFacade.shared`                       | One installation/current bearer shared by analytics and Bittensor |
 | `SubtensorProcessServices.shared`             | Bittensor backend API + response cache, subnet config, markets, cost basis, catalogue, one TAO stake-state source per account |
+| `TransactionTrackingFacade.shared`            | One watch per submitted EVM transaction; resolves its history rows; process lifetime, never throttled; keeps up to ≈ 30 s of background time while a transaction sent in the last `waitBudget` is pending |
 | `ApplicationConfig.shared`                    | Static URLs, emails, deep-link scheme        |
 | `URLHandlingServiceFacade.shared`             | Deep link / universal link dispatch          |
 | `AnalyticsFacadeFactory.createDefault()`      | Consent-gated analytics; owned by Root       |
@@ -124,6 +137,8 @@ never reach for `.shared` inside a Presenter/Interactor method body.
 before `walletSettings.setup` — and deliberately *not* by `ServiceCoordinator`, which runs only
 after the pincode gate. Sessions and `app_opened` must be recorded on every launch, including
 one the user abandons at the pincode screen. Nothing is persisted or sent without consent.
+An initial foreground notification preserves the session started by setup. An explicit start
+after consent resets the timestamp so duration excludes the time before consent.
 
 ## Per-Feature Shared State
 

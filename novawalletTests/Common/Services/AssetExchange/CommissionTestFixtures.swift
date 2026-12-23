@@ -151,7 +151,7 @@ enum CommissionTestFixtures {
         callArgs: AssetConversion.CallArgs
     ) -> HydraExchangeSwapParams {
         HydraExchangeSwapParams(
-            params: .init(referral: Data(repeating: 9, count: 32)),
+            params: .init(referral: Data(repeating: 9, count: 32), accountId: Data(repeating: 2, count: 32)),
             updateReferral: nil,
             swap: .omniSell(
                 HydraOmnipool.SellCall(
@@ -189,9 +189,18 @@ enum CommissionTestFixtures {
 }
 
 extension MockAssetsExchangeGraphProtocol {
-    func applyDefault(paths: [AssetExchangeGraphPath]) -> MockAssetsExchangeGraphProtocol {
+    func applyDefault(
+        paths: [AssetExchangeGraphPath],
+        exchangerPaths: [AssetExchangeGraphPath] = []
+    ) -> MockAssetsExchangeGraphProtocol {
         stub(self) { stub in
-            stub.fetchPaths(from: any(), to: any(), maxTopPaths: any()).thenReturn(paths)
+            stub.fetchPaths(from: any(), to: any(), maxTopPaths: any(), scope: equal(to: .onChain)).thenReturn(paths)
+            stub.fetchPaths(
+                from: any(),
+                to: any(),
+                maxTopPaths: any(),
+                scope: ParameterMatcher { $0 != .onChain }
+            ).thenReturn(exchangerPaths)
             stub.fetchAssetsIn(given: any()).thenReturn([])
             stub.fetchAssetsOut(given: any()).thenReturn([])
         }

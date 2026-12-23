@@ -9,9 +9,10 @@ rules, lifetime and recipes: [.claude/docs/code/analytics.md](../../.claude/docs
 
 Attached to a protocol `P`:
 
-- `enum PCall`: one case per method. A base name shared by several methods gets the first label
-  appended (`didReceive(price:)` → `.didReceivePrice`), so overloads need distinct, non-`_` first
-  labels. Payloads drop `@escaping`, `@autoclosure` and `@Sendable`. Properties have no case.
+- `enum PCall`: one case per method. Overloads append the first label distinct at its position
+  (`didReceive(price:)` → `.didReceivePrice`). With a shared prefix like `from:available:fee:`, the
+  next distinct label separates `presentUpToForFeeMaxClosure` from `presentUpToForFeeGetToken`.
+  Payloads drop `@escaping`, `@autoclosure` and `@Sendable`. Properties have no case.
 - `protocol PObserver: AnyObject` with `observe(_ call: PCall, phase: ModuleSeamPhase)`.
 - `protocol PForwarding`, refining `ModuleSeamForwarding`, every parent's `Forwarding`, and every
   `refining:` protocol together with its `Forwarding`.
@@ -46,8 +47,8 @@ keep the scope alive; a `nil` scope hides an outer binding.
 `@ModuleSeam cannot wrap '<name>': <kind> requirements are not supported` for generic (including
 `some` parameters), `async`, `throws`, `static`, variadic, `inout`, subscript, associated type and
 initializer requirements. Also `@ModuleSeam can only be attached to a protocol`, and
-`@ModuleSeam cannot name the call case for '<name>'` when an overload has no first label or a `_`
-one (`reload()` next to `reload(animated:)`, two `didReceive(_:)` overloads), or when two
+`@ModuleSeam cannot name the call case for '<name>'` when an overload has no distinct label
+or its first label is `_` (`reload()` next to `reload(animated:)`, two `didReceive(_:)` overloads), or when two
 overloads end up with the same case name.
 
 ## Testing

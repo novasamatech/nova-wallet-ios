@@ -24,22 +24,24 @@ extension SubtensorPositionViewModelFactory {
 
 private extension SubtensorPositionViewModelFactory {
     func createPriceWidgetParams(for state: SubtensorPositionState) -> SubtensorPriceWidgetParams? {
-        guard !state.isRoot, state.hasResolvedHistory else {
+        guard !state.isRoot else {
             return nil
         }
 
         return SubtensorPriceWidgetParams(
             history: state.history,
             period: state.period,
-            isFiat: false,
-            taoPrice: nil,
-            currencyId: nil,
+            taoPrice: state.price.value,
             chartEndDate: state.chartEndDate,
-            avgBuyPrice: state.costBasis.averagePrice
+            avgBuyPrice: state.isOwnTradeSettling ? nil : state.costBasis.averagePrice
         )
     }
 
-    func createPriceHeaderParams(for state: SubtensorPositionState, locale: Locale) -> SubtensorPriceHeaderParams {
+    func createPriceHeaderParams(for state: SubtensorPositionState, locale: Locale) -> SubtensorPriceHeaderParams? {
+        guard state.isCatalogueResolved else {
+            return nil
+        }
+
         let subnet = state.catalogue?.subnet(for: state.netuid)
 
         let caption = priceWidgetFactory.createCaption(
@@ -52,7 +54,6 @@ private extension SubtensorPositionViewModelFactory {
         return SubtensorPriceHeaderParams(
             caption: caption,
             spotPrice: state.prices?.taoPerAlpha[state.netuid]?.decimal(assetInfo: chainAsset.assetDisplayInfo),
-            currency: nil,
             selection: state.chartSelection
         )
     }

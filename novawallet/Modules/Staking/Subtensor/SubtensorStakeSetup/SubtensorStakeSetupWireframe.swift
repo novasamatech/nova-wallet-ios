@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 import NovaAnalytics
 
-final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
+final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol, GetTokenOptionsPresentable {
     let state: SubtensorSharedStateProtocol
 
     var assetListObservable: AssetListModelObservable { state.flowState.assetListObservable }
@@ -24,6 +24,32 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
             for: state, delegate: delegate, browseState: browseState, source: source
         ) else { return }
         view?.controller.presentWithCardLayout(picker, animated: true)
+    }
+
+    func showTaoFunding(
+        from view: SubtensorStakeSetupViewProtocol?,
+        funding: SubtensorTaoFunding,
+        account: MetaChainAccountResponse
+    ) {
+        let chainAsset = state.stakingOption.chainAsset
+
+        switch funding {
+        case let .swap(swapState):
+            pushSwapFlow(
+                from: view,
+                state: swapState,
+                initState: SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset),
+                source: .getToken
+            )
+        case .receive:
+            showGetTokensByReceive(from: view, chainAsset: chainAsset, metaChainAccountResponse: account)
+        }
+    }
+
+    func showGetTaoOptions(from view: SubtensorStakeSetupViewProtocol?, locale: Locale) {
+        guard let view else { return }
+
+        FeeTokenRouter.shared.showGetToken(from: view, chainAsset: state.stakingOption.chainAsset, locale: locale)
     }
 
     func showConfirmation(
@@ -106,26 +132,6 @@ final class SubtensorStakeSetupWireframe: SubtensorStakeSetupWireframeProtocol {
         }
 
         view?.controller.present(settingsView.controller, animated: true)
-    }
-
-    func popTopControllers(
-        from view: SubtensorStakeSetupViewProtocol?,
-        completion: @escaping () -> Void
-    ) {
-        guard let controller = view?.controller else {
-            return
-        }
-
-        if let presentedViewController = controller.presentedViewController {
-            presentedViewController.dismiss(animated: true, completion: completion)
-        } else {
-            CATransaction.begin()
-            CATransaction.setCompletionBlock(completion)
-
-            controller.navigationController?.popToViewController(controller, animated: true)
-
-            CATransaction.commit()
-        }
     }
 }
 

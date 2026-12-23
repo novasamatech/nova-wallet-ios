@@ -23,7 +23,6 @@ enum SettingsKey: String {
     case integrateNetworksBannerSeen
     case assetListGroupStyle
     case assetIconsAppearance
-    case novaCardOpenTimestamp
     case closedBanners
     case mythosRestakeEnabled
     case hideUnifiedAddressPopup
@@ -39,9 +38,25 @@ enum SettingsKey: String {
     case legalConsentPendingSync
     case subtensorEarnSlippageTolerance
     case subtensorEarnFavouriteSubnets
+    case swapLastPair
+    case swapTokenSelectNetworks
+    case exchangerTermsAccepted
+    #if F_DEV
+        case exchangerSimulationScenario
+    #endif
 }
 
 extension SettingsManagerProtocol {
+    var exchangerTermsAccepted: Bool {
+        get {
+            bool(for: SettingsKey.exchangerTermsAccepted.rawValue) ?? false
+        }
+
+        set {
+            set(value: newValue, for: SettingsKey.exchangerTermsAccepted.rawValue)
+        }
+    }
+
     var defaultAssetsConfiguration: Data? {
         get {
             data(for: SettingsKey.defaultAssetsConfiguration.rawValue)
@@ -320,20 +335,6 @@ extension SettingsManagerProtocol {
                 value: newValue.rawValue,
                 for: SettingsKey.assetIconsAppearance.rawValue
             )
-        }
-    }
-
-    var novaCardOpenTimestamp: UInt64? {
-        get {
-            string(for: SettingsKey.novaCardOpenTimestamp.rawValue).flatMap { UInt64($0) }
-        }
-
-        set {
-            if let value = newValue {
-                set(value: String(value), for: SettingsKey.novaCardOpenTimestamp.rawValue)
-            } else {
-                removeValue(for: SettingsKey.novaCardOpenTimestamp.rawValue)
-            }
         }
     }
 

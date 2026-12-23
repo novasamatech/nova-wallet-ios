@@ -3,6 +3,7 @@ import Foundation
 import Operation_iOS
 
 final class PriceProviderFactoryStub: PriceProviderFactoryProtocol {
+    var priceHistoryProvider: AnySingleValueProvider<PriceHistory>?
     let priceData: PriceData?
     let storageFacade: StorageFacadeProtocol
     let operationQueue: OperationQueue
@@ -66,6 +67,10 @@ final class PriceProviderFactoryStub: PriceProviderFactoryProtocol {
         for _: AssetModel.PriceId,
         currency: Currency
     ) -> AnySingleValueProvider<PriceHistory> {
+        if let priceHistoryProvider {
+            return priceHistoryProvider
+        }
+
         let priceHistory = PriceHistory(currencyId: currency.id, items: [])
         let provider = SingleValueProviderStub(item: priceHistory)
         return AnySingleValueProvider(provider)

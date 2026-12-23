@@ -149,7 +149,9 @@ empty instead. If the simulator says "Busy" or preflight fails, boot it
 
 To check the kit itself: `apply.sh --examples`, run, and
 `diff.sh --reference examples/staking-seams-pilot/expected.txt <out.txt>` gives `IDENTICAL` (87 scenarios,
-165 events, 27 NAV lines at ba3224161). When a later change legitimately alters those five
+164 events, 28 NAV lines). The Get TAO route in S17 opens funding before validation when the
+stake exceeds the transferable balance. A fee shortfall still produces a validation event.
+When a later change legitimately alters those five
 screens' analytics or wiring, update the examples and re-record `expected.txt` in the same commit.
 
 ## Writing scenarios

@@ -30,6 +30,7 @@ struct NominationPoolSearchViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = state.chainAsset
 
         let presenter = NominationPoolSearchPresenter(
             interactor: interactor,

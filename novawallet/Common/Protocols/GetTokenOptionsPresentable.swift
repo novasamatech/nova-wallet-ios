@@ -1,8 +1,7 @@
 import Foundation
-import NovaModuleSeam
+import NovaAnalytics
 
-@ModuleSeam
-protocol GetTokenOptionsPresentable: RampPresentable, AlertPresentable {
+protocol GetTokenOptionsPresentable: RampPresentable, AlertPresentable, BrowserOpening, SwapFlowPresentable {
     var assetListObservable: AssetListModelObservable { get }
 }
 
@@ -11,7 +10,9 @@ extension GetTokenOptionsPresentable {
         from view: ControllerBackedProtocol?,
         purchaseHandler: RampFlowManaging & RampDelegate,
         destinationChainAsset: ChainAsset,
-        locale: Locale
+        locale: Locale,
+        offersSwap: Bool = false,
+        pushesSwap: Bool = false
     ) {
         let completion: GetTokenOptionsCompletion = { [weak self, weak purchaseHandler, weak view] result in
             guard let self, let view else {
@@ -41,12 +42,24 @@ extension GetTokenOptionsPresentable {
                     chainAsset: destinationChainAsset,
                     locale: locale
                 )
+            case let .changeNow(url):
+                view.controller.view.endEditing(true)
+                openBrowser(with: .query(string: url.absoluteString))
+            case let .swap(state):
+                let initState = SwapSetupInitState(payChainAsset: nil, receiveChainAsset: destinationChainAsset)
+
+                if pushesSwap {
+                    pushSwapFlow(from: view, state: state, initState: initState, source: .getToken)
+                } else {
+                    presentSwapFlow(from: view, state: state, initState: initState, source: .getToken)
+                }
             }
         }
 
         guard let bottomSheet = GetTokenOptionsViewFactory.createView(
             from: destinationChainAsset,
             assetModelObservable: assetListObservable,
+            offersSwap: offersSwap,
             completion: completion
         ) else {
             return
@@ -54,10 +67,8 @@ extension GetTokenOptionsPresentable {
 
         view?.controller.present(bottomSheet.controller, animated: true)
     }
-}
 
-private extension GetTokenOptionsPresentable {
-    func showGetTokensByCrosschain(
+    private func showGetTokensByCrosschain(
         from view: ControllerBackedProtocol?,
         origins: [ChainAsset],
         destination: ChainAsset,

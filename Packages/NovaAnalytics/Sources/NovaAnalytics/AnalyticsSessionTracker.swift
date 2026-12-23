@@ -33,10 +33,22 @@ extension AnalyticsSessionTracker: AnalyticsSessionTracking {
 
     public func throttle() {
         applicationHandler.delegate = nil
+        mutex.lock()
+        sessionStartedAt = nil
+        mutex.unlock()
     }
 
     public func startSession() {
+        startSession(replacingCurrent: true)
+    }
+
+    private func startSession(replacingCurrent: Bool) {
         mutex.lock()
+        guard replacingCurrent || sessionStartedAt == nil else {
+            mutex.unlock()
+            return
+        }
+
         sessionStartedAt = timeProvider()
         mutex.unlock()
 
@@ -48,7 +60,7 @@ extension AnalyticsSessionTracker: AnalyticsSessionTracking {
 
 extension AnalyticsSessionTracker: ApplicationHandlerDelegate {
     public func didReceiveWillEnterForeground(notification _: Notification) {
-        startSession()
+        startSession(replacingCurrent: false)
     }
 
     public func didReceiveDidEnterBackground(notification _: Notification) {

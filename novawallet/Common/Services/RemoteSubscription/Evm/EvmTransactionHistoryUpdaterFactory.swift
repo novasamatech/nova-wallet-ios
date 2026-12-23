@@ -56,18 +56,16 @@ extension EvmTransactionHistoryUpdaterFactory: EvmTransactionHistoryUpdaterFacto
         for accountId: AccountId,
         chainAssetId: ChainAssetId
     ) throws -> EvmNativeTransactionHistoryUpdaterProtocol {
-        let repository = SubstrateRepositoryFactory(storageFacade: storageFacade).createTxRepository()
-
-        guard let connection = chainRegistry.getOneShotConnection(for: chainAssetId.chainId) else {
+        guard chainRegistry.getChain(for: chainAssetId.chainId) != nil else {
             throw ChainRegistryError.connectionUnavailable
         }
 
-        let operationFactory = EvmWebSocketOperationFactory(connection: connection)
+        let repository = SubstrateRepositoryFactory(storageFacade: storageFacade).createTxRepository()
 
         return EvmNativeTransactionHistoryUpdater(
             chainAssetId: chainAssetId,
             repository: repository,
-            operationFactory: operationFactory,
+            chainRegistry: chainRegistry,
             operationQueue: operationQueue,
             eventCenter: eventCenter,
             accountId: accountId,

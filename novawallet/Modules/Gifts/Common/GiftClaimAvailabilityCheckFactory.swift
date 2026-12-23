@@ -10,22 +10,28 @@ protocol GiftClaimAvailabilityCheckFactoryProtocol {
 }
 
 final class GiftClaimAvailabilityCheckFactory {
+    private let coordinator: EvmGiftSpendCoordinator?
     private let chainRegistry: ChainRegistryProtocol
     private let giftSecretsManager: GiftSecretsManagerProtocol
+    private let evmBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol?
     private let balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol
     private let assetInfoFactory: AssetStorageInfoOperationFactoryProtocol
     private let operationQueue: OperationQueue
 
     init(
+        coordinator: EvmGiftSpendCoordinator? = nil,
         chainRegistry: ChainRegistryProtocol,
         giftSecretsManager: GiftSecretsManagerProtocol,
         balanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol,
+        evmBalanceQueryFactory: WalletRemoteQueryWrapperFactoryProtocol? = nil,
         assetInfoFactory: AssetStorageInfoOperationFactoryProtocol,
         operationQueue: OperationQueue
     ) {
+        self.coordinator = coordinator
         self.chainRegistry = chainRegistry
         self.giftSecretsManager = giftSecretsManager
         self.balanceQueryFactory = balanceQueryFactory
+        self.evmBalanceQueryFactory = evmBalanceQueryFactory
         self.assetInfoFactory = assetInfoFactory
         self.operationQueue = operationQueue
     }
@@ -34,6 +40,47 @@ final class GiftClaimAvailabilityCheckFactory {
 // MARK: - Private
 
 private extension GiftClaimAvailabilityCheckFactory {
+    func createBalanceWrapper(
+        for giftAccountId: AccountId,
+        chainAsset: ChainAsset
+    ) -> CompoundOperationWrapper<GiftClaimAvailabilty> {
+        let queryFactory = chainAsset.asset.isAnyEvm
+            ? evmBalanceQueryFactory ?? balanceQueryFactory
+            : balanceQueryFactory
+        let transferableBalanceWrapper = queryFactory.queryBalance(
+            for: giftAccountId,
+            chainAsset: chainAsset
+        )
+        let balanceExistenceWrapper = createBalanceExisteceWrapper(
+            chainAsset: chainAsset
+        )
+
+        let resultOperation = ClosureOperation<GiftClaimAvailabilty> {
+            let transferableBalance = try transferableBalanceWrapper
+                .targetOperation
+                .extractNoCancellableResultData()
+                .transferable
+
+            let existence = try balanceExistenceWrapper
+                .targetOperation
+                .extractNoCancellableResultData()
+
+            return transferableBalance > existence.minBalance
+                ? .claimable(transferableBalance)
+                : .claimed
+        }
+
+        resultOperation.addDependency(transferableBalanceWrapper.targetOperation)
+        resultOperation.addDependency(balanceExistenceWrapper.targetOperation)
+
+        let dependencies = transferableBalanceWrapper.allOperations + balanceExistenceWrapper.allOperations
+
+        return CompoundOperationWrapper(
+            targetOperation: resultOperation,
+            dependencies: dependencies
+        )
+    }
+
     func createBalanceExisteceWrapper(
         chainAsset: ChainAsset
     ) -> CompoundOperationWrapper<AssetBalanceExistence> {
@@ -74,38 +121,23 @@ extension GiftClaimAvailabilityCheckFactory: GiftClaimAvailabilityCheckFactoryPr
             let chain = try chainRegistry.getChainOrError(for: chainAssetId.chainId)
             let chainAsset = try chain.chainAssetOrError(for: chainAssetId.assetId)
 
-            let transferableBalanceWrapper = balanceQueryFactory.queryBalance(
-                for: giftAccountId,
-                chainAsset: chainAsset
-            )
-            let balanceExistenceWrapper = createBalanceExisteceWrapper(
-                chainAsset: chainAsset
-            )
-
-            let resultOperation = ClosureOperation<GiftClaimAvailabilty> {
-                let transferableBalance = try transferableBalanceWrapper
-                    .targetOperation
-                    .extractNoCancellableResultData()
-                    .transferable
-
-                let existence = try balanceExistenceWrapper
-                    .targetOperation
-                    .extractNoCancellableResultData()
-
-                return transferableBalance > existence.minBalance
-                    ? .claimable(transferableBalance)
-                    : .claimed
+            guard chainAsset.asset.isEvmNative, let coordinator else {
+                return createBalanceWrapper(for: giftAccountId, chainAsset: chainAsset)
             }
 
-            resultOperation.addDependency(transferableBalanceWrapper.targetOperation)
-            resultOperation.addDependency(balanceExistenceWrapper.targetOperation)
+            let spent = coordinator.createSpentWrapper(for: giftAccountId, chainAssetId: chainAssetId)
+            let result = OperationCombiningService<GiftClaimAvailabilty>.compoundNonOptionalWrapper(
+                operationQueue: operationQueue
+            ) {
+                if try spent.targetOperation.extractNoCancellableResultData() {
+                    return .createWithResult(.claimed)
+                }
 
-            let dependencies = transferableBalanceWrapper.allOperations + balanceExistenceWrapper.allOperations
+                return self.createBalanceWrapper(for: giftAccountId, chainAsset: chainAsset)
+            }
+            result.addDependency(wrapper: spent)
 
-            return CompoundOperationWrapper(
-                targetOperation: resultOperation,
-                dependencies: dependencies
-            )
+            return result.insertingHead(operations: spent.allOperations)
         } catch {
             return .createWithError(error)
         }

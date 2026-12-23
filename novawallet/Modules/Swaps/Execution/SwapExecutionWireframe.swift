@@ -1,53 +1,85 @@
 import Foundation
-import NovaAnalytics
 
 final class SwapExecutionWireframe: SwapExecutionWireframeProtocol {
     let flowState: SwapTokensFlowStateProtocol
-    let completionClosure: SwapCompletionClosure?
+    let flowHandler: SwapExecutionFlowHandling
+    let supportURL: URL
 
     init(
         flowState: SwapTokensFlowStateProtocol,
-        completionClosure: SwapCompletionClosure?
+        flowHandler: SwapExecutionFlowHandling,
+        supportURL: URL
     ) {
         self.flowState = flowState
-        self.completionClosure = completionClosure
+        self.flowHandler = flowHandler
+        self.supportURL = supportURL
+    }
+
+    func showExchangerSupport(from view: ControllerBackedProtocol?) {
+        guard let view else {
+            return
+        }
+
+        showWeb(url: supportURL, from: view, style: .automatic)
     }
 
     func complete(
         on view: ControllerBackedProtocol?,
-        receiveChainAsset: ChainAsset
-    ) {
-        let presenter = view?.controller.presentingViewController
-
-        presenter?.dismiss(animated: true) {
-            self.completionClosure?(receiveChainAsset)
-        }
-    }
-
-    func showSwapSetup(
-        from view: SwapExecutionViewProtocol?,
         payChainAsset: ChainAsset,
         receiveChainAsset: ChainAsset
     ) {
-        guard let swapView = SwapSetupViewFactory.createView(
-            state: flowState,
-            initState: .init(payChainAsset: payChainAsset, receiveChainAsset: receiveChainAsset),
-            source: .retry,
-            swapCompletionClosure: completionClosure
-        ) else {
+        flowHandler.completeFlow(
+            from: view,
+            payChainAsset: payChainAsset,
+            receiveChainAsset: receiveChainAsset
+        )
+    }
+
+    var offersReceivedAssetDetails: Bool {
+        flowHandler.offersReceivedAssetDetails
+    }
+
+    func showReceivedAssetDetails(
+        on view: ControllerBackedProtocol?,
+        payChainAsset: ChainAsset,
+        receiveChainAsset: ChainAsset
+    ) {
+        flowHandler.showReceivedAssetDetails(
+            from: view,
+            payChainAsset: payChainAsset,
+            receiveChainAsset: receiveChainAsset
+        )
+    }
+
+    func close(
+        on view: ControllerBackedProtocol?,
+        payChainAsset: ChainAsset,
+        receiveChainAsset: ChainAsset,
+        isSwapCompleted: Bool
+    ) {
+        flowHandler.closeFlow(
+            from: view,
+            payChainAsset: payChainAsset,
+            receiveChainAsset: receiveChainAsset,
+            isSwapCompleted: isSwapCompleted
+        )
+    }
+
+    func showSwapSetup(from view: SwapExecutionViewProtocol?, initState: SwapSetupInitState) {
+        flowHandler.retryFlow(from: view, initState: initState)
+    }
+
+    func showFeeDetails(
+        from view: ControllerBackedProtocol?,
+        operations: [AssetExchangeMetaOperationProtocol],
+        fee: AssetExchangeFee
+    ) {
+        guard let feeView = SwapFeeDetailsViewFactory.createView(for: operations, fee: fee, state: flowState) else {
             return
         }
 
-        let presenter = view?.controller.presentingViewController
-
-        let navigationController = NovaNavigationController(rootViewController: swapView.controller)
-
-        presenter?.dismiss(animated: true) {
-            presenter?.presentWithCardLayout(
-                navigationController,
-                animated: true
-            )
-        }
+        let navigationController = NovaNavigationController(rootViewController: feeView.controller)
+        view?.controller.presentWithCardLayout(navigationController, animated: true)
     }
 
     func showRouteDetails(
@@ -58,25 +90,6 @@ final class SwapExecutionWireframe: SwapExecutionWireframeProtocol {
         guard
             let routeDetailsView = SwapRouteDetailsViewFactory.createView(
                 for: quote,
-                fee: fee,
-                state: flowState
-            ) else {
-            return
-        }
-
-        let navigationController = NovaNavigationController(rootViewController: routeDetailsView.controller)
-
-        view?.controller.presentWithCardLayout(navigationController, animated: true)
-    }
-
-    func showFeeDetails(
-        from view: ControllerBackedProtocol?,
-        operations: [AssetExchangeMetaOperationProtocol],
-        fee: AssetExchangeFee
-    ) {
-        guard
-            let routeDetailsView = SwapFeeDetailsViewFactory.createView(
-                for: operations,
                 fee: fee,
                 state: flowState
             ) else {

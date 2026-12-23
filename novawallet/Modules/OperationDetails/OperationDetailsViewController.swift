@@ -290,7 +290,7 @@ final class OperationDetailsViewController: UIViewController, ViewHolder {
             action: #selector(actionSender),
             for: .touchUpInside
         )
-        swapView.transactionHashView.addTarget(
+        swapView.transactionHashCell.addTarget(
             self,
             action: #selector(actionOperationId),
             for: .touchUpInside

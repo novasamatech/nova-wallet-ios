@@ -14,6 +14,8 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     let screenOpenService: ScreenOpenServiceProtocol
     let preSyncServiceCoodrinator: PreSyncServiceCoordinatorProtocol
     let serviceCoordinator: ServiceCoordinatorProtocol
+    let transactionTrackingFacade: TransactionTrackingFacadeProtocol
+    let exchangerOrderTracker: ExchangerOrderTracking
     let securedLayer: SecurityLayerServiceProtocol
     let inAppUpdatesService: SyncServiceProtocol
 
@@ -44,6 +46,8 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         eventCenter: EventCenterProtocol,
         preSyncServiceCoodrinator: PreSyncServiceCoordinatorProtocol,
         serviceCoordinator: ServiceCoordinatorProtocol,
+        transactionTrackingFacade: TransactionTrackingFacadeProtocol,
+        exchangerOrderTracker: ExchangerOrderTracking,
         secretImportService: SecretImportServiceProtocol,
         walletMigrationService: WalletMigrationServiceProtocol,
         screenOpenService: ScreenOpenServiceProtocol,
@@ -69,6 +73,8 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         self.cloudBackupMediator = cloudBackupMediator
         self.preSyncServiceCoodrinator = preSyncServiceCoodrinator
         self.serviceCoordinator = serviceCoordinator
+        self.transactionTrackingFacade = transactionTrackingFacade
+        self.exchangerOrderTracker = exchangerOrderTracker
         self.securedLayer = securedLayer
         self.inAppUpdatesService = inAppUpdatesService
         self.settingsManager = settingsManager
@@ -98,6 +104,8 @@ private extension MainTabBarInteractor {
             switch result {
             case .success:
                 self?.serviceCoordinator.setup()
+                self?.transactionTrackingFacade.activate()
+                self?.exchangerOrderTracker.activate()
                 self?.inAppUpdatesService.syncUp()
                 self?.applicationHandler.delegate = self
             case .failure:

@@ -10,13 +10,18 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
     let assetStorageFactory: AssetStorageInfoOperationFactoryProtocol
     let walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryProtocol
     let generalLocalSubscriptionFactory: GeneralStorageSubscriptionFactoryProtocol
-    let currencyManager: CurrencyManagerProtocol
     let selectedWallet: MetaAccountModel
     let operationQueue: OperationQueue
     let logger: LoggerProtocol
+    let collateralLimitFactory: HydraAaveCollateralLimitFactoryProtocol
+
+    let collateralLimitCallStore = CancellableCallStore()
+    var collateralLimitRetryChainAsset: ChainAsset?
 
     private var quoteCallStore = CancellableCallStore()
     private var feeCallStore = CancellableCallStore()
+    private let quoteDebouncer: Debouncer?
+    private(set) var pendingQuoteScope: AssetExchangeQuoteScope?
 
     private var assetBalanceProviders: [ChainAssetId: StreamableProvider<AssetBalance>] = [:]
     private var accountInfoProviders: [ChainModel.Id: AnyDataProvider<DecodedAccountInfo>] = [:]
@@ -31,22 +36,78 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         currencyManager: CurrencyManagerProtocol,
         selectedWallet: MetaAccountModel,
         operationQueue: OperationQueue,
-        logger: LoggerProtocol
+        logger: LoggerProtocol,
+        quoteDebounceDelay: TimeInterval? = nil
     ) {
         assetsExchangeService = state.setupAssetExchangeService()
+        quoteDebouncer = quoteDebounceDelay.map { Debouncer(delay: $0) }
         self.chainRegistry = chainRegistry
         self.assetStorageFactory = assetStorageFactory
         self.walletLocalSubscriptionFactory = walletLocalSubscriptionFactory
         generalLocalSubscriptionFactory = state.generalLocalSubscriptionFactory
-        self.currencyManager = currencyManager
         self.selectedWallet = selectedWallet
         self.operationQueue = operationQueue
         self.logger = logger
+
+        collateralLimitFactory = HydraAaveCollateralLimitFactory(
+            chainRegistry: chainRegistry,
+            operationQueue: operationQueue
+        )
+
+        self.currencyManager = currencyManager
     }
 
     deinit {
+        quoteDebouncer?.cancel()
         quoteCallStore.cancel()
         feeCallStore.cancel()
+        collateralLimitCallStore.cancel()
+    }
+
+    private func createAssetBalanceExistenceWrapper(
+        for chainAssetIds: Set<ChainAssetId>
+    ) throws -> CompoundOperationWrapper<[ChainAssetId: AssetBalanceExistence]> {
+        let chainAssetIdList = Array(chainAssetIds)
+
+        let wrappers = try chainAssetIdList.map { chainAssetId in
+            let chain = try chainRegistry.getChainOrError(for: chainAssetId.chainId)
+            let chainAsset = try chain.chainAssetOrError(for: chainAssetId.assetId)
+
+            guard !chain.isPureEvm else {
+                let storageInfo = try AssetStorageInfo.extractEvm(from: chainAsset.asset)
+
+                return assetStorageFactory.createAssetBalanceExistenceOperation(
+                    for: storageInfo,
+                    chainId: chain.chainId,
+                    asset: chainAsset.asset
+                )
+            }
+
+            let runtimeService = try chainRegistry.getRuntimeProviderOrError(for: chainAssetId.chainId)
+
+            return assetStorageFactory.createAssetBalanceExistenceOperation(
+                chainId: chainAsset.chain.chainId,
+                asset: chainAsset.asset,
+                runtimeProvider: runtimeService,
+                operationQueue: operationQueue
+            )
+        }
+
+        let mappingOperation = ClosureOperation<[ChainAssetId: AssetBalanceExistence]> {
+            let balanceExistences = try wrappers.map { try $0.targetOperation.extractNoCancellableResultData() }
+
+            return zip(chainAssetIds, balanceExistences).reduce(
+                into: [ChainAssetId: AssetBalanceExistence]()
+            ) {
+                $0[$1.0] = $1.1
+            }
+        }
+
+        wrappers.forEach { mappingOperation.addDependency($0.targetOperation) }
+
+        let dependencies = wrappers.flatMap(\.allOperations)
+
+        return CompoundOperationWrapper(targetOperation: mappingOperation, dependencies: dependencies)
     }
 
     private func fetchAssetBalanceExistence(
@@ -54,36 +115,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         completion: @escaping (Result<[ChainAssetId: AssetBalanceExistence], Error>) -> Void
     ) {
         do {
-            let chainAssetIdList = Array(chainAssetIds)
-
-            let wrappers = try chainAssetIdList.map { chainAssetId in
-                let chain = try chainRegistry.getChainOrError(for: chainAssetId.chainId)
-                let runtimeService = try chainRegistry.getRuntimeProviderOrError(for: chainAssetId.chainId)
-                let chainAsset = try chain.chainAssetOrError(for: chainAssetId.assetId)
-
-                return assetStorageFactory.createAssetBalanceExistenceOperation(
-                    chainId: chainAsset.chain.chainId,
-                    asset: chainAsset.asset,
-                    runtimeProvider: runtimeService,
-                    operationQueue: operationQueue
-                )
-            }
-
-            let mappingOperation = ClosureOperation<[ChainAssetId: AssetBalanceExistence]> {
-                let balanceExistences = try wrappers.map { try $0.targetOperation.extractNoCancellableResultData() }
-
-                return zip(chainAssetIds, balanceExistences).reduce(
-                    into: [ChainAssetId: AssetBalanceExistence]()
-                ) {
-                    $0[$1.0] = $1.1
-                }
-            }
-
-            wrappers.forEach { mappingOperation.addDependency($0.targetOperation) }
-
-            let dependencies = wrappers.flatMap(\.allOperations)
-
-            let totalWrapper = CompoundOperationWrapper(targetOperation: mappingOperation, dependencies: dependencies)
+            let totalWrapper = try createAssetBalanceExistenceWrapper(for: chainAssetIds)
 
             execute(
                 wrapper: totalWrapper,
@@ -196,10 +228,23 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         )
     }
 
-    func quote(args: AssetConversion.QuoteArgs) {
+    func quote(args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
         quoteCallStore.cancel()
 
-        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args)
+        guard let quoteDebouncer else {
+            fetchQuote(args: args, scope: scope)
+            return
+        }
+
+        pendingQuoteScope = scope
+        quoteDebouncer.debounce { [weak self] in
+            self?.pendingQuoteScope = nil
+            self?.fetchQuote(args: args, scope: scope)
+        }
+    }
+
+    private func fetchQuote(args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
+        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, scope: scope)
 
         executeCancellable(
             wrapper: wrapper,
@@ -236,6 +281,8 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         logger.debug("Asset Exchange graph did change")
     }
 
+    func applyCurrency() {}
+
     func fee(route: AssetExchangeRoute, slippage: BigRational, feeAsset: ChainAsset) {
         feeCallStore.cancel()
 
@@ -255,16 +302,17 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         ) { [weak self] result in
             switch result {
             case let .success(fee):
-                self?.basePresenter?.didReceive(
-                    fee: fee,
-                    feeChainAssetId: fee.feeAssetId
-                )
+                self?.provideFee(fee)
             case let .failure(error):
                 self?.basePresenter?.didReceive(
                     baseError: .fetchFeeFailed(error, feeAsset.chainAssetId)
                 )
             }
         }
+    }
+
+    func provideFee(_ fee: AssetExchangeFee) {
+        basePresenter?.didReceive(fee: fee, feeChainAssetId: fee.feeAssetId)
     }
 
     func chainAccountResponse(for chainAsset: ChainAsset) -> ChainAccountResponse? {
@@ -288,6 +336,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         updateOriginAccountInfoProvider(for: chainAsset.chain)
 
         provideAssetBalanceExistenses(for: chainAsset)
+        provideCollateralLimit(for: chainAsset)
 
         assetBalanceProviders[chainAsset.chainAssetId] = assetBalanceSubscription(chainAsset: chainAsset)
     }
@@ -301,9 +350,11 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         if
             let utilityChainAsset = chainAsset.chain.utilityChainAsset(),
             utilityChainAsset.chainAssetId != chainAsset.chainAssetId {
-            assetBalanceProviders[chainAsset.chainAssetId] = assetBalanceSubscription(chainAsset: utilityChainAsset)
+            assetBalanceProviders[utilityChainAsset.chainAssetId] = assetBalanceSubscription(
+                chainAsset: utilityChainAsset
+            )
 
-            provideAssetBalanceExistenses(for: chainAsset)
+            provideAssetBalanceExistenses(for: utilityChainAsset)
         }
     }
 
@@ -318,19 +369,24 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         }
     }
 
-    func calculateQuote(for args: AssetConversion.QuoteArgs) {
-        quote(args: args)
+    func calculateQuote(for args: AssetConversion.QuoteArgs, scope: AssetExchangeQuoteScope) {
+        quote(args: args, scope: scope)
     }
 
     func calculateFee(for route: AssetExchangeRoute, slippage: BigRational, feeAsset: ChainAsset) {
         fee(route: route, slippage: slippage, feeAsset: feeAsset)
     }
 
+    func cancelFeeCalculation() {
+        feeCallStore.cancel()
+    }
+
     func requestValidatingQuote(
         for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope,
         completion: @escaping (Result<AssetExchangeQuote, Error>) -> Void
     ) {
-        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args)
+        let wrapper = assetsExchangeService.fetchQuoteWrapper(for: args, scope: scope)
 
         execute(
             wrapper: wrapper,
@@ -342,10 +398,16 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
 
     func requestValidatingPoolTradeLimits(
         for route: AssetExchangeRoute,
+        slippage: BigRational,
         completion: @escaping (SwapPoolTradeLimitCheck) -> Void
     ) {
+        let wrapper = route.poolTradeLimitCheckWrapper(
+            slippage: slippage,
+            balanceExistenceWrapperFactory: createAssetBalanceExistenceWrapper
+        )
+
         execute(
-            wrapper: route.poolTradeLimitCheckWrapper(),
+            wrapper: wrapper,
             inOperationQueue: operationQueue,
             runningCallbackIn: .main
         ) { result in
@@ -433,6 +495,8 @@ extension SwapBaseInteractor: WalletLocalStorageSubscriber, WalletLocalSubscript
 
             basePresenter?.didReceive(balance: balance, for: chainAssetId)
 
+            retryCollateralLimitIfNeeded(for: chainAssetId)
+
         case let .failure(error):
             logger.error("Unexpected balance error: \(error)")
         }
@@ -455,3 +519,5 @@ extension SwapBaseInteractor: GeneralLocalStorageSubscriber, GeneralLocalStorage
         }
     }
 }
+
+extension SwapBaseInteractor: SelectedCurrencyDepending {}

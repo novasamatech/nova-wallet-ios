@@ -1,7 +1,10 @@
 import Foundation
+import BigInt
 import Lottie
 
 protocol GiftPrepareShareViewModelFactoryProtocol {
+    func reclaimAmount(_ amount: BigUInt, chainAsset: ChainAsset, locale: Locale) -> String
+
     func createViewModel(
         for chainAsset: ChainAsset,
         gift: GiftModel,
@@ -45,6 +48,35 @@ private extension GiftPrepareShareViewModelFactory {
 }
 
 extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProtocol {
+    func reclaimAmount(_ amount: BigUInt, chainAsset: ChainAsset, locale: Locale) -> String {
+        guard chainAsset.asset.isAnyEvm else {
+            return balanceViewModelFactory.amountFromValue(
+                amount.decimal(assetInfo: chainAsset.assetDisplayInfo)
+            ).value(for: locale)
+        }
+
+        return Self.formatReclaimAmount(amount, asset: chainAsset.asset, locale: locale)
+    }
+
+    static func formatReclaimAmount(_ amount: BigUInt, asset: AssetModel, locale: Locale) -> String {
+        let precision = Int(asset.precision)
+        let digits = String(amount)
+        let padded = String(repeating: "0", count: max(0, precision + 1 - digits.count)) + digits
+        var fraction = padded.suffix(precision)
+
+        while fraction.last == "0" {
+            fraction.removeLast()
+        }
+
+        var value = String(padded.dropLast(precision))
+        if !fraction.isEmpty {
+            value += locale.decimalSeparator ?? "."
+            value += fraction
+        }
+
+        return value + asset.displayInfo.symbolValueSeparator + asset.symbol
+    }
+
     func createViewModel(
         for chainAsset: ChainAsset,
         gift: GiftModel,
@@ -56,7 +88,15 @@ extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProt
 
         let assetDisplayInfo = chainAsset.assetDisplayInfo
 
-        let title = localizedStrings.giftPreparedTitle()
+        let isCompleted = chainAsset.asset.isEvmNative && gift.status.isCompleted
+        let title: String
+        if isCompleted {
+            title = gift.status == .claimed
+                ? localizedStrings.giftStatusClaimed()
+                : localizedStrings.giftStatusReclaimed()
+        } else {
+            title = localizedStrings.giftPreparedTitle()
+        }
 
         let amount = balanceViewModelFactory.amountFromValue(
             gift.amount.decimal(assetInfo: assetDisplayInfo)
@@ -64,7 +104,7 @@ extension GiftPrepareShareViewModelFactory: GiftPrepareShareViewModelFactoryProt
 
         let assetIcon = assetIconViewModelFactory.createAssetIconViewModel(from: assetDisplayInfo)
 
-        let actionTitle = localizedStrings.giftPreparedShareActionTitle()
+        let actionTitle = isCompleted ? nil : localizedStrings.giftPreparedShareActionTitle()
 
         return GiftPrepareViewModel(
             title: title,

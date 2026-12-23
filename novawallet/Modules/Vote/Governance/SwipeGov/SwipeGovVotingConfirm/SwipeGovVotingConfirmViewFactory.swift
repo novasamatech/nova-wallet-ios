@@ -46,6 +46,7 @@ struct SwipeGovVotingConfirmViewFactory {
         let wireframe = SwipeGovVotingConfirmWireframe()
 
         let dataValidatingFactory = GovernanceValidatorFactory.createFromPresentable(wireframe, govType: option.type)
+        dataValidatingFactory.feeTokenAsset = option.chain.utilityChainAsset()
 
         let presenter = SwipeGovVotingConfirmPresenter(
             initData: initData,

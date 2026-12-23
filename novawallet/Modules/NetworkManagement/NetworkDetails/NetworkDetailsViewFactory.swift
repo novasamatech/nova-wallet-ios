@@ -1,46 +1,36 @@
 import Foundation
 import Foundation_iOS
 import Operation_iOS
-import SubstrateSdk
 
 struct NetworkDetailsViewFactory {
     static func createView(with chain: ChainModel) -> NetworkDetailsViewProtocol? {
+        let proxyRouting = ChainRegistryFacade.rpcProxyRouting
         let connectionFactory = ConnectionFactory(
             logger: Logger.shared,
-            operationQueue: OperationManagerFacade.assetsSyncQueue
+            operationQueue: OperationManagerFacade.assetsSyncQueue,
+            proxyRouting: proxyRouting
         )
 
         let chainRegistry = ChainRegistryFacade.sharedRegistry
 
         let repository = SubstrateRepositoryFactory().createChainRepository()
 
-        let operationManager = OperationManager(
-            operationQueue: OperationManagerFacade.assetsSyncQueue
-        )
+        let operationQueue = OperationQueue()
+        operationQueue.qualityOfService = .userInitiated
 
-        let storageRequestFactory = StorageRequestFactory(
-            remoteFactory: StorageKeyFactory(),
-            operationManager: operationManager
-        )
-
-        let operationQueue: OperationQueue = {
-            let operationQueue = OperationQueue()
-            operationQueue.qualityOfService = .userInitiated
-            return operationQueue
-        }()
-
-        let nodePingOperationFactory = NodePingOperationFactory(
-            storageRequestFactory: storageRequestFactory,
+        let monitor = NetworkNodeMonitor(
+            connectionFactory: connectionFactory,
+            nodePingOperationFactory: NodePingOperationFactory(),
             operationQueue: operationQueue
         )
 
         let interactor = NetworkDetailsInteractor(
             chain: chain,
             eventCenter: EventCenter.shared,
-            connectionFactory: connectionFactory,
             chainRegistry: chainRegistry,
+            proxyRouting: proxyRouting,
             repository: repository,
-            nodePingOperationFactory: nodePingOperationFactory,
+            monitor: monitor,
             operationQueue: operationQueue
         )
 

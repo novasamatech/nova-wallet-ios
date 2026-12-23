@@ -5,6 +5,8 @@ import BigInt
 protocol BaseDataValidatingFactoryProtocol: AnyObject {
     var view: ControllerBackedProtocol? { get }
     var basePresentable: BaseErrorPresentable { get }
+    var feeTokenAsset: ChainAsset? { get }
+    var currentFeeOrigin: (() -> AccountId?)? { get }
 
     func canSpendAmount(
         balance: Decimal?,
@@ -41,6 +43,34 @@ protocol BaseDataValidatingFactoryProtocol: AnyObject {
 }
 
 extension BaseDataValidatingFactoryProtocol {
+    var feeTokenAsset: ChainAsset? { nil }
+
+    var currentFeeOrigin: (() -> AccountId?)? { nil }
+
+    func feeTokenOffer(
+        for payerAccountId: AccountId?,
+        originAccountId: AccountId? = nil,
+        locale: Locale?
+    ) -> FeeTokenOffer? {
+        guard let feeAsset = feeTokenAsset else {
+            return nil
+        }
+
+        return FeeTokenOffer(
+            chainAsset: feeAsset,
+            payerAccountId: payerAccountId,
+            origin: currentFeeOrigin.map { (originAccountId, $0) },
+            selectedWallet: { SelectedWalletSettings.shared.value },
+            handler: { [weak self] in
+                guard let view = self?.view else {
+                    return
+                }
+
+                FeeTokenRouter.shared.showGetToken(from: view, chainAsset: feeAsset, locale: locale ?? Locale.current)
+            }
+        )
+    }
+
     func canSpendAmount(
         balance: Decimal?,
         spendingAmount: Decimal?,
@@ -69,7 +99,7 @@ extension BaseDataValidatingFactoryProtocol {
         locale: Locale
     ) -> DataValidating {
         ErrorConditionViolation(onError: { [weak self] in
-            guard let view = self?.view else {
+            guard let self, let view else {
                 return
             }
 
@@ -79,7 +109,17 @@ extension BaseDataValidatingFactoryProtocol {
             let feeDecimal = fee?.amountForCurrentAccount?.decimal(assetInfo: asset)
             let feeString = tokenFormatter.value(for: locale).stringFromDecimal(feeDecimal ?? 0) ?? ""
 
-            self?.basePresentable.presentFeeTooHigh(from: view, balance: balanceString, fee: feeString, locale: locale)
+            basePresentable.presentFeeTooHigh(
+                from: view,
+                balance: balanceString,
+                fee: feeString,
+                getToken: feeTokenOffer(
+                    for: fee?.payerAccountId,
+                    originAccountId: fee?.originAccountId,
+                    locale: locale
+                ),
+                locale: locale
+            )
 
         }, preservesCondition: {
             guard let balance = balance, let fee = fee else {
@@ -247,7 +287,7 @@ extension BaseDataValidatingFactoryProtocol {
         locale: Locale
     ) -> DataValidating {
         ErrorConditionViolation(onError: { [weak self] in
-            guard let view = self?.view else {
+            guard let self, let view else {
                 return
             }
 
@@ -265,11 +305,16 @@ extension BaseDataValidatingFactoryProtocol {
             let feeAndMinBalanceString = tokenFormatter.stringFromDecimal(feeAndMinBalanceDecimal)
             let needToAddString = tokenFormatter.stringFromDecimal(needToAddDecimal)
 
-            self?.basePresentable.presentMinBalanceViolated(
+            basePresentable.presentMinBalanceViolated(
                 from: view,
                 minBalanceForOperation: feeAndMinBalanceString ?? "",
                 currentBalance: totalString ?? "",
                 needToAddBalance: needToAddString ?? "",
+                getToken: feeTokenOffer(
+                    for: fee?.payerAccountId,
+                    originAccountId: fee?.originAccountId,
+                    locale: locale
+                ),
                 locale: locale
             )
 

@@ -12,7 +12,10 @@ final class AssetsExchangeGraphProvider {
     let logger: LoggerProtocol
 
     private let syncQueue: DispatchQueue
+    private var activeSubscription: UUID?
     private var edgesRequestPerProvider: [Int: CancellableCallStore]
+    private var pendingRetries: [Int: PendingRetry] = [:]
+    private var xcmTransfers: [ChainAssetId: Set<ChainAssetId>]?
     private var graphPerProvider: [Int: AssetsExchangeGraphModel] = [:]
     private var observableState: Observable<NotEqualWrapper<AssetsExchangeGraphProtocol?>> = .init(
         state: .init(value: nil)
@@ -45,45 +48,68 @@ final class AssetsExchangeGraphProvider {
 
         syncQueue = DispatchQueue(label: "io.novawallet.exchangegraphprovider.\(UUID().uuidString)")
     }
+}
 
-    private func clearCurrentRequests() {
-        edgesRequestPerProvider.values.forEach { $0.cancel() }
+private extension AssetsExchangeGraphProvider {
+    struct GraphUpdate {
+        let graph: AssetsExchangeGraphModel
+        let failedExchanges: [AssetsExchangeProtocol]
     }
 
-    private func updateExchanges(
+    struct PendingRetry {
+        static let delay: TimeInterval = 2
+
+        let exchanges: [AssetsExchangeProtocol]
+        let timer: Debouncer?
+    }
+
+    func clearCurrentRequests() {
+        edgesRequestPerProvider.values.forEach { $0.cancel() }
+        pendingRetries.values.forEach { $0.timer?.cancel() }
+        pendingRetries.removeAll()
+    }
+
+    func createGraphWrapper(
         _ exchanges: [AssetsExchangeProtocol],
         providerIndex: Int
-    ) {
-        guard let cancellableStore = edgesRequestPerProvider[providerIndex] else {
-            return
-        }
-
-        cancellableStore.cancel()
-
+    ) -> CompoundOperationWrapper<GraphUpdate> {
         let edgeWrappers = exchanges.map { $0.availableDirectSwapConnections() }
 
-        let graphOperation = ClosureOperation<AssetsExchangeGraphModel> {
-            let edges = edgeWrappers
-                .flatMap { edgeWrapper in
-                    do {
-                        return try edgeWrapper.targetOperation.extractNoCancellableResultData()
-                    } catch {
-                        self.logger.warning("Edge wrapper failed (provider \(providerIndex)): \(error)")
-                        return []
-                    }
-                }
-                .map { AnyAssetExchangeEdge($0) }
+        let graphOperation = ClosureOperation<GraphUpdate> { [logger] in
+            var edges: [AnyAssetExchangeEdge] = []
+            var failed: [AssetsExchangeProtocol] = []
 
-            return GraphModelFactory.createFromEdges(edges)
+            for (exchange, wrapper) in zip(exchanges, edgeWrappers) {
+                do {
+                    let connections = try wrapper.targetOperation.extractNoCancellableResultData()
+                    edges.append(contentsOf: connections.map { AnyAssetExchangeEdge($0) })
+                } catch {
+                    logger.warning("Provider \(providerIndex) failed to load edges for \(type(of: exchange)): \(error)")
+                    failed.append(exchange)
+                }
+            }
+
+            return GraphUpdate(graph: GraphModelFactory.createFromEdges(edges), failedExchanges: failed)
         }
 
         edgeWrappers.forEach { graphOperation.addDependency($0.targetOperation) }
         let dependencies = edgeWrappers.flatMap(\.allOperations)
 
-        let totalWrapper = CompoundOperationWrapper(targetOperation: graphOperation, dependencies: dependencies)
+        return CompoundOperationWrapper(targetOperation: graphOperation, dependencies: dependencies)
+    }
+
+    func updateExchanges(_ exchanges: [AssetsExchangeProtocol], providerIndex: Int, isRetry: Bool = false) {
+        guard let cancellableStore = edgesRequestPerProvider[providerIndex] else {
+            return
+        }
+
+        pendingRetries.removeValue(forKey: providerIndex)?.timer?.cancel()
+        cancellableStore.cancel()
+
+        let transfers = (exchanges.first as? CrosschainAssetsExchange)?.host.xcmTransfers.getAllTransfers()
 
         executeCancellable(
-            wrapper: totalWrapper,
+            wrapper: createGraphWrapper(exchanges, providerIndex: providerIndex),
             inOperationQueue: operationQueue,
             backingCallIn: cancellableStore,
             runningCallbackIn: syncQueue
@@ -93,18 +119,44 @@ final class AssetsExchangeGraphProvider {
             }
 
             switch result {
-            case let .success(graph):
-                logger.debug("Did receive graph for provider \(providerIndex).")
+            case let .success(update):
+                if !update.failedExchanges.isEmpty {
+                    let timer = isRetry ? nil : Debouncer(delay: PendingRetry.delay, queue: syncQueue)
+                    pendingRetries[providerIndex] = PendingRetry(exchanges: update.failedExchanges, timer: timer)
+                    timer?.debounce { [weak self] in
+                        self?.retryFailedExchanges(for: providerIndex)
+                    }
+                }
 
-                graphPerProvider[providerIndex] = graph
-                rebuildGraph()
+                if isRetry, let previous = graphPerProvider[providerIndex] {
+                    guard !update.graph.connections.isEmpty else { return }
+                    graphPerProvider[providerIndex] = previous.merging(with: update.graph)
+                } else {
+                    graphPerProvider[providerIndex] = update.graph
+                }
+
+                if let transfers {
+                    xcmTransfers = transfers
+                }
+
+                logger.debug("Did receive graph for provider \(providerIndex).")
+                let recoveredOnChain = isRetry && update.graph.connections.values.contains { edges in
+                    edges.contains { $0.type != .exchanger }
+                }
+                rebuildGraph(onChainRecoveryId: recoveredOnChain ? UUID() : nil)
             case let .failure(error):
                 logger.error("Did receive error (provider index \(providerIndex)): \(error).")
             }
         }
     }
 
-    private func rebuildGraph() {
+    func retryFailedExchanges(for providerIndex: Int) {
+        guard let retry = pendingRetries[providerIndex] else { return }
+
+        updateExchanges(retry.exchanges, providerIndex: providerIndex, isRetry: true)
+    }
+
+    func rebuildGraph(onChainRecoveryId: UUID? = nil) {
         let graphModel: AssetsExchangeGraphModel = graphPerProvider.values.reduce(
             AssetsExchangeGraphModel(connections: [:])
         ) { currentGraph, nextGraph in
@@ -119,7 +171,12 @@ final class AssetsExchangeGraphProvider {
             delayedCallExecVerifier: delayedCallExecProvider.getCurrentState()
         )
 
-        let graph = AssetsExchangeGraph(model: graphModel, filter: AnyGraphEdgeFilter(filter: filter))
+        let graph = AssetsExchangeGraph(
+            model: graphModel,
+            pathFilter: filter,
+            xcmTransfers: xcmTransfers,
+            onChainRecoveryId: onChainRecoveryId
+        )
 
         supportedExchangeProviders.forEach { $0.inject(graph: graph) }
 
@@ -129,6 +186,12 @@ final class AssetsExchangeGraphProvider {
 
 extension AssetsExchangeGraphProvider: AssetsExchangeGraphProviding {
     func setup() {
+        let subscription = UUID()
+        syncQueue.async {
+            self.clearCurrentRequests()
+            self.activeSubscription = subscription
+        }
+
         supportedExchangeProviders.enumerated().forEach { index, provider in
             provider.setup()
 
@@ -136,7 +199,8 @@ extension AssetsExchangeGraphProvider: AssetsExchangeGraphProviding {
                 self,
                 notifyingIn: syncQueue
             ) { [weak self] exchanges in
-                self?.updateExchanges(exchanges, providerIndex: index)
+                guard let self, activeSubscription == subscription else { return }
+                updateExchanges(exchanges, providerIndex: index)
             }
         }
 
@@ -146,8 +210,9 @@ extension AssetsExchangeGraphProvider: AssetsExchangeGraphProviding {
             self,
             notifyingIn: syncQueue
         ) { [weak self] newState in
-            self?.feeSupporting = newState
-            self?.rebuildGraph()
+            guard let self, activeSubscription == subscription else { return }
+            feeSupporting = newState
+            rebuildGraph()
         }
 
         delayedCallExecProvider.setup()
@@ -156,11 +221,17 @@ extension AssetsExchangeGraphProvider: AssetsExchangeGraphProviding {
             self,
             notifyingIn: syncQueue
         ) { [weak self] _ in
-            self?.rebuildGraph()
+            guard let self, activeSubscription == subscription else { return }
+            rebuildGraph()
         }
     }
 
     func throttle() {
+        syncQueue.async {
+            self.activeSubscription = nil
+            self.clearCurrentRequests()
+        }
+
         supportedExchangeProviders.forEach { provider in
             provider.unsubscribeExchanges(self)
             provider.throttle()
@@ -169,9 +240,14 @@ extension AssetsExchangeGraphProvider: AssetsExchangeGraphProviding {
         feeSupportProvider.unsubscribe(self)
 
         delayedCallExecProvider.unsubscribe(self)
+    }
 
-        syncQueue.async {
-            self.clearCurrentRequests()
+    func retryFailedExchanges() {
+        syncQueue.async { [weak self] in
+            guard let self else { return }
+            for (index, retry) in pendingRetries where retry.timer == nil {
+                retryFailedExchanges(for: index)
+            }
         }
     }
 

@@ -12,9 +12,9 @@ struct AssetListBuilderResult {
         let balanceResults: [ChainAssetId: Result<BigUInt, Error>]
         let allChains: [ChainModel.Id: ChainModel]
         let balances: [ChainAssetId: Result<AssetBalance, Error>]
-        let externalBalanceResult: Result<[ChainAssetId: [ExternalAssetBalance]], Error>?
-        let nfts: [NftModel]
-        let pendingOperations: [Multisig.PendingOperation]
+        let externalBalanceResult: AssetListExternalBalanceResults?
+        private(set) var nfts: [NftModel]
+        private(set) var pendingOperations: [Multisig.PendingOperation]
         let locksResult: Result<[AssetLock], Error>?
         let holdsResult: Result<[AssetHold], Error>?
 
@@ -27,7 +27,7 @@ struct AssetListBuilderResult {
             balanceResults: [ChainAssetId: Result<BigUInt, Error>] = [:],
             allChains: [ChainModel.Id: ChainModel] = [:],
             balances: [ChainAssetId: Result<AssetBalance, Error>] = [:],
-            externalBalanceResult: Result<[ChainAssetId: [ExternalAssetBalance]], Error>? = nil,
+            externalBalanceResult: AssetListExternalBalanceResults? = nil,
             nfts: [NftModel] = [],
             pendingOperations: [Multisig.PendingOperation] = [],
             locksResult: Result<[AssetLock], Error>? = nil,
@@ -49,37 +49,15 @@ struct AssetListBuilderResult {
         }
 
         func replacing(nfts: [NftModel]) -> Model {
-            .init(
-                chainGroups: chainGroups,
-                assetGroups: assetGroups,
-                groupListsByChain: groupListsByChain,
-                groupListsByAsset: groupListsByAsset,
-                priceResult: priceResult,
-                balanceResults: balanceResults,
-                allChains: allChains,
-                balances: balances,
-                externalBalanceResult: externalBalanceResult,
-                nfts: nfts,
-                pendingOperations: pendingOperations,
-                locksResult: locksResult
-            )
+            var model = self
+            model.nfts = nfts
+            return model
         }
 
         func replacing(pendingOperations: [Multisig.PendingOperation]) -> Model {
-            .init(
-                chainGroups: chainGroups,
-                assetGroups: assetGroups,
-                groupListsByChain: groupListsByChain,
-                groupListsByAsset: groupListsByAsset,
-                priceResult: priceResult,
-                balanceResults: balanceResults,
-                allChains: allChains,
-                balances: balances,
-                externalBalanceResult: externalBalanceResult,
-                nfts: nfts,
-                pendingOperations: pendingOperations,
-                locksResult: locksResult
-            )
+            var model = self
+            model.pendingOperations = pendingOperations
+            return model
         }
 
         func hasSwaps() -> Bool {

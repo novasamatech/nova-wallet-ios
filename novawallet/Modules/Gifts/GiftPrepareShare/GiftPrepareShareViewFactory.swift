@@ -35,8 +35,11 @@ struct GiftPrepareShareViewFactory {
         ) else { return nil }
 
         let interactor = GiftPrepareShareInteractor(
+            coordinator: .shared,
             selectedWallet: selectedWallet,
             giftRepository: giftRepository,
+            giftsLocalSubscriptionFactory: GiftsLocalSubscriptionFactory.shared,
+            statusTracker: style == .prepareShare && chainAsset.asset.isEvmNative ? GiftsStatusTracker.create() : nil,
             reclaimWrapperFactory: reclaimFactory,
             giftSecretsManager: giftSecretsManager,
             chainRegistry: ChainRegistryFacade.sharedRegistry,
@@ -103,7 +106,6 @@ private extension GiftPrepareShareViewFactory {
 
         return if chainAsset.asset.isAnyEvm {
             createEvmReclaimFactory(
-                selectedMetaAccountId: selectedMetaAccountId,
                 giftAccountId: giftAccountId,
                 chainAsset: chainAsset,
                 chainRegistry: chainRegistry,
@@ -172,7 +174,6 @@ private extension GiftPrepareShareViewFactory {
     }
 
     static func createEvmReclaimFactory(
-        selectedMetaAccountId: MetaAccountModel.Id,
         giftAccountId: AccountId,
         chainAsset: ChainAsset,
         chainRegistry: ChainRegistryProtocol,
@@ -205,9 +206,11 @@ private extension GiftPrepareShareViewFactory {
             operationQueue: operationQueue
         )
 
-        let transactionMonitorFactory = TransactionSubmitMonitorFactory(
+        let transactionMonitorFactory = EvmTrackedSubmissionFactory(
+            chain: chainAsset.chain,
             submissionService: transactionService,
-            evmOperationFactory: operationFactory,
+            trackingFacade: TransactionTrackingFacade.shared,
+            historyRepository: SubstrateRepositoryFactory().createTxRepository(),
             operationQueue: operationQueue
         )
 
@@ -215,18 +218,15 @@ private extension GiftPrepareShareViewFactory {
             transactionMonitorFactory: transactionMonitorFactory
         )
 
-        let repository = AccountRepositoryFactory(
-            storageFacade: UserDataStorageFacade.shared
-        ).createGiftsRepository(for: selectedMetaAccountId)
-
         return EvmGiftReclaimWrapperFactory(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
-            giftRepository: repository,
             walletChecker: GiftReclaimWalletChecker(),
             claimOperationFactory: claimFactory,
             transactionService: transactionService,
             transferCommandFactory: EvmTransferCommandFactory(),
             operationQueue: operationQueue,
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             workingQueue: .main
         )
     }

@@ -256,8 +256,8 @@ extension AnalyticsSeamsHarnessTests {
                 m.output.didReceiveAssetBalance(HarnessFixture.balance(HarnessFixture.tao))
             }
             step("proceed") { m.presenterEntry.proceed() }
-            XCTAssertNotNil(m.wireframe?.alerts.current)
-            step("drop alert") { m.wireframe?.alerts.drop() }
+            XCTAssertEqual(m.wireframe?.taoOptionsShown, 1)
+            XCTAssertNil(m.wireframe?.alerts.current)
             step("balance covers amount but not fee") {
                 m.output.didReceiveAssetBalance(HarnessFixture.balance(2 * HarnessFixture.tao + 500_000))
             }

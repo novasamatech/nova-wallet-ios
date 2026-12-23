@@ -10,4 +10,13 @@ enum EvmTransferType {
             return .evmAsset
         }
     }
+
+    var isNative: Bool {
+        switch self {
+        case .native:
+            true
+        case .erc20:
+            false
+        }
+    }
 }
