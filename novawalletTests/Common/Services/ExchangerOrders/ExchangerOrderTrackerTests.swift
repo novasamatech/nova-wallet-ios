@@ -176,13 +176,17 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         verify(apiClient, times(5)).createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())
     }
 
-    func testSettlementWaitsForLiveDepositOutcomeInEitherOrder() throws {
+    func testOnlySwapResultWaitsForLiveDepositOutcome() throws {
+        enum DepositResolution: CaseIterable {
+            case beforeSettlement, afterSettlement, pending, recovered
+        }
+
         for phase in [ExchangerLocalPhase.depositFailed, .handedOff] {
-            for settlesFirst in [true, false] {
+            for resolution in DepositResolution.allCases {
                 let outcomes = ExchangerOrderOutcomes()
                 var record = makeRecord(metaId: "wallet", tracked: pendingState())
                 record.analyticsAmountBucket = "1_to_10"
-                record.order?.localPhase = .depositSigning
+                record.order?.localPhase = resolution == .recovered ? phase : .depositSigning
                 let analytics = ExchangerOrderAnalytics(
                     record: record,
                     payChainAsset: CommissionTestFixtures.chainAsset(0),
@@ -195,19 +199,25 @@ final class ExchangerOrderTrackerTests: XCTestCase {
                 order.tracked.payAmountActual = nil
                 XCTAssertEqual(order.hasDepositEvidence, state == .failed)
 
-                var events: [String] = []
-                func settle() {
-                    analytics.deliverFinalEvents(for: order) { events += $0.map { $0.name.rawValue } }
+                if resolution != .recovered { outcomes.begin(record.localId) }
+                if resolution == .beforeSettlement {
+                    outcomes.resolve(record.localId, phase: phase)
                 }
 
-                outcomes.begin(record.localId)
-                if settlesFirst { settle() }
-                XCTAssertTrue(events.isEmpty)
-                outcomes.resolve(record.localId, phase: phase)
-                if !settlesFirst { settle() }
+                var events: [String] = []
+                analytics.deliverFinalEvents(for: order) { events.append($0.name.rawValue) }
+
+                if resolution == .pending || resolution == .afterSettlement {
+                    XCTAssertEqual(events, ["swap_exchanger_order_final"])
+                    if resolution == .pending { continue }
+                    outcomes.resolve(record.localId, phase: phase)
+                }
 
                 let expected = phase == .handedOff ? ["swap_exchanger_order_final", "swap_failed"] :
                     ["swap_exchanger_order_final"]
+                XCTAssertEqual(events, expected)
+
+                outcomes.resolve(record.localId, phase: .handedOff)
                 XCTAssertEqual(events, expected)
             }
         }
