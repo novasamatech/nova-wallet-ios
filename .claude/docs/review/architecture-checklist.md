@@ -103,6 +103,12 @@ push-notifications.md
 
 **Ref:** code/concurrency.md
 
+## Analytics
+
+- [ ] New and migrated screens keep tracking in a [companion](../code/analytics.md).
+- [ ] The ViewFactory creates one scope per screen with a presenter anchor and weak view.
+- [ ] Events preserve the shared wire contract and match Android behavior.
+
 ## Cross-Cutting
 
 - [ ] Change is confined to the stated scope; no unrelated edits

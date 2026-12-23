@@ -1,4 +1,5 @@
 import Foundation
+import NovaModuleSeam
 
 protocol StakingGenericRewardsViewProtocol: SCLoadableControllerProtocol {
     func didReceiveAmount(viewModel: BalanceViewModelProtocol)
@@ -7,6 +8,7 @@ protocol StakingGenericRewardsViewProtocol: SCLoadableControllerProtocol {
     func didReceiveFee(viewModel: BalanceViewModelProtocol?)
 }
 
+@ModuleSeam
 protocol StakingGenericRewardsPresenterProtocol: AnyObject {
     func setup()
     func confirm()

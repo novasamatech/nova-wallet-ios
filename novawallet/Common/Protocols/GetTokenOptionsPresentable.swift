@@ -14,8 +14,8 @@ extension GetTokenOptionsPresentable {
         offersSwap: Bool = false,
         pushesSwap: Bool = false
     ) {
-        let completion: GetTokenOptionsCompletion = { [weak self, weak purchaseHandler] result in
-            guard let self else {
+        let completion: GetTokenOptionsCompletion = { [weak self, weak purchaseHandler, weak view] result in
+            guard let self, let view else {
                 return
             }
 
@@ -43,7 +43,7 @@ extension GetTokenOptionsPresentable {
                     locale: locale
                 )
             case let .changeNow(url):
-                view?.controller.view.endEditing(true)
+                view.controller.view.endEditing(true)
                 openBrowser(with: .query(string: url.absoluteString))
             case let .swap(state):
                 let initState = SwapSetupInitState(payChainAsset: nil, receiveChainAsset: destinationChainAsset)

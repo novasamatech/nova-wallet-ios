@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 
 enum SubtensorClaimRewardsViewFactory {
     static func createView(
@@ -16,7 +17,15 @@ enum SubtensorClaimRewardsViewFactory {
 
         let interactor = SubtensorClaimRewardsInteractor(flowServices: services, state: state, logger: Logger.shared)
 
-        let wireframe = SubtensorConfirmWireframe(state: state)
+        let analytics = SubtensorClaimRewardsAnalytics(model: model, chainAsset: chainAsset)
+
+        let scope = ModuleSeamScope(observer: analytics)
+
+        let wireframe = SubtensorConfirmWireframeProtocolSeam(
+            SubtensorConfirmWireframe(state: state),
+            scope: scope,
+            role: .member
+        )
 
         let localizationManager = LocalizationManager.shared
 
@@ -43,13 +52,16 @@ enum SubtensorClaimRewardsViewFactory {
         )
 
         let view = SubtensorClaimRewardsViewController(
-            presenter: presenter,
+            presenter: SubtensorClaimRewardsPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: localizationManager
         )
 
+        let outputSeam = SubtensorClaimRewardsInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
         presenter.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
         dataValidationFactory.view = view
+        analytics.source = presenter
 
         return view
     }

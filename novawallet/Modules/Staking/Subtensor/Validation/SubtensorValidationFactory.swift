@@ -119,6 +119,7 @@ final class SubtensorValidationFactory {
         _ change: SubtensorQuoteChange,
         context: SubtensorQuoteValidatingContext,
         delegate: DataValidatingDelegate,
+        observer: DataValidationObserving?,
         locale: Locale
     ) {
         guard let view else {
@@ -129,7 +130,7 @@ final class SubtensorValidationFactory {
         case let .rateChange(_, new) where context.onPriceMoved != nil:
             context.onPriceMoved?(new)
         case let .rateChange(old, new):
-            context.onRateUpdateShown?()
+            observer?.didObserveValidation(.asyncOutcome(.rateUpdateShown), runner: ObjectIdentifier(delegate))
             presentable.presentRateUpdated(
                 from: view,
                 oldRate: formatRate(old, alphaDisplayInfo: context.alphaDisplayInfo, locale: locale),
@@ -141,7 +142,7 @@ final class SubtensorValidationFactory {
                 locale: locale
             )
         case .unavailable:
-            context.onLiquidityShown?()
+            observer?.didObserveValidation(.asyncOutcome(.liquidityUnavailable), runner: ObjectIdentifier(delegate))
             presentable.presentNotEnoughLiquidity(from: view, locale: locale)
         }
     }
@@ -207,7 +208,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
             presentable.presentSubnetTradesUnavailable(view, locale: locale)
         }, preservesCondition: {
             !tradesUnavailable
-        })
+        }).identified(as: .tradesAvailable)
     }
 
     func hasQuote(
@@ -222,7 +223,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
             presentable.presentNotEnoughLiquidity(from: view, locale: locale)
         }, preservesCondition: {
             quote != nil
-        })
+        }).identified(as: .quoteAvailable)
     }
 
     func passesRealtimeQuote(
@@ -232,12 +233,12 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
         var change: SubtensorQuoteChange?
 
         return AsyncWarningConditionViolation(
-            onWarning: { [weak self] delegate in
+            onWarning: { [weak self, weak observer = DataValidationScope.currentObserver] delegate in
                 guard let self, let context, let change else {
                     return
                 }
 
-                presentQuoteChange(change, context: context, delegate: delegate, locale: locale)
+                presentQuoteChange(change, context: context, delegate: delegate, observer: observer, locale: locale)
             },
             preservesCondition: { [weak self] callback in
                 self?.checkRealtimeQuote(context) { result in
@@ -246,7 +247,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
                     callback(result == nil)
                 }
             }
-        )
+        ).identified(as: .realtimeQuote)
     }
 
     func orderWithinSlippageTolerance(
@@ -262,7 +263,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
             }
 
             return quote.isFillable(atLimit: limitPrice)
-        })
+        }).identified(as: .slippageTolerance)
     }
 
     func priceImpactAcceptable(
@@ -290,7 +291,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
             }
 
             return !SubtensorFlowConstants.isHighPriceImpact(impact)
-        })
+        }).identified(as: .priceImpact)
     }
 
     func respectsFeeReserve(
@@ -320,7 +321,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
                 transferable: transferable,
                 networkFee: networkFee ?? 0
             )
-        })
+        }).identified(as: .feeReserve)
     }
 
     func hasMinStakeAmount(
@@ -347,7 +348,7 @@ extension SubtensorValidationFactory: SubtensorValidationFactoryProtocol {
             }
 
             return stakedAmount >= minStake + (quotedSwapFee ?? 0)
-        })
+        }).identified(as: .minStake)
     }
 
     func hotkeyIsRegistered(

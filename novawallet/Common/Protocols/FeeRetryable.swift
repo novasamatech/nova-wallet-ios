@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam(refining: AlertPresentable.self)
 protocol FeeRetryable {
     func presentFeeStatus(
         on view: ControllerBackedProtocol?,
@@ -18,7 +20,7 @@ extension FeeRetryable where Self: AlertPresentable {
             title: R.string(
                 preferredLanguages: locale.rLanguages
             ).localizable.commonRetry(),
-            handler: retryAction
+            handler: RetryAlertReporting.reporting(retryAction)
         )
 
         let title = R.string(preferredLanguages: locale.rLanguages).localizable.commonErrorGeneralTitle()

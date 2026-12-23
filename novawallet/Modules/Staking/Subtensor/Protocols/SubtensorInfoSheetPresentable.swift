@@ -1,7 +1,9 @@
 import UIKit
 import Foundation_iOS
 import UIKit_iOS
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SubtensorInfoSheetPresentable {
     func showSubtensorInfo(_ sheet: SubtensorInfoSheet, from view: ControllerBackedProtocol?)
 }

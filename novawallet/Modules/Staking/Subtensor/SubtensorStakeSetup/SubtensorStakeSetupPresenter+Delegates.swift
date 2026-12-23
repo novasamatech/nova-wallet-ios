@@ -178,7 +178,7 @@ private extension SubtensorStakeSetupPresenter {
             from: view,
             target: target,
             selectedHotkey: validatorState.validator?.hotkey,
-            analytics: SubtensorValidatorSelectAnalytics(recommendedHotkey: recommendedHotkey, abandonTracker: nil),
+            recommendedHotkey: recommendedHotkey,
             delegate: self
         )
     }
@@ -269,8 +269,7 @@ extension SubtensorStakeSetupPresenter {
                 self?.refreshPreflight()
             },
             quoteContext: createQuoteContext(),
-            isValidatorInactive: selectedValidatorItem?.isInactive == true,
-            analytics: createValidationReporter(for: target)
+            isValidatorInactive: selectedValidatorItem?.isInactive == true
         )
     }
 

@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam(refining: AlertPresentable.self)
 protocol SubtensorClaimErrorPresentable {
     func presentClaimPending(_ view: ControllerBackedProtocol, locale: Locale?)
 

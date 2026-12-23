@@ -1,5 +1,7 @@
 import UIKit
+import NovaModuleSeam
 
+@ModuleSeam
 protocol ModalAlertPresenting {
     func presentSuccessNotification(
         _ title: String,
