@@ -4,6 +4,7 @@ import Foundation_iOS
 
 final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
     private weak var networksView: SwapTokenSelectNetworksViewProtocol?
+    private weak var routesRetry: UIAlertController?
 
     func close(view: SwapTokenSelectViewProtocol?) {
         let isCoveredByAddAccountFlow = view?.controller.view.window == nil
@@ -33,8 +34,6 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
         retryAction: @escaping () -> Void,
         skipAction: @escaping () -> Void
     ) -> Bool {
-        let rootController = view?.controller.viewIfLoaded?.window?.rootViewController
-        let topControllerBefore = rootController?.topModalViewController
         let presentingView: ControllerBackedProtocol? = networksView ?? view
 
         guard
@@ -51,7 +50,27 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
             skipAction: skipAction
         )
 
-        return rootController?.topModalViewController !== topControllerBefore
+        routesRetry = controller.presentedViewController as? UIAlertController
+        return routesRetry != nil
+    }
+
+    func dismissRoutesRetry(completion: @escaping () -> Void) {
+        guard let alert = routesRetry else { return }
+
+        let dismiss = { [weak self, weak alert] in
+            guard
+                let alert, self?.routesRetry === alert,
+                alert.presentingViewController?.presentedViewController === alert,
+                alert.presentedViewController == nil, !alert.isBeingDismissed else { return }
+
+            self?.routesRetry = nil
+            alert.dismiss(animated: true, completion: completion)
+        }
+
+        let transition = alert.isBeingPresented ? alert.transitionCoordinator : nil
+        if transition?.animate(alongsideTransition: nil, completion: { _ in dismiss() }) != true {
+            dismiss()
+        }
     }
 
     func showNotAvailable(from view: SwapTokenSelectViewProtocol?, viewModel: TitleDetailsSheetViewModel) {

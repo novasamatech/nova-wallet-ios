@@ -55,6 +55,8 @@ protocol SwapTokenSelectWireframeProtocol: AlertPresentable, ErrorPresentable, C
         skipAction: @escaping () -> Void
     ) -> Bool
 
+    func dismissRoutesRetry(completion: @escaping () -> Void)
+
     func showAddAccountUnavailable(
         from view: SwapTokenSelectViewProtocol?,
         viewModel: MessageSheetViewModel<UIImage, MessageSheetNoContentViewModel>

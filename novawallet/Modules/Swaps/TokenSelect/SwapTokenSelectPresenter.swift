@@ -194,9 +194,7 @@ private extension SwapTokenSelectPresenter {
     }
 
     func complete(with result: SwapTokenSelectionResult, afterAddingAccount: Bool = false) {
-        guard !isFinished else {
-            return
-        }
+        guard !isFinished else { return }
 
         finish()
         (afterAddingAccount ? accountAddedCompletion : completion)(result)
@@ -289,9 +287,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
     }
 
     func close() {
-        guard !isFinished else {
-            return
-        }
+        guard !isFinished else { return }
 
         finish()
     }
@@ -310,6 +306,13 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         routeChains = chains
         swappable = nil
         knownIncompatible = routeUniverse.flatMap { knownIncompatible?.intersection($0) }
+
+        if isRoutesRetryShown, routeUniverse?.isEmpty == false {
+            isRoutesRetryShown = false
+            wireframe.dismissRoutesRetry { [weak self] in
+                self?.interactor.enableRouteFailureReporting()
+            }
+        }
 
         if let pendingChainAssetId, routeUniverse?.contains(pendingChainAssetId) != true {
             self.pendingChainAssetId = nil
@@ -331,9 +334,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
     }
 
     func didReceive(exchangerRefusal: ExchangerRegionRefusal?) {
-        guard self.exchangerRefusal != exchangerRefusal else {
-            return
-        }
+        guard self.exchangerRefusal != exchangerRefusal else { return }
 
         self.exchangerRefusal = exchangerRefusal
         rebuildList()
@@ -380,9 +381,7 @@ extension SwapTokenSelectPresenter: SchedulerDelegate {
 
 extension SwapTokenSelectPresenter: Localizable {
     func applyLocalization() {
-        guard view?.isSetup == true else {
-            return
-        }
+        guard view?.isSetup == true else { return }
 
         provideTitle()
         provideList()
