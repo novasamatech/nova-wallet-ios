@@ -15,7 +15,7 @@ final class SwapTokenSelectInteractor {
     private let universeCallStore = CancellableCallStore()
     private let swappableCallStore = CancellableCallStore()
     private var canReportRouteFailure = false
-    private var lastRouteFailure: AssetExchangeRouteLoadFailure?
+    private var lastRouteFailure: Error?
     private var hasReportedRoutesFailure = false
     private var hasRetriedVisibility = false
 
@@ -162,16 +162,20 @@ private extension SwapTokenSelectInteractor {
 
         hasReportedRoutesFailure = true
 
-        if let failure = error as? AssetExchangeRouteLoadFailure {
-            guard failure !== lastRouteFailure else { return }
-
-            lastRouteFailure = failure
-            if canReportRouteFailure {
-                presenter?.didReceive(error: .routes(failure.cause))
-            }
-        } else {
-            presenter?.didReceive(error: .routes(error))
+        if let failure = error as? AssetExchangeRouteLoadFailure,
+           failure === (lastRouteFailure as? AssetExchangeRouteLoadFailure) {
+            return
         }
+
+        lastRouteFailure = error
+        if canReportRouteFailure {
+            deliverRouteFailure(error)
+        }
+    }
+
+    func deliverRouteFailure(_ error: Error) {
+        let cause = (error as? AssetExchangeRouteLoadFailure)?.cause ?? error
+        canReportRouteFailure = presenter?.didReceive(error: .routes(cause)) == true
     }
 }
 
@@ -191,12 +195,12 @@ extension SwapTokenSelectInteractor: SwapTokenSelectInteractorInputProtocol {
 
         canReportRouteFailure = true
         if let lastRouteFailure {
-            presenter?.didReceive(error: .routes(lastRouteFailure.cause))
+            deliverRouteFailure(lastRouteFailure)
         }
     }
 
     func refreshRoutes() {
-        if lastRouteFailure != nil {
+        if lastRouteFailure is AssetExchangeRouteLoadFailure {
             assetExchangeService?.retryFailedExchanges()
         } else {
             fetchRoutes()

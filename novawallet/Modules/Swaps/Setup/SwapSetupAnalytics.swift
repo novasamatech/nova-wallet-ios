@@ -5,6 +5,7 @@ import NovaModuleSeam
 protocol SwapSetupAnalyticsSource: AnyObject {
     var isAnotherTabSelected: Bool { get }
     var isFormFrontmost: Bool { get }
+    var awaitedPayAssetId: ChainAssetId? { get }
     var quote: AssetExchangeQuote? { get }
     var quoteArgs: AssetConversion.QuoteArgs? { get }
     var quoteResult: Result<AssetExchangeQuote, Error>? { get }
@@ -13,6 +14,7 @@ protocol SwapSetupAnalyticsSource: AnyObject {
 
 extension SwapSetupPresenter: SwapSetupAnalyticsSource {
     var isFormFrontmost: Bool { view?.isFrontmost == true }
+    var awaitedPayAssetId: ChainAssetId? { maxBalanceRequote.awaitedPayAssetId }
 
     var isAnotherTabSelected: Bool {
         guard let tabBar = view?.controller.tabBarController else { return false }
@@ -161,9 +163,11 @@ extension SwapSetupAnalytics: SwapBaseInteractorInputProtocolObserver {
 extension SwapSetupAnalytics: SwapBaseInteractorOutputProtocolObserver {
     func observe(_ call: SwapBaseInteractorOutputProtocolCall, phase: ModuleSeamPhase) {
         switch call {
-        case .didReceiveBalance, .didReceiveCollateralLimit:
-            // Keep the first Max request when it was waiting for a balance.
-            isRefreshing = phase == .will && source?.quoteArgs != nil
+        case let .didReceiveBalance(balance, assetId):
+            // Only the first balance awaited by a Max tap continues the user's request.
+            isRefreshing = phase == .will && (balance == nil || source?.awaitedPayAssetId != assetId)
+        case .didReceiveCollateralLimit, .didReceiveBaseError(.collateralLimit):
+            isRefreshing = phase == .will
         case let .didReceiveBaseError(.quote(error, args)):
             // A no-route response can synchronously start a deferred recovery.
             isRefreshing = phase == .will

@@ -3,6 +3,62 @@ import NovaAnalytics
 import NovaModuleSeam
 import Operation_iOS
 
+// Settlement and deposit monitoring finish independently. Only the analytics callback waits.
+final class ExchangerOrderOutcomes {
+    static let shared = ExchangerOrderOutcomes()
+
+    private enum State {
+        case signing
+        case resolved(ExchangerLocalPhase)
+        case waiting((ExchangerLocalPhase) -> Void)
+    }
+
+    private let lock = NSLock()
+    private var deposits: [UUID: State] = [:]
+
+    func begin(_ id: UUID) {
+        lock.withLock { deposits[id] = .signing }
+    }
+
+    func resolve(_ id: UUID, phase: ExchangerLocalPhase) {
+        let callback: ((ExchangerLocalPhase) -> Void)? = lock.withLock {
+            switch deposits[id] {
+            case let .waiting(callback):
+                deposits[id] = nil
+                return callback
+            case .signing:
+                deposits[id] = .resolved(phase)
+            case .resolved, nil:
+                break
+            }
+
+            return nil
+        }
+
+        callback?(phase)
+    }
+
+    func settle(_ id: UUID, persisted: ExchangerLocalPhase, completion: @escaping (ExchangerLocalPhase) -> Void) {
+        let phase: ExchangerLocalPhase? = lock.withLock {
+            switch deposits[id] {
+            case .signing:
+                deposits[id] = .waiting(completion)
+                return nil
+            case .waiting:
+                return nil
+            case let .resolved(phase):
+                deposits[id] = nil
+                return phase
+            case nil:
+                // After a restart there is no live execution to report a signing failure.
+                return persisted
+            }
+        }
+
+        if let phase { completion(phase) }
+    }
+}
+
 final class ExchangerOrderAnalytics: AnalyticsTracking {
     struct Swap {
         let pay: AnalyticsChainAssetContent
@@ -10,11 +66,20 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
         let amountBucket: AmountBucket
     }
 
+    private let recordId: UUID
+    private let outcomes: ExchangerOrderOutcomes
     private var registeredPhase: ExchangerLocalPhase?
     let swap: Swap?
     let routeKind: SwapRouteKind
 
-    init(record: SwapHistoryRecord, payChainAsset: ChainAsset?, receiveChainAsset: ChainAsset?) {
+    init(
+        record: SwapHistoryRecord,
+        payChainAsset: ChainAsset?,
+        receiveChainAsset: ChainAsset?,
+        outcomes: ExchangerOrderOutcomes = .shared
+    ) {
+        self.outcomes = outcomes
+        recordId = record.localId
         routeKind = record.routeKind.analyticsRouteKind
 
         guard
@@ -28,6 +93,12 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
         swap = Swap(pay: pay, receive: receive, amountBucket: amountBucket)
     }
 
+    deinit {
+        if registeredPhase == .depositSigning {
+            outcomes.resolve(recordId, phase: .depositSigning)
+        }
+    }
+
     var orderCreatedEvent: AnalyticsEvent? {
         createSwapEvent(AnalyticsEvent.swapExchangerOrderCreated)
     }
@@ -36,9 +107,9 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
         createSwapEvent(AnalyticsEvent.swapExchangerDepositSent)
     }
 
-    func createFinalEvents(for order: ExchangerOrderRecord) -> [AnalyticsEvent] {
+    func deliverFinalEvents(for order: ExchangerOrderRecord, send: @escaping ([AnalyticsEvent]) -> Void) {
         guard let status = SwapExchangerOrderStatus(rawValue: order.state.rawValue) else {
-            return []
+            return
         }
 
         let duration = order.tracked.analyticsDuration
@@ -56,16 +127,13 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
             )
         }
 
-        // Execution owns signing failures, including an expiry while the signer is open.
-        let depositObserved = order.hasDepositEvidence || status == .completed || status == .refunded
-        let reportsSwapResult = order.localPhase == .handedOff ||
-            (order.localPhase == .depositSigning && depositObserved)
+        let swapResult = createSwapResultEvent(for: status, duration: duration)
 
-        guard reportsSwapResult else {
-            return [finalEvent].compactMap { $0 }
+        outcomes.settle(recordId, persisted: order.localPhase) { phase in
+            // A rejected deposit reports its failure through SwapExecutionAnalytics.
+            let result = phase == .depositFailed ? nil : swapResult
+            send([finalEvent, result].compactMap { $0 })
         }
-
-        return [finalEvent, createSwapResultEvent(for: status, duration: duration)].compactMap { $0 }
     }
 }
 
@@ -125,13 +193,20 @@ extension ExchangerExecutionContext {
 
 extension ExchangerOrderAnalytics: ExchangerOrderRegisteringObserver {
     func observe(_ call: ExchangerOrderRegisteringCall, phase: ModuleSeamPhase) {
-        guard phase == .did, case let .register(record) = call, let order = record.order else { return }
+        guard case let .register(record) = call, let order = record.order else { return }
 
-        // The first registration is the saved order, even when verification rejected its deposit.
+        if phase == .will {
+            if registeredPhase == nil, order.localPhase == .depositSigning {
+                outcomes.begin(recordId)
+            }
+            return
+        }
+
         if registeredPhase == nil {
             trackAnalytics(orderCreatedEvent)
-        } else if registeredPhase == .depositSigning, order.localPhase == .handedOff {
-            trackAnalytics(depositSentEvent)
+        } else if registeredPhase == .depositSigning, order.localPhase != .depositSigning {
+            if order.localPhase == .handedOff { trackAnalytics(depositSentEvent) }
+            outcomes.resolve(recordId, phase: order.localPhase)
         }
 
         registeredPhase = order.localPhase
@@ -183,7 +258,9 @@ final class ExchangerSettlementAnalytics: AnalyticsTracking, ExchangerOrderSettl
             let analytics = (try? result.get())
                 ?? ExchangerOrderAnalytics(record: record, payChainAsset: nil, receiveChainAsset: nil)
 
-            analytics.createFinalEvents(for: order).forEach { self.trackAnalytics($0) }
+            analytics.deliverFinalEvents(for: order) { events in
+                events.forEach { self.trackAnalytics($0) }
+            }
         }
     }
 }

@@ -37,6 +37,13 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
         let topControllerBefore = rootController?.topModalViewController
         let presentingView: ControllerBackedProtocol? = networksView ?? view
 
+        guard
+            let controller = presentingView?.controller,
+            controller.viewIfLoaded?.window != nil,
+            controller.presentedViewController == nil,
+            !controller.isBeingDismissed,
+            !controller.isBeingPresented else { return false }
+
         presentRequestStatus(
             on: presentingView,
             locale: locale,

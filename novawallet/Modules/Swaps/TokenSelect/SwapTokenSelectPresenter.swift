@@ -248,7 +248,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
         interactor.setup()
     }
 
-    func didAppear() {
+    func didBecomeFrontmost() {
         interactor.enableRouteFailureReporting()
     }
 
@@ -345,14 +345,12 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         rebuildList()
     }
 
-    func didReceive(error: SwapTokenSelectError) {
+    func didReceive(error: SwapTokenSelectError) -> Bool {
+        guard !isFinished, !isRoutesRetryShown else { return true }
+
         logger.error("Token select error: \(error)")
-
         needsRoutesRefresh = true
-
         clearPendingSelection()
-
-        guard !isRoutesRetryShown else { return }
 
         isRoutesRetryShown = wireframe.presentRoutesRetry(
             on: view,
@@ -364,6 +362,9 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
                 self?.isRoutesRetryShown = false
             }
         )
+
+        if !isRoutesRetryShown { view?.notifyWhenFrontmost() }
+        return isRoutesRetryShown
     }
 }
 

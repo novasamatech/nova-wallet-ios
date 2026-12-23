@@ -18,7 +18,7 @@ final class SwapsTabHostViewController: UIViewController {
     weak var swapSetupModule: SwapSetupModuleInputProtocol?
 
     private var contentController: UIViewController?
-    private weak var currentVisit: SwapSetupVisit?
+    private var currentVisit: (walletId: MetaAccountModel.Id?, visit: SwapSetupVisit)?
     private var needsRebuild = true
 
     init(
@@ -69,7 +69,7 @@ final class SwapsTabHostViewController: UIViewController {
 
     func resetForm(prefilledWith initState: SwapSetupInitState?, visit: SwapSetupVisit) {
         needsRebuild = false
-        currentVisit = visit
+        currentVisit = (walletSettings.value?.metaId, visit)
         prefillResolver.cancel()
 
         if let initState {
@@ -83,12 +83,12 @@ final class SwapsTabHostViewController: UIViewController {
 // MARK: Private
 
 private extension SwapsTabHostViewController {
-    func rebuildIfNeeded(continuing visit: SwapSetupVisit? = nil) {
+    func rebuildIfNeeded() {
         guard needsRebuild else {
             return
         }
 
-        resetForm(prefilledWith: nil, visit: visit ?? .init(source: .swapsTab))
+        resetForm(prefilledWith: nil, visit: currentVisit?.visit ?? .init(source: .swapsTab))
     }
 
     func resolveAndInstallForm(visit: SwapSetupVisit) {
@@ -147,9 +147,10 @@ extension SwapsTabHostViewController: EventVisitorProtocol {
             return
         }
 
-        // Adding a chain account can notify the host before the picker completes.
-        let sameWallet = swapSetupModule?.selectedWallet.metaId == walletSettings.value?.metaId
-        let visit = sameWallet ? currentVisit : nil
+        // A full-screen child may add an account while the form is offscreen.
+        if currentVisit?.walletId != walletSettings.value?.metaId {
+            currentVisit = nil
+        }
 
         needsRebuild = true
         prefillResolver.cancel()
@@ -158,7 +159,7 @@ extension SwapsTabHostViewController: EventVisitorProtocol {
         installPlaceholder()
 
         if viewIfLoaded?.window != nil {
-            rebuildIfNeeded(continuing: visit)
+            rebuildIfNeeded()
         }
     }
 }

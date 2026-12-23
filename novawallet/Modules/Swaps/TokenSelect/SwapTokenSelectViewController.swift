@@ -13,6 +13,7 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
     private var listSignature: [String]?
     private var chipsSignature: [String]?
     private var emptyStateText: String?
+    private var frontmostCheck: Timer?
 
     init(presenter: SwapTokenSelectPresenterProtocol, localizationManager: LocalizationManagerProtocol) {
         self.presenter = presenter
@@ -49,12 +50,14 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        presenter.didAppear()
+        stopFrontmostCheck()
+        presenter.didBecomeFrontmost()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 
+        stopFrontmostCheck()
         clearKeyboardHandler()
     }
 }
@@ -62,6 +65,11 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
 // MARK: Private
 
 private extension SwapTokenSelectViewController {
+    func stopFrontmostCheck() {
+        frontmostCheck?.invalidate()
+        frontmostCheck = nil
+    }
+
     func setupTableView() {
         rootView.tableView.registerClassForCell(SwapTokenSelectTokenCell.self)
         rootView.tableView.registerClassForCell(SwapTokenSelectSkeletonCell.self)
@@ -165,6 +173,23 @@ extension SwapTokenSelectViewController: SwapTokenSelectViewProtocol {
         case let .sections(sections):
             apply(emptyStateText: nil)
             apply(sections: sections)
+        }
+    }
+
+    func notifyWhenFrontmost() {
+        // Custom sheets can dismiss without another viewDidAppear on the picker.
+        guard frontmostCheck == nil, viewIfLoaded?.window != nil else { return }
+
+        frontmostCheck = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+
+            guard presentedViewController == nil, transitionCoordinator == nil else { return }
+
+            stopFrontmostCheck()
+            presenter.didBecomeFrontmost()
         }
     }
 

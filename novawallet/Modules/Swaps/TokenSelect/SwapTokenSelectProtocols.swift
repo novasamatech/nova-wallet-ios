@@ -6,12 +6,13 @@ protocol SwapTokenSelectViewProtocol: ControllerBackedProtocol {
     func didReceive(chips: [SwapTokenSelectChipViewModel])
     func didReceive(list: SwapTokenSelectListViewModel)
     func didCompleteNetworkSelection()
+    func notifyWhenFrontmost()
 }
 
 @ModuleSeam
 protocol SwapTokenSelectPresenterProtocol: AnyObject {
     func setup()
-    func didAppear()
+    func didBecomeFrontmost()
     func search(query: String)
     func selectChip(_ kind: SwapTokenSelectChipViewModel.Kind)
     func selectToken(with chainAssetId: ChainAssetId)
@@ -34,7 +35,7 @@ protocol SwapTokenSelectInteractorOutputProtocol: AnyObject {
     func didReceive(swappable: Set<ChainAssetId>)
     func didReceive(exchangerRefusal: ExchangerRegionRefusal?)
     func didReceive(savedNetworks: [ChainModel.Id])
-    func didReceive(error: SwapTokenSelectError)
+    func didReceive(error: SwapTokenSelectError) -> Bool
 }
 
 protocol SwapTokenSelectWireframeProtocol: AlertPresentable, ErrorPresentable, CommonRetryable,
