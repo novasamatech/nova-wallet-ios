@@ -7,3 +7,9 @@ struct SwapExecutionModel {
     let quote: AssetExchangeQuote
     let fee: AssetExchangeFee
 }
+
+extension SwapExecutionModel {
+    func totalFeeInFeeAsset(priceStore: AssetExchangePriceStoring) -> Balance {
+        fee.totalInFeeAsset(feeAsset, matching: quote.metaOperations, priceStore: priceStore)
+    }
+}

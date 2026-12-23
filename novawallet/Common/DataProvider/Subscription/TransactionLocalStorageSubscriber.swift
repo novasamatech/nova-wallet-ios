@@ -9,52 +9,71 @@ protocol TransactionLocalStorageSubscriber: AnyObject {
     func subscribeToTransaction(
         for txId: String,
         chainId: ChainModel.Id
-    ) -> StreamableProvider<TransactionHistoryItem>
+    ) -> TransactionLocalSubscription
 }
 
 extension TransactionLocalStorageSubscriber {
     func subscribeToTransaction(
         for txId: String,
         chainId: ChainModel.Id
-    ) -> StreamableProvider<TransactionHistoryItem> {
-        let provider = transactionLocalSubscriptionFactory.getTransactionsProviderById(
-            txId,
-            chainId: chainId
+    ) -> TransactionLocalSubscription {
+        transactionLocalSubscriptionFactory.createTransactionSubscription(
+            for: txId,
+            chainId: chainId,
+            handler: transactionLocalSubscriptionHandler
         )
-
-        let updateClosure = { [weak self] (changes: [DataProviderChange<TransactionHistoryItem>]) in
-            self?.transactionLocalSubscriptionHandler.handleTransactions(
-                result: .success(changes)
-            )
-            return
-        }
-
-        let failureClosure = { [weak self] (error: Error) in
-            self?.transactionLocalSubscriptionHandler.handleTransactions(
-                result: .failure(error)
-            )
-            return
-        }
-
-        let options = StreamableProviderObserverOptions(
-            alwaysNotifyOnRefresh: false,
-            waitsInProgressSyncOnAdd: false,
-            initialSize: 0,
-            refreshWhenEmpty: true
-        )
-
-        provider.addObserver(
-            self,
-            deliverOn: .main,
-            executing: updateClosure,
-            failing: failureClosure,
-            options: options
-        )
-
-        return provider
     }
 }
 
 extension TransactionLocalStorageSubscriber where Self: TransactionLocalSubscriptionHandler {
     var transactionLocalSubscriptionHandler: TransactionLocalSubscriptionHandler { self }
+}
+
+final class TransactionLocalSubscription {
+    private let observable: CoreDataContextObservable<TransactionHistoryItem, CDTransactionItem>
+    private let snapshotStore = CancellableCallStore()
+    private weak var handler: TransactionLocalSubscriptionHandler?
+
+    init(
+        observable: CoreDataContextObservable<TransactionHistoryItem, CDTransactionItem>,
+        snapshot: BaseOperation<[TransactionHistoryItem]>,
+        operationQueue: OperationQueue,
+        handler: TransactionLocalSubscriptionHandler
+    ) {
+        self.observable = observable
+        self.handler = handler
+
+        // Register before reading. Both callbacks run on main, and a save carries the entire row,
+        // so we can discard the snapshot even if its completion is already queued.
+        observable.addObserver(self, deliverOn: .main) { [weak self] changes in
+            self?.snapshotStore.clear()
+            self?.handler?.handleTransactions(result: .success(changes))
+        }
+
+        observable.start { [weak self] error in
+            DispatchQueue.main.async {
+                if let error {
+                    self?.handler?.handleTransactions(result: .failure(error))
+                } else {
+                    self?.fetchSnapshot(snapshot, in: operationQueue)
+                }
+            }
+        }
+    }
+}
+
+private extension TransactionLocalSubscription {
+    func fetchSnapshot(_ snapshot: BaseOperation<[TransactionHistoryItem]>, in queue: OperationQueue) {
+        execute(
+            operation: snapshot,
+            inOperationQueue: queue,
+            backingCallIn: snapshotStore,
+            runningCallbackIn: .main
+        ) { [weak self] result in
+            let changes = result.map { items in
+                items.map { DataProviderChange.insert(newItem: $0) }
+            }
+            self?.handler?.handleTransactions(result: changes)
+        }
+    }
 }

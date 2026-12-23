@@ -23,10 +23,28 @@ final class SwapAmountInput: BackgroundedContentControl {
         numberOfLines: 1
     )
 
-    let spacing: CGFloat = 4
+    let placeholderLabel: UILabel = .create {
+        $0.font = .title2
+        $0.textColor = R.color.colorHintText()
+        $0.textAlignment = .right
+        $0.text = "0"
+        $0.isHidden = true
+    }
+
+    let approximationLabel: UILabel = .create {
+        $0.font = .title2
+        $0.textColor = R.color.colorTextPrimary()
+        $0.text = String().approximatelyEqual()
+        $0.isHidden = true
+    }
+
+    var skeletonView: SkrullableView?
+
+    private(set) var isLoading: Bool = false
+    private(set) var isApproximate: Bool = false
 
     override var intrinsicContentSize: CGSize {
-        let contentHeight = textField.intrinsicContentSize.height + spacing + priceLabel.intrinsicContentSize.height
+        let contentHeight = Constants.amountHeight + Constants.spacing + Constants.priceHeight
 
         let height = contentInsets.top + contentHeight + contentInsets.bottom
 
@@ -59,49 +77,129 @@ final class SwapAmountInput: BackgroundedContentControl {
         contentView?.frame = bounds
 
         layoutContent()
+
+        if isLoading {
+            updateLoadingState()
+            skeletonView?.restartSkrulling()
+        }
     }
 
-    private func layoutContent() {
-        let availableWidth = bounds.width - contentInsets.left - contentInsets.right
-        let textFieldWidth = max(availableWidth, 0)
+    var isValueMasked: Bool {
+        !placeholderLabel.isHidden
+    }
 
-        let textFieldHeight: CGFloat = textField.intrinsicContentSize.height
-        let textFieldY: CGFloat
-
-        if !priceLabel.text.isNilOrEmpty {
-            textFieldY = bounds.midY - textFieldHeight + spacing
-        } else {
-            textFieldY = bounds.midY - textFieldHeight / 2
+    func setValueMasked(_ masked: Bool) {
+        guard masked != isValueMasked else {
+            return
         }
+
+        placeholderLabel.isHidden = !masked
+        updateValueVisibility()
+    }
+
+    func setApproximate(_ approximate: Bool) {
+        guard approximate != isApproximate else {
+            return
+        }
+
+        isApproximate = approximate
+        updateApproximationVisibility()
+        setNeedsLayout()
+    }
+
+    func setLoading(_ loading: Bool) {
+        guard loading != isLoading else {
+            return
+        }
+
+        if loading {
+            startLoadingIfNeeded()
+        } else {
+            stopLoadingIfNeeded()
+        }
+    }
+}
+
+// MARK: Private
+
+private extension SwapAmountInput {
+    func updateValueVisibility() {
+        let alpha: CGFloat = isValueMasked || isLoading ? 0 : 1
+
+        textField.alpha = alpha
+        priceLabel.alpha = alpha
+        approximationLabel.alpha = alpha
+    }
+
+    func updateApproximationVisibility() {
+        approximationLabel.isHidden = !isApproximate || textField.isEditing || (textField.text ?? "").isEmpty
+    }
+
+    var approximationWidth: CGFloat {
+        approximationLabel.isHidden ? 0 : approximationLabel.intrinsicContentSize.width
+    }
+
+    func layoutApproximation() {
+        let textWidth = (textField.text ?? "").size(withAttributes: [.font: UIFont.title2]).width
+        let visibleTextWidth = min(textWidth, textField.frame.width)
+        let labelWidth = approximationLabel.intrinsicContentSize.width
+
+        approximationLabel.frame = CGRect(
+            x: textField.frame.maxX - visibleTextWidth - labelWidth,
+            y: textField.frame.minY,
+            width: labelWidth,
+            height: Constants.amountHeight
+        )
+    }
+
+    func layoutContent() {
+        let availableWidth = max(bounds.width - contentInsets.left - contentInsets.right, 0)
+
+        let contentHeight = priceLabel.text.isNilOrEmpty
+            ? Constants.amountHeight
+            : Constants.amountHeight + Constants.spacing + Constants.priceHeight
+
+        let textFieldWidth = max(availableWidth - approximationWidth, 0)
 
         textField.frame = CGRect(
             x: bounds.maxX - contentInsets.right - textFieldWidth,
-            y: textFieldY,
+            y: bounds.midY - contentHeight / 2,
             width: textFieldWidth,
-            height: textFieldHeight
+            height: Constants.amountHeight
         )
 
         priceLabel.frame = CGRect(
-            x: bounds.maxX - contentInsets.right - textFieldWidth,
-            y: textField.frame.maxY,
-            width: textFieldWidth,
-            height: priceLabel.intrinsicContentSize.height
+            x: bounds.maxX - contentInsets.right - availableWidth,
+            y: textField.frame.maxY + Constants.spacing,
+            width: availableWidth,
+            height: Constants.priceHeight
         )
+
+        placeholderLabel.frame = CGRect(
+            x: bounds.maxX - contentInsets.right - availableWidth,
+            y: bounds.midY - Constants.amountHeight / 2,
+            width: availableWidth,
+            height: Constants.amountHeight
+        )
+
+        layoutApproximation()
     }
 
-    private func configure() {
+    func configure() {
         backgroundColor = UIColor.clear
 
         configureContentViewIfNeeded()
         configureLocalHandlers()
     }
 
-    private func configureLocalHandlers() {
+    func configureLocalHandlers() {
         addTarget(self, action: #selector(actionTouchUpInside), for: .touchUpInside)
+        textField.addTarget(self, action: #selector(actionEditingStateChanged), for: .editingDidBegin)
+        textField.addTarget(self, action: #selector(actionEditingStateChanged), for: .editingDidEnd)
         textField.delegate = self
     }
 
-    private func configureContentViewIfNeeded() {
+    func configureContentViewIfNeeded() {
         if contentView == nil {
             let contentView = UIView()
             contentView.backgroundColor = .clear
@@ -111,12 +209,65 @@ final class SwapAmountInput: BackgroundedContentControl {
 
         contentView?.addSubview(priceLabel)
         contentView?.addSubview(textField)
+        contentView?.addSubview(placeholderLabel)
+        contentView?.addSubview(approximationLabel)
     }
 
-    @objc private func actionTouchUpInside() {
+    @objc func actionTouchUpInside() {
         textField.becomeFirstResponder()
     }
+
+    @objc func actionEditingStateChanged() {
+        updateApproximationVisibility()
+        setNeedsLayout()
+    }
 }
+
+// MARK: SkeletonableView
+
+extension SwapAmountInput: SkeletonableView {
+    var skeletonSuperview: UIView {
+        self
+    }
+
+    var hidingViews: [UIView] {
+        [textField, priceLabel]
+    }
+
+    func createSkeletons(for spaceSize: CGSize) -> [Skeletonable] {
+        let amountOffset = CGPoint(
+            x: spaceSize.width - contentInsets.right - Constants.amountSkeletonSize.width,
+            y: spaceSize.height / 2 - Constants.skeletonsHeight / 2
+        )
+
+        let priceOffset = CGPoint(
+            x: spaceSize.width - contentInsets.right - Constants.priceSkeletonSize.width,
+            y: amountOffset.y + Constants.amountSkeletonSize.height + Constants.skeletonsSpacing
+        )
+
+        return [amountOffset, priceOffset].enumerated().map { index, offset in
+            SingleSkeleton.createRow(
+                on: self,
+                containerView: self,
+                spaceSize: spaceSize,
+                offset: offset,
+                size: index == 0 ? Constants.amountSkeletonSize : Constants.priceSkeletonSize
+            )
+        }
+    }
+
+    func didStartSkeleton() {
+        isLoading = true
+        updateValueVisibility()
+    }
+
+    func didStopSkeleton() {
+        isLoading = false
+        updateValueVisibility()
+    }
+}
+
+// MARK: UITextFieldDelegate
 
 extension SwapAmountInput: UITextFieldDelegate {
     func textField(
@@ -128,9 +279,13 @@ extension SwapAmountInput: UITextFieldDelegate {
     }
 }
 
+// MARK: AmountInputViewModelObserver
+
 extension SwapAmountInput: AmountInputViewModelObserver {
     func amountInputDidChange() {
         textField.text = inputViewModel?.displayAmount
+        updateApproximationVisibility()
+        setNeedsLayout()
 
         if textField.isEditing {
             sendActions(for: .editingChanged)
@@ -145,46 +300,27 @@ extension SwapAmountInput {
 
         self.inputViewModel = inputViewModel
         textField.text = inputViewModel.displayAmount
+        updateApproximationVisibility()
+        setNeedsLayout()
     }
 
     func bind(priceViewModel: String?) {
         priceLabel.text = priceViewModel
         setNeedsLayout()
     }
+}
 
-    func bind(priceDifferenceViewModel: SwapPriceDifferenceViewModel?) {
-        let priceString = NSMutableAttributedString()
-        if let price = priceDifferenceViewModel?.price {
-            priceString.append(.init(
-                string: price,
-                attributes: [
-                    .font: UIFont.regularFootnote,
-                    .foregroundColor: R.color.colorTextSecondary()!
-                ]
-            ))
-        }
-        if let difference = priceDifferenceViewModel?.difference {
-            priceString.append(.init(
-                string: " " + difference.details,
-                attributes: [
-                    .font: UIFont.regularFootnote,
-                    .foregroundColor: color(for: difference.attention)
-                ]
-            ))
-        }
+private extension SwapAmountInput {
+    enum Constants {
+        static let amountHeight: CGFloat = 28
+        static let priceHeight: CGFloat = 18
+        static let spacing: CGFloat = 2
+        static let amountSkeletonSize = CGSize(width: 96, height: 20)
+        static let priceSkeletonSize = CGSize(width: 64, height: 12)
+        static let skeletonsSpacing: CGFloat = 8
 
-        priceLabel.attributedText = priceString
-        setNeedsLayout()
-    }
-
-    private func color(for attention: AttentionState) -> UIColor {
-        switch attention {
-        case .high:
-            return R.color.colorTextNegative()!
-        case .medium:
-            return R.color.colorTextWarning()!
-        case .low:
-            return R.color.colorTextSecondary()!
+        static var skeletonsHeight: CGFloat {
+            amountSkeletonSize.height + skeletonsSpacing + priceSkeletonSize.height
         }
     }
 }

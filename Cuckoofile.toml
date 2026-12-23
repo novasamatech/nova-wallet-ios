@@ -2,7 +2,7 @@
 
 imports = ["Foundation", "Foundation_iOS", "Keystore_iOS", "SubstrateSdk", "NovaAuth", "NovaAnalytics",]
 
-testableImports = ["novawallet"]
+testableImports = ["novawallet", "typealias novawallet.BlockNumber"]
 
 sources = [
     "novawalletTests/Mocks/TestSecretStoreManager.swift",
@@ -26,9 +26,12 @@ sources = [
     "novawallet/Common/Services/ChainRegistry/RuntimeProviderPool/CommonTypesSyncService.swift",
     "novawallet/Common/Services/ChainRegistry/RuntimeProviderPool/RuntimeProvider.swift",
     "novawallet/Common/Services/ChainRegistry/ConnectionPool/ConnectionPool.swift",
+    "novawallet/Common/Services/ChainRegistry/ConnectionPool/RpcProxy/EvmRpcProxyRouting.swift",
     "novawallet/Common/Services/ChainRegistry/SpecVersionSubscriptionFactory.swift",
     "novawallet/Common/Services/ChainRegistry/SpecVersionSubscription.swift",
     "novawallet/Common/Services/ChainRegistry/ChainRegistry.swift",
+    "novawallet/Common/Services/RemoteSubscription/Evm/EvmBalanceUpdateHandling.swift",
+    "novawallet/Common/Services/RemoteSubscription/Evm/EvmBalanceUpdateServiceFactory.swift",
     "novawallet/Common/Services/RemoteSubscription/Substrate/CrowdloanRemoteSubscriptionService.swift",
     "novawallet/Common/Services/RemoteSubscription/Substrate/StakingRemoteSubscriptionService.swift",
     "novawallet/Common/Services/RemoteSubscription/Substrate/StakingAccountUpdatingService.swift",
@@ -131,6 +134,8 @@ sources = [
     "novawallet/Common/DataProvider/GiftsLocalSubscriptionFactory.swift",
     "novawallet/Common/Services/AssetExchange/AssetsExchangeGraph.swift",
     "novawallet/Common/Services/ExtrinsicService/Substrate/FeeManaging/FeeViaSwap/Hydra/HydraFeeOraclePriceFactory.swift",
+    "novawallet/Common/Services/AssetExchange/HydraExchange/AavePool/HydraAaveTradeExecutorFactory.swift",
+    "novawallet/Common/Services/AssetExchange/HydraExchange/AavePool/HydraAaveReservesDiscoveryFactoryProtocol.swift",
     "novawallet/Common/LegalConsent/LegalConsentRepositoryProtocols.swift",
     "Packages/NovaAnalytics/Sources/NovaAnalytics/AnalyticsProtocols.swift",
     "novawallet/Common/Substrate/Operations/SubtensorApi/SubtensorApiOperationFactory.swift",
@@ -147,7 +152,22 @@ sources = [
     "novawallet/Modules/Staking/Subtensor/Services/MevShield/MevShieldSealer.swift",
     "novawallet/Modules/Staking/Subtensor/Services/MevShield/SubtensorShieldFundsOperationFactory.swift",
     "novawallet/Common/Services/ExtrinsicService/Substrate/ExtrinsicStatusService/ExtrinsicSubmissionMonitor.swift",
+    "novawallet/Common/Services/AssetExchange/HydraExchange/HydraExchangeHost.swift",
+    "novawallet/Common/Services/AssetExchange/HydraExchange/HydraExchangeExtrinsicParamsFactory.swift",
+    "novawallet/Common/Services/AssetExchange/AssetHubExchange/AssetHubExchangeHost.swift",
+    "novawallet/Common/Services/AssetExchange/AssetHubExchange/AssetHubExchangeExtrinsicParamsFactory.swift",
+    "novawallet/Common/Services/ExtrinsicService/Substrate/Xcm/XcmTransferService+Protocol.swift",
+    "novawallet/Common/Services/ExtrinsicService/Substrate/Xcm/XcmTransferResolutionService.swift",
+    "novawallet/Common/Services/AssetExchange/CrosschainExchange/CrosschainExchangeHost.swift",
     "Packages/NovaAuth/Sources/NovaAuth/API/NovaAuthRequest.swift",
+    "Packages/NovaAuth/Sources/NovaAuth/API/NovaAuthSocket.swift",
+    "novawallet/Common/Services/TransactionTracking/TransactionTrackingProtocols.swift",
+    "novawallet/Common/Network/Auth/NovaAuthFacade.swift",
+    "novawallet/Common/Network/Exchanger/ExchangerApiClient.swift",
+    "novawallet/Common/Services/ExchangerOrders/ExchangerOrderTrackingProtocols.swift",
+    "novawallet/Common/Services/AssetExchange/Exchanger/Execution/ExchangerDepositHosting.swift",
+    "novawallet/Common/Network/Ethereum/EthereumOperationFactory.swift",
+    "novawallet/Common/Services/ExtrinsicService/Substrate/Xcm/XcmDepositMonitoringService.swift",
 ]
 
 exclude = [

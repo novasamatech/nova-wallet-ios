@@ -6,6 +6,7 @@ protocol AssetDetailsViewProtocol: AnyObject, ControllerBackedProtocol, Containa
     func didReceive(availableOperations: AssetDetailsOperation)
     func didReceiveChartAvailable(_ available: Bool)
     func didReceive(ahmAlert: InlinableAlertView.Model?)
+    func didReceive(swapUnavailableReason: String?)
 }
 
 protocol AssetDetailsPresenterProtocol: AnyObject {
@@ -31,8 +32,10 @@ protocol AssetDetailsInteractorOutputProtocol: AnyObject {
     func didReceive(holdsChanges: [DataProviderChange<AssetHold>])
     func didReceive(externalBalanceChanges: [DataProviderChange<ExternalAssetBalance>])
     func didReceive(price: PriceData?)
+    func didReceive(selectedCurrency: Currency)
     func didReceive(error: AssetDetailsError)
     func didReceive(availableOperations: AssetDetailsOperation)
+    func didReceive(swapAvailability: AssetDetailsSwapAvailability)
     func didReceive(rampActions: [RampAction])
     func didReceive(ahmInfo: AHMFullInfo?)
 }
@@ -56,7 +59,7 @@ protocol AssetDetailsWireframeProtocol: AnyObject,
     func showNoSigning(from view: AssetDetailsViewProtocol?)
     func showLedgerNotSupport(for tokenName: String, from view: AssetDetailsViewProtocol?)
     func showLocks(from view: AssetDetailsViewProtocol?, model: AssetDetailsLocksViewModel)
-    func showSwaps(from view: AssetDetailsViewProtocol?, chainAsset: ChainAsset)
+    func showSwaps(from view: AssetDetailsViewProtocol?, initState: SwapSetupInitState)
     func dropModalFlow(
         from view: AssetDetailsViewProtocol?,
         completion: @escaping () -> Void

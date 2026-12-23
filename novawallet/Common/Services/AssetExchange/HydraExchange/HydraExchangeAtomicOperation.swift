@@ -98,15 +98,18 @@ final class HydraExchangeAtomicOperation {
 }
 
 extension HydraExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol {
-    func executeWrapper(for swapLimit: AssetExchangeSwapLimit) -> CompoundOperationWrapper<Balance> {
+    func executeWrapper(
+        for swapLimit: AssetExchangeSwapLimit,
+        hasNextOperation: Bool
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
         let paramsWrapper = createExtrinsicParamsWrapper(for: swapLimit)
 
-        let executionWrapper = OperationCombiningService<Balance>.compoundNonOptionalWrapper(
+        let executionWrapper = OperationCombiningService<AssetExchangeExecutedStep>.compoundNonOptionalWrapper(
             operationQueue: host.operationQueue
         ) {
             let params = try paramsWrapper.targetOperation.extractNoCancellableResultData()
 
-            let submittionWrapper = self.host.submissionMonitorFactory.submitAndMonitorWrapper(
+            let monitor = self.host.submissionMonitorFactory.submitAndMonitorWrapper(
                 extrinsicBuilderClosure: { builder in
                     try HydraExchangeExtrinsicConverter.addingOperation(
                         from: params,
@@ -115,8 +118,11 @@ extension HydraExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol {
                 },
                 payingIn: self.operationArgs.feeAsset,
                 signer: self.host.signingWrapper,
-                matchingEvents: HydraSwapEventsMatcher()
+                matchingEvents: HydraSwapEventsMatcher(),
+                completingOn: hasNextOperation ? .finalized : .inBlock
             )
+
+            let submittionWrapper = monitor.monitorWrapper
 
             let codingFactoryOperation = self.host.runtimeService.fetchCoderFactoryOperation()
 
@@ -155,6 +161,7 @@ extension HydraExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol {
             return submittionWrapper
                 .insertingHead(operations: [codingFactoryOperation])
                 .insertingTail(operation: monitorOperation)
+                .executedStep { monitor.submissionOperation.submittedTxHash }
         }
 
         executionWrapper.addDependency(wrapper: paramsWrapper)
@@ -203,7 +210,7 @@ extension HydraExchangeAtomicOperation: AssetExchangeAtomicOperationProtocol {
         let mappingOperation = ClosureOperation<AssetExchangeOperationFee> {
             let extrinsicFee = try feeWrapper.targetOperation.extractNoCancellableResultData()
 
-            return AssetExchangeOperationFee(extrinsicFee: extrinsicFee, args: self.operationArgs)
+            return AssetExchangeOperationFee(extrinsicFee: extrinsicFee, feeAsset: self.operationArgs.feeAsset)
         }
 
         mappingOperation.addDependency(feeWrapper.targetOperation)

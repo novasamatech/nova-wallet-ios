@@ -53,6 +53,7 @@ final class GiftClaimFactoryFacade {
             chainRegistry: chainRegistry,
             giftSecretsManager: giftSecretsManager,
             balanceQueryFactory: balanceQueryFactory,
+            evmBalanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             assetInfoFactory: assetStorageInfoFactory,
             operationQueue: operationQueue
         )
@@ -96,6 +97,8 @@ extension GiftClaimFactoryFacade {
         transactionMonitorFactory: TransactionSubmitMonitorFactoryProtocol
     ) -> EvmGiftClaimFactoryProtocol {
         EvmGiftClaimFactory(
+            coordinator: .shared,
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             claimFactory: createClaimFactory(),
             signingWrapperFactory: signingWrapperFactory,
             transactionMonitorFactory: transactionMonitorFactory,

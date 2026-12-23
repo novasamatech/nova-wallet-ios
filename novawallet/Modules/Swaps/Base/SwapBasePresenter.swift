@@ -9,9 +9,18 @@ class SwapBasePresenter {
 
     private(set) var balances: [ChainAssetId: AssetBalance] = [:]
     private(set) var accountInfoDict: [ChainModel.Id: AccountInfo] = [:]
+    var collateralLimits: [ChainAssetId: HydraAave.CollateralLimit] = [:]
 
     var payAssetBalance: AssetBalance? {
         getPayChainAsset().flatMap { balances[$0.chainAssetId] }
+    }
+
+    var payAssetCollateralLimit: HydraAave.CollateralLimit? {
+        getPayChainAsset().flatMap { collateralLimits[$0.chainAssetId] }
+    }
+
+    var isPayAssetCollateralLimitPending: Bool {
+        getPayChainAsset().map { $0.mayBackHydraAaveLoan && collateralLimits[$0.chainAssetId] == nil } ?? false
     }
 
     var feeAssetBalance: AssetBalance? {
@@ -68,7 +77,10 @@ class SwapBasePresenter {
         }
     }
 
+    private var validationId: UUID?
+
     var fee: AssetExchangeFee?
+    var maxAmountFeeModel: AssetExchangeFee?
     var quoteResult: Result<AssetExchangeQuote, Error>?
 
     var quote: AssetExchangeQuote? {
@@ -89,7 +101,7 @@ class SwapBasePresenter {
     }
 
     var netAmountOut: Balance {
-        quote?.commissionNetFlow().netFinalAmountOut ?? 0
+        quote?.netReceiveEstimate ?? 0
     }
 
     var grossAmountOut: Balance {
@@ -150,21 +162,28 @@ class SwapBasePresenter {
             slippage: getSlippage(),
             accountInfo: originAccountInfo,
             destAccountInfo: destAccountInfo,
-            destUtilityAssetExistence: destUtilityAssetBalanceExistense
+            destUtilityAssetExistence: destUtilityAssetBalanceExistense,
+            payAssetCollateralLimit: payAssetCollateralLimit,
+            maxAmountFeeModel: getMaxAmountFeeModel()
         )
     }
 
     func getMaxModel() -> SwapMaxModel {
+        getMaxModel(feeModel: fee)
+    }
+
+    func getMaxModel(feeModel: AssetExchangeFee?) -> SwapMaxModel {
         .init(
             payChainAsset: getPayChainAsset(),
             feeChainAsset: getFeeChainAsset(),
             receiveChainAsset: getReceiveChainAsset(),
             balance: payAssetBalance,
-            feeModel: fee,
+            feeModel: feeModel,
             quote: quote,
             payAssetExistense: payAssetBalanceExistense,
             receiveAssetExistense: receiveAssetBalanceExistense,
-            accountInfo: originAccountInfo
+            accountInfo: originAccountInfo,
+            payAssetCollateralLimit: payAssetCollateralLimit
         )
     }
 
@@ -192,6 +211,10 @@ class SwapBasePresenter {
 
     func getSpendingInputAmount() -> Decimal? {
         fatalError("Must be implemented by parent class")
+    }
+
+    func getMaxAmountFeeModel() -> AssetExchangeFee? {
+        maxAmountFeeModel
     }
 
     func getQuoteArgs() -> AssetConversion.QuoteArgs? {
@@ -245,6 +268,8 @@ class SwapBasePresenter {
         feeChainAssetId _: ChainAssetId?
     ) {}
 
+    func handleUnchangedFee(_: AssetExchangeFee, feeChainAssetId _: ChainAssetId?) {}
+
     func handleNewPrice(_: PriceData?, priceId _: AssetModel.PriceId) {}
 
     func handleNewBalance(_: AssetBalance?, for _: ChainAssetId) {}
@@ -252,6 +277,30 @@ class SwapBasePresenter {
     func handleNewBalanceExistense(_: AssetBalanceExistence, chainAssetId _: ChainAssetId) {}
 
     func handleNewAccountInfo(_: AccountInfo?, chainId _: ChainModel.Id) {}
+
+    func handleNewCollateralLimit(for _: ChainAssetId) {}
+
+    func canAdoptRequote(_: Result<AssetExchangeQuote, Error>) -> Bool {
+        true
+    }
+
+    func handleFailedAsyncValidation() {}
+
+    func getExchangerConfirmValidations(for _: SwapModel, locale _: Locale) -> [DataValidating] {
+        []
+    }
+
+    func handleExchangerRouteChange(
+        _ result: Result<AssetExchangeQuote, Error>,
+        for quoteArgs: AssetConversion.QuoteArgs
+    ) {
+        switch result {
+        case let .success(quote):
+            didReceive(quote: quote, for: quoteArgs)
+        case let .failure(error):
+            didReceive(baseError: .quote(error, quoteArgs))
+        }
+    }
 
     func handleBaseError(
         _ error: SwapBaseError,
@@ -264,7 +313,7 @@ class SwapBasePresenter {
 
         switch error {
         case let .quote(error, args):
-            guard shouldHandleRoute(for: args) else {
+            guard shouldHandleRoute(for: args), canAdoptRequote(.failure(error)) else {
                 return
             }
 
@@ -277,10 +326,63 @@ class SwapBasePresenter {
             wireframe.presentRequestStatus(on: view, locale: locale) {
                 interactor.retryAssetBalanceExistenseFetch(for: chainAsset)
             }
+        case let .collateralLimit(_, chainAssetId):
+            if collateralLimits[chainAssetId] == nil {
+                didReceive(collateralLimit: .unrestricted, for: chainAssetId)
+            }
+        }
+    }
+}
+
+extension SwapBasePresenter {
+    @discardableResult
+    func invalidateValidation() -> Bool {
+        let wasValidating = validationId != nil
+        validationId = nil
+        return wasValidating
+    }
+
+    private func duringValidation<Value>(_ action: @escaping (Value) -> Void) -> (Value) -> Void {
+        { [weak self, validationId] value in
+            guard let validationId, self?.validationId == validationId else {
+                return
+            }
+
+            action(value)
         }
     }
 
-    func getIntermediateEdValidation(
+    func runValidation(
+        interactor: SwapBaseInteractorInputProtocol,
+        locale: Locale,
+        notifyingOnSuccess success: @escaping (SwapModel) -> Void,
+        notifyingOnStop stop: @escaping DataValidationRunnerStopClosure,
+        notifyingOnResume resume: @escaping DataValidationRunnerResumeClosure
+    ) {
+        guard let swapModel = getSwapModel() else {
+            return
+        }
+
+        let id = UUID()
+        validationId = id
+
+        let validators = getBaseValidations(for: swapModel, interactor: interactor, locale: locale)
+
+        DataValidationRunner(validators: validators).runValidation(
+            notifyingOnSuccess: { [weak self] in
+                guard let self, validationId == id else {
+                    return
+                }
+
+                invalidateValidation()
+                success(swapModel)
+            },
+            notifyingOnStop: duringValidation(stop),
+            notifyingOnResume: duringValidation(resume)
+        )
+    }
+
+    private func getIntermediateEdValidation(
         for swapModel: SwapModel,
         interactor: SwapBaseInteractorInputProtocol,
         locale: Locale
@@ -289,13 +391,17 @@ class SwapBasePresenter {
         if let quote = swapModel.quote, quote.metaOperations.count > 1 {
             return dataValidatingFactory.passesIntermediateEDValidation(
                 params: swapModel,
-                remoteValidatingClosure: { closureParams in
+                remoteValidatingClosure: { [weak self, validationId] closureParams in
+                    guard let self, let validationId, self.validationId == validationId else {
+                        return
+                    }
+
                     interactor.requestValidatingIntermediateED(
                         for: closureParams.operations.dropLast(),
                         netFlow: quote.commissionNetFlow(),
                         slippage: swapModel.slippage,
                         direction: swapModel.quoteArgs.direction,
-                        completion: closureParams.completionClosure
+                        completion: duringValidation(notifyingFailedCheck(closureParams.completionClosure))
                     )
                 },
                 locale: locale
@@ -305,38 +411,68 @@ class SwapBasePresenter {
         }
     }
 
-    func getQuoteValidation(
+    private func getQuoteValidation(
         for swapModel: SwapModel,
         interactor: SwapBaseInteractorInputProtocol,
         locale: Locale
     ) -> DataValidating {
-        dataValidatingFactory.passesRealtimeQuoteValidation(
+        let scope = AssetExchangeQuoteScope.requoting(swapModel.quote)
+
+        return dataValidatingFactory.passesRealtimeQuoteValidation(
             params: swapModel,
-            remoteValidatingClosure: { args, completion in
+            remoteValidatingClosure: { [weak self, validationId] args, completion in
+                guard let self, let validationId, self.validationId == validationId else {
+                    return
+                }
+
                 interactor.requestValidatingQuote(
                     for: args,
-                    completion: completion
+                    scope: scope,
+                    completion: duringValidation(completion)
                 )
             },
-            onQuoteUpdate: { [weak self] quote in
+            onQuoteUpdate: duringValidation { [weak self] quote in
                 self?.quoteResult = .success(quote)
                 self?.handleNewQuote(quote, for: swapModel.quoteArgs)
+            },
+            onInvalidQuote: duringValidation { [weak self] reason in
+                guard case let .routeChanged(result) = reason else {
+                    self?.handleFailedAsyncValidation()
+                    return
+                }
+
+                self?.handleExchangerRouteChange(result, for: swapModel.quoteArgs)
             },
             locale: locale
         )
     }
 
-    func getPoolTradeLimitValidation(
+    private func getPoolTradeLimitValidation(
         for swapModel: SwapModel,
         interactor: SwapBaseInteractorInputProtocol,
         locale: Locale
     ) -> DataValidating {
-        dataValidatingFactory.noPoolTradeLimitExceeded(
+        let isValidationCurrent = { [weak self, validationId] in
+            validationId != nil && self?.validationId == validationId
+        }
+
+        return dataValidatingFactory.noPoolTradeLimitExceeded(
             params: swapModel,
+            isValidationCurrent: isValidationCurrent,
             remoteValidatingClosure: { [weak self] route, completion in
-                interactor.requestValidatingPoolTradeLimits(for: route) { check in
+                guard isValidationCurrent() else {
+                    return
+                }
+
+                interactor.requestValidatingPoolTradeLimits(for: route, slippage: swapModel.slippage) { check in
+                    guard isValidationCurrent() else {
+                        return
+                    }
+
                     if case .withinLimits = check {
                         self?.resetPoolTradeLimitCorrection()
+                    } else {
+                        self?.handleFailedAsyncValidation()
                     }
 
                     completion(check)
@@ -344,6 +480,10 @@ class SwapBasePresenter {
             },
             poolTradeLimitAction: canApplyPoolTradeLimit()
                 ? { [weak self] amount, direction in
+                    guard isValidationCurrent() else {
+                        return
+                    }
+
                     self?.applyPoolTradeLimit(amount: amount, direction: direction)
                 }
                 : nil,
@@ -351,7 +491,7 @@ class SwapBasePresenter {
         )
     }
 
-    func getBaseValidations(
+    private func getBaseValidations(
         for swapModel: SwapModel,
         interactor: SwapBaseInteractorInputProtocol,
         locale: Locale
@@ -398,6 +538,10 @@ class SwapBasePresenter {
 
         let quoteValidation = getQuoteValidation(for: swapModel, interactor: interactor, locale: locale)
 
+        if swapModel.quote?.hasExchangeOperation == true {
+            return baseValidations + getExchangerConfirmValidations(for: swapModel, locale: locale) + [quoteValidation]
+        }
+
         baseValidations.append(quoteValidation)
 
         // need to use recent quote as quote validation might change the price diff
@@ -416,7 +560,7 @@ class SwapBasePresenter {
 
 extension SwapBasePresenter: SwapBaseInteractorOutputProtocol {
     func didReceive(quote: AssetExchangeQuote, for quoteArgs: AssetConversion.QuoteArgs) {
-        guard shouldHandleRoute(for: quoteArgs) else {
+        guard shouldHandleRoute(for: quoteArgs), canAdoptRequote(.success(quote)) else {
             return
         }
 
@@ -429,6 +573,7 @@ extension SwapBasePresenter: SwapBaseInteractorOutputProtocol {
 
     func didReceive(fee: AssetExchangeFee, feeChainAssetId: ChainAssetId?) {
         guard self.fee != fee else {
+            handleUnchangedFee(fee, feeChainAssetId: feeChainAssetId)
             return
         }
 
@@ -479,5 +624,29 @@ extension SwapBasePresenter: SwapBaseInteractorOutputProtocol {
         accountInfoDict[chainId] = accountInfo
 
         handleNewAccountInfo(accountInfo, chainId: chainId)
+    }
+
+    func didReceive(collateralLimit: HydraAave.CollateralLimit, for chainAssetId: ChainAssetId) {
+        guard collateralLimits[chainAssetId] != collateralLimit else {
+            return
+        }
+
+        logger.debug("New collateral limit \(chainAssetId): \(collateralLimit)")
+
+        collateralLimits[chainAssetId] = collateralLimit
+
+        handleNewCollateralLimit(for: chainAssetId)
+    }
+}
+
+private extension SwapBasePresenter {
+    func notifyingFailedCheck(_ completion: @escaping SwapInterEDCheckClosure) -> SwapInterEDCheckClosure {
+        { [weak self] result in
+            if result != nil {
+                self?.handleFailedAsyncValidation()
+            }
+
+            completion(result)
+        }
     }
 }

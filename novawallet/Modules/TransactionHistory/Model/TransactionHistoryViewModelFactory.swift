@@ -362,17 +362,9 @@ private extension TransactionHistoryViewModelFactory {
             )
         }
 
-        return Dictionary(grouping: items, by: {
-            let eventDateTime = Date(timeIntervalSince1970: TimeInterval($0.timestamp))
-            let eventDate = calendar.date(bySettingHour: 0, minute: 0, second: 0, of: eventDateTime)!
-            return eventDate
-        }).map {
-            TransactionSectionModel(
-                title: formatHeader(date: $0.key, locale: locale),
-                date: $0.key,
-                items: $0.value.sorted(by: { $0.timestamp > $1.timestamp }).map { .transaction($0) }
-            )
-        }.compactMap { $0 }.sorted(by: { $0.date > $1.date })
+        return TransactionSectionModel.groupedByDay(items, calendar: calendar) {
+            formatHeader(date: $0, locale: locale)
+        }
     }
 }
 

@@ -37,6 +37,7 @@ struct MythosStakingSetupViewFactory {
             assetDisplayInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let presenter = MythosStakingSetupPresenter(
             interactor: interactor,

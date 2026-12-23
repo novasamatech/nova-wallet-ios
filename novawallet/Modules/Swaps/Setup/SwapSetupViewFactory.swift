@@ -6,23 +6,25 @@ import NovaAnalytics
 struct SwapSetupViewFactory {
     static func createView(
         state: SwapTokensFlowStateProtocol,
-        payChainAsset: ChainAsset,
+        initState: SwapSetupInitState,
         source: SwapSource,
-        swapCompletionClosure: SwapCompletionClosure?
+        swapCompletionClosure: SwapCompletionClosure?,
+        pushedFrom originView: ControllerBackedProtocol? = nil
     ) -> SwapSetupViewProtocol? {
-        createView(
-            state: state,
-            initState: .init(payChainAsset: payChainAsset),
-            source: source,
-            swapCompletionClosure: swapCompletionClosure
-        )
+        SwapExecutionPresentedFlowHandler(
+            flowState: state,
+            completionClosure: swapCompletionClosure,
+            originView: originView
+        ).createForm(initState: initState, source: source)
     }
 
     static func createView(
         state: SwapTokensFlowStateProtocol,
         initState: SwapSetupInitState,
         source: SwapSource,
-        swapCompletionClosure: SwapCompletionClosure?
+        placement: SwapSetupPlacement,
+        flowHandler: SwapExecutionFlowHandling,
+        inputOwner: SwapSetupModuleInputOwnerProtocol? = nil
     ) -> SwapSetupViewProtocol? {
         guard
             let currencyManager = CurrencyManager.shared,
@@ -33,27 +35,17 @@ struct SwapSetupViewFactory {
         let priceInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
         let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(priceAssetInfoFactory: priceInfoFactory)
 
-        guard let interactor = createInteractor(for: state) else { return nil }
+        let interactor = createInteractor(for: state, selectedWallet: selectedWallet, currencyManager: currencyManager)
 
-        let wireframe = SwapSetupWireframe(
-            state: state,
-            swapCompletionClosure: swapCompletionClosure
-        )
-
-        let issuesViewModelFactory = SwapIssueViewModelFactory(
-            balanceViewModelFactoryFacade: balanceViewModelFactoryFacade
-        )
+        let wireframe = createWireframe(state: state, flowHandler: flowHandler, source: source)
 
         let priceDiffModelFactory = SwapPriceDifferenceModelFactory(config: .defaultConfig)
         let percentFormatter = NumberFormatter.percentSingle.localizableResource()
 
-        let viewModelFactory = SwapsSetupViewModelFactory(
+        let viewModelFactory = createViewModelFactory(
             balanceViewModelFactoryFacade: balanceViewModelFactoryFacade,
-            priceAssetInfoFactory: priceInfoFactory,
-            issuesViewModelFactory: issuesViewModelFactory,
-            networkViewModelFactory: NetworkViewModelFactory(),
-            assetIconViewModelFactory: AssetIconViewModelFactory(),
-            priceDifferenceModelFactory: priceDiffModelFactory,
+            priceInfoFactory: priceInfoFactory,
+            priceDiffModelFactory: priceDiffModelFactory,
             percentFormatter: percentFormatter
         )
 
@@ -75,26 +67,66 @@ struct SwapSetupViewFactory {
             selectedWallet: selectedWallet,
             slippageConfig: .defaultConfig,
             source: source,
+            placement: placement,
             logger: Logger.shared
         )
 
+        guard let chartView = createChartView(for: presenter) else { return nil }
+
         let view = SwapSetupViewController(
             presenter: presenter,
+            chartViewProvider: chartView,
+            placement: placement,
             localizationManager: LocalizationManager.shared
         )
 
         presenter.view = view
         interactor.basePresenter = presenter
         dataValidatingFactory.view = view
+        inputOwner?.swapSetupModule = presenter
 
         return view
     }
 
-    private static func createInteractor(for flowState: SwapTokensFlowStateProtocol) -> SwapSetupInteractor? {
-        guard let currencyManager = CurrencyManager.shared,
-              let selectedWallet = SelectedWalletSettings.shared.value else {
-            return nil
-        }
+    private static func createWireframe(
+        state: SwapTokensFlowStateProtocol,
+        flowHandler: SwapExecutionFlowHandling,
+        source: SwapSource
+    ) -> SwapSetupWireframe {
+        SwapSetupWireframe(
+            state: state,
+            tokenSelectionFlow: SwapTokenSelectFlow(state: state, formReloader: flowHandler, source: source),
+            flowHandler: flowHandler
+        )
+    }
+
+    private static func createViewModelFactory(
+        balanceViewModelFactoryFacade: BalanceViewModelFactoryFacadeProtocol,
+        priceInfoFactory: PriceAssetInfoFactoryProtocol,
+        priceDiffModelFactory: SwapPriceDifferenceModelFactoryProtocol,
+        percentFormatter: LocalizableResource<NumberFormatter>
+    ) -> SwapsSetupViewModelFactory {
+        let issuesViewModelFactory = SwapIssueViewModelFactory(
+            balanceViewModelFactoryFacade: balanceViewModelFactoryFacade
+        )
+
+        return SwapsSetupViewModelFactory(
+            balanceViewModelFactoryFacade: balanceViewModelFactoryFacade,
+            priceAssetInfoFactory: priceInfoFactory,
+            issuesViewModelFactory: issuesViewModelFactory,
+            networkViewModelFactory: NetworkViewModelFactory(),
+            assetIconViewModelFactory: AssetIconViewModelFactory(),
+            priceDifferenceModelFactory: priceDiffModelFactory,
+            percentFormatter: percentFormatter
+        )
+    }
+
+    private static func createInteractor(
+        for flowState: SwapTokensFlowStateProtocol,
+        selectedWallet: MetaAccountModel,
+        currencyManager: CurrencyManagerProtocol
+    ) -> SwapSetupInteractor {
+        flowState.updateWallet(selectedWallet)
 
         let chainRegistry = ChainRegistryFacade.sharedRegistry
         let operationQueue = OperationManagerFacade.sharedDefaultQueue
@@ -110,6 +142,11 @@ struct SwapSetupViewFactory {
             assetStorageFactory: assetStorageFactory,
             walletLocalSubscriptionFactory: WalletLocalSubscriptionFactory.shared,
             storageRepository: SubstrateRepositoryFactory().createChainStorageItemRepository(),
+            chartSession: SwapPriceChartSession.shared,
+            historyItemsObserver: SwapHistoryItemsObserver(
+                subscriptionFactory: SwapHistorySubscriptionFactory.shared,
+                logger: Logger.shared
+            ),
             currencyManager: currencyManager,
             selectedWallet: selectedWallet,
             operationQueue: operationQueue,
@@ -117,5 +154,26 @@ struct SwapSetupViewFactory {
         )
 
         return interactor
+    }
+
+    private static func createChartView(for presenter: SwapSetupPresenter) -> AssetPriceChartCompactProviderProtocol? {
+        guard let currencyManager = CurrencyManager.shared else { return nil }
+
+        let params = AssetPriceChartViewFactory.Params(
+            asset: nil,
+            periods: [.day, .week, .month, .year, .allTime],
+            selectedPeriod: SwapPriceChartSession.shared.selectedPeriod,
+            placeholder: LocalizableResource { locale in
+                R.string(preferredLanguages: locale.rLanguages).localizable.swapsSetupChartPlaceholder()
+            },
+            locale: LocalizationManager.shared.selectedLocale,
+            currency: currencyManager.selectedCurrency
+        )
+
+        return AssetPriceChartViewFactory.createCompactView(
+            output: presenter,
+            inputOwner: presenter,
+            params: params
+        )
     }
 }

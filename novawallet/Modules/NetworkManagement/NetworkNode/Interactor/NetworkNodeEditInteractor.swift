@@ -38,16 +38,20 @@ final class NetworkNodeEditInteractor: NetworkNodeBaseInteractor {
     }
 
     override func handleConnected() {
-        guard
-            let chain = chainRegistry.getChain(for: chainId),
-            let editedNode = currentConnectingNode
-        else { return }
+        guard let editedNode = currentConnectingNode else { return }
 
         let saveOperation = repository.saveOperation(
             { [weak self] in
                 guard let self else { return [] }
 
-                return [chain.replacing(nodeToEdit, with: editedNode)]
+                guard
+                    let chain = chainRegistry.getChain(for: chainId),
+                    let updated = chain.replacingUserNode(nodeToEdit, with: editedNode)
+                else {
+                    throw CommonError.dataCorruption
+                }
+
+                return [updated]
             },
             { [] }
         )

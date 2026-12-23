@@ -9,16 +9,19 @@ protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
     func fetchAssetsOutWrapper(given assetInId: ChainAssetId?) -> CompoundOperationWrapper<Set<ChainAssetId>>
 
     func fetchQuoteWrapper(
-        for args: AssetConversion.QuoteArgs
+        for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote>
     func estimateFee(for args: AssetExchangeFeeArgs) -> CompoundOperationWrapper<AssetExchangeFee>
     func canPayFee(in asset: ChainAsset) -> CompoundOperationWrapper<Bool>
 
     func submit(
         using estimation: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance>
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func submitSingleOperationWrapper(
         using estimation: AssetExchangeFee
@@ -158,10 +161,11 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
     }
 
     func fetchQuoteWrapper(
-        for args: AssetConversion.QuoteArgs
+        for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote> {
         prepareWrapper { operationFactory in
-            operationFactory.createQuoteWrapper(args: args)
+            operationFactory.createQuoteWrapper(args: args, scope: scope)
         }
     }
 
@@ -171,14 +175,18 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
     func submit(
         using estimation: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance> {
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         prepareWrapper {
             $0.createExecutionWrapper(
                 for: estimation,
+                networkFee: networkFee,
+                runSwapRecordId: runSwapRecordId,
                 notifyingIn: queue,
-                operationStartClosure: operationStartClosure
+                progressClosure: progressClosure
             )
         }
     }

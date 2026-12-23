@@ -1,6 +1,7 @@
 import Foundation
 @testable import novawallet
 import Operation_iOS
+import BigInt
 
 enum StubAssetExchangeEdgeError: Error {
     case notSupported
@@ -12,7 +13,9 @@ final class StubAssetExchangeEdge {
     let type: AssetExchangeEdgeType
     let chain: ChainModel
     let poolId: AssetExchangePoolId?
-    let quoteClosure: (Balance, AssetConversion.Direction) -> Balance
+    let isRouted: Bool
+    let verdict: AssetExchangeTradeLimitVerdict
+    let quoteClosure: (Balance, AssetConversion.Direction) throws -> Balance
 
     init(
         origin: ChainAssetId,
@@ -20,27 +23,39 @@ final class StubAssetExchangeEdge {
         type: AssetExchangeEdgeType,
         chain: ChainModel,
         poolId: AssetExchangePoolId? = nil,
-        quoteClosure: @escaping (Balance, AssetConversion.Direction) -> Balance = { amount, _ in amount }
+        isRouted: Bool = false,
+        verdict: AssetExchangeTradeLimitVerdict = .withinLimit,
+        quoteClosure: @escaping (Balance, AssetConversion.Direction) throws -> Balance = { amount, _ in amount }
     ) {
         self.origin = origin
         self.destination = destination
         self.type = type
         self.chain = chain
         self.poolId = poolId
+        self.isRouted = isRouted
+        self.verdict = verdict
         self.quoteClosure = quoteClosure
     }
 }
 
 extension StubAssetExchangeEdge: AssetExchangableGraphEdge {
     func quote(amount: Balance, direction: AssetConversion.Direction) -> CompoundOperationWrapper<Balance> {
-        .createWithResult(quoteClosure(amount, direction))
+        do {
+            return .createWithResult(try quoteClosure(amount, direction))
+        } catch {
+            return .createWithError(error)
+        }
     }
 
     func tradeLimitVerdict(
         amount _: Balance,
         direction _: AssetConversion.Direction
     ) -> CompoundOperationWrapper<AssetExchangeTradeLimitVerdict> {
-        .createWithResult(.withinLimit)
+        .createWithResult(verdict)
+    }
+
+    func usesRouterAccount(inMultiHopRun _: Bool) -> Bool {
+        isRouted
     }
 
     func addingWeight(to currentWeight: Int, predecessor _: AnyGraphEdgeProtocol?) -> Int {
@@ -145,19 +160,41 @@ extension StubAssetExchangeEdge: AssetExchangableGraphEdge {
     }
 }
 
+extension StubAssetExchangeEdge: AssetsHydraExchangeEdgeProtocol {
+    var routeComponent: HydraDx.RemoteSwapRoute.Component {
+        .init(assetIn: BigUInt(origin.assetId), assetOut: BigUInt(destination.assetId), type: .omnipool)
+    }
+}
+
 final class StubAtomicOperation: AssetExchangeAtomicOperationProtocol {
     let edges: [StubAssetExchangeEdge]
     let args: AssetExchangeAtomicOperationArgs
+    let result: AssetExchangeExecutedStep?
+    private(set) var executedLimit: AssetExchangeSwapLimit?
 
-    init(edges: [StubAssetExchangeEdge], args: AssetExchangeAtomicOperationArgs) {
+    init(
+        edges: [StubAssetExchangeEdge],
+        args: AssetExchangeAtomicOperationArgs,
+        result: AssetExchangeExecutedStep? = nil
+    ) {
         self.edges = edges
         self.args = args
+        self.result = result
     }
 
     var swapLimit: AssetExchangeSwapLimit { args.swapLimit }
 
-    func executeWrapper(for _: AssetExchangeSwapLimit) -> CompoundOperationWrapper<Balance> {
-        .createWithError(StubAssetExchangeEdgeError.notSupported)
+    func executeWrapper(
+        for swapLimit: AssetExchangeSwapLimit,
+        hasNextOperation _: Bool
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
+        executedLimit = swapLimit
+
+        guard let result else {
+            return .createWithError(StubAssetExchangeEdgeError.notSupported)
+        }
+
+        return .createWithResult(result)
     }
 
     func submitWrapper(
@@ -215,7 +252,7 @@ extension StubOperationPrototype: AssetExchangeOperationPrototypeProtocol {
         0
     }
 
-    func estimatedExecutionTimeWrapper() -> CompoundOperationWrapper<TimeInterval> {
+    func estimatedExecutionTimeWrapper(hasNextOperation _: Bool) -> CompoundOperationWrapper<TimeInterval> {
         .createWithResult(0)
     }
 }
@@ -230,7 +267,8 @@ extension AssetExchangeAtomicOperationArgs {
                 slippage: other.swapLimit.slippage
             ),
             feeAsset: feeAsset,
-            commission: other.commission ?? commission
+            commission: other.commission ?? commission,
+            isFirst: isFirst
         )
     }
 }

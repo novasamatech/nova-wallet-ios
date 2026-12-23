@@ -3,11 +3,6 @@ import NovaCrypto
 import Foundation_iOS
 
 final class AccountManagementPresenter {
-    enum ChangeAccountOption: Int {
-        case createAccount
-        case importAccount
-    }
-
     weak var view: AccountManagementViewProtocol?
     var wireframe: AccountManagementWireframeProtocol!
     var interactor: AccountManagementInteractorInputProtocol!
@@ -18,6 +13,7 @@ final class AccountManagementPresenter {
     let walletId: String
     let logger: LoggerProtocol?
 
+    private let chainAccountCreationService = ChainAccountCreationService.createDefault()
     private var wallet: MetaAccountModel?
     private var delegateWallet: MetaAccountModel?
 
@@ -198,39 +194,32 @@ private extension AccountManagementPresenter {
     // MARK: - Bottom sheet display for secrets type
 
     func displaySecretsChangeActions(with title: LocalizableResource<String>, chain: ChainModel) {
-        guard let view else {
+        guard let view, let wallet else {
             return
         }
 
-        let createAction: LocalizableResource<ActionManageViewModel> = LocalizableResource { locale in
-            let title = R.string(preferredLanguages: locale.rLanguages).localizable.accountCreateOptionTitle()
-
-            return ActionManageViewModel(icon: R.image.iconCircleOutline(), title: title, details: nil)
-        }
-
-        let importAction: LocalizableResource<ActionManageViewModel> = LocalizableResource { locale in
-            let title = R.string(preferredLanguages: locale.rLanguages).localizable.accountImportOptionTitle()
-
-            return ActionManageViewModel(icon: R.image.iconImportWallet(), title: title, details: nil)
-        }
-
-        let context = ModalPickerClosureContext { [weak self] index in
-            switch ChangeAccountOption(rawValue: index) {
-            case .createAccount:
-                self?.activateCreateAccount(for: chain)
-            case .importAccount:
-                self?.activateImportAccount(for: chain)
-            case .none:
-                break
+        let flow = ChainAccountAddFlow(
+            wallet: wallet,
+            chain: chain,
+            creationService: chainAccountCreationService,
+            presentation: .push
+        ) { [weak self] in
+            guard let self else {
+                return
             }
+
+            interactor.reload(walletId: walletId)
         }
 
-        wireframe.presentActionsManage(
+        flow.start(
             from: view,
-            actions: [createAction, importAction],
             title: title,
-            delegate: self,
-            context: context
+            createTitle: LocalizableResource { locale in
+                R.string(preferredLanguages: locale.rLanguages).localizable.accountCreateOptionTitle()
+            },
+            importTitle: LocalizableResource { locale in
+                R.string(preferredLanguages: locale.rLanguages).localizable.accountImportOptionTitle()
+            }
         )
     }
 
@@ -374,36 +363,6 @@ private extension AccountManagementPresenter {
         case .paritySigner, .polkadotVault, .ledger, .genericLedger, .multisig:
             // change account not supported for Parity Signer, Ledger and Multisig wallets
             break
-        }
-    }
-
-    func activateCreateAccount(for chainModel: ChainModel) {
-        guard let view, let wallet else { return }
-
-        if let cloudBackupSyncState, cloudBackupSyncState.canAutoSync {
-            wireframe.showCloudBackupRemind(from: view) { [weak self] in
-                self?.interactor.createAccount(for: wallet.metaId, chain: chainModel)
-            }
-        } else {
-            wireframe.showCreateAccount(
-                from: view,
-                wallet: wallet,
-                chainId: chainModel.chainId,
-                isEthereumBased: chainModel.isEthereumBased
-            )
-        }
-    }
-
-    func activateImportAccount(for chainModel: ChainModel) {
-        guard let view, let wallet else { return }
-
-        presentCloudRemindIfNeededBefore { [weak self] in
-            self?.wireframe.showImportAccount(
-                from: view,
-                wallet: wallet,
-                chainId: chainModel.chainId,
-                isEthereumBased: chainModel.isEthereumBased
-            )
         }
     }
 
@@ -702,27 +661,6 @@ extension AccountManagementPresenter: AccountManagementInteractorOutputProtocol 
 
     func didReceiveCloudBackup(state: CloudBackupSyncState) {
         cloudBackupSyncState = state
-    }
-
-    func didReceiveAccountCreationResult(_ result: Result<Void, Error>, chain _: ChainModel) {
-        switch result {
-        case .success:
-            break
-        case let .failure(error):
-            if !wireframe.present(error: error, from: view, locale: selectedLocale) {
-                logger?.error("Did receive export error \(error)")
-            }
-        }
-    }
-}
-
-extension AccountManagementPresenter: ModalPickerViewControllerDelegate {
-    func modalPickerDidSelectModelAtIndex(_ index: Int, context: AnyObject?) {
-        guard let context = context as? ModalPickerClosureContext else {
-            return
-        }
-
-        context.process(selectedIndex: index)
     }
 }
 

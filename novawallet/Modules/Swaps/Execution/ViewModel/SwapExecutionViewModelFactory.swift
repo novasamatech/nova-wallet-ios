@@ -5,21 +5,58 @@ protocol SwapExecutionViewModelFactoryProtocol {
     func createInProgressViewModel(
         from quote: AssetExchangeQuote,
         currentOperationIndex: Int,
+        currentOperation: String,
         remainedTime: TimeInterval,
         locale: Locale
     ) -> SwapExecutionViewModel
 
     func createFailedViewModel(
-        quote: AssetExchangeQuote,
         failure: SwapExecutionState.Failure,
+        message: String?,
         locale: Locale
     ) -> SwapExecutionViewModel
 
     func createCompletedViewModel(
-        quote: AssetExchangeQuote,
         for date: Date,
+        receivedAmount: String,
+        isEstimate: Bool,
+        viewedAssetSymbol: String?,
         locale: Locale
     ) -> SwapExecutionViewModel
+
+    func createOperationTitles(
+        quote: AssetExchangeQuote,
+        amountIn: (Int) -> String,
+        locale: Locale
+    ) -> [String]
+
+    func createStepsViewModel(
+        quote: AssetExchangeQuote,
+        titles: [String],
+        failure: SwapExecutionState.Failure,
+        locale: Locale
+    ) -> [SwapExecutionStepViewModel]
+
+    func createRunningStepsViewModel(titles: [String], currentIndex: Int) -> [SwapExecutionStepViewModel]
+
+    func createFoldedStepsViewModel(
+        quote: AssetExchangeQuote,
+        titles: [String],
+        summary: SwapExecutionFoldedSummary,
+        locale: Locale
+    ) -> SwapExecutionFoldedStepsViewModel
+
+    func createOrderViewModel(from context: SwapExecutionOrderContext, locale: Locale) -> SwapExecutionOrderViewModel
+
+    func createExchangeStepsViewModel(for order: ExchangerOrderRecord?, locale: Locale) -> [SwapExecutionStepViewModel]
+
+    func createFailureMessage(
+        for failure: SwapExecutionState.Failure,
+        heldAmount: String,
+        isMixed: Bool,
+        quote: AssetExchangeQuote,
+        locale: Locale
+    ) -> String?
 }
 
 final class SwapExecutionViewModelFactory {
@@ -28,102 +65,75 @@ final class SwapExecutionViewModelFactory {
     init(dateFormatter: LocalizableResource<DateFormatter> = DateFormatter.shortDateAndTime) {
         self.dateFormatter = dateFormatter
     }
-
-    private func createOperationDetails(
-        _ operation: AssetExchangeMetaOperationProtocol,
-        locale: Locale
-    ) -> String {
-        switch operation.label {
-        case .transfer:
-            return R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.swapsExecutionTransferDetails(operation.assetIn.asset.symbol, operation.assetOut.chain.name)
-        case .swap:
-            return R.string(
-                preferredLanguages: locale.rLanguages
-            ).localizable.swapsExecutionSwapDetails(
-                operation.assetIn.asset.symbol,
-                operation.assetOut.asset.symbol,
-                operation.assetOut.chain.name
-            )
-        }
-    }
 }
 
 extension SwapExecutionViewModelFactory: SwapExecutionViewModelFactoryProtocol {
     func createInProgressViewModel(
         from quote: AssetExchangeQuote,
         currentOperationIndex: Int,
+        currentOperation: String,
         remainedTime: TimeInterval,
         locale: Locale
     ) -> SwapExecutionViewModel {
+        let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let remainedTimeViewModel = CountdownLoadingView.ViewModel(
             duration: UInt(remainedTime.rounded(.up)),
-            units: R.string(preferredLanguages: locale.rLanguages).localizable.secTimeUnits()
+            units: strings.secTimeUnits()
         )
 
-        let currentOperationString = createOperationDetails(
-            quote.metaOperations[currentOperationIndex],
-            locale: locale
-        )
-
-        let totalOperations = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonOperations(format: quote.metaOperations.count)
-
-        let details = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonOf(
-            String(currentOperationIndex + 1),
-            totalOperations
-        )
+        let details = if quote.metaOperations[currentOperationIndex].label == .exchange {
+            operationsDetails(stage: 0, of: currentOperationIndex, locale: locale)
+        } else {
+            strings.commonOf(
+                String(currentOperationIndex + 1),
+                strings.commonOperations(format: quote.metaOperations.count)
+            )
+        }
 
         return .inProgress(
             .init(
                 remainedTimeViewModel: remainedTimeViewModel,
-                currentOperation: currentOperationString,
+                currentOperation: currentOperation,
                 details: details
             )
         )
     }
 
     func createFailedViewModel(
-        quote: AssetExchangeQuote,
         failure: SwapExecutionState.Failure,
+        message: String?,
         locale: Locale
     ) -> SwapExecutionViewModel {
         let time = dateFormatter.value(for: locale).string(from: failure.date)
-        let currentOperationIndex = failure.operationIndex
 
-        let operationLabel = quote.metaOperations[currentOperationIndex].label.getTitle(for: locale)
-
-        let operationDescription = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.swapsExecutionSwapFailure(
-            String(currentOperationIndex + 1),
-            operationLabel
-        )
-
-        let details = if let errorDetails = failure.getErrorDetails(for: locale) {
-            operationDescription + ": " + errorDetails
-        } else {
-            operationDescription
-        }
-
-        return .failed(.init(time: time, details: details))
+        return .failed(.init(time: time, message: message))
     }
 
     func createCompletedViewModel(
-        quote: AssetExchangeQuote,
         for date: Date,
+        receivedAmount: String,
+        isEstimate: Bool,
+        viewedAssetSymbol: String?,
         locale: Locale
     ) -> SwapExecutionViewModel {
         let time = dateFormatter.value(for: locale).string(from: date)
 
-        let operationsString = R.string(
-            preferredLanguages: locale.rLanguages
-        ).localizable.commonOperations(format: quote.metaOperations.count)
+        let viewAssetTitle = viewedAssetSymbol.map {
+            R.string(preferredLanguages: locale.rLanguages).localizable.swapsExecutionViewToken($0)
+        }
 
-        return .completed(.init(time: time, details: operationsString))
+        return .completed(
+            .init(
+                time: time,
+                amount: isEstimate ? receivedAmount.approximatelyEqual() : Constants.plusSign + receivedAmount,
+                viewAssetTitle: viewAssetTitle
+            )
+        )
+    }
+}
+
+private extension SwapExecutionViewModelFactory {
+    enum Constants {
+        static let plusSign = "+"
     }
 }

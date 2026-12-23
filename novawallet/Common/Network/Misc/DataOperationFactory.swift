@@ -2,7 +2,11 @@ import Foundation
 import Operation_iOS
 
 protocol DataOperationFactoryProtocol {
-    func fetchData(from url: URL) -> BaseOperation<Data>
+    func createFetchWrapper(from url: URL) -> CompoundOperationWrapper<Data>
+    func createFetchWrapper<T>(
+        from url: URL,
+        transform: @escaping (Data) throws -> T
+    ) -> CompoundOperationWrapper<T>
 }
 
 final class DataOperationFactory: DataOperationFactoryProtocol {
@@ -14,8 +18,45 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
         self.ignoresCache = ignoresCache
     }
 
-    func fetchData(from url: URL) -> BaseOperation<Data> {
-        let requestFactory = BlockNetworkRequestFactory { [timeout, ignoresCache] in
+    func createFetchWrapper(from url: URL) -> CompoundOperationWrapper<Data> {
+        let original = NetworkOperation(
+            requestFactory: createRequestFactory(from: url),
+            resultFactory: AnyNetworkResultFactory<Data> { $0 }
+        )
+
+        let mirrorResultFactory = AnyNetworkResultFactory<Data> { data in
+            guard !data.isEmpty else {
+                throw NetworkBaseError.unexpectedEmptyData
+            }
+
+            if url.pathExtension.lowercased() == "json" {
+                _ = try JSONSerialization.jsonObject(with: data)
+            }
+
+            return data
+        }
+
+        return ConfigMirrorFetchOperationFactory.createWrapper(
+            from: url,
+            original: original,
+            mirrorResultFactory: mirrorResultFactory
+        )
+    }
+
+    func createFetchWrapper<T>(
+        from url: URL,
+        transform: @escaping (Data) throws -> T
+    ) -> CompoundOperationWrapper<T> {
+        let original = NetworkOperation(
+            requestFactory: createRequestFactory(from: url),
+            resultFactory: AnyNetworkResultFactory(processingBlock: transform)
+        )
+
+        return ConfigMirrorFetchOperationFactory.createWrapper(from: url, original: original)
+    }
+
+    private func createRequestFactory(from url: URL) -> BlockNetworkRequestFactory {
+        BlockNetworkRequestFactory { [timeout, ignoresCache] in
             var request = URLRequest(url: url)
             request.httpMethod = HttpMethod.get.rawValue
 
@@ -29,13 +70,5 @@ final class DataOperationFactory: DataOperationFactoryProtocol {
 
             return request
         }
-
-        let resultFactory = AnyNetworkResultFactory<Data> { data in
-            data
-        }
-
-        let operation = NetworkOperation(requestFactory: requestFactory, resultFactory: resultFactory)
-
-        return operation
     }
 }

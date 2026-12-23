@@ -45,13 +45,13 @@ private extension SubtensorConfigProvider {
             return CompoundOperationWrapper.createWithResult(config)
         }
 
-        let fetchOperation: BaseOperation<SubtensorConfig> = createFetchOperation(
+        let fetchWrapper: CompoundOperationWrapper<SubtensorConfig> = createFetchWrapper(
             from: url,
             shouldUseCache: false,
             timeout: Constants.timeout
         )
 
-        return CompoundOperationWrapper(targetOperation: fetchOperation).mapped { config in
+        return fetchWrapper.mapped { config in
             self.config = config
             return config
         }

@@ -38,9 +38,25 @@ enum SettingsKey: String {
     case legalConsentPendingSync
     case subtensorEarnSlippageTolerance
     case subtensorEarnFavouriteSubnets
+    case swapLastPair
+    case swapTokenSelectNetworks
+    case exchangerTermsAccepted
+    #if F_DEV
+        case exchangerSimulationScenario
+    #endif
 }
 
 extension SettingsManagerProtocol {
+    var exchangerTermsAccepted: Bool {
+        get {
+            bool(for: SettingsKey.exchangerTermsAccepted.rawValue) ?? false
+        }
+
+        set {
+            set(value: newValue, for: SettingsKey.exchangerTermsAccepted.rawValue)
+        }
+    }
+
     var defaultAssetsConfiguration: Data? {
         get {
             data(for: SettingsKey.defaultAssetsConfiguration.rawValue)

@@ -119,7 +119,7 @@ final class AssetsExchangeGraphProvider {
             delayedCallExecVerifier: delayedCallExecProvider.getCurrentState()
         )
 
-        let graph = AssetsExchangeGraph(model: graphModel, filter: AnyGraphEdgeFilter(filter: filter))
+        let graph = AssetsExchangeGraph(model: graphModel, pathFilter: filter)
 
         supportedExchangeProviders.forEach { $0.inject(graph: graph) }
 

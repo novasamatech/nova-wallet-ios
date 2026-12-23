@@ -2,14 +2,17 @@ import Foundation
 
 final class SwapConfirmWireframe: SwapConfirmWireframeProtocol {
     let flowState: SwapTokensFlowStateProtocol
-    let completionClosure: SwapCompletionClosure?
+    let flowHandler: SwapExecutionFlowHandling
+    let onReturn: () -> Void
 
     init(
         flowState: SwapTokensFlowStateProtocol,
-        completionClosure: SwapCompletionClosure?
+        flowHandler: SwapExecutionFlowHandling,
+        onReturn: @escaping () -> Void
     ) {
         self.flowState = flowState
-        self.completionClosure = completionClosure
+        self.flowHandler = flowHandler
+        self.onReturn = onReturn
     }
 
     func showSwapExecution(
@@ -20,15 +23,36 @@ final class SwapConfirmWireframe: SwapConfirmWireframeProtocol {
             let swapExecutionView = SwapExecutionViewFactory.createView(
                 for: model,
                 flowState: flowState,
-                completionClosure: completionClosure
+                flowHandler: flowHandler
             ) else {
             return
         }
 
-        let presenter = view?.controller.navigationController?.presentingViewController
+        let flowHost = view?.controller.navigationController?.presentingViewController
 
-        presenter?.dismiss(animated: true) {
-            presenter?.present(swapExecutionView.controller, animated: true)
+        flowHost?.dismiss(animated: true) {
+            flowHost?.presentWithCardLayout(swapExecutionView.controller, animated: true)
+        }
+    }
+
+    func completeDelayedSubmission(
+        from view: SwapConfirmViewProtocol?,
+        sender: ExtrinsicSenderResolution,
+        payChainAsset: ChainAsset,
+        receiveChainAsset: ChainAsset,
+        locale: Locale
+    ) {
+        flowHandler.completeDelayedSubmission(
+            from: view,
+            payChainAsset: payChainAsset,
+            receiveChainAsset: receiveChainAsset
+        ) { closingView in
+            presentExtrinsicSubmission(
+                from: closingView,
+                sender: sender,
+                completionAction: .dismiss,
+                locale: locale
+            )
         }
     }
 
@@ -68,5 +92,11 @@ final class SwapConfirmWireframe: SwapConfirmWireframeProtocol {
         let navigationController = NovaNavigationController(rootViewController: routeDetailsView.controller)
 
         view?.controller.present(navigationController, animated: true)
+    }
+
+    func returnToForm(from view: SwapConfirmViewProtocol?) {
+        onReturn()
+
+        view?.controller.navigationController?.presentingViewController?.dismiss(animated: true)
     }
 }

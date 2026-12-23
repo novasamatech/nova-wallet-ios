@@ -75,6 +75,10 @@ class AssetsHydraExchangeEdge {
         false
     }
 
+    func usesRouterAccount(inMultiHopRun _: Bool) -> Bool {
+        true
+    }
+
     func beginMetaOperation(
         for amountIn: Balance,
         amountOut: Balance
@@ -178,7 +182,11 @@ private extension AssetExchangeAtomicOperationArgs {
                 slippage: newOperationArgs.swapLimit.slippage
             ),
             feeAsset: feeAsset,
-            commission: newOperationArgs.commission ?? commission
+            commission: newOperationArgs.commission ?? commission,
+            isFirst: isFirst,
+            runEstimation: runEstimation,
+            runNetworkFee: runNetworkFee,
+            runSwapRecordId: runSwapRecordId
         )
     }
 }

@@ -5,7 +5,7 @@ struct SwapExecutionViewFactory {
     static func createView(
         for model: SwapExecutionModel,
         flowState: SwapTokensFlowStateProtocol,
-        completionClosure: SwapCompletionClosure?
+        flowHandler: SwapExecutionFlowHandling
     ) -> SwapExecutionViewProtocol? {
         guard let currencyManager = CurrencyManager.shared else { return nil }
 
@@ -15,10 +15,18 @@ struct SwapExecutionViewFactory {
             selectedWalletSettings: SelectedWalletSettings.shared,
             visibilityWriter: AssetVisibilityWriter.shared,
             osMediator: OperatingSystemMediator(),
+            eventCenter: EventCenter.shared,
+            historyRecorder: SwapHistoryOnChainRecorder.shared,
+            itemsObserver: createItemsObserver(),
+            orderTracker: ExchangerOrderTracker.shared,
             operationQueue: OperationManagerFacade.sharedDefaultQueue
         )
 
-        let wireframe = SwapExecutionWireframe(flowState: flowState, completionClosure: completionClosure)
+        let wireframe = SwapExecutionWireframe(
+            flowState: flowState,
+            flowHandler: flowHandler,
+            supportURL: ApplicationConfig.shared.changeNowSupportURL
+        )
 
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
         let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(
@@ -56,5 +64,9 @@ struct SwapExecutionViewFactory {
         interactor.presenter = presenter
 
         return view
+    }
+
+    private static func createItemsObserver() -> SwapHistoryItemsObserving {
+        SwapHistoryItemsObserver(subscriptionFactory: SwapHistorySubscriptionFactory.shared, logger: Logger.shared)
     }
 }

@@ -4,13 +4,20 @@ import BigInt
 import SubstrateSdk
 
 final class SwapSetupInteractor: SwapBaseInteractor {
+    let flowState: SwapTokensFlowStateProtocol
     let storageRepository: AnyDataProviderRepository<ChainStorageItem>
+    let chartSession: SwapPriceChartSession
+    let assetListObservable: AssetListModelObservable
+    let historyItemsObserver: SwapHistoryItemsObserving
 
     private var canPayFeeInAssetCall = CancellableCallStore()
+    private let maxFeeEstimateCall = CancellableCallStore()
 
     private var accountInfoRemoteSubscriptions: [ChainModel.Id: CallbackBatchRawStorageSubscription] = [:]
 
     private var requoteChange = Debouncer(delay: 4)
+
+    private var hadExchangerEdges = false
 
     weak var presenter: SwapSetupInteractorOutputProtocol? {
         basePresenter as? SwapSetupInteractorOutputProtocol
@@ -62,12 +69,18 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         assetStorageFactory: AssetStorageInfoOperationFactoryProtocol,
         walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryProtocol,
         storageRepository: AnyDataProviderRepository<ChainStorageItem>,
+        chartSession: SwapPriceChartSession,
+        historyItemsObserver: SwapHistoryItemsObserving,
         currencyManager: CurrencyManagerProtocol,
         selectedWallet: MetaAccountModel,
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
+        flowState = state
         self.storageRepository = storageRepository
+        self.chartSession = chartSession
+        self.historyItemsObserver = historyItemsObserver
+        assetListObservable = state.assetListObservable
 
         super.init(
             state: state,
@@ -77,15 +90,19 @@ final class SwapSetupInteractor: SwapBaseInteractor {
             currencyManager: currencyManager,
             selectedWallet: selectedWallet,
             operationQueue: operationQueue,
-            logger: logger
+            logger: logger,
+            quoteDebounceDelay: 0.3
         )
     }
 
     deinit {
         canPayFeeInAssetCall.cancel()
+        maxFeeEstimateCall.cancel()
         clearDestRemoteSubscription()
         clearOriginRemoteSubscription()
         requoteChange.cancel()
+        flowState.exchangerAvailability.unsubscribe(self)
+        historyItemsObserver.stop()
     }
 
     private func provideCanPayFee(for asset: ChainAsset) {
@@ -201,6 +218,73 @@ final class SwapSetupInteractor: SwapBaseInteractor {
         if let payChainAsset {
             provideCanPayFee(for: payChainAsset)
         }
+
+        provideExchangerRoutesIfAdded()
+    }
+
+    private func provideExchangerRoutesIfAdded() {
+        let hasExchangerEdges = flowState.hasExchangerEdges
+
+        defer {
+            hadExchangerEdges = hasExchangerEdges
+        }
+
+        guard hasExchangerEdges, !hadExchangerEdges else {
+            return
+        }
+
+        presenter?.didReceiveExchangerRoutes()
+    }
+
+    private func provideChangedPrices(from oldModel: AssetListModel, to newModel: AssetListModel) {
+        let oldPrices = (try? oldModel.priceResult?.get()) ?? [:]
+        let newPrices = (try? newModel.priceResult?.get()) ?? [:]
+
+        let changedPriceIds = [payChainAsset, receiveChainAsset, feeChainAsset].reduce(
+            into: [AssetModel.PriceId: ChainAssetId]()
+        ) { accum, chainAsset in
+            guard
+                let chainAsset,
+                let priceId = chainAsset.asset.priceId,
+                oldPrices[chainAsset.chainAssetId] != newPrices[chainAsset.chainAssetId] else {
+                return
+            }
+
+            accum[priceId] = chainAsset.chainAssetId
+        }
+
+        changedPriceIds.forEach { priceId, chainAssetId in
+            presenter?.didReceive(price: newPrices[chainAssetId], priceId: priceId)
+        }
+    }
+
+    override func applyCurrency() {
+        presenter?.didReceive(selectedCurrency: selectedCurrency)
+    }
+
+    override func setup() {
+        super.setup()
+
+        hadExchangerEdges = flowState.hasExchangerEdges
+        flowState.exchangerAvailability.refresh()
+
+        assetListObservable.addObserver(with: self, queue: .main) { [weak self] oldState, newState in
+            self?.provideChangedPrices(from: oldState.value, to: newState.value)
+        }
+
+        flowState.exchangerAvailability.subscribe(self, notifyingIn: .main) { [weak self] state in
+            guard let self else {
+                return
+            }
+
+            presenter?.didReceive(exchangerRefusal: ExchangerRegionRefusal(state: state, chainRegistry: chainRegistry))
+        }
+
+        historyItemsObserver.start(for: selectedWallet.metaId) { [weak self] items in
+            let now = Date()
+            let hasRunningExchange = items.values.contains { $0.isRunningExchange(at: now) }
+            self?.presenter?.didReceiveSwapHistory(hasRunningExchange: hasRunningExchange)
+        }
     }
 }
 
@@ -247,5 +331,51 @@ extension SwapSetupInteractor: SwapSetupInteractorInputProtocol {
         feeChainAsset.map {
             setFeeChainAssetSubscriptions($0)
         }
+    }
+
+    func estimateMaxFee(for quoteArgs: AssetConversion.QuoteArgs, slippage: BigRational, feeAsset: ChainAsset) {
+        maxFeeEstimateCall.cancel()
+
+        let quoteWrapper = assetsExchangeService.fetchQuoteWrapper(for: quoteArgs, scope: .automatic)
+
+        let feeWrapper = OperationCombiningService<AssetExchangeFee>.compoundNonOptionalWrapper(
+            operationQueue: operationQueue
+        ) { [assetsExchangeService] in
+            let quote = try quoteWrapper.targetOperation.extractNoCancellableResultData()
+
+            let feeArgs = AssetExchangeFeeArgs(
+                route: quote.route,
+                slippage: slippage,
+                feeAssetId: feeAsset.chainAssetId
+            )
+
+            return assetsExchangeService.estimateFee(for: feeArgs)
+        }
+
+        feeWrapper.addDependency(wrapper: quoteWrapper)
+
+        executeCancellable(
+            wrapper: feeWrapper.insertingHead(operations: quoteWrapper.allOperations),
+            inOperationQueue: operationQueue,
+            backingCallIn: maxFeeEstimateCall,
+            runningCallbackIn: .main
+        ) { [weak self] result in
+            self?.assetsExchangeService.throttleRequoteService()
+
+            switch result {
+            case let .success(fee):
+                self?.presenter?.didReceive(maxFeeEstimate: fee, for: quoteArgs)
+            case let .failure(error):
+                self?.logger.warning("Max fee estimate failed: \(error)")
+            }
+        }
+    }
+
+    func cancelMaxFeeEstimate() {
+        maxFeeEstimateCall.cancel()
+    }
+
+    func saveChartPeriod(_ period: PriceHistoryPeriod) {
+        chartSession.selectedPeriod = period
     }
 }

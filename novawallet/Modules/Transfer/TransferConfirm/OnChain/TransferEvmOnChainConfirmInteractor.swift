@@ -4,7 +4,7 @@ import Operation_iOS
 
 final class TransferEvmOnChainConfirmInteractor: EvmOnChainTransferInteractor {
     let signingWrapper: SigningWrapperProtocol
-    let persistExtrinsicService: PersistentExtrinsicServiceProtocol
+    let trackedSubmissionFactory: EvmTrackedSubmissionFactoryProtocol
     let persistenceFilter: ExtrinsicPersistenceFilterProtocol
     let eventCenter: EventCenterProtocol
     let selfReceiveRevealer: TransferSelfReceiveRevealer
@@ -24,7 +24,7 @@ final class TransferEvmOnChainConfirmInteractor: EvmOnChainTransferInteractor {
         walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryProtocol,
         priceLocalSubscriptionFactory: PriceProviderFactoryProtocol,
         signingWrapper: SigningWrapperProtocol,
-        persistExtrinsicService: PersistentExtrinsicServiceProtocol,
+        trackedSubmissionFactory: EvmTrackedSubmissionFactoryProtocol,
         persistenceFilter: ExtrinsicPersistenceFilterProtocol,
         eventCenter: EventCenterProtocol,
         selfReceiveRevealer: TransferSelfReceiveRevealer,
@@ -32,7 +32,7 @@ final class TransferEvmOnChainConfirmInteractor: EvmOnChainTransferInteractor {
         operationQueue: OperationQueue
     ) {
         self.signingWrapper = signingWrapper
-        self.persistExtrinsicService = persistExtrinsicService
+        self.trackedSubmissionFactory = trackedSubmissionFactory
         self.persistenceFilter = persistenceFilter
         self.eventCenter = eventCenter
         self.selfReceiveRevealer = selfReceiveRevealer
@@ -50,30 +50,6 @@ final class TransferEvmOnChainConfirmInteractor: EvmOnChainTransferInteractor {
             currencyManager: currencyManager,
             operationQueue: operationQueue
         )
-    }
-
-    private func persistExtrinsicAndComplete(
-        details: PersistTransferDetails,
-        type: EvmTransferType
-    ) {
-        persistExtrinsicService.saveTransfer(
-            source: type.transactionSource,
-            chainAssetId: ChainAssetId(chainId: chain.chainId, assetId: asset.assetId),
-            details: details,
-            runningIn: .main
-        ) { [weak self] result in
-            guard let self = self else {
-                return
-            }
-
-            switch result {
-            case .success:
-                self.eventCenter.notify(with: WalletTransactionListUpdated())
-                self.completeSubmission(recepient: details.receiver)
-            case let .failure(error):
-                self.presenter?.didReceiveError(error)
-            }
-        }
     }
 }
 
@@ -106,39 +82,50 @@ extension TransferEvmOnChainConfirmInteractor: TransferConfirmOnChainInteractorI
 
             let sender = try selectedAccount.accountId.toAddress(using: chain.chainFormat)
 
-            extrinsicService.submit(
+            let chainAssetId = ChainAssetId(chainId: chain.chainId, assetId: asset.assetId)
+
+            let historyDraft: EvmHistoryDraftClosure = { [persistenceFilter, selectedAccount] transaction in
+                guard persistenceFilter.canPersistExtrinsic(for: selectedAccount), let callCodingPath else {
+                    return nil
+                }
+
+                return PersistExtrinsicFactory.createTransferItem(
+                    source: transferType.transactionSource,
+                    chainAssetId: chainAssetId,
+                    details: PersistTransferDetails(
+                        sender: sender,
+                        receiver: recepient,
+                        amount: amount.value,
+                        txHash: try Data(hexString: transaction.transactionHash),
+                        callPath: callCodingPath,
+                        fee: lastFee,
+                        feeAssetId: nil,
+                        nonce: transaction.nonce
+                    )
+                )
+            }
+
+            let submissionWrapper = trackedSubmissionFactory.submitAndTrackWrapper(
                 extrinsicClosure,
-                price: EvmTransactionPrice(gasLimit: lastFeeModel.gasLimit, gasPrice: lastFeeModel.gasPrice),
+                price: lastFeeModel.transactionPrice,
                 signer: signingWrapper,
-                runningIn: .main
+                submissionGuard: nil,
+                historyDraft: historyDraft
+            )
+
+            execute(
+                wrapper: submissionWrapper,
+                inOperationQueue: operationQueue,
+                runningCallbackIn: .main
             ) { [weak self] result in
                 guard let self else { return }
 
                 switch result {
-                case let .success(txHash):
-                    guard persistenceFilter.canPersistExtrinsic(for: selectedAccount) else {
-                        completeSubmission(recepient: recepient)
-                        return
-                    }
-
-                    if
-                        let callCodingPath = callCodingPath,
-                        let txHashData = try? Data(hexString: txHash) {
-                        let details = PersistTransferDetails(
-                            sender: sender,
-                            receiver: recepient,
-                            amount: amount.value,
-                            txHash: txHashData,
-                            callPath: callCodingPath,
-                            fee: lastFee,
-                            feeAssetId: nil
-                        )
-
-                        persistExtrinsicAndComplete(details: details, type: transferType)
-                    } else {
-                        completeSubmission(recepient: recepient)
-                    }
-
+                case .success:
+                    eventCenter.notify(with: WalletTransactionListUpdated())
+                    completeSubmission(recepient: recepient)
+                case let .failure(EvmTrackedSubmissionError.beforeBroadcast(error)):
+                    presenter?.didReceiveError(error)
                 case let .failure(error):
                     presenter?.didReceiveError(error)
                 }

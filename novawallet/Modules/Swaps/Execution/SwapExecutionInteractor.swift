@@ -8,7 +8,13 @@ final class SwapExecutionInteractor {
     let selectedWalletSettings: SelectedWalletSettings
     let visibilityWriter: AssetVisibilityWriting
     let osMediator: OperatingSystemMediating
+    let eventCenter: EventCenterProtocol
+    let historyRecorder: SwapHistoryOnChainRecording
+    let itemsObserver: SwapHistoryItemsObserving
+    let orderTracker: ExchangerOrderTracking
     let operationQueue: OperationQueue
+
+    private var startedOperationIndex = 0
 
     init(
         assetsExchangeService: AssetsExchangeServiceProtocol,
@@ -16,6 +22,10 @@ final class SwapExecutionInteractor {
         selectedWalletSettings: SelectedWalletSettings,
         visibilityWriter: AssetVisibilityWriting,
         osMediator: OperatingSystemMediating,
+        eventCenter: EventCenterProtocol,
+        historyRecorder: SwapHistoryOnChainRecording,
+        itemsObserver: SwapHistoryItemsObserving,
+        orderTracker: ExchangerOrderTracking,
         operationQueue: OperationQueue
     ) {
         self.assetsExchangeService = assetsExchangeService
@@ -23,36 +33,73 @@ final class SwapExecutionInteractor {
         self.selectedWalletSettings = selectedWalletSettings
         self.visibilityWriter = visibilityWriter
         self.osMediator = osMediator
+        self.eventCenter = eventCenter
+        self.historyRecorder = historyRecorder
+        self.itemsObserver = itemsObserver
+        self.orderTracker = orderTracker
         self.operationQueue = operationQueue
+    }
+
+    deinit {
+        itemsObserver.stop()
+        orderTracker.stopObserving(by: self)
+        orderTracker.lostConnectionOrders.removeObserver(by: self)
     }
 }
 
 extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
-    func submit(using estimation: AssetExchangeFee) {
+    func submit(using estimation: AssetExchangeFee, networkFee: Balance?) {
         let initiatingMetaId = selectedWalletSettings.value?.metaId
+        var historyRecord = historyRecorder.recordSubmission(
+            of: estimation,
+            networkFee: networkFee,
+            metaId: initiatingMetaId
+        )
+        var runOperationIndex = 0
 
         osMediator.disableScreenSleep()
 
         let wrapper = assetsExchangeService.submit(
             using: estimation,
+            networkFee: networkFee,
+            runSwapRecordId: historyRecord?.localId,
             notifyingIn: .main
-        ) { [weak self] newOperationIndex in
-            self?.presenter?.didStartExecution(for: newOperationIndex)
+        ) { [weak self, historyRecorder] progress in
+            historyRecord = historyRecorder.recordProgress(progress, of: historyRecord, fee: estimation)
+
+            if case let .started(newOperationIndex) = progress {
+                runOperationIndex = newOperationIndex
+                self?.startedOperationIndex = newOperationIndex
+                self?.presenter?.didStartExecution(for: newOperationIndex)
+            }
         }
 
         execute(
             wrapper: wrapper,
             inOperationQueue: operationQueue,
             runningCallbackIn: .main
-        ) { [weak self] result in
+        ) { [weak self, historyRecorder, visibilityWriter] result in
             self?.osMediator.enableScreenSleep()
 
-            switch result {
-            case let .success(amount):
-                self?.revealChainAssetOut(for: initiatingMetaId)
-                self?.presenter?.didCompleteFullExecution(received: amount)
-            case let .failure(error):
-                self?.presenter?.didFailExecution(with: error)
+            switch result.mapError(AssetExchangeOperationFailure.init(wrapping:)) {
+            case let .success(outcome):
+                historyRecorder.recordOutcome(outcome, of: historyRecord)
+
+                self?.handle(outcome: outcome, for: estimation, initiatingMetaId: initiatingMetaId)
+            case let .failure(failure):
+                historyRecorder.recordFailure(
+                    of: historyRecord,
+                    failure: failure,
+                    fee: estimation,
+                    operationIndex: runOperationIndex
+                )
+                visibilityWriter.revealFailedOperationAssets(
+                    of: estimation,
+                    failedAt: runOperationIndex,
+                    failure: failure,
+                    for: initiatingMetaId
+                )
+                self?.handle(failure: failure, for: estimation)
             }
         }
     }
@@ -61,6 +108,48 @@ extension SwapExecutionInteractor: SwapExecutionInteractorInputProtocol {
 // MARK: Private
 
 private extension SwapExecutionInteractor {
+    func handle(
+        outcome: AssetExchangeExecutionOutcome,
+        for estimation: AssetExchangeFee,
+        initiatingMetaId: MetaAccountModel.Id?
+    ) {
+        switch outcome {
+        case let .completed(amountOut, amountIn):
+            revealChainAssetOut(for: initiatingMetaId)
+            notifyExecutionFinished(for: estimation)
+            presenter?.didCompleteFullExecution(spent: amountIn, received: amountOut)
+        case let .handedOff(recordId, _, _):
+            notifyExecutionFinished(for: estimation)
+            presenter?.didHandOff(to: recordId)
+            observeOrder(of: recordId, metaId: initiatingMetaId)
+        }
+    }
+
+    func handle(failure: AssetExchangeOperationFailure, for estimation: AssetExchangeFee) {
+        notifyFailedExecutionIfSubmitted(for: estimation, failure: failure)
+        presenter?.didFailExecution(with: failure)
+    }
+
+    func observeOrder(of recordId: UUID, metaId: MetaAccountModel.Id?) {
+        if let metaId {
+            itemsObserver.start(for: metaId) { [weak self] records in
+                if let record = records[recordId.uuidString], record.order != nil {
+                    self?.presenter?.didReceive(record: record)
+                }
+            }
+        }
+
+        orderTracker.observe(recordId, by: self)
+
+        orderTracker.lostConnectionOrders.addObserver(
+            with: self,
+            sendStateOnSubscription: true,
+            queue: .main
+        ) { [weak self] _, lostIds in
+            self?.presenter?.didReceiveStatusConnection(isLost: lostIds.contains(recordId))
+        }
+    }
+
     func revealChainAssetOut(for metaId: MetaAccountModel.Id?) {
         guard let metaId else {
             return
@@ -70,6 +159,46 @@ private extension SwapExecutionInteractor {
             event: .userInitiatedReceipt,
             metaId: metaId,
             ids: [chainAssetOut.chainAssetId],
+            runningCallbackIn: nil,
+            completion: nil
+        )
+    }
+
+    func notifyExecutionFinished(for estimation: AssetExchangeFee) {
+        let chainIds = estimation.route.items.reduce(into: Set([estimation.feeAssetId.chainId])) { chainIds, item in
+            chainIds.insert(item.edge.origin.chainId)
+            chainIds.insert(item.edge.destination.chainId)
+        }
+
+        eventCenter.notify(with: SwapExecutionFinished(chainIds: chainIds))
+    }
+
+    func notifyFailedExecutionIfSubmitted(for estimation: AssetExchangeFee, failure: AssetExchangeOperationFailure) {
+        guard failure.submittedTxHash != nil || startedOperationIndex > 0 else {
+            return
+        }
+
+        notifyExecutionFinished(for: estimation)
+    }
+}
+
+private extension AssetVisibilityWriting {
+    func revealFailedOperationAssets(
+        of estimation: AssetExchangeFee,
+        failedAt operationIndex: Int,
+        failure: AssetExchangeOperationFailure,
+        for metaId: MetaAccountModel.Id?
+    ) {
+        let assetIds = estimation.assetsToReveal(after: failure, at: operationIndex)
+
+        guard let metaId, !assetIds.isEmpty else {
+            return
+        }
+
+        apply(
+            event: .userInitiatedReceipt,
+            metaId: metaId,
+            ids: assetIds,
             runningCallbackIn: nil,
             completion: nil
         )

@@ -60,16 +60,16 @@ class CommonTypesSyncTests: XCTestCase {
             }
 
             stub(dataOperationFactory) { stub in
-                stub.fetchData(from: any()).then { _ in
+                stub.createFetchWrapper(from: any()).then { _ in
                     if currentFailuresCount == expectedFailuresCount {
-                        return ClosureOperation {
+                        return CompoundOperationWrapper(targetOperation: ClosureOperation {
                             dataFetchedExpectation.fulfill()
                             return expectedFileData
-                        }
+                        })
                     } else {
                         currentFailuresCount += 1
 
-                        return BaseOperation.createWithError(BaseOperationError.unexpectedDependentResult)
+                        return CompoundOperationWrapper.createWithError(BaseOperationError.unexpectedDependentResult)
                     }
                 }
             }
