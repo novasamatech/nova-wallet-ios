@@ -191,7 +191,5 @@ public enum StakingFlowSource: String, CaseIterable, AnalyticsPropertyConvertibl
 public enum AnalyticsBannerScreen: String, CaseIterable, AnalyticsPropertyConvertible {
     case dApps = "dapps"
     case assets
-    case ahmKusama = "ahm_kusama"
-    case ahmPolkadot = "ahm_polkadot"
     case unknown
 }

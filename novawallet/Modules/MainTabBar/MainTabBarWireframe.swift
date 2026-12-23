@@ -181,26 +181,6 @@ private extension MainTabBarWireframe {
         )
     }
 
-    func openAssetHubMigrationInfoScreen(
-        in view: MainTabBarViewProtocol?,
-        with info: AHMRemoteData
-    ) {
-        guard let ahmInfoView = AHMInfoViewFactory.createView(info: info) else {
-            return
-        }
-
-        let navigationController = NovaNavigationController(rootViewController: ahmInfoView.controller)
-
-        navigationController.barSettings = .init(
-            style: .defaultStyle,
-            shouldSetCloseButton: false
-        )
-
-        navigationController.isModalInPresentation = true
-
-        view?.controller.present(navigationController, animated: true)
-    }
-
     func openClaimGiftScreen(
         in view: MainTabBarViewProtocol?,
         with navigation: GiftClaimNavigation
@@ -409,8 +389,6 @@ extension MainTabBarWireframe: MainTabBarWireframeProtocol {
                 openStakingScreen(in: controller, navigation: navigation)
             case let .gov(rederendumIndex):
                 openGovernanceScreen(in: view, rederendumIndex: rederendumIndex)
-            case let .assetHubMigration(ahmNavigation):
-                openAssetHubMigrationInfoScreen(in: view, with: ahmNavigation.config)
             case let .giftClaim(giftNavigation):
                 openClaimGiftScreen(in: view, with: giftNavigation)
             default:

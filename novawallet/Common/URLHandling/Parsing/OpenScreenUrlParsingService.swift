@@ -11,7 +11,6 @@ protocol OpenScreenUrlParsingServiceProtocol: AnyObject {
 enum OpenScreenUrlParsingError: Error {
     case openGovScreen(GovScreenError)
     case openDAppScreen(DAppError)
-    case openAHMScreen(AHMError)
     case openGiftClaimScreen(GiftClaimError)
     case openStakingScreen(StakingScreenError)
 
@@ -36,10 +35,6 @@ enum OpenScreenUrlParsingError: Error {
         case unknownURL
     }
 
-    enum AHMError: Error {
-        case migrationDataNotFound
-    }
-
     enum GiftClaimError: Error {
         case invalidURL
         case chainNotFound
@@ -52,8 +47,6 @@ enum OpenScreenUrlParsingError: Error {
             govScreenError.message(locale: locale)
         case let .openDAppScreen(dAppError):
             dAppError.message(locale: locale)
-        case let .openAHMScreen(ahmError):
-            ahmError.message(locale: locale)
         case let .openGiftClaimScreen(giftError):
             giftError.message(locale: locale)
         case let .openStakingScreen(stakingError):
@@ -103,19 +96,6 @@ extension OpenScreenUrlParsingError.DAppError {
             R.string(preferredLanguages: languages).localizable.deeplinkErrorInvalidDappUrlMessage()
         case .loadListFailed, .unknownURL:
             nil
-        }
-    }
-}
-
-extension OpenScreenUrlParsingError.AHMError {
-    func message(locale: Locale) -> String? {
-        let languages = locale.rLanguages
-
-        return switch self {
-        case .migrationDataNotFound:
-            R.string(
-                preferredLanguages: languages
-            ).localizable.ahmInfoNotFoundError()
         }
     }
 }

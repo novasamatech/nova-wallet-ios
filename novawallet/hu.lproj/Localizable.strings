@@ -1927,17 +1927,6 @@
 "multisig.operation.executed.no.format" = "Tranzakció láncon kívüli információ (hívás adat) nélkül végrehajtva: %@.";
 "multisig.operation.cancelled.no.format" = "Tranzakció láncon kívüli információ (hívás adat) nélkül elutasítva: %@.";
 "settings.hide.balances.on.launch" = "Alkalmazás megnyitása rejtett egyenleggel";
-"ahm.info.feature.pay.fees" = "Díjak kifizetése bármilyen tokennel lehetséges";
-"ahm.info.subtitle" = "Miért nagyszerű az Asset Hub?";
-"ahm.info.migration.info" = "A migráció automatikusan történik, nincs szükség műveletekre";
-"ahm.info.title" = "A(z) %@ %@ egyenlegével kezdve, a Staking és a Governance a(z) %@ rendszeren vannak";
-"ahm.info.feature.min.balance" = "%1$lix csökkenés a minimális egyenlegben\n(%2$@-ról %3$@-ra)";
-"ahm.info.feature.fees" = "%1$lix alacsonyabb tranzakciós díjak\n(%2$@-ról %3$@-ra)";
-"ahm.info.feature.tokens" = "További token támogatás: %@ és más ökoszisztéma tokenek";
-"ahm.info.feature.unified" = "Egységes hozzáférés %@-hoz, eszközökhöz, staking-hez és kormányzáshoz";
-"ahm.info.history.info" = "A régi tranzakció történet marad a(z) %@-n";
-"ahm.info.notFound.error" = "Migrációs információ nem található";
-"ahm.info.in.progress.title" = "%@ kezdő %@ egyenleggel, a Staking és a Governance %@ vannak. Ezek a funkciók akár 24 órán át nem biztos, hogy elérhetők.";
 "common.rewards" = "Jutalmak";
 "staking.validator.apy.percent" = "Becsült jutalom (%% APY)";
 "parastk.collators.filter.rewards" = "Becsült jutalmak (%% APR)";

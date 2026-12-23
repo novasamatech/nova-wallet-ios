@@ -72,8 +72,6 @@ extension OpenScreenUrlParsingServiceFactory: OpenScreenUrlParsingServiceFactory
             )
         case .dApp:
             return OpenDAppUrlParsingService()
-        case .assetHubMigration:
-            return OpenAHMUrlParsingService(operationQueue: operationQueue)
         case .gift:
             return creategiftUrlParsingService()
         default:

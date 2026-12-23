@@ -1927,17 +1927,6 @@
 "multisig.operation.executed.no.format" = "Transaction sans informations initiales sur la chaîne (données d'appel) a été exécutée sur %@.";
 "multisig.operation.cancelled.no.format" = "Transaction sans informations initiales sur la chaîne (données d'appel) a été rejetée sur %@.";
 "settings.hide.balances.on.launch" = "Ouvrir l’application avec le solde masqué";
-"ahm.info.feature.pay.fees" = "Possibilité de payer les frais avec n'importe quel token";
-"ahm.info.subtitle" = "Qu'est-ce qui rend Asset Hub extraordinaire ?";
-"ahm.info.migration.info" = "La migration se fait automatiquement, aucune action nécessaire";
-"ahm.info.title" = "À partir de %@ votre %@ solde, le Staking et la Gouvernance sont sur %@";
-"ahm.info.feature.min.balance" = "%1$lix réduction du solde minimal\n(de %2$@ à %3$@)";
-"ahm.info.feature.fees" = "%1$lix frais de transaction plus bas\n(de %2$@ à %3$@)";
-"ahm.info.feature.tokens" = "Plus de tokens supportés : %@ et autres tokens de l'écosystème";
-"ahm.info.feature.unified" = "Accès unifié à %@, actifs, staking et gouvernance";
-"ahm.info.history.info" = "L'ancien historique des transactions reste sur %@";
-"ahm.info.notFound.error" = "Informations sur la migration non trouvées";
-"ahm.info.in.progress.title" = "À compter %@ de votre %@ solde, le Staking et la Gouvernance sont sur %@. Ces fonctionnalités peuvent être indisponibles pendant jusqu’à 24 heures.";
 "common.rewards" = "Récompenses";
 "staking.validator.apy.percent" = "Récompense estimée (%% APY)";
 "parastk.collators.filter.rewards" = "Récompenses estimées (%% APR)";
