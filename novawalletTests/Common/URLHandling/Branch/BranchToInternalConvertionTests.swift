@@ -1,4 +1,5 @@
 import XCTest
+import Keystore_iOS
 @testable import novawallet
 
 final class BranchToInternalConvertionTests: XCTestCase {
@@ -69,18 +70,26 @@ final class BranchToInternalConvertionTests: XCTestCase {
         )
     }
 
-    func testAHMLinkConverstion() {
-        performTest(
-            for: [
-                ExternalUniversalLinkKey.action.rawValue: "open",
-                ExternalUniversalLinkKey.screen.rawValue: "ahm",
-                UniversalLink.AssetHubMigration.QueryKey.chainId: KnowChainId.polkadot
-            ],
-            expectedPath: "/open/ahm",
-            expectedQueryItems: [
-                UniversalLink.AssetHubMigration.QueryKey.chainId: KnowChainId.polkadot
-            ]
+    func testRetiredMigrationLinkIsUnsupported() throws {
+        let converter = BranchToDeepLinkConversionFactory(baseUrl: deepLinkURL)
+        let url = try XCTUnwrap(converter.createInternalLink(from: [
+            ExternalUniversalLinkKey.action.rawValue: "open",
+            ExternalUniversalLinkKey.screen.rawValue: "ahm",
+            "chainId": KnowChainId.polkadot
+        ]))
+
+        let settings = InMemorySettingsManager()
+        let service = ScreenOpenService(
+            parsingFactory: OpenScreenUrlParsingServiceFactory(
+                chainRegistryClosure: { MockChainRegistryProtocol() },
+                settings: settings
+            ),
+            pendingLinkStore: URLHandlingPersistentStore(settings: settings),
+            logger: Logger.shared,
+            validators: [ScreenOpenService.ActivityValidator()]
         )
+
+        XCTAssertFalse(service.handle(url: url))
     }
 
     func testBranchParamsIgnored() {

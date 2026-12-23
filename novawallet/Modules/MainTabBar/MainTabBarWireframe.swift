@@ -7,11 +7,18 @@ typealias FlowStatusPresentingClosure = (ModalAlertPresenting, ControllerBackedP
 
 final class MainTabBarWireframe {
     let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
+    private weak var multisigPromoController: UIViewController?
+    private var screenAfterPromo: (screen: RequestedScreen, locale: Locale)?
 }
 
 // MARK: - Private
 
 private extension MainTabBarWireframe {
+    enum RequestedScreen {
+        case url(UrlHandlingScreen)
+        case push(PushNotification.OpenScreen)
+    }
+
     func openGovernanceScreen(
         in view: MainTabBarViewProtocol?,
         rederendumIndex: Referenda.ReferendumIndex
@@ -174,26 +181,6 @@ private extension MainTabBarWireframe {
         )
     }
 
-    func openAssetHubMigrationInfoScreen(
-        in view: MainTabBarViewProtocol?,
-        with info: AHMRemoteData
-    ) {
-        guard let ahmInfoView = AHMInfoViewFactory.createView(info: info) else {
-            return
-        }
-
-        let navigationController = NovaNavigationController(rootViewController: ahmInfoView.controller)
-
-        navigationController.barSettings = .init(
-            style: .defaultStyle,
-            shouldSetCloseButton: false
-        )
-
-        navigationController.isModalInPresentation = true
-
-        view?.controller.present(navigationController, animated: true)
-    }
-
     func openClaimGiftScreen(
         in view: MainTabBarViewProtocol?,
         with navigation: GiftClaimNavigation
@@ -221,6 +208,10 @@ private extension MainTabBarWireframe {
             return false
         }
 
+        return canInterruptNavigation(in: tabBarController)
+    }
+
+    func canInterruptNavigation(in tabBarController: UITabBarController) -> Bool {
         if
             let navigationController = tabBarController.selectedViewController as? ImportantFlowNavigationController,
             navigationController.viewControllers.count > 1 {
@@ -229,6 +220,50 @@ private extension MainTabBarWireframe {
         }
 
         return true
+    }
+
+    func canOpenScreenNow(
+        _ screen: RequestedScreen,
+        on view: MainTabBarViewProtocol?,
+        locale: Locale
+    ) -> Bool {
+        if case .push(.error) = screen { return false }
+        if case let .url(.error(error)) = screen, error.content(for: locale) == nil { return false }
+
+        screenAfterPromo = nil
+
+        if case .url(.dApp) = screen { return true }
+
+        guard
+            let promo = multisigPromoController,
+            let controller = view?.controller as? UITabBarController,
+            controller.topModalViewController === promo,
+            canInterruptNavigation(in: controller) else {
+            return true
+        }
+
+        screenAfterPromo = (screen, locale)
+
+        if !promo.isBeingPresented, !promo.isBeingDismissed {
+            promo.dismiss(animated: true)
+        }
+
+        return false
+    }
+
+    func presentScreenAfterPromoIfNeeded(on view: MainTabBarViewProtocol?) {
+        guard let pending = screenAfterPromo else { return }
+
+        screenAfterPromo = nil
+
+        guard let view, view.controller.viewIfLoaded?.window != nil, !isAuthorizing else { return }
+
+        switch pending.screen {
+        case let .url(screen):
+            presentScreenIfNeeded(on: view, screen: screen, locale: pending.locale)
+        case let .push(screen):
+            presentScreenIfNeeded(on: view, screen: screen, locale: pending.locale)
+        }
     }
 
     func canPresentImport(on view: UIViewController) -> Bool {
@@ -268,38 +303,6 @@ private extension MainTabBarWireframe {
 // MARK: - MainTabBarWireframeProtocol
 
 extension MainTabBarWireframe: MainTabBarWireframeProtocol {
-    func presentAssetHubMigrationInfoScreen(
-        in view: MainTabBarViewProtocol?,
-        with info: [AHMRemoteData]
-    ) {
-        let ahmInfoControllers = info
-            .compactMap { AHMInfoViewFactory.createView(info: $0) }
-            .map {
-                let navigationController = NovaNavigationController(rootViewController: $0.controller)
-
-                navigationController.barSettings = .init(
-                    style: .defaultStyle,
-                    shouldSetCloseButton: false
-                )
-
-                navigationController.isModalInPresentation = true
-
-                return navigationController
-            }
-
-        guard let view, !ahmInfoControllers.isEmpty else { return }
-
-        let allControllers = [view.controller] + ahmInfoControllers
-
-        allControllers.enumerated().forEach { index, controller in
-            let nextIndex = index + 1
-
-            guard allControllers.count > nextIndex else { return }
-
-            controller.present(allControllers[nextIndex], animated: true)
-        }
-    }
-
     func presentAccountImport(on view: MainTabBarViewProtocol?, source: SecretSource) {
         guard let tabBarController = view?.controller else {
             return
@@ -358,6 +361,8 @@ extension MainTabBarWireframe: MainTabBarWireframeProtocol {
         screen: UrlHandlingScreen,
         locale: Locale
     ) {
+        guard canOpenScreenNow(.url(screen), on: view, locale: locale) else { return }
+
         cancelStakingOpening(in: view)
 
         if case let .dApp(model) = screen {
@@ -384,8 +389,6 @@ extension MainTabBarWireframe: MainTabBarWireframeProtocol {
                 openStakingScreen(in: controller, navigation: navigation)
             case let .gov(rederendumIndex):
                 openGovernanceScreen(in: view, rederendumIndex: rederendumIndex)
-            case let .assetHubMigration(ahmNavigation):
-                openAssetHubMigrationInfoScreen(in: view, with: ahmNavigation.config)
             case let .giftClaim(giftNavigation):
                 openClaimGiftScreen(in: view, with: giftNavigation)
             default:
@@ -400,6 +403,7 @@ extension MainTabBarWireframe: MainTabBarWireframeProtocol {
         locale: Locale
     ) {
         guard
+            canOpenScreenNow(.push(screen), on: view, locale: locale),
             let controller = view?.controller as? UITabBarController,
             canPresentScreenWithoutBreakingFlow(on: controller) else {
             return
@@ -523,20 +527,30 @@ extension MainTabBarWireframe: MainTabBarWireframeProtocol {
         from view: MainTabBarViewProtocol?,
         with params: MultisigNotificationsPromoParams
     ) {
-        guard let view else {
+        guard
+            let view,
+            view.controller.viewIfLoaded?.window != nil,
+            canPresentScreenWithoutBreakingFlow(on: view.controller) else {
             return
         }
 
-        let bottomSheet = MultisigNotificationsSheetFactory.createMultisigNotificationsPromo { [weak self] in
-            self?.openNotificationsWalletSelect(
-                in: view,
-                selectedWallets: params.selectedWallets
-            )
-        }
+        let bottomSheet = MultisigNotificationsSheetFactory.createMultisigNotificationsPromo(
+            transitionCompletion: { [weak self, weak view] in
+                self?.presentScreenAfterPromoIfNeeded(on: view)
+            },
+            enableSettingsClosure: { [weak self, weak view] in
+                self?.openNotificationsWalletSelect(
+                    in: view,
+                    selectedWallets: params.selectedWallets
+                )
+            }
+        )
 
         guard let controllerToPresent = bottomSheet?.controller else {
             return
         }
+
+        multisigPromoController = controllerToPresent
 
         view.controller.present(controllerToPresent, animated: true) {
             params.completion()

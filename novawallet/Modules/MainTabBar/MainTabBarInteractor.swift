@@ -7,12 +7,10 @@ import NovaAnalytics
 final class MainTabBarInteractor: AnyProviderAutoCleaning {
     weak var presenter: MainTabBarInteractorOutputProtocol?
 
-    let applicationHandler: ApplicationHandlerProtocol
     let eventCenter: EventCenterProtocol
     let secretImportService: SecretImportServiceProtocol
     let walletMigrationService: WalletMigrationServiceProtocol
     let screenOpenService: ScreenOpenServiceProtocol
-    let preSyncServiceCoodrinator: PreSyncServiceCoordinatorProtocol
     let serviceCoordinator: ServiceCoordinatorProtocol
     let transactionTrackingFacade: TransactionTrackingFacadeProtocol
     let exchangerOrderTracker: ExchangerOrderTracking
@@ -27,9 +25,11 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     let analyticsConsent: AnalyticsConsentManagerProtocol
     let walletSettings: SelectedWalletSettings
     let operationQueue: OperationQueue
-    let logger: LoggerProtocol
 
     var onLaunchQueue = OnLaunchActionsQueue(possibleActions: [])
+    var pendingMultisigPromo: MultisigNotificationsPromoParams?
+    var didSetupMultisigPromo = false
+    var isMultisigPromoSuppressed = false
 
     /// Set before `didRequestLegalConsentOpen()`. The legal completion calls
     /// `requestNextOnLaunchAction()` immediately, so without this flag the analytics
@@ -38,13 +38,13 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     var didPresentAnalyticsConsentThisLaunch: Bool = false
 
     deinit {
+        cloudBackupMediator.syncService.unsubscribeState(self)
+        notificationsPromoService.remove(observer: self)
         stopServices()
     }
 
     init(
-        applicationHandler: ApplicationHandlerProtocol,
         eventCenter: EventCenterProtocol,
-        preSyncServiceCoodrinator: PreSyncServiceCoordinatorProtocol,
         serviceCoordinator: ServiceCoordinatorProtocol,
         transactionTrackingFacade: TransactionTrackingFacadeProtocol,
         exchangerOrderTracker: ExchangerOrderTracking,
@@ -60,10 +60,8 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         legalConsentRepository: LegalConsentRepositoryProtocol,
         analyticsConsent: AnalyticsConsentManagerProtocol,
         walletSettings: SelectedWalletSettings,
-        operationQueue: OperationQueue,
-        logger: LoggerProtocol
+        operationQueue: OperationQueue
     ) {
-        self.applicationHandler = applicationHandler
         self.eventCenter = eventCenter
         self.secretImportService = secretImportService
         self.walletMigrationService = walletMigrationService
@@ -71,7 +69,6 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         self.notificationsPromoService = notificationsPromoService
         self.pushScreenOpenService = pushScreenOpenService
         self.cloudBackupMediator = cloudBackupMediator
-        self.preSyncServiceCoodrinator = preSyncServiceCoodrinator
         self.serviceCoordinator = serviceCoordinator
         self.transactionTrackingFacade = transactionTrackingFacade
         self.exchangerOrderTracker = exchangerOrderTracker
@@ -82,7 +79,6 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         self.analyticsConsent = analyticsConsent
         self.walletSettings = walletSettings
         self.operationQueue = operationQueue
-        self.logger = logger
 
         self.inAppUpdatesService.setup()
 
@@ -94,28 +90,13 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
 
 private extension MainTabBarInteractor {
     func startServices() {
-        let preSyncSetupWrapper = preSyncServiceCoodrinator.setup()
-
-        execute(
-            wrapper: preSyncSetupWrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case .success:
-                self?.serviceCoordinator.setup()
-                self?.transactionTrackingFacade.activate()
-                self?.exchangerOrderTracker.activate()
-                self?.inAppUpdatesService.syncUp()
-                self?.applicationHandler.delegate = self
-            case .failure:
-                self?.logger.error("Failed on setup pre sync services")
-            }
-        }
+        serviceCoordinator.setup()
+        transactionTrackingFacade.activate()
+        exchangerOrderTracker.activate()
+        inAppUpdatesService.syncUp()
     }
 
     func stopServices() {
-        preSyncServiceCoodrinator.throttle()
         serviceCoordinator.throttle()
         inAppUpdatesService.stopSyncUp()
     }
@@ -264,6 +245,7 @@ extension MainTabBarInteractor: WalletMigrationObserver {
 
 extension MainTabBarInteractor: ScreenOpenDelegate {
     func didAskScreenOpen(_ screen: UrlHandlingScreen) {
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didRequestScreenOpen(screen)
         }
@@ -274,6 +256,9 @@ extension MainTabBarInteractor: ScreenOpenDelegate {
 
 extension MainTabBarInteractor: PushNotificationOpenDelegate {
     func didAskScreenOpen(_ screen: PushNotification.OpenScreen) {
+        if case .error = screen { return }
+
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didRequestPushScreenOpen(screen)
         }
@@ -287,12 +272,14 @@ extension MainTabBarInteractor: CloudBackupSynсUIPresenting {
         mediator _: CloudBackupSyncMediating,
         didRequestConfirmation changes: CloudBackupSyncResult.Changes
     ) {
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didRequestReviewCloud(changes: changes)
         }
     }
 
     func cloudBackup(mediator _: CloudBackupSyncMediating, didFound issue: CloudBackupSyncResult.Issue) {
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didFoundCloudBackup(issue: issue)
         }
@@ -300,26 +287,5 @@ extension MainTabBarInteractor: CloudBackupSynсUIPresenting {
 
     func cloudBackupDidSync(mediator _: CloudBackupSyncMediating, for purpose: CloudBackupSynсPurpose) {
         presenter?.didSyncCloudBackup(on: purpose)
-    }
-}
-
-// MARK: - ApplicationHandlerDelegate
-
-extension MainTabBarInteractor: ApplicationHandlerDelegate {
-    func didReceiveDidBecomeActive(notification _: Notification) {
-        let updateServicesWrapper = preSyncServiceCoodrinator.updateOnAppBecomeActive()
-
-        execute(
-            wrapper: updateServicesWrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case .success:
-                self?.showAhmInfoOrNext()
-            case .failure:
-                self?.logger.error("Failed on update pre sync services")
-            }
-        }
     }
 }

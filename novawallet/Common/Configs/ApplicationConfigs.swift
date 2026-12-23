@@ -389,10 +389,6 @@ extension ApplicationConfig: ApplicationConfigProtocol {
         "https://raw.githubusercontent.com/novasamatech/nova-utils/refs/heads/master/banners/v2/content/"
     }
 
-    var assetHubMigrationConfigsPath: String {
-        "https://raw.githubusercontent.com/novasamatech/nova-utils/refs/heads/master/migrations/asset_hub/"
-    }
-
     var legalDocumentsPath: String {
         "https://raw.githubusercontent.com/novasamatech/nova-utils/refs/heads/master/legal/v1/"
     }

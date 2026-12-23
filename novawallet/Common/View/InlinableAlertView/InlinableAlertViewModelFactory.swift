@@ -22,11 +22,8 @@ extension InlinableAlertViewModelFactory: InlinableAlertViewModelFactoryProtocol
         return InlinableAlertView.Model(
             type: .watchOnlyAssetList,
             title: title,
-            message: nil,
             learnMore: learnMoreModel,
-            actionTitle: nil,
-            icon: R.image.iconWarningFilled(),
-            showCloseButton: false
+            icon: R.image.iconWarningFilled()
         )
     }
 }

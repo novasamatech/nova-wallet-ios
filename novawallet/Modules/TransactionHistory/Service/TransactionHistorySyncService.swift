@@ -1,7 +1,7 @@
 import Foundation
 import Operation_iOS
 
-typealias TransactionSyncResultClosure = (WalletRemoteHistoryData) -> Void
+typealias TransactionSyncResultClosure = (Result<WalletRemoteHistoryData, Error>) -> Void
 
 final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleaning {
     let remoteOperationFactory: WalletRemoteHistoryFactoryProtocol
@@ -112,23 +112,13 @@ final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleani
         )
 
         saveOperation.completionBlock = { [weak self] in
-            guard self?.cancellable === wrapper else {
-                return
+            let result = Result {
+                try saveOperation.extractNoCancellableResultData()
+                return try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
             }
 
-            self?.cancellable = nil
-
-            do {
-                // check that flow completed successfully
-                try saveOperation.extractNoCancellableResultData()
-
-                let remoteData = try remoteFetchWrapper.targetOperation.extractNoCancellableResultData()
-
-                self?.complete(nil)
-                self?.completionClosure(remoteData)
-
-            } catch {
-                self?.complete(error)
+            DispatchQueue.main.async {
+                self?.handleSyncResult(result, for: wrapper)
             }
         }
 
@@ -139,5 +129,32 @@ final class TransactionHistorySyncService: BaseSyncService, AnyCancellableCleani
 
     override func stopSyncUp() {
         clear(cancellable: &cancellable)
+    }
+}
+
+private extension TransactionHistorySyncService {
+    func handleSyncResult(_ result: Result<WalletRemoteHistoryData, Error>, for wrapper: CancellableCall) {
+        guard cancellable === wrapper else {
+            return
+        }
+
+        cancellable = nil
+
+        switch result {
+        case .success:
+            complete(nil)
+        case let .failure(error):
+            complete(error)
+
+            guard
+                (error as? BaseOperationError) != .parentOperationCancelled,
+                (error as? DataProviderError) != .dependencyCancelled,
+                !NetworkOperationHelper.isCancellation(error: error)
+            else {
+                return
+            }
+        }
+
+        completionClosure(result)
     }
 }

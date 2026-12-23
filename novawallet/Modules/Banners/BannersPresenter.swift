@@ -122,16 +122,11 @@ extension BannersPresenter: BannersInteractorOutputProtocol {
         view?.didCloseBanner(updatedViewModel: viewModel)
     }
 
-    func didReceive(_ error: any Error) {
-        switch domain {
-        case .assets, .dApps:
-            guard localizedResources == nil else { return }
+    func didReceive(_: any Error) {
+        guard localizedResources == nil else { return }
 
-            hasLoadError = true
-            moduleOutput?.didReceiveBanners(state: bannersState)
-        case .ahmKusama, .ahmPolkadot:
-            moduleOutput?.didReceive(error)
-        }
+        hasLoadError = true
+        moduleOutput?.didReceiveBanners(state: bannersState)
     }
 }
 
@@ -146,14 +141,7 @@ extension BannersPresenter: BannersModuleInputProtocol {
         }
 
         let hasVisibleBanner = banners.contains { banner in
-            guard !closedBanners.contains(banner.id) else { return false }
-
-            switch domain {
-            case .assets, .dApps:
-                return localizedResources?[banner.id] != nil
-            case .ahmKusama, .ahmPolkadot:
-                return true
-            }
+            !closedBanners.contains(banner.id) && localizedResources?[banner.id] != nil
         }
 
         return hasVisibleBanner ? .available : .unavailable
@@ -171,7 +159,7 @@ extension BannersPresenter: BannersModuleInputProtocol {
     func updateLocale(_ newLocale: Locale) {
         guard let availableTextWidth = view?.getAvailableTextWidth() else { return }
 
-        if locale != newLocale, domain == .assets || domain == .dApps {
+        if locale != newLocale {
             localizedResources = nil
             provideBanners()
         }

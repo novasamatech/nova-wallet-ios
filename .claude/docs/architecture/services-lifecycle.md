@@ -36,7 +36,7 @@ The app skips all of this when launched with the `-UNITTEST` argument (`Envirome
 
 ## Service Protocols
 
-Three protocols describe service lifetimes; pick the one that matches:
+Two protocols describe service lifetimes; pick the one that matches:
 
 ```swift
 protocol ApplicationServiceProtocol {          // long-lived, started/stopped with the session
@@ -51,11 +51,6 @@ protocol SyncServiceProtocol {                 // pull-based sync with retry (Ba
     func stopSyncUp()
     func setup()
 }
-
-protocol PreSyncServiceProtocol {              // must complete before the main flow starts
-    func setup() -> CompoundOperationWrapper<Void>
-    func throttle()
-}
 ```
 
 - `BaseSyncService` (`Common/Services/BaseSyncService.swift`) is the base class for background
@@ -63,8 +58,6 @@ protocol PreSyncServiceProtocol {              // must complete before the main 
   `isSyncing`/`isActive` flags, the `NSLock`, and exponential retry via `ExponentialReconnection`.
 - `ObservableSyncService` / `ObservableSubscriptionSyncService` add observable state on top for
   screens that show sync progress.
-- `PreSyncServiceCoordinator` runs services whose result gates the UI (currently
-  `AHMInfoPreSyncService`) and returns a wrapper the caller can await before showing content.
 
 ## ServiceCoordinator
 
