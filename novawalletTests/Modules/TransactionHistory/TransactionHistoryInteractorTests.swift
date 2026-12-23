@@ -27,6 +27,33 @@ final class TransactionHistoryInteractorTests: XCTestCase {
         wait(for: [expectation], timeout: 10)
     }
 
+    func testMigrationInfoIsNotProvidedForOtherAssetOfDestinationChain() throws {
+        // given
+        let setup = AHMInfoTestSetup()
+        let otherAsset = try XCTUnwrap(
+            setup.destinationChain.assets.first { $0.assetId != setup.info.destinationData.assetId }
+        )
+        let presenter = createPresenter()
+        let interactor = try createInteractor(for: setup, assetId: otherAsset.assetId)
+        interactor.presenter = presenter
+
+        let expectation = XCTestExpectation()
+        expectation.isInverted = true
+
+        stub(presenter) { stub in
+            when(stub.didReceive(ahmFullInfo: any())).then { _ in
+                expectation.fulfill()
+            }
+        }
+
+        // when
+        interactor.setup()
+
+        // then
+        wait(for: [expectation], timeout: 1)
+        verify(setup.fetchOperationFactory, times(1)).createWrapper()
+    }
+
     func testMigrationInfoFailureIsNotReportedAsHistoryFailure() throws {
         // given
         let setup = AHMInfoTestSetup()

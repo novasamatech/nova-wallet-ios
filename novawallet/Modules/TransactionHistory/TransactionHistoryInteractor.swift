@@ -139,11 +139,13 @@ private extension TransactionHistoryInteractor {
             switch result {
             case let .success(fullInfo):
                 guard
+                    let self,
                     let fullInfo,
-                    fullInfo.destinationChain.chainId == self?.chainAsset.chain.chainId
+                    fullInfo.destinationChain.chainId == chainAsset.chain.chainId,
+                    fullInfo.info.destinationData.assetId == chainAsset.asset.assetId
                 else { return }
 
-                self?.presenter?.didReceive(ahmFullInfo: fullInfo)
+                presenter?.didReceive(ahmFullInfo: fullInfo)
             case let .failure(error):
                 self?.presenter?.didReceive(error: .ahmInfoFailed(error))
             }
