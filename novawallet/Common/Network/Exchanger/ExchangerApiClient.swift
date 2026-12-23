@@ -166,10 +166,13 @@ final class ExchangerSendMark {
     private static let mutex = NSLock()
     private static var nextNumber: UInt64 = 0
 
+    fileprivate let validateSend: (() throws -> Void)?
     private var sent = false
     private var number: UInt64
 
-    init() {
+    init(validateSend: (() throws -> Void)? = nil) {
+        self.validateSend = validateSend
+
         // Unsent, inconclusive checks still need an ordering relative to later answers.
         Self.mutex.lock()
         defer { Self.mutex.unlock() }
@@ -205,6 +208,10 @@ final class ExchangerSendMark {
 private extension ExchangerApiClient {
     typealias StatusRequest = (id: String, key: ExchangerOrderKey)
 
+    struct SendRefusal: Error {
+        let underlying: Error
+    }
+
     func createWrapper<T>(
         _ route: ExchangerApiRoute,
         order: StatusRequest? = nil,
@@ -227,6 +234,8 @@ private extension ExchangerApiClient {
 
             do {
                 (response, origin) = try responseWrapper.targetOperation.extractNoCancellableResultData()
+            } catch let refusal as SendRefusal {
+                throw refusal.underlying
             } catch {
                 throw ExchangerApiResponseGrader.map(error, route: route, wasSent: sendMark.isSent)
             }
@@ -295,6 +304,12 @@ private extension ExchangerApiClient {
             )
 
             let sendWrapper = endpoint.client.createResponseWrapper(for: request) {
+                do {
+                    try sendMark.validateSend?()
+                } catch {
+                    throw SendRefusal(underlying: error)
+                }
+
                 sendMark.markSent()
             }
 

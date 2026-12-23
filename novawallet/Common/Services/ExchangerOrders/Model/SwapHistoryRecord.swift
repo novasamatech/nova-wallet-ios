@@ -15,7 +15,7 @@ struct SwapHistoryRecord: Equatable {
     var analyticsAmountBucket: String?
     let routeKind: SwapHistoryRouteKind
     var status: SwapHistoryStatus = .pending
-    let legs: [SwapHistoryLeg]
+    var legs: [SwapHistoryLeg]
     var txHashes: [SwapHistoryTxHash] = []
     var order: ExchangerOrderRecord?
 }
@@ -66,6 +66,7 @@ struct SwapHistoryLeg: Codable, Equatable {
     let assetOut: ChainAssetId
     let label: Label
     var networkFees: [ChainAssetId: Balance]?
+    var failedStepPayAsset: ChainAssetId?
 }
 
 enum ExchangerLocalPhase: String {

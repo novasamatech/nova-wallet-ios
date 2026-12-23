@@ -98,15 +98,19 @@ private extension SwapOperationPresenter {
             routeKind: context.record.routeKind,
             payAsset: context.record.payChainAssetId,
             order: context.order,
-            failedStepPayAsset: nil
+            failedStepPayAsset: context.record.status == .failed ? context.record.legs.last?.failedStepPayAsset : nil
         )
 
         wireframe.showSwapSetup(from: view, state: createRepeatState(for: prefill, context: context))
     }
 
     func createRepeatState(for prefill: SwapRepeatPrefill, context: SwapOperationContext) -> SwapSetupInitState {
-        if case let .fromAsset(chainAssetId) = prefill, let payAsset = chainAsset(for: chainAssetId) {
-            return SwapSetupInitState(payChainAsset: payAsset, receiveChainAsset: context.receiveAsset)
+        if case let .fromAsset(chainAssetId) = prefill {
+            let payAsset = chainAsset(for: chainAssetId)
+
+            if payAsset != nil || context.order == nil {
+                return SwapSetupInitState(payChainAsset: payAsset, receiveChainAsset: context.receiveAsset)
+            }
         }
 
         return SwapSetupInitState(

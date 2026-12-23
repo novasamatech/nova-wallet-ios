@@ -350,6 +350,7 @@ private final class ExchangerOperationTestSetup {
 
         stub(host) { stub in
             when(stub.senderAccount.get).thenReturn(sender)
+            when(stub.orderApproval.get).thenReturn(nil)
             when(stub.createFeeWrapper(for: any())).thenReturn(.createWithResult(fee))
             when(stub.createDepositWrapper(for: any(), submissionGuard: any()))
                 .then { [unowned self] request, submissionGuard in

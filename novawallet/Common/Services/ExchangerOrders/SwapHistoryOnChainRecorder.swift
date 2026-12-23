@@ -139,6 +139,15 @@ extension SwapHistoryOnChainRecorder: SwapHistoryOnChainRecording {
 
         if let txHash {
             record.appendTxHash(txHash, fee: fee, operationIndex: operationIndex, kind: .failed)
+        } else if
+            operationIndex > 0,
+            record.routeKind == .mixed,
+            record.order == nil,
+            failure.error as? SigningWrapperError == .pinCheckNotPassed,
+            let edge = fee.firstEdge(ofOperation: operationIndex),
+            edge.type == .exchanger,
+            let index = record.legs.firstIndex(where: { $0.label == .exchange }) {
+            record.legs[index].failedStepPayAsset = edge.origin
         }
 
         save(record)
