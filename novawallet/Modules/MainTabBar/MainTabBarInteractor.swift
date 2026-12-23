@@ -27,6 +27,9 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     let operationQueue: OperationQueue
 
     var onLaunchQueue = OnLaunchActionsQueue(possibleActions: [])
+    var pendingMultisigPromo: MultisigNotificationsPromoParams?
+    var didSetupMultisigPromo = false
+    var isMultisigPromoSuppressed = false
 
     /// Set before `didRequestLegalConsentOpen()`. The legal completion calls
     /// `requestNextOnLaunchAction()` immediately, so without this flag the analytics
@@ -35,6 +38,8 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     var didPresentAnalyticsConsentThisLaunch: Bool = false
 
     deinit {
+        cloudBackupMediator.syncService.unsubscribeState(self)
+        notificationsPromoService.remove(observer: self)
         stopServices()
     }
 
@@ -240,6 +245,7 @@ extension MainTabBarInteractor: WalletMigrationObserver {
 
 extension MainTabBarInteractor: ScreenOpenDelegate {
     func didAskScreenOpen(_ screen: UrlHandlingScreen) {
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didRequestScreenOpen(screen)
         }
@@ -250,6 +256,9 @@ extension MainTabBarInteractor: ScreenOpenDelegate {
 
 extension MainTabBarInteractor: PushNotificationOpenDelegate {
     func didAskScreenOpen(_ screen: PushNotification.OpenScreen) {
+        if case .error = screen { return }
+
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didRequestPushScreenOpen(screen)
         }
@@ -263,12 +272,14 @@ extension MainTabBarInteractor: CloudBackupSynсUIPresenting {
         mediator _: CloudBackupSyncMediating,
         didRequestConfirmation changes: CloudBackupSyncResult.Changes
     ) {
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didRequestReviewCloud(changes: changes)
         }
     }
 
     func cloudBackup(mediator _: CloudBackupSyncMediating, didFound issue: CloudBackupSyncResult.Issue) {
+        suppressMultisigPromo()
         securedLayer.scheduleExecutionIfAuthorized { [weak self] in
             self?.presenter?.didFoundCloudBackup(issue: issue)
         }

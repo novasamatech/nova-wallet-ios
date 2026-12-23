@@ -31,11 +31,44 @@ extension MainTabBarInteractor {
 
         onLaunchQueue.runNext()
     }
+
+    func suppressMultisigPromo() {
+        guard !didSetupMultisigPromo || pendingMultisigPromo != nil else { return }
+
+        isMultisigPromoSuppressed = true
+        clearPendingMultisigPromo()
+    }
 }
 
 // MARK: - Private
 
 private extension MainTabBarInteractor {
+    func presentMultisigPromoIfReady() {
+        guard pendingMultisigPromo != nil else { return }
+
+        securedLayer.scheduleExecution { [weak self] isAuthorized in
+            guard let self, let params = pendingMultisigPromo else { return }
+
+            guard isAuthorized else {
+                suppressMultisigPromo()
+                return
+            }
+
+            switch cloudBackupMediator.syncService.getState() {
+            case .disabled, .unavailable, .enabled(.noUpdates, _):
+                suppressMultisigPromo()
+                presenter?.didRequestMultisigNotificationsPromoOpen(with: params)
+            case .enabled(.issue, _):
+                suppressMultisigPromo()
+            case let .enabled(.changes(changes), _) where changes.isDestructive:
+                suppressMultisigPromo()
+            case .enabled:
+                // Automatic changes trigger another sync. Wait for its result as well.
+                return
+            }
+        }
+    }
+
     func showLegalConsentOrNextAction() {
         guard walletSettings.hasValue else {
             onLaunchQueue.runNext()
@@ -136,17 +169,40 @@ private extension MainTabBarInteractor {
         }
     }
 
+    func clearPendingMultisigPromo() {
+        guard pendingMultisigPromo != nil else { return }
+
+        pendingMultisigPromo = nil
+        cloudBackupMediator.syncService.unsubscribeState(self)
+    }
+
     func setupNotificationPromoObserver() {
+        guard !isMultisigPromoSuppressed else { return }
+
+        didSetupMultisigPromo = true
+
         notificationsPromoService.add(
             observer: self,
             sendStateOnSubscription: true,
             queue: .main
         ) { [weak self] _, newState in
-            guard let newState, case let .requestingShow(params) = newState else {
+            guard let self, !isMultisigPromoSuppressed else { return }
+
+            guard case let .requestingShow(params) = newState else {
+                clearPendingMultisigPromo()
                 return
             }
 
-            self?.presenter?.didRequestMultisigNotificationsPromoOpen(with: params)
+            if pendingMultisigPromo == nil {
+                cloudBackupMediator.syncService.subscribeState(self, notifyingIn: .main) { [weak self] _ in
+                    // The initial notification can run under the sync service's lock.
+                    DispatchQueue.main.async {
+                        self?.presentMultisigPromoIfReady()
+                    }
+                }
+            }
+
+            pendingMultisigPromo = params
         }
     }
 
