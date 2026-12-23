@@ -57,19 +57,29 @@ final class SwapTokenSelectWireframe: SwapTokenSelectWireframeProtocol {
     func dismissRoutesRetry(completion: @escaping () -> Void) {
         guard let alert = routesRetry else { return }
 
-        let dismiss = { [weak self, weak alert] in
-            guard
-                let alert, self?.routesRetry === alert,
-                alert.presentingViewController?.presentedViewController === alert,
-                alert.presentedViewController == nil, !alert.isBeingDismissed else { return }
+        let dismissIfReady = { [weak self, weak alert] in
+            guard let self, routesRetry === alert else { return true }
 
-            self?.routesRetry = nil
-            alert.dismiss(animated: true, completion: completion)
+            if let alert, alert.presentingViewController?.presentedViewController === alert {
+                guard
+                    alert.presentedViewController == nil, alert.transitionCoordinator == nil,
+                    !alert.isBeingPresented, !alert.isBeingDismissed else { return false }
+
+                routesRetry = nil
+                alert.dismiss(animated: true, completion: completion)
+            } else {
+                completion()
+            }
+
+            return true
         }
 
-        let transition = alert.isBeingPresented ? alert.transitionCoordinator : nil
-        if transition?.animate(alongsideTransition: nil, completion: { _ in dismiss() }) != true {
-            dismiss()
+        guard !dismissIfReady() else { return }
+
+        Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { timer in
+            if dismissIfReady() {
+                timer.invalidate()
+            }
         }
     }
 
