@@ -18,6 +18,7 @@ final class SwapTokenSelectPresenter {
     private(set) var routeUniverse: Set<ChainAssetId>?
     private var routeChains: [ChainModel.Id: ChainModel] = [:]
     private(set) var swappable: Set<ChainAssetId>?
+    private var knownIncompatible: Set<ChainAssetId>?
     private var exchangerRefusal: ExchangerRegionRefusal?
     private var savedNetworks: [ChainModel.Id] = []
     private(set) var selectedNetworks: Set<ChainModel.Id> = []
@@ -80,7 +81,7 @@ private extension SwapTokenSelectPresenter {
                     wallet: wallet,
                     routeUniverse: routeUniverse,
                     routeChains: routeChains,
-                    swappable: swappable,
+                    swappable: swappable ?? knownIncompatible.flatMap { routeUniverse?.subtracting($0) },
                     query: query,
                     networkFilter: selectedNetworks,
                     showsPendingBalances: !balancesLoadingTimedOut,
@@ -158,9 +159,7 @@ private extension SwapTokenSelectPresenter {
     }
 
     func findChainAsset(for chainAssetId: ChainAssetId) -> ChainAsset? {
-        guard let list else {
-            return nil
-        }
+        guard let list else { return nil }
 
         let items = list.yourTokens + list.otherTokens + list.notAvailable + list.notSwappable
 
@@ -310,6 +309,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         self.routeUniverse = routeUniverse
         routeChains = chains
         swappable = nil
+        knownIncompatible = routeUniverse.flatMap { knownIncompatible?.intersection($0) }
 
         if let pendingChainAssetId, routeUniverse?.contains(pendingChainAssetId) != true {
             self.pendingChainAssetId = nil
@@ -322,6 +322,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         let pendingId = pendingChainAssetId
         pendingChainAssetId = nil
         self.swappable = swappable
+        knownIncompatible = routeUniverse.flatMap { $0.isEmpty ? nil : $0.subtracting(swappable) }
         rebuildList()
 
         if let pendingId {
