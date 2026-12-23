@@ -25,7 +25,6 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
     let analyticsConsent: AnalyticsConsentManagerProtocol
     let walletSettings: SelectedWalletSettings
     let operationQueue: OperationQueue
-    let logger: LoggerProtocol
 
     var onLaunchQueue = OnLaunchActionsQueue(possibleActions: [])
 
@@ -56,8 +55,7 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         legalConsentRepository: LegalConsentRepositoryProtocol,
         analyticsConsent: AnalyticsConsentManagerProtocol,
         walletSettings: SelectedWalletSettings,
-        operationQueue: OperationQueue,
-        logger: LoggerProtocol
+        operationQueue: OperationQueue
     ) {
         self.eventCenter = eventCenter
         self.secretImportService = secretImportService
@@ -76,7 +74,6 @@ final class MainTabBarInteractor: AnyProviderAutoCleaning {
         self.analyticsConsent = analyticsConsent
         self.walletSettings = walletSettings
         self.operationQueue = operationQueue
-        self.logger = logger
 
         self.inAppUpdatesService.setup()
 

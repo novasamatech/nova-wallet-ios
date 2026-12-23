@@ -7431,6 +7431,10 @@
 		F5467E84D0444C5F8C6D9410 /* EvmNativeSubscriptionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */; };
 		866C3591E625FF33D1A43055 /* ConfigMirrorImageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */; };
 		F8D64021158BEF41F08035A1 /* BannersUrlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802134EB9D1C165D14678F0A /* BannersUrlTests.swift */; };
+		AEFC61A4B4FD668840BB4BC7 /* OpenAHMUrlParsingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6D2992396BD4DCA7124590C /* OpenAHMUrlParsingServiceTests.swift */; };
+		9E4F8059DAFEF4DF198F85A1 /* AHMInfoRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFBFF2702B9378754586D0CE /* AHMInfoRepositoryTests.swift */; };
+		40BED8CEE202ACE2FE4C02DF /* AHMFullInfoFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D62596BA1F7D66B89F73BBB9 /* AHMFullInfoFactoryTests.swift */; };
+		9BC398460BFE68CA6C925F11 /* AHMInfoTestSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4201158ADBC051E6F70034C /* AHMInfoTestSetup.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -14606,6 +14610,10 @@
 		6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmNativeSubscriptionManagerTests.swift; sourceTree = "<group>"; };
 		34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConfigMirrorImageSource.swift"; sourceTree = "<group>"; };
 		802134EB9D1C165D14678F0A /* BannersUrlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannersUrlTests.swift; sourceTree = "<group>"; };
+		D6D2992396BD4DCA7124590C /* OpenAHMUrlParsingServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAHMUrlParsingServiceTests.swift; sourceTree = "<group>"; };
+		FFBFF2702B9378754586D0CE /* AHMInfoRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoRepositoryTests.swift; sourceTree = "<group>"; };
+		D62596BA1F7D66B89F73BBB9 /* AHMFullInfoFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMFullInfoFactoryTests.swift; sourceTree = "<group>"; };
+		F4201158ADBC051E6F70034C /* AHMInfoTestSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoTestSetup.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -25628,6 +25636,7 @@
 				8467FD0C24E5E585005D486C /* KeystoreImportTests.swift */,
 				34AB160C712F2E320FE25FFC /* URLHandlingPendingLinkTests.swift */,
 				0F87485AD6FB6ACAC93D896C /* OpenStakingUrlParsingServiceTests.swift */,
+				D6D2992396BD4DCA7124590C /* OpenAHMUrlParsingServiceTests.swift */,
 			);
 			path = URLHandling;
 			sourceTree = "<group>";
@@ -28349,6 +28358,7 @@
 		84B7C680289BFA78001A3566 /* Modules */ = {
 			isa = PBXGroup;
 			children = (
+				897C8C1CD4CEA9E69CFE9CB3 /* AHMInfo */,
 				F25B9EF3ECF60B9711A919D6 /* Banners */,
 				05FEF11D0AA427172EE4888A /* TransactionHistory */,
 				A5C100000000000000000202 /* AnalyticsConsentScreen */,
@@ -33812,6 +33822,16 @@
 				6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */,
 			);
 			path = Native;
+			sourceTree = "<group>";
+		};
+		897C8C1CD4CEA9E69CFE9CB3 /* AHMInfo */ = {
+			isa = PBXGroup;
+			children = (
+				F4201158ADBC051E6F70034C /* AHMInfoTestSetup.swift */,
+				D62596BA1F7D66B89F73BBB9 /* AHMFullInfoFactoryTests.swift */,
+				FFBFF2702B9378754586D0CE /* AHMInfoRepositoryTests.swift */,
+			);
+			path = AHMInfo;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -41490,6 +41510,10 @@
 				39ED263FB8A1920CFEAFA4B0 /* ConfigMirrorFetchOperationFactoryTests.swift in Sources */,
 				E91B8D71BE7E131643482D76 /* ConfigMirrorStubURLProtocol.swift in Sources */,
 				F8D64021158BEF41F08035A1 /* BannersUrlTests.swift in Sources */,
+				AEFC61A4B4FD668840BB4BC7 /* OpenAHMUrlParsingServiceTests.swift in Sources */,
+				9E4F8059DAFEF4DF198F85A1 /* AHMInfoRepositoryTests.swift in Sources */,
+				40BED8CEE202ACE2FE4C02DF /* AHMFullInfoFactoryTests.swift in Sources */,
+				9BC398460BFE68CA6C925F11 /* AHMInfoTestSetup.swift in Sources */,
 				0F9122F579FF4871B1379387 /* BittensorApiDecimalTests.swift in Sources */,
 				09008728FBB34750884450BD /* SubtensorSubnetCatalogueOperationFactoryTests.swift in Sources */,
 				70E195DB466646438C57904A /* SubtensorValidatorPresetOperationFactoryTests.swift in Sources */,

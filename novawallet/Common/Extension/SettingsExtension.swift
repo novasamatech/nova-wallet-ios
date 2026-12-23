@@ -30,7 +30,6 @@ enum SettingsKey: String {
     case assetVisibilitySeeded
     case defaultAssetsConfiguration
     case multisigNotificationsPromoSeen
-    case ahmInfoShownChains
     case ahmAssetDetailsAlertClosedChains
     case ahmStakingAlertClosedChains
     case privacyModeSettings
@@ -397,21 +396,6 @@ extension SettingsManagerProtocol {
             set(
                 value: newValue,
                 for: SettingsKey.privacyModeSettings.rawValue
-            )
-        }
-    }
-
-    var ahmInfoShownChains: AHMInfoExcludedChains {
-        get {
-            value(
-                of: AHMInfoExcludedChains.self,
-                for: SettingsKey.ahmInfoShownChains.rawValue
-            ) ?? AHMInfoExcludedChains(chainIds: Set())
-        }
-        set {
-            set(
-                value: newValue,
-                for: SettingsKey.ahmInfoShownChains.rawValue
             )
         }
     }

@@ -59,7 +59,6 @@ extension AHMInfoPresenter: AHMInfoPresenterProtocol {
     }
 
     func actionGotIt() {
-        interactor.setShown()
         wireframe.complete(from: view)
     }
 

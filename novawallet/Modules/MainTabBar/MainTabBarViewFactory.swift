@@ -93,8 +93,7 @@ private extension MainTabBarViewFactory {
             legalConsentRepository: LegalConsentRepository.shared,
             analyticsConsent: AnalyticsFacadeFactory.createDefault().consent,
             walletSettings: SelectedWalletSettings.shared,
-            operationQueue: operationQueue,
-            logger: logger
+            operationQueue: operationQueue
         )
     }
 

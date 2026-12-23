@@ -2,7 +2,6 @@ import Foundation
 import Operation_iOS
 
 protocol AHMInfoRepositoryProtocol {
-    func fetchAllWrapper() -> CompoundOperationWrapper<[AHMRemoteData]>
     func fetch(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMRemoteData?>
 }
 
@@ -27,6 +26,13 @@ final class AHMInfoRepository {
 // MARK: - Private
 
 private extension AHMInfoRepository {
+    func fetchCachedConfigs() -> [AHMRemoteData] {
+        mutex.lock()
+        defer { mutex.unlock() }
+
+        return cache.fetchAllValues()
+    }
+
     func createFetchWrapper(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMRemoteData?> {
         let fetchAllWrapper = createFetchAllWrapper()
 
@@ -75,21 +81,12 @@ private extension AHMInfoRepository {
 // MARK: - AHMInfoRepositoryProtocol
 
 extension AHMInfoRepository: AHMInfoRepositoryProtocol {
-    func fetchAllWrapper() -> CompoundOperationWrapper<[AHMRemoteData]> {
-        let cachedValues = cache.fetchAllValues()
-
-        guard cachedValues.isEmpty else {
-            return .createWithResult(cachedValues)
-        }
-
-        return createFetchAllWrapper()
-    }
-
     func fetch(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMRemoteData?> {
-        let cachedValue = cache.fetchValue(for: chainId)
+        // The config lists only the migrated chains, so a filled cache also answers for all the others
+        let cachedConfigs = fetchCachedConfigs()
 
-        guard cachedValue == nil else {
-            return .createWithResult(cachedValue)
+        guard cachedConfigs.isEmpty else {
+            return .createWithResult(cachedConfigs.first { $0.sourceData.chainId == chainId })
         }
 
         return createFetchWrapper(by: chainId)

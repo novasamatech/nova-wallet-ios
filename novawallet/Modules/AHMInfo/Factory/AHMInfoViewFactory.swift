@@ -1,6 +1,5 @@
 import Foundation
 import Foundation_iOS
-import Keystore_iOS
 
 final class AHMInfoViewFactory {
     static func createView(
@@ -10,8 +9,7 @@ final class AHMInfoViewFactory {
 
         let interactor = AHMInfoInteractor(
             info: info,
-            chainRegistry: chainRegistry,
-            settingsManager: SettingsManager.shared
+            chainRegistry: chainRegistry
         )
 
         let wireframe = AHMInfoWireframe()

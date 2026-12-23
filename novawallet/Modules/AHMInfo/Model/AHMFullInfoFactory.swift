@@ -28,15 +28,10 @@ final class AHMFullInfoFactory {
 // MARK: - Private
 
 private extension AHMFullInfoFactory {
-    func checkFetchAvailable(for chainId: ChainModel.Id) -> Bool {
-        let migrationEnded = settingsManager.ahmInfoShownChains.chainIds.contains(chainId)
-        let checkedByUser: Bool = if let filterSetKeypath {
-            settingsManager[keyPath: filterSetKeypath].chainIds.contains(chainId)
-        } else {
-            false
-        }
+    func checkClosedByUser(for chainId: ChainModel.Id) -> Bool {
+        guard let filterSetKeypath else { return false }
 
-        return migrationEnded && !checkedByUser
+        return settingsManager[keyPath: filterSetKeypath].chainIds.contains(chainId)
     }
 }
 
@@ -44,7 +39,7 @@ private extension AHMFullInfoFactory {
 
 extension AHMFullInfoFactory: AHMFullInfoFactoryProtocol {
     func fetch(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMFullInfo?> {
-        guard checkFetchAvailable(for: chainId) else {
+        guard !checkClosedByUser(for: chainId) else {
             return .createWithResult(nil)
         }
 
