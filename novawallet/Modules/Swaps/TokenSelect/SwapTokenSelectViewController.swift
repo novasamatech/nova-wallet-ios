@@ -73,6 +73,7 @@ private extension SwapTokenSelectViewController {
     func setupTableView() {
         rootView.tableView.registerClassForCell(SwapTokenSelectTokenCell.self)
         rootView.tableView.registerClassForCell(SwapTokenSelectSkeletonCell.self)
+        rootView.tableView.registerClassForCell(ModalPickerActionTableViewCell.self)
         rootView.tableView.registerHeaderFooterView(withClass: SwapTokenSelectSectionHeaderView.self)
         rootView.tableView.dataSource = self
         rootView.tableView.delegate = self
@@ -124,9 +125,15 @@ private extension SwapTokenSelectViewController {
             return
         }
 
+        let scrollToRetry = newSections.first?.isRetry == true && sections.first?.isRetry != true
+
         sections = newSections
         listSignature = newSignature
         rootView.tableView.reloadData()
+
+        if scrollToRetry {
+            scrollListToTop()
+        }
     }
 
     @objc func actionClose() {
@@ -216,6 +223,13 @@ extension SwapTokenSelectViewController: UITableViewDataSource {
             let cell = tableView.dequeueReusableCellWithType(SwapTokenSelectTokenCell.self, forIndexPath: indexPath)
             cell.bind(viewModel: viewModel)
             return cell
+        case let .retry(viewModel):
+            let cell = tableView.dequeueReusableCellWithType(
+                ModalPickerActionTableViewCell.self,
+                forIndexPath: indexPath
+            )
+            cell.bind(viewModel: viewModel)
+            return cell
         case .loading:
             return tableView.dequeueReusableCellWithType(SwapTokenSelectSkeletonCell.self, forIndexPath: indexPath)
         }
@@ -256,8 +270,8 @@ extension SwapTokenSelectViewController: UITableViewDelegate {
         switch sections[indexPath.section].rows[indexPath.row] {
         case let .token(viewModel):
             presenter.selectToken(with: viewModel.chainAssetId)
-        case .loading:
-            presenter.selectLoadingRow()
+        case .loading, .retry:
+            presenter.retryRoutes()
         }
     }
 }
@@ -334,6 +348,11 @@ private extension SwapTokenSelectSectionViewModel {
         )
     }
 
+    var isRetry: Bool {
+        guard case .retry = rows.first else { return false }
+        return true
+    }
+
     var signature: [String] {
         [title] + rows.map { row in
             switch row {
@@ -346,6 +365,8 @@ private extension SwapTokenSelectSectionViewModel {
                     String(viewModel.isCurrent),
                     String(viewModel.isPending)
                 ].joined(with: .slash)
+            case let .retry(viewModel):
+                viewModel.title
             case .loading:
                 "loading"
             }

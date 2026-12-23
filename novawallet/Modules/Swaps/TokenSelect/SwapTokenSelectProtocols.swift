@@ -16,7 +16,7 @@ protocol SwapTokenSelectPresenterProtocol: AnyObject {
     func search(query: String)
     func selectChip(_ kind: SwapTokenSelectChipViewModel.Kind)
     func selectToken(with chainAssetId: ChainAssetId)
-    func selectLoadingRow()
+    func retryRoutes()
     func close()
 }
 

@@ -20,6 +20,7 @@ struct SwapTokenSelectTokenViewModel {
 
 enum SwapTokenSelectRowViewModel {
     case token(SwapTokenSelectTokenViewModel)
+    case retry(IconWithTitleViewModel)
     case loading
 }
 

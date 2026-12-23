@@ -111,8 +111,8 @@ private extension SwapTokenSelectInteractor {
                 }
             case let .failure(error):
                 if let failure = error as? AssetExchangeRouteLoadFailure {
-                    presenter?.didReceive(routeUniverse: nil, chains: [:])
                     if failure === reportedRouteFailure, lastRouteFailure == nil { return }
+                    presenter?.didReceive(routeUniverse: nil, chains: [:])
                 }
 
                 lastRouteFailure = error
