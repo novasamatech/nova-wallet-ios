@@ -7,6 +7,8 @@ protocol TransactionHistoryViewProtocol: ControllerBackedProtocol, Draggable {
 }
 
 protocol TransactionHistoryPresenterProtocol: AnyObject {
+    var canShowEmptyState: Bool { get }
+
     func setup()
     func select(item: TransactionItemViewModel)
     func loadNext()

@@ -498,7 +498,7 @@ extension TransactionHistoryViewController: EmptyStateDataSource {
 
 extension TransactionHistoryViewController: EmptyStateDelegate {
     var shouldDisplayEmptyState: Bool {
-        dataSource?.snapshot().numberOfSections == 0 && isLoading == false
+        dataSource?.snapshot().numberOfSections == 0 && !isLoading && presenter.canShowEmptyState
     }
 }
 

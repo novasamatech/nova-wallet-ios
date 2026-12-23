@@ -61,6 +61,10 @@ final class TransactionHistoryPresenter {
 }
 
 extension TransactionHistoryPresenter: TransactionHistoryPresenterProtocol {
+    var canShowEmptyState: Bool {
+        items.isEmpty || localFilter != nil
+    }
+
     func setup() {
         interactor.setup()
     }

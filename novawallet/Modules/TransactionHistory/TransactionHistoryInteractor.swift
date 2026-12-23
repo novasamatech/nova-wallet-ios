@@ -14,6 +14,7 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
     let operationQueue: OperationQueue
 
     private var fetcher: TransactionHistoryFetching?
+    private var isFetching = false
     private var priceProvider: AnySingleValueProvider<PriceHistory>?
 
     private var localFilterCancellable: CancellableCall?
@@ -47,6 +48,9 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
 
 private extension TransactionHistoryInteractor {
     func setupFetcher(for filter: WalletHistoryFilter) {
+        fetcher?.delegate = nil
+        fetcher = nil
+
         do {
             fetcher = try fetcherFactory.createFetcher(
                 for: accountId,
@@ -56,12 +60,12 @@ private extension TransactionHistoryInteractor {
             )
 
             fetcher?.delegate = self
-
             fetcher?.start()
-            presenter?.didReceiveFetchingState(isComplete: false)
         } catch {
             presenter?.didReceive(error: .setupFailed(error))
         }
+
+        didUpdateFetchingState()
     }
 
     func setupPriceHistorySubscription() {
@@ -165,12 +169,16 @@ extension TransactionHistoryInteractor: TransactionHistoryFetcherDelegate {
     }
 
     func didReceiveHistoryError(_: TransactionHistoryFetching, error: TransactionHistoryFetcherError) {
+        isFetching = false
         presenter?.didReceive(error: .fetchFailed(error))
     }
 
     func didUpdateFetchingState() {
-        guard let fetcher = fetcher else { return }
-        presenter?.didReceiveFetchingState(isComplete: !fetcher.isFetching)
+        let fetching = fetcher?.isFetching ?? false
+        guard fetching != isFetching else { return }
+
+        isFetching = fetching
+        presenter?.didReceiveFetchingState(isComplete: !fetching)
     }
 }
 

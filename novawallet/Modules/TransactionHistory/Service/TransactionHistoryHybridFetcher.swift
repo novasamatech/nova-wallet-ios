@@ -11,8 +11,9 @@ final class TransactionHistoryHybridFetcher {
 
     private let localFetcher: TransactionHistoryFetching
 
-    @Atomic(defaultValue: nil) private var remoteFetcher: TransactionHistoryFetching?
-    @Atomic(defaultValue: nil) private var syncService: TransactionHistorySyncService?
+    private var remoteFetcher: TransactionHistoryFetching?
+    private var syncService: TransactionHistorySyncService?
+    private var isLoadingInitialPage = false
 
     init(
         accountId: AccountId,
@@ -32,7 +33,30 @@ final class TransactionHistoryHybridFetcher {
         self.pageSize = pageSize
     }
 
-    private func createRemoteFetcher(from result: WalletRemoteHistoryData) {
+    deinit {
+        syncService?.throttle()
+    }
+}
+
+private extension TransactionHistoryHybridFetcher {
+    func handleSyncResult(_ result: Result<WalletRemoteHistoryData, Error>) {
+        switch result {
+        case let .success(data):
+            isLoadingInitialPage = false
+            syncService = nil
+            createRemoteFetcher(from: data)
+            delegate?.didUpdateFetchingState()
+        case let .failure(error):
+            guard isLoadingInitialPage else {
+                return
+            }
+
+            isLoadingInitialPage = false
+            delegate?.didReceiveHistoryError(self, error: .remoteFetchFailed(error))
+        }
+    }
+
+    func createRemoteFetcher(from result: WalletRemoteHistoryData) {
         remoteFetcher = TransactionHistoryRemoteFetcher(
             accountId: accountId,
             chainAsset: chainAsset,
@@ -63,7 +87,7 @@ extension TransactionHistoryHybridFetcher: TransactionHistoryFetching {
     }
 
     var isFetching: Bool {
-        remoteFetcher?.isFetching ?? syncService?.isSyncing ?? false
+        remoteFetcher?.isFetching ?? isLoadingInitialPage
     }
 
     func start() {
@@ -71,6 +95,7 @@ extension TransactionHistoryHybridFetcher: TransactionHistoryFetching {
             return
         }
 
+        isLoadingInitialPage = true
         localFetcher.start()
 
         syncService = TransactionHistorySyncService(
@@ -81,11 +106,7 @@ extension TransactionHistoryHybridFetcher: TransactionHistoryFetching {
             pageSize: pageSize,
             operationQueue: operationQueue
         ) { [weak self] result in
-            self?.syncService = nil
-            self?.createRemoteFetcher(from: result)
-            DispatchQueue.main.async {
-                self?.delegate?.didUpdateFetchingState()
-            }
+            self?.handleSyncResult(result)
         }
 
         syncService?.setup()
