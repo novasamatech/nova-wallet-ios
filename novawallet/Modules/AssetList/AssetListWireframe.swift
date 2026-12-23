@@ -276,15 +276,12 @@ final class AssetListWireframe: AssetListWireframeProtocol, SwapFlowPresentable 
         from view: ControllerBackedProtocol?,
         for alertType: InlinableAlertView.Model.AlertType
     ) {
-        var url: URL?
+        guard let view else { return }
 
-        switch alertType {
+        let url = switch alertType {
         case .watchOnlyAssetList:
-            url = applicationConfig.watchOnlyURL
-        default: break
+            applicationConfig.watchOnlyURL
         }
-
-        guard let url, let view else { return }
 
         showWeb(
             url: url,

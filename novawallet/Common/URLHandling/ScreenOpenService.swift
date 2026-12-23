@@ -9,7 +9,6 @@ enum UrlHandlingScreen {
     case staking(StakingNavigation?)
     case gov(Referenda.ReferendumIndex)
     case dApp(DAppNavigation)
-    case assetHubMigration(AHMNavigation)
     case giftClaim(GiftClaimNavigation)
     case error(UrlHandlingScreenError)
 }
@@ -23,8 +22,6 @@ extension UrlHandlingScreen {
             self = .gov(referendumIndex)
         case let .dApp(url):
             self = .dApp(.init(url: url))
-        case let .assetHubMigration(config):
-            self = .assetHubMigration(.init(config: config))
         case let .giftClaim(payload, amount):
             self = .giftClaim(.init(claimableGiftPayload: payload, totalAmount: amount))
         }
@@ -38,8 +35,6 @@ extension UrlHandlingScreen {
             .governance(referendumIndex)
         case let .dApp(navigation):
             .dApp(navigation.url)
-        case let .assetHubMigration(navigation):
-            .assetHubMigration(config: navigation.config)
         case let .giftClaim(navigation):
             .giftClaim(
                 giftPayload: navigation.claimableGiftPayload,
@@ -151,12 +146,12 @@ extension ScreenOpenService: ScreenOpenServiceProtocol {
             return false
         }
 
-        processingHandler?.cancel()
-
         guard let handler = parsingFactory.createUrlHandler(screen: screen) else {
             logger.warning("unsupported screen: \(screen)")
             return false
         }
+
+        processingHandler?.cancel()
         processingHandler = handler
 
         handler.parse(url: url) { [weak self] result in

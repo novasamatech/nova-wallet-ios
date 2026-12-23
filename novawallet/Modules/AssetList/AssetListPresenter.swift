@@ -538,14 +538,6 @@ extension AssetListPresenter: AssetListInteractorOutputProtocol {
 // MARK: BannersModuleOutputProtocol
 
 extension AssetListPresenter: BannersModuleOutputProtocol {
-    func didReceive(_ error: any Error) {
-        wireframe.present(
-            error: error,
-            from: view,
-            locale: selectedLocale
-        )
-    }
-
     func didReceiveBanners(state: BannersState) {
         provideBanners(state: state)
     }

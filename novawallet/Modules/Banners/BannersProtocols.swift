@@ -25,7 +25,6 @@ protocol BannersModuleInputProtocol: AnyObject {
 protocol BannersModuleOutputProtocol: AnyObject {
     func didUpdateContent(state: BannersState)
     func didReceiveBanners(state: BannersState)
-    func didReceive(_ error: Error)
 }
 
 protocol BannersViewProviderProtocol: ControllerBackedProtocol {

@@ -203,14 +203,6 @@ extension DAppListPresenter: BannersModuleOutputProtocol {
         provideSections()
     }
 
-    func didReceive(_ error: any Error) {
-        wireframe.present(
-            error: error,
-            from: view,
-            locale: selectedLocale
-        )
-    }
-
     func didUpdateContent(state _: BannersState) {
         provideSections()
     }

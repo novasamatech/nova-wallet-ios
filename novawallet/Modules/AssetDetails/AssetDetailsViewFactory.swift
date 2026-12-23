@@ -1,6 +1,5 @@
 import Foundation
 import Foundation_iOS
-import Keystore_iOS
 
 struct AssetDetailsViewFactory {
     static func createView(
@@ -15,14 +14,7 @@ struct AssetDetailsViewFactory {
             return nil
         }
 
-        let ahmInfoFactory = AHMFullInfoFactory(
-            filterSetKeypath: \.ahmAssetDetailsAlertClosedChains
-        )
-
         let interactor = AssetDetailsInteractor(
-            chainRegistry: ChainRegistryFacade.sharedRegistry,
-            ahmInfoFactory: ahmInfoFactory,
-            settingsManager: SettingsManager.shared,
             selectedMetaAccount: selectedAccount,
             chainAsset: chainAsset,
             rampProvider: RampAggregator.defaultAggregator(),
@@ -55,7 +47,6 @@ struct AssetDetailsViewFactory {
             localizableManager: localizationManager,
             chainAsset: chainAsset,
             selectedAccount: selectedAccount,
-            ahmViewModelFactory: AHMInfoViewModelFactory(),
             viewModelFactory: viewModelFactory,
             wireframe: wireframe,
             logger: Logger.shared
