@@ -266,6 +266,7 @@ private extension SwapSetupViewController {
 
     @objc func depositTokenAction() {
         presenter.depositInsufficientToken()
+        notifyWhenFrontmost()
     }
 
     @objc func detailsExpansionAction() {

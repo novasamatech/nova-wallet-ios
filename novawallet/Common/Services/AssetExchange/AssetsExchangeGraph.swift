@@ -7,9 +7,18 @@ enum AssetExchangePathScope: Equatable {
     case exchanger(max: Int)
 }
 
+final class AssetExchangeRouteLoadFailure: Error {
+    let cause: Error
+
+    init(cause: Error) {
+        self.cause = cause
+    }
+}
+
 protocol AssetsExchangeGraphProtocol: AnyObject {
     var hasExchangerEdges: Bool { get }
     var onChainRecoveryId: UUID? { get }
+    var routeLoadFailure: AssetExchangeRouteLoadFailure? { get }
 
     func fetchPaths(
         from assetIn: ChainAssetId,
@@ -34,6 +43,7 @@ final class AssetsExchangeGraph {
     let fullFilter: Filter
     let hasExchangerEdges: Bool
     private(set) var onChainRecoveryId: UUID?
+    private(set) var routeLoadFailure: AssetExchangeRouteLoadFailure?
 
     private var xcmTransfers: [ChainAssetId: Set<ChainAssetId>]?
     private var cachedReachability: AssetsExchageGraphReachabilityProtocol?
@@ -52,7 +62,8 @@ final class AssetsExchangeGraph {
         model: AssetsExchangeGraphModel,
         pathFilter: AssetExchangePathFilter,
         xcmTransfers: [ChainAssetId: Set<ChainAssetId>]? = nil,
-        onChainRecoveryId: UUID? = nil
+        onChainRecoveryId: UUID? = nil,
+        routeLoadFailure: AssetExchangeRouteLoadFailure? = nil
     ) {
         let swapEdgeChainIds = Self.collectSwapEdgeChainIds(in: model)
 
@@ -76,6 +87,7 @@ final class AssetsExchangeGraph {
 
         self.xcmTransfers = xcmTransfers
         self.onChainRecoveryId = onChainRecoveryId
+        self.routeLoadFailure = routeLoadFailure
     }
 }
 

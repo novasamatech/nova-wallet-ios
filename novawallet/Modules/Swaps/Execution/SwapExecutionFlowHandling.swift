@@ -58,11 +58,11 @@ final class SwapExecutionPresentedFlowHandler {
         pushesForm = originView != nil
     }
 
-    func createForm(initState: SwapSetupInitState, source: SwapSource) -> SwapSetupViewProtocol? {
+    func createForm(initState: SwapSetupInitState, visit: SwapSetupVisit) -> SwapSetupViewProtocol? {
         guard let view = SwapSetupViewFactory.createView(
             state: flowState,
             initState: initState,
-            source: source,
+            visit: visit,
             placement: .flow,
             flowHandler: self
         ) else {
@@ -174,7 +174,7 @@ extension SwapExecutionPresentedFlowHandler: SwapExecutionFlowHandling {
             let host = flowHost(of: view)
             let previousForm = formView?.controller
 
-            if let retriedForm = createForm(initState: initState, source: .retry) {
+            if let retriedForm = createForm(initState: initState, visit: .init(source: .retry)) {
                 replaceForm(previousForm, with: retriedForm.controller)
                 host?.dismiss(animated: true)
             }
@@ -225,16 +225,10 @@ extension SwapExecutionPresentedFlowHandler: SwapExecutionFlowHandling {
         presentingSubmission(reviewView)
     }
 
-    func reloadForm(with initState: SwapSetupInitState, source: SwapSource) {
+    func reloadForm(with initState: SwapSetupInitState, visit: SwapSetupVisit) {
         guard
             let previousForm = formView?.controller,
-            let reloadedForm = SwapSetupViewFactory.createView(
-                state: flowState,
-                initState: initState,
-                source: source,
-                swapCompletionClosure: completionClosure,
-                pushedFrom: originView
-            ) else {
+            let reloadedForm = createForm(initState: initState, visit: visit) else {
             return
         }
 

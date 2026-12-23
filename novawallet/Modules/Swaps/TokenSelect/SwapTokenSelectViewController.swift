@@ -46,6 +46,12 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
         setupKeyboardHandler()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+
+        presenter.didAppear()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 

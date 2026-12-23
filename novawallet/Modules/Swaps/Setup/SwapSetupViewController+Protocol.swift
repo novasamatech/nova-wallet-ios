@@ -292,6 +292,10 @@ extension SwapSetupViewController: SwapSetupViewProtocol {
     func didReceive(quoteState: SwapSetupQuoteState) {
         self.quoteState = quoteState
 
+        if quoteState == .loaded, !isFrontmost {
+            notifyWhenFrontmost()
+        }
+
         applyQuoteStateToInputs()
         updateDetailsVisibility()
     }

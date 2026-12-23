@@ -11,6 +11,7 @@ protocol SwapTokenSelectViewProtocol: ControllerBackedProtocol {
 @ModuleSeam
 protocol SwapTokenSelectPresenterProtocol: AnyObject {
     func setup()
+    func didAppear()
     func search(query: String)
     func selectChip(_ kind: SwapTokenSelectChipViewModel.Kind)
     func selectToken(with chainAssetId: ChainAssetId)
@@ -21,6 +22,7 @@ protocol SwapTokenSelectPresenterProtocol: AnyObject {
 @ModuleSeam
 protocol SwapTokenSelectInteractorInputProtocol: AnyObject {
     func setup()
+    func enableRouteFailureReporting()
     func refreshRoutes()
     func save(networks: [ChainModel.Id], replacing shownNetworks: Set<ChainModel.Id>)
 }

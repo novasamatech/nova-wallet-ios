@@ -4,6 +4,7 @@ import NovaModuleSeam
 
 protocol SwapSetupAnalyticsSource: AnyObject {
     var isAnotherTabSelected: Bool { get }
+    var isFormFrontmost: Bool { get }
     var quote: AssetExchangeQuote? { get }
     var quoteArgs: AssetConversion.QuoteArgs? { get }
     var quoteResult: Result<AssetExchangeQuote, Error>? { get }
@@ -11,10 +12,23 @@ protocol SwapSetupAnalyticsSource: AnyObject {
 }
 
 extension SwapSetupPresenter: SwapSetupAnalyticsSource {
+    var isFormFrontmost: Bool { view?.isFrontmost == true }
+
     var isAnotherTabSelected: Bool {
         guard let tabBar = view?.controller.tabBarController else { return false }
 
         return tabBar.selectedIndex != MainTabBarIndex.swaps
+    }
+}
+
+// Adding an account replaces the form inside the same visit.
+final class SwapSetupVisit {
+    fileprivate var entry: SwapSource
+    fileprivate var funnel: FunnelTracker<SwapFunnel>?
+    fileprivate var retriedPair: SwapSetupInitState?
+
+    init(source: SwapSource) {
+        entry = source
     }
 }
 
@@ -23,30 +37,32 @@ final class SwapSetupAnalytics: AnalyticsTracking {
 
     private let placement: SwapSetupPlacement
     private let prices: AssetExchangePriceStoring
-    private let retriedPair: SwapSetupInitState?
-    private var entry: SwapSource
-    private var funnel: FunnelTracker<SwapFunnel>?
+    private let visit: SwapSetupVisit
+    private var hasLoadedQuote = false
     private var shownPairs = Set<ExchangerPair>()
     private var isRefreshing = false
     private var requestedQuote: AssetConversion.QuoteArgs?
     private var pendingFailure: SwapLoadFailureReason?
 
     init(
-        entry: SwapSource,
+        visit: SwapSetupVisit,
         placement: SwapSetupPlacement,
         initialPair: SwapSetupInitState,
         prices: AssetExchangePriceStoring
     ) {
         self.placement = placement
-        self.entry = entry
+        self.visit = visit
         self.prices = prices
-        retriedPair = placement == .swapsTab && entry == .retry ? initialPair : nil
+
+        if placement == .swapsTab, visit.entry == .retry, visit.retriedPair == nil {
+            visit.retriedPair = initialPair
+        }
     }
 
     private func openVisit() {
-        if funnel == nil {
-            funnel = FunnelTracker(subject: .init(), stage: .setup, proceedsOn: .initiated)
-            trackAnalytics(.swapScreenOpened(source: entry))
+        if visit.funnel == nil {
+            visit.funnel = FunnelTracker(subject: .init(), stage: .setup, proceedsOn: .initiated)
+            trackAnalytics(.swapScreenOpened(source: visit.entry))
         }
 
         trackFeatureOpened(.swap)
@@ -66,16 +82,21 @@ extension SwapSetupAnalytics: SwapSetupPresenterProtocolObserver {
         case .setup:
             if phase == .will, placement == .flow { openVisit() }
         case let .didChangeVisibility(isVisible):
-            guard phase == .will, placement == .swapsTab else { return }
+            guard phase == .will else { return }
 
             if isVisible {
                 openVisit()
-            } else if source?.isAnotherTabSelected == true {
-                funnel = nil
-                entry = .swapsTab
+                recordVisibleQuote()
+            } else if placement == .swapsTab, source?.isAnotherTabSelected == true {
+                visit.funnel = nil
+                visit.entry = .swapsTab
             }
         case .didBecomeFrontmost:
             isRefreshing = phase == .will
+            if phase == .did, visit.funnel != nil, source?.isFormFrontmost == true {
+                trackFeatureOpened(.swap)
+                recordVisibleQuote()
+            }
         case .refreshPricesIfStale, .selectPayToken, .selectReceiveToken, .proceed, .flip, .updatePayAmount,
              .updateReceiveAmount, .showFeeInfo, .showRateInfo, .showSettings, .showHistory, .showRouteDetails,
              .showRouteInfo, .showPriceDifferenceInfo, .selectMaxPayAmount, .depositInsufficientToken,
@@ -91,23 +112,23 @@ extension SwapSetupAnalytics: SwapConfirmationPresentingObserver {
     func observe(_ call: SwapConfirmationPresentingCall, phase: ModuleSeamPhase) {
         guard phase == .will, case let .showConfirmation(_, state, _) = call else { return }
 
-        funnel?.subject.source = entry
-        funnel?.subject.quote = .init(
+        visit.funnel?.subject.source = visit.entry
+        visit.funnel?.subject.quote = .init(
             pay: state.chainAssetIn, receive: state.chainAssetOut, quote: state.quote, prices: prices
         )
-        funnel?.record(.initiated)
+        visit.funnel?.record(.initiated)
     }
 }
 
 extension SwapSetupAnalytics: SwapSetupInteractorInputProtocolObserver {
     func observe(_ call: SwapSetupInteractorInputProtocolCall, phase: ModuleSeamPhase) {
-        guard phase == .will, entry == .retry, let retriedPair else { return }
+        guard phase == .will, visit.entry == .retry, let retriedPair = visit.retriedPair else { return }
 
         switch call {
         case let .updatePayChainAsset(asset):
-            if asset?.chainAssetId != retriedPair.payChainAsset?.chainAssetId { entry = .swapsTab }
+            if asset?.chainAssetId != retriedPair.payChainAsset?.chainAssetId { visit.entry = .swapsTab }
         case let .updateReceiveChainAsset(asset):
-            if asset?.chainAssetId != retriedPair.receiveChainAsset?.chainAssetId { entry = .swapsTab }
+            if asset?.chainAssetId != retriedPair.receiveChainAsset?.chainAssetId { visit.entry = .swapsTab }
         case .updateFeeChainAsset, .refreshPricesIfStale, .checkAddedPayAccount, .cancelPayAccountCheck,
              .estimateMaxFee, .cancelMaxFeeEstimate, .saveChartPeriod:
             break
@@ -139,8 +160,21 @@ extension SwapSetupAnalytics: SwapBaseInteractorInputProtocolObserver {
 
 extension SwapSetupAnalytics: SwapBaseInteractorOutputProtocolObserver {
     func observe(_ call: SwapBaseInteractorOutputProtocolCall, phase: ModuleSeamPhase) {
+        switch call {
+        case .didReceiveBalance, .didReceiveCollateralLimit:
+            // Keep the first Max request when it was waiting for a balance.
+            isRefreshing = phase == .will && source?.quoteArgs != nil
+        case let .didReceiveBaseError(.quote(error, args)):
+            // A no-route response can synchronously start a deferred recovery.
+            isRefreshing = phase == .will
+            if phase == .did { recordFailure(error, for: args) }
+        default:
+            break
+        }
+    }
+
+    private func recordFailure(_ error: Error, for args: AssetConversion.QuoteArgs) {
         guard
-            phase == .did, case let .didReceiveBaseError(.quote(error, args)) = call,
             requestedQuote == args, source?.quoteArgs == args,
             SwapQuoteFailure(error: error) == .fetchFailed else {
             return
@@ -154,8 +188,15 @@ extension SwapSetupAnalytics: SwapBaseInteractorOutputProtocolObserver {
 
 extension SwapSetupAnalytics: SwapSetupViewProtocolObserver {
     func observe(_ call: SwapSetupViewProtocolCall, phase: ModuleSeamPhase) {
+        guard phase == .did, case let .didReceiveQuoteState(state) = call else { return }
+
+        hasLoadedQuote = state == .loaded
+        recordVisibleQuote()
+    }
+
+    private func recordVisibleQuote() {
         guard
-            phase == .did, case .didReceiveQuoteState(.loaded) = call,
+            visit.funnel != nil, hasLoadedQuote, source?.isFormFrontmost == true,
             let quote = source?.quote, quote.hasExchangeOperation,
             let pay = quote.metaOperations.first?.assetIn,
             let receive = quote.metaOperations.last?.assetOut,
@@ -170,5 +211,13 @@ extension SwapSetupAnalytics: SwapSetupViewProtocolObserver {
             networkIn: input.network, networkOut: output.network,
             routeKind: quote.analyticsRouteKind
         ))
+    }
+}
+
+extension SwapSetupAnalytics: AssetPriceChartModuleOutputProtocolObserver {
+    func observe(_ call: AssetPriceChartModuleOutputProtocolCall, phase: ModuleSeamPhase) {
+        guard phase == .did, case .didReceiveChartState = call else { return }
+
+        recordPresentedFailure()
     }
 }

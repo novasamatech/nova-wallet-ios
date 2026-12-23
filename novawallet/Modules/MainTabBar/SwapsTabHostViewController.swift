@@ -1,7 +1,6 @@
 import UIKit
 import SnapKit
 import Foundation_iOS
-import NovaAnalytics
 
 protocol SwapsTabPairProviding: AnyObject {
     func provideTabPair(completion: @escaping (SwapSetupInitState) -> Void)
@@ -19,6 +18,7 @@ final class SwapsTabHostViewController: UIViewController {
     weak var swapSetupModule: SwapSetupModuleInputProtocol?
 
     private var contentController: UIViewController?
+    private weak var currentVisit: SwapSetupVisit?
     private var needsRebuild = true
 
     init(
@@ -67,14 +67,15 @@ final class SwapsTabHostViewController: UIViewController {
         rebuildIfNeeded()
     }
 
-    func resetForm(prefilledWith initState: SwapSetupInitState?, source: SwapSource) {
+    func resetForm(prefilledWith initState: SwapSetupInitState?, visit: SwapSetupVisit) {
         needsRebuild = false
+        currentVisit = visit
         prefillResolver.cancel()
 
         if let initState {
-            installForm(with: initState, source: source)
+            installForm(with: initState, visit: visit)
         } else {
-            resolveAndInstallForm(source: source)
+            resolveAndInstallForm(visit: visit)
         }
     }
 }
@@ -82,29 +83,29 @@ final class SwapsTabHostViewController: UIViewController {
 // MARK: Private
 
 private extension SwapsTabHostViewController {
-    func rebuildIfNeeded() {
+    func rebuildIfNeeded(continuing visit: SwapSetupVisit? = nil) {
         guard needsRebuild else {
             return
         }
 
-        resetForm(prefilledWith: nil, source: .swapsTab)
+        resetForm(prefilledWith: nil, visit: visit ?? .init(source: .swapsTab))
     }
 
-    func resolveAndInstallForm(source: SwapSource) {
+    func resolveAndInstallForm(visit: SwapSetupVisit) {
         guard let wallet = walletSettings.value else {
-            installForm(with: SwapSetupInitState(payChainAsset: nil), source: source)
+            installForm(with: SwapSetupInitState(payChainAsset: nil), visit: visit)
             return
         }
 
         prefillResolver.resolveInitState(for: wallet) { [weak self] initState in
-            self?.installForm(with: initState, source: source)
+            self?.installForm(with: initState, visit: visit)
         }
     }
 
-    func installForm(with initState: SwapSetupInitState, source: SwapSource) {
+    func installForm(with initState: SwapSetupInitState, visit: SwapSetupVisit) {
         if let formView = SwapSetupViewFactory.createSwapsTabView(
             initState: initState,
-            source: source,
+            visit: visit,
             assetListObservable: assetListObservable,
             formHost: self
         ) {
@@ -146,6 +147,10 @@ extension SwapsTabHostViewController: EventVisitorProtocol {
             return
         }
 
+        // Adding a chain account can notify the host before the picker completes.
+        let sameWallet = swapSetupModule?.selectedWallet.metaId == walletSettings.value?.metaId
+        let visit = sameWallet ? currentVisit : nil
+
         needsRebuild = true
         prefillResolver.cancel()
         pairPrefillResolver.cancel()
@@ -153,7 +158,7 @@ extension SwapsTabHostViewController: EventVisitorProtocol {
         installPlaceholder()
 
         if viewIfLoaded?.window != nil {
-            rebuildIfNeeded()
+            rebuildIfNeeded(continuing: visit)
         }
     }
 }

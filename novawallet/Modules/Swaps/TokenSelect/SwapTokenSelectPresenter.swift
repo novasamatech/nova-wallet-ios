@@ -222,9 +222,7 @@ private extension SwapTokenSelectPresenter {
     func refreshRoutesIfFailed() {
         isRoutesRetryShown = false
 
-        guard needsRoutesRefresh else {
-            return
-        }
+        guard needsRoutesRefresh else { return }
 
         needsRoutesRefresh = false
         interactor.refreshRoutes()
@@ -248,6 +246,10 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
         provideChips()
 
         interactor.setup()
+    }
+
+    func didAppear() {
+        interactor.enableRouteFailureReporting()
     }
 
     func search(query: String) {
@@ -350,9 +352,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
 
         clearPendingSelection()
 
-        guard !isRoutesRetryShown else {
-            return
-        }
+        guard !isRoutesRetryShown else { return }
 
         isRoutesRetryShown = wireframe.presentRoutesRetry(
             on: view,

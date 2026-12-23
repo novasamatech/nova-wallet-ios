@@ -176,6 +176,33 @@ final class ExchangerOrderTrackerTests: XCTestCase {
         verify(apiClient, times(5)).createOrderStatusWrapper(orderId: any(), orderKey: any(), intent: any())
     }
 
+    func testExpiryDuringSigningLeavesSwapFailureToExecution() throws {
+        var record = makeRecord(metaId: "wallet", tracked: pendingState())
+        record.analyticsAmountBucket = "1_to_10"
+        let analytics = ExchangerOrderAnalytics(
+            record: record,
+            payChainAsset: CommissionTestFixtures.chain.chainAsset(for: 0),
+            receiveChainAsset: CommissionTestFixtures.chain.chainAsset(for: 1)
+        )
+        var order = try XCTUnwrap(record.order)
+        order.localPhase = .depositSigning
+        order.tracked.state = .expired
+        order.tracked.stageReachedAt["expired"] = now
+
+        func events() -> [String] {
+            analytics.createFinalEvents(for: order).map { $0.name.rawValue }
+        }
+
+        XCTAssertEqual(events(), ["swap_exchanger_order_final"])
+        order.localPhase = .handedOff
+        XCTAssertEqual(events(), ["swap_exchanger_order_final", "swap_failed"])
+        order.localPhase = .depositSigning
+        order.tracked.providerDepositTxHash = "deposit"
+        XCTAssertEqual(events(), ["swap_exchanger_order_final", "swap_failed"])
+        order.localPhase = .depositFailed
+        XCTAssertEqual(events(), ["swap_exchanger_order_final"])
+    }
+
     func testPollDuringSigningRevokesDepositEvenIfStaleRecordReturns() throws {
         let deposit = try makeDeposit()
         let answer = status(of: deposit.record, state: .expired)

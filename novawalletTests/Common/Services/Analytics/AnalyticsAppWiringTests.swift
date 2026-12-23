@@ -1,8 +1,14 @@
 import XCTest
+import SubstrateSdk
 @testable import novawallet
 
 final class AnalyticsAppWiringTests: XCTestCase {
     func testSwapLoadFailureReasons() {
+        let timeout = JSONRPCOperationError.timeout
+        let wrappedTimeout = NSError(domain: "Wrapper", code: 1, userInfo: [NSUnderlyingErrorKey: timeout])
+        XCTAssertEqual(timeout.analyticsSwapLoadFailureReason, .networkError)
+        XCTAssertEqual(wrappedTimeout.analyticsSwapLoadFailureReason, .networkError)
+
         let wrapped = NSError(domain: "Wrapper", code: 1, userInfo: [NSUnderlyingErrorKey: URLError(.timedOut)])
         XCTAssertEqual(wrapped.analyticsSwapLoadFailureReason, .networkError)
         XCTAssertEqual(ExchangerQuoteError.unavailable(.transportUnavailable).analyticsSwapLoadFailureReason, .networkError)

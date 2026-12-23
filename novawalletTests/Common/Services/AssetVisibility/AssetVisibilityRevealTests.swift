@@ -557,6 +557,7 @@ private final class SuccessfulAssetsExchangeServiceStub: AssetsExchangeServicePr
     func throttle() {}
     func subscribeUpdates(for _: AnyObject, notifyingIn _: DispatchQueue, closure _: @escaping () -> Void) {}
     func unsubscribeUpdates(for _: AnyObject) {}
+    func retryFailedExchanges() {}
 
     func fetchAssetsInWrapper(given _: ChainAssetId?) -> CompoundOperationWrapper<Set<ChainAssetId>> {
         fatalError("Unused")

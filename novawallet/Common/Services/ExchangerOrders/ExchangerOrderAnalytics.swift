@@ -36,7 +36,7 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
         createSwapEvent(AnalyticsEvent.swapExchangerDepositSent)
     }
 
-    func createFinalEvents(for order: ExchangerOrderRecord, reportsSwapResult: Bool) -> [AnalyticsEvent] {
+    func createFinalEvents(for order: ExchangerOrderRecord) -> [AnalyticsEvent] {
         guard let status = SwapExchangerOrderStatus(rawValue: order.state.rawValue) else {
             return []
         }
@@ -55,6 +55,11 @@ final class ExchangerOrderAnalytics: AnalyticsTracking {
                 routeKind: routeKind
             )
         }
+
+        // Execution owns signing failures, including an expiry while the signer is open.
+        let depositObserved = order.hasDepositEvidence || status == .completed || status == .refunded
+        let reportsSwapResult = order.localPhase == .handedOff ||
+            (order.localPhase == .depositSigning && depositObserved)
 
         guard reportsSwapResult else {
             return [finalEvent].compactMap { $0 }
@@ -178,10 +183,7 @@ final class ExchangerSettlementAnalytics: AnalyticsTracking, ExchangerOrderSettl
             let analytics = (try? result.get())
                 ?? ExchangerOrderAnalytics(record: record, payChainAsset: nil, receiveChainAsset: nil)
 
-            analytics.createFinalEvents(
-                for: order,
-                reportsSwapResult: order.localPhase != .depositFailed
-            ).forEach { self.trackAnalytics($0) }
+            analytics.createFinalEvents(for: order).forEach { self.trackAnalytics($0) }
         }
     }
 }

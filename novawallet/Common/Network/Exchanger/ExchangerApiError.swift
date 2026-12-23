@@ -1,5 +1,6 @@
 import Foundation
 import NovaAuth
+import SubstrateSdk
 
 enum ExchangerApiRoute {
     case regionCheck
@@ -119,6 +120,10 @@ extension Error {
         while let error = cause {
             let wrapped = error as NSError
             guard visited.insert(ObjectIdentifier(wrapped)).inserted else { break }
+
+            if case .timeout = error as? JSONRPCOperationError {
+                return true
+            }
 
             if case let .transport(code) = error as? NovaAuthError, code.isTransportFailure {
                 return true

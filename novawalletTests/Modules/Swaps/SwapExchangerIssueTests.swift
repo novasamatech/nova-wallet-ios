@@ -246,7 +246,7 @@ private extension SwapExchangerIssueTests {
         let flow = SwapExecutionPresentedFlowHandler(flowState: state, completionClosure: nil)
         let wireframe = SwapSetupWireframe(
             state: state,
-            tokenSelectionFlow: SwapTokenSelectFlow(state: state, formReloader: flow, source: .swapsTab),
+            tokenSelectionFlow: SwapTokenSelectFlow(state: state, formReloader: flow, visit: .init(source: .swapsTab)),
             flowHandler: flow
         )
         let prices = PriceAssetInfoFactory(currencyManager: CurrencyManagerStub())
