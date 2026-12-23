@@ -51,22 +51,6 @@ extension ExpiringInMemoryCache {
         resetExpirationDate()
     }
 
-    func fetchAllValues() -> [V] {
-        mutex.lock()
-        defer { mutex.unlock() }
-
-        guard let expirationDate else {
-            return internalCache.fetchAllValues()
-        }
-
-        guard Date() < expirationDate else {
-            internalCache.removeAllValues()
-            return []
-        }
-
-        return internalCache.fetchAllValues()
-    }
-
     func removeValue(for key: K) {
         internalCache.removeValue(for: key)
     }
