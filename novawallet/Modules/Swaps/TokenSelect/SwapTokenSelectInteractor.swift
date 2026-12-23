@@ -86,7 +86,6 @@ private extension SwapTokenSelectInteractor {
         guard let assetExchangeService else { return }
 
         routesCallStore.cancel()
-        lastRouteFailure = nil
 
         let wrapper = switch side {
         case .pay:
@@ -124,6 +123,8 @@ private extension SwapTokenSelectInteractor {
     }
 
     func provideRouteUniverse(_ chainAssetIds: Set<ChainAssetId>) {
+        lastRouteFailure = nil
+
         let chains = Set(chainAssetIds.map(\.chainId)).reduce(into: [ChainModel.Id: ChainModel]()) {
             $0[$1] = self.chainRegistry.getChain(for: $1)
         }
@@ -169,7 +170,7 @@ extension SwapTokenSelectInteractor: SwapTokenSelectInteractorInputProtocol {
         guard !canReportRouteFailure else { return }
 
         canReportRouteFailure = true
-        if let lastRouteFailure {
+        if let lastRouteFailure, !routesCallStore.hasCall {
             deliverRouteFailure(lastRouteFailure)
         }
     }
