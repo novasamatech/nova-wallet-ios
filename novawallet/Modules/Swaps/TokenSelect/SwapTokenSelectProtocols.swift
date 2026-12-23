@@ -2,6 +2,8 @@ import UIKit
 import NovaModuleSeam
 
 protocol SwapTokenSelectViewProtocol: ControllerBackedProtocol {
+    var isFrontmost: Bool { get }
+
     func didReceive(title: String)
     func didReceive(chips: [SwapTokenSelectChipViewModel])
     func didReceive(list: SwapTokenSelectListViewModel)
@@ -16,6 +18,7 @@ protocol SwapTokenSelectPresenterProtocol: AnyObject {
     func search(query: String)
     func selectChip(_ kind: SwapTokenSelectChipViewModel.Kind)
     func selectToken(with chainAssetId: ChainAssetId)
+    func clearPendingSelection()
     func retryRoutes()
     func close()
 }

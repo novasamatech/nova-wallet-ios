@@ -160,13 +160,6 @@ private extension SwapTokenSelectPresenter {
         return items.first { $0.chainAsset.chainAssetId == chainAssetId }?.chainAsset
     }
 
-    func clearPendingSelection() {
-        if pendingChainAssetId != nil {
-            pendingChainAssetId = nil
-            provideList()
-        }
-    }
-
     func completeSelectionIfPossible(of chainAsset: ChainAsset) {
         guard context.counterpart != nil else {
             complete(with: .selected(chainAsset))
@@ -272,6 +265,13 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
         }
     }
 
+    func clearPendingSelection() {
+        if pendingChainAssetId != nil {
+            pendingChainAssetId = nil
+            provideList()
+        }
+    }
+
     func retryRoutes() {
         guard !isFinished, isRoutesRetryShown || routeUniverse?.isEmpty != true else { return }
 
@@ -327,7 +327,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         knownIncompatible = routeUniverse.flatMap { $0.isEmpty ? nil : $0.subtracting(swappable) }
         rebuildList()
 
-        if let pendingId {
+        if let pendingId, view?.isFrontmost == true {
             selectToken(with: pendingId)
         }
     }

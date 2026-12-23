@@ -54,11 +54,21 @@ final class SwapTokenSelectViewController: UIViewController, ViewHolder {
         presenter.didBecomeFrontmost()
     }
 
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        presenter.clearPendingSelection()
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
 
         stopFrontmostCheck()
         clearKeyboardHandler()
+    }
+
+    override func present(_ controller: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        presenter.clearPendingSelection()
+        super.present(controller, animated: animated, completion: completion)
     }
 }
 
@@ -154,6 +164,8 @@ private extension SwapTokenSelectViewController {
 // MARK: SwapTokenSelectViewProtocol
 
 extension SwapTokenSelectViewController: SwapTokenSelectViewProtocol {
+    var isFrontmost: Bool { viewIfLoaded?.window != nil && presentedViewController == nil && !isBeingDismissed }
+
     func didReceive(title: String) {
         rootView.titleLabel.text = title
     }
