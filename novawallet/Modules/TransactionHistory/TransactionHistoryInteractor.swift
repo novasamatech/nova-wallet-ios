@@ -145,7 +145,7 @@ private extension TransactionHistoryInteractor {
 
                 self?.presenter?.didReceive(ahmFullInfo: fullInfo)
             case let .failure(error):
-                self?.presenter?.didReceive(error: .fetchFailed(error))
+                self?.presenter?.didReceive(error: .ahmInfoFailed(error))
             }
         }
     }

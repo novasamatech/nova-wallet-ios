@@ -53,4 +53,5 @@ enum TransactionHistoryError: Error {
     case setupFailed(Error)
     case priceFailed(Error)
     case localFilter(Error)
+    case ahmInfoFailed(Error)
 }

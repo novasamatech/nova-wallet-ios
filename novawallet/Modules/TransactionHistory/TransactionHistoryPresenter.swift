@@ -117,7 +117,7 @@ extension TransactionHistoryPresenter: TransactionHistoryInteractorOutputProtoco
         case .fetchFailed:
             view?.stopLoading()
 
-        case .setupFailed:
+        case .setupFailed, .ahmInfoFailed:
             break
         case .priceFailed:
             wireframe.presentRequestStatus(on: view, locale: selectedLocale) { [weak self] in

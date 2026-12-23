@@ -169,6 +169,10 @@ sources = [
     "novawallet/Common/Network/Ethereum/EthereumOperationFactory.swift",
     "novawallet/Common/Services/ExtrinsicService/Substrate/Xcm/XcmDepositMonitoringService.swift",
     "novawallet/Modules/AHMInfo/Factory/AHMInfoFetchOeprationFactory.swift",
+    "novawallet/Modules/AssetDetails/Container/ContainerProtocols.swift",
+    "novawallet/Modules/TransactionHistory/TransactionHistoryProtocols.swift",
+    "novawallet/Modules/TransactionHistory/Model/TransactionHistoryViewModelFactory.swift",
+    "novawallet/Modules/TransactionHistory/Service/TransactionHistoryFetcherFactory.swift",
 ]
 
 exclude = [

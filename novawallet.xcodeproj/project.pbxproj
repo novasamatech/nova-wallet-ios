@@ -7429,6 +7429,8 @@
 		F5467E84D0444C5F8C6D9410 /* EvmNativeSubscriptionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */; };
 		866C3591E625FF33D1A43055 /* ConfigMirrorImageSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */; };
 		F8D64021158BEF41F08035A1 /* BannersUrlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802134EB9D1C165D14678F0A /* BannersUrlTests.swift */; };
+		E6D3BB9793E881759565430E /* TransactionHistoryInteractorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B03127FF2D62F7EC02C1B8F /* TransactionHistoryInteractorTests.swift */; };
+		F723674300E8262CCD1491B9 /* TransactionHistoryPresenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6469B4A1FEA0AF373BAB9038 /* TransactionHistoryPresenterTests.swift */; };
 		AEFC61A4B4FD668840BB4BC7 /* OpenAHMUrlParsingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6D2992396BD4DCA7124590C /* OpenAHMUrlParsingServiceTests.swift */; };
 		9E4F8059DAFEF4DF198F85A1 /* AHMInfoRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFBFF2702B9378754586D0CE /* AHMInfoRepositoryTests.swift */; };
 		40BED8CEE202ACE2FE4C02DF /* AHMFullInfoFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D62596BA1F7D66B89F73BBB9 /* AHMFullInfoFactoryTests.swift */; };
@@ -14607,6 +14609,8 @@
 		6B439CE20F2444FE82018B9B /* EvmNativeSubscriptionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvmNativeSubscriptionManagerTests.swift; sourceTree = "<group>"; };
 		34A52BCBC5B0EED0460B7CAD /* ConfigMirrorImageSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ConfigMirrorImageSource.swift"; sourceTree = "<group>"; };
 		802134EB9D1C165D14678F0A /* BannersUrlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannersUrlTests.swift; sourceTree = "<group>"; };
+		3B03127FF2D62F7EC02C1B8F /* TransactionHistoryInteractorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryInteractorTests.swift; sourceTree = "<group>"; };
+		6469B4A1FEA0AF373BAB9038 /* TransactionHistoryPresenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionHistoryPresenterTests.swift; sourceTree = "<group>"; };
 		D6D2992396BD4DCA7124590C /* OpenAHMUrlParsingServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAHMUrlParsingServiceTests.swift; sourceTree = "<group>"; };
 		FFBFF2702B9378754586D0CE /* AHMInfoRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMInfoRepositoryTests.swift; sourceTree = "<group>"; };
 		D62596BA1F7D66B89F73BBB9 /* AHMFullInfoFactoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AHMFullInfoFactoryTests.swift; sourceTree = "<group>"; };
@@ -14821,6 +14825,8 @@
 		05FEF11D0AA427172EE4888A /* TransactionHistory */ = {
 			isa = PBXGroup;
 			children = (
+				3B03127FF2D62F7EC02C1B8F /* TransactionHistoryInteractorTests.swift */,
+				6469B4A1FEA0AF373BAB9038 /* TransactionHistoryPresenterTests.swift */,
 			);
 			path = TransactionHistory;
 			sourceTree = "<group>";
@@ -41504,6 +41510,8 @@
 				39ED263FB8A1920CFEAFA4B0 /* ConfigMirrorFetchOperationFactoryTests.swift in Sources */,
 				E91B8D71BE7E131643482D76 /* ConfigMirrorStubURLProtocol.swift in Sources */,
 				F8D64021158BEF41F08035A1 /* BannersUrlTests.swift in Sources */,
+				E6D3BB9793E881759565430E /* TransactionHistoryInteractorTests.swift in Sources */,
+				F723674300E8262CCD1491B9 /* TransactionHistoryPresenterTests.swift in Sources */,
 				AEFC61A4B4FD668840BB4BC7 /* OpenAHMUrlParsingServiceTests.swift in Sources */,
 				9E4F8059DAFEF4DF198F85A1 /* AHMInfoRepositoryTests.swift in Sources */,
 				40BED8CEE202ACE2FE4C02DF /* AHMFullInfoFactoryTests.swift in Sources */,
