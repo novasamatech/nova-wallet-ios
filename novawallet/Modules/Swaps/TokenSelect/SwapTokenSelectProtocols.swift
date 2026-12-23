@@ -31,7 +31,7 @@ protocol SwapTokenSelectInteractorInputProtocol: AnyObject {
 @ModuleSeam
 protocol SwapTokenSelectInteractorOutputProtocol: AnyObject {
     func didReceive(assetList: AssetListModel)
-    func didReceive(routeUniverse: Set<ChainAssetId>, chains: [ChainModel.Id: ChainModel])
+    func didReceive(routeUniverse: Set<ChainAssetId>?, chains: [ChainModel.Id: ChainModel])
     func didReceive(swappable: Set<ChainAssetId>)
     func didReceive(exchangerRefusal: ExchangerRegionRefusal?)
     func didReceive(savedNetworks: [ChainModel.Id])

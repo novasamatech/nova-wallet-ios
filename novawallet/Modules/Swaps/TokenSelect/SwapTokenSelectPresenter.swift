@@ -25,7 +25,6 @@ final class SwapTokenSelectPresenter {
     private var list: SwapTokenSelectList?
     private var pendingChainAssetId: ChainAssetId?
     private var isFinished = false
-    private var needsRoutesRefresh = false
     private(set) var isRoutesRetryShown = false
     private var balancesLoadingTimedOut = false
     private lazy var balancesLoadingScheduler = Scheduler(with: self, callbackQueue: .main)
@@ -184,7 +183,7 @@ private extension SwapTokenSelectPresenter {
         guard let swappable else {
             pendingChainAssetId = chainAsset.chainAssetId
             provideList()
-            refreshRoutesIfFailed()
+            interactor.refreshRoutes()
             return
         }
 
@@ -217,15 +216,6 @@ private extension SwapTokenSelectPresenter {
     func showNotAvailableExplanation(for chainAsset: ChainAsset) {
         let viewModel = viewModelFactory.createNotAvailableViewModel(for: chainAsset)
         wireframe.showNotAvailable(from: view, viewModel: viewModel)
-    }
-
-    func refreshRoutesIfFailed() {
-        isRoutesRetryShown = false
-
-        guard needsRoutesRefresh else { return }
-
-        needsRoutesRefresh = false
-        interactor.refreshRoutes()
     }
 }
 
@@ -294,7 +284,7 @@ extension SwapTokenSelectPresenter: SwapTokenSelectPresenterProtocol {
     }
 
     func selectLoadingRow() {
-        refreshRoutesIfFailed()
+        interactor.refreshRoutes()
     }
 
     func close() {
@@ -314,9 +304,15 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         rebuildList()
     }
 
-    func didReceive(routeUniverse: Set<ChainAssetId>, chains: [ChainModel.Id: ChainModel]) {
+    func didReceive(routeUniverse: Set<ChainAssetId>?, chains: [ChainModel.Id: ChainModel]) {
         self.routeUniverse = routeUniverse
         routeChains = chains
+        swappable = nil
+
+        if let pendingChainAssetId, routeUniverse?.contains(pendingChainAssetId) != true {
+            self.pendingChainAssetId = nil
+        }
+
         rebuildList()
     }
 
@@ -349,14 +345,14 @@ extension SwapTokenSelectPresenter: SwapTokenSelectInteractorOutputProtocol {
         guard !isFinished, !isRoutesRetryShown else { return true }
 
         logger.error("Token select error: \(error)")
-        needsRoutesRefresh = true
         clearPendingSelection()
 
         isRoutesRetryShown = wireframe.presentRoutesRetry(
             on: view,
             locale: selectedLocale,
             retryAction: { [weak self] in
-                self?.refreshRoutesIfFailed()
+                self?.isRoutesRetryShown = false
+                self?.interactor.refreshRoutes()
             },
             skipAction: { [weak self] in
                 self?.isRoutesRetryShown = false
