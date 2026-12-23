@@ -6,11 +6,7 @@ import NovaAnalytics
 typealias FlowStatusPresentingClosure = (ModalAlertPresenting, ControllerBackedProtocol?) -> Void
 
 final class MainTabBarWireframe {
-    private let cardScreenNavigationFactory: CardScreenNavigationFactoryProtocol
-
-    init(cardScreenNavigationFactory: CardScreenNavigationFactoryProtocol) {
-        self.cardScreenNavigationFactory = cardScreenNavigationFactory
-    }
+    let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
 }
 
 // MARK: - Private
@@ -55,36 +51,6 @@ private extension MainTabBarWireframe {
         stakingView?.cancelStakingOpening()
     }
 
-    func openCardScreen(
-        in view: MainTabBarViewProtocol?,
-        cardNavigation: PayCardNavigation?
-    ) {
-        guard
-            let view,
-            let tabBarController = view.controller as? UITabBarController
-        else { return }
-
-        checkingSupport(
-            of: .card,
-            for: SelectedWalletSettings.shared.value,
-            sheetPresentingView: view
-        ) { [weak self] in
-            tabBarController.selectedIndex = MainTabBarIndex.wallet
-            let viewController = tabBarController.viewControllers?[MainTabBarIndex.wallet]
-            let navigationController = viewController as? UINavigationController
-            navigationController?.popToRootViewController(animated: true)
-
-            guard let cardView = self?.cardScreenNavigationFactory.createCardScreen(using: cardNavigation) else {
-                return
-            }
-
-            navigationController?.pushViewController(
-                cardView.controller,
-                animated: true
-            )
-        }
-    }
-
     func openAssetDetailsScreen(
         in controller: UITabBarController,
         chainAsset: ChainAsset
@@ -95,10 +61,7 @@ private extension MainTabBarWireframe {
         navigationController?.popToRootViewController(animated: true)
 
         // TODO: Check navigation logic here
-        let operationState = AssetOperationState(
-            assetListObservable: .init(state: .init(value: .init())),
-            swapCompletionClosure: nil
-        )
+        let operationState = AssetOperationState(assetListObservable: assetListObservable, swapCompletionClosure: nil)
 
         guard let detailsView = AssetDetailsContainerViewFactory.createView(
             chainAsset: chainAsset,
@@ -421,8 +384,6 @@ extension MainTabBarWireframe: MainTabBarWireframeProtocol {
                 openStakingScreen(in: controller, navigation: navigation)
             case let .gov(rederendumIndex):
                 openGovernanceScreen(in: view, rederendumIndex: rederendumIndex)
-            case let .card(cardNavigation):
-                openCardScreen(in: view, cardNavigation: cardNavigation)
             case let .assetHubMigration(ahmNavigation):
                 openAssetHubMigrationInfoScreen(in: view, with: ahmNavigation.config)
             case let .giftClaim(giftNavigation):

@@ -30,10 +30,7 @@ private extension AssetListCollectionViewDelegate {
         )
     }
 
-    func processAssetSelect(
-        _ collectionView: UICollectionView,
-        at indexPath: IndexPath
-    ) {
+    func processAssetSelect(at indexPath: IndexPath) {
         guard
             let groupsLayoutDelegate,
             let groupIndex = AssetListFlowLayout.SectionType.assetsGroupIndexFromSection(
@@ -56,15 +53,13 @@ private extension AssetListCollectionViewDelegate {
             let expanded = groupsLayoutDelegate.groupExpanded(for: symbol)
 
             guard !expanded else {
-                groupsLayoutDelegate.collapseAssetGroup(for: symbol)
-                collectionView.reloadSections([indexPath.section])
+                groupsLayoutDelegate.collapseAssetGroup(for: symbol, in: indexPath.section)
 
                 return
             }
 
             guard !expandable else {
-                groupsLayoutDelegate.expandAssetGroup(for: symbol)
-                collectionView.reloadSections([indexPath.section])
+                groupsLayoutDelegate.expandAssetGroup(for: symbol, in: indexPath.section)
 
                 return
             }
@@ -139,7 +134,7 @@ extension AssetListCollectionViewDelegate: UICollectionViewDelegateFlowLayout {
         case let .organizerItem(itemIndex: itemIndex):
             selectionDelegate?.selectOrganizerItem(at: itemIndex)
         case .asset:
-            processAssetSelect(collectionView, at: indexPath)
+            processAssetSelect(at: indexPath)
         case .revealRow:
             selectionDelegate?.selectTokensReveal()
         }

@@ -29,6 +29,7 @@ final class SwapExecutionStepsView: UIView {
     private(set) var rowViews: [SwapExecutionStepRowView] = []
 
     private var isExpanded = false
+    private var isInBackground = UIApplication.shared.applicationState == .background
 
     var viewTransactionButton: RoundedButton? {
         rowViews.first { !$0.linkContainer.isHidden }?.viewTransactionButton
@@ -44,6 +45,15 @@ final class SwapExecutionStepsView: UIView {
         stackView.snp.makeConstraints { $0.edges.equalToSuperview().inset(Constants.contentInsets) }
 
         setupSummary()
+
+        let names = [UIApplication.willEnterForegroundNotification, UIApplication.didEnterBackgroundNotification]
+        names.forEach {
+            NotificationCenter.default.addObserver(self, selector: #selector(handleAppState), name: $0, object: nil)
+        }
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     @available(*, unavailable)
@@ -52,14 +62,19 @@ final class SwapExecutionStepsView: UIView {
     }
 
     func bind(viewModel: [SwapExecutionStepViewModel], locale: Locale, summary: SwapExecutionStepViewModel? = nil) {
-        rowViews.forEach { $0.removeFromSuperview() }
+        while rowViews.count > viewModel.count {
+            rowViews.removeLast().removeFromSuperview()
+        }
 
-        rowViews = viewModel.enumerated().map { index, stepViewModel in
-            let rowView = SwapExecutionStepRowView()
-            rowView.bind(viewModel: stepViewModel, locale: locale)
-            rowView.separatorView.isHidden = index == viewModel.count - 1
-            stackView.addArrangedSubview(rowView)
-            return rowView
+        for (index, stepViewModel) in viewModel.enumerated() {
+            if index == rowViews.count {
+                let rowView = SwapExecutionStepRowView()
+                stackView.addArrangedSubview(rowView)
+                rowViews.append(rowView)
+            }
+
+            rowViews[index].bind(viewModel: stepViewModel, locale: locale)
+            rowViews[index].separatorView.isHidden = index == viewModel.count - 1
         }
 
         summaryControl.isHidden = summary == nil
@@ -104,6 +119,17 @@ private extension SwapExecutionStepsView {
         rowViews.forEach { $0.isHidden = !showsRows }
         summaryRowView.separatorView.isHidden = !showsRows || rowViews.isEmpty
         chevronView.transform = isExpanded ? CGAffineTransform(rotationAngle: .pi) : .identity
+        updateIndicators()
+    }
+
+    @objc func handleAppState(_ notification: Notification) {
+        isInBackground = notification.name == UIApplication.didEnterBackgroundNotification
+        updateIndicators()
+    }
+
+    func updateIndicators() {
+        rowViews.forEach { $0.updateIndicator(isVisible: !isInBackground && !$0.isHidden) }
+        summaryRowView.updateIndicator(isVisible: !isInBackground && !summaryControl.isHidden)
     }
 }
 
@@ -128,10 +154,7 @@ final class SwapExecutionStepRowView: UIView {
         $0.contentInsets = .zero
     }
 
-    let activityIndicator: UIActivityIndicatorView = .create {
-        $0.style = .medium
-        $0.color = R.color.colorIconAccent()
-    }
+    let activityIndicator = UIImageView(image: R.image.countdownTimerImage())
 
     let attentionView: BorderedLabelView = .create {
         $0.titleLabel.apply(style: .semiboldFootnoteWarning)
@@ -195,6 +218,17 @@ final class SwapExecutionStepRowView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    func updateIndicator(isVisible: Bool) {
+        let layer = activityIndicator.layer
+        let key = Constants.animationKey
+
+        if !isVisible || activityIndicator.isHidden {
+            layer.removeAnimation(forKey: key)
+        } else if layer.animation(forKey: key) == nil {
+            layer.add(Constants.rotation, forKey: key)
+        }
+    }
+
     func bind(viewModel: SwapExecutionStepViewModel, locale: Locale) {
         titleLabel.text = viewModel.title
         applyTime(viewModel.time)
@@ -209,7 +243,6 @@ final class SwapExecutionStepRowView: UIView {
             applyDetails(viewModel.subtitle)
         case .inProgress:
             applyMark(activityIndicator)
-            activityIndicator.startAnimating()
             applyDetails(viewModel.subtitle)
         case let .failed(details, fundsLocation, canViewTransaction):
             applyMark(markView)
@@ -242,10 +275,6 @@ private extension SwapExecutionStepRowView {
 
     func applyMark(_ visibleView: UIView) {
         markViews.forEach { $0.isHidden = $0 !== visibleView }
-
-        if visibleView !== activityIndicator {
-            activityIndicator.stopAnimating()
-        }
     }
 
     func applyDetails(_ details: String?) {
@@ -318,6 +347,8 @@ private extension SwapExecutionStepRowView {
 
 extension SwapExecutionStepRowView {
     enum Constants {
+        static let animationKey = "swapStepRotation"
+        static let rotation = LoadingView().createAnimation()
         static let markSize: CGFloat = 24
         static let markIconSize: CGFloat = 14
         static let markSpacing: CGFloat = 12

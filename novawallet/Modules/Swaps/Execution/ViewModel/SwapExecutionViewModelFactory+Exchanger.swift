@@ -22,7 +22,7 @@ extension SwapExecutionViewModelFactory {
         let presentation = context.presentation
 
         guard let order = presentation.order, !presentation.isRunning else {
-            let steps = createExchangeStepsViewModel(for: presentation.order, locale: locale)
+            let steps = createExchangeStepsViewModel(for: presentation, locale: locale)
             let waiting = createWaitingViewModel(for: context, steps: steps, locale: locale)
 
             return .init(execution: waiting, steps: steps, exchangeId: presentation.exchangeId)
@@ -62,14 +62,21 @@ extension SwapExecutionViewModelFactory {
     }
 
     func createExchangeStepsViewModel(
-        for order: ExchangerOrderRecord?,
+        for presentation: SwapOrderPresentation?,
         locale: Locale
     ) -> [SwapExecutionStepViewModel] {
-        guard let order else {
-            return SwapOperationStepsFactory().createDepositingSteps(locale: locale)
+        let factory = SwapOperationStepsFactory()
+
+        guard let order = presentation?.order else {
+            return factory.createDepositingSteps(locale: locale)
         }
 
-        return SwapOperationStepsFactory().createSteps(for: order, refundDetails: nil, locale: locale)
+        return factory.createSteps(
+            for: order,
+            directSwapCreatedAt: presentation?.directSwapCreatedAt,
+            refundDetails: nil,
+            locale: locale
+        )
     }
 
     func createFailureMessage(

@@ -6,9 +6,6 @@ import BigInt
 import UIKit
 
 final class AssetListPresenter: RampFlowManaging, BannersModuleInputOwnerProtocol {
-    typealias SuccessAssetListAssetAccountPrice = AssetListAssetAccountPrice
-    typealias FailedAssetListAssetAccountPrice = AssetListAssetAccountPrice
-
     static let viewUpdatePeriod: TimeInterval = 1.0
 
     weak var view: AssetListViewProtocol?
@@ -80,33 +77,7 @@ private extension AssetListPresenter {
             return nil
         }
 
-        guard case let .success(priceMapping) = model.priceResult, !model.balanceResults.isEmpty else {
-            let viewModel = viewModelFactory.createHeaderViewModel(
-                params: .init(
-                    title: name,
-                    wallet: .init(
-                        identifier: walletId,
-                        walletIdenticon: walletIdenticon,
-                        walletType: walletType,
-                        walletConnectSessionsCount: walletConnectSessionsCount,
-                        hasWalletsUpdates: hasWalletsUpdates
-                    ),
-                    prices: nil,
-                    locks: nil,
-                    hasSwaps: model.hasSwaps(),
-                    hasGifts: model.hasGifts()
-                ),
-                genericParams: createGenericViewModelFactoryParams()
-            )
-
-            view?.didReceiveHeader(viewModel: viewModel)
-
-            return nil
-        }
-
-        let externalBalances = externalBalanceModel(prices: priceMapping)
-        let totalValue = createHeaderPriceState(from: priceMapping, externalBalances: externalBalances)
-        let totalLocks = createHeaderLockState(from: priceMapping, externalBalances: externalBalances)
+        let (totalValue, totalLocks) = AssetListPresenterHelpers.headerPrices(from: model)
 
         let viewModel = viewModelFactory.createHeaderViewModel(
             params: .init(
@@ -171,166 +142,10 @@ private extension AssetListPresenter {
         view?.didReceiveAlert(viewModel: viewModel)
     }
 
-    func createAssetAccountPrice(
-        chainAssetId: ChainAssetId,
-        priceData: PriceData
-    ) -> Either<SuccessAssetListAssetAccountPrice, FailedAssetListAssetAccountPrice>? {
-        let chainId = chainAssetId.chainId
-        let assetId = chainAssetId.assetId
-
-        guard let chain = model.allChains[chainId],
-              let asset = chain.assets.first(where: { $0.assetId == assetId }) else {
-            return nil
-        }
-
-        guard case let .success(assetBalance) = model.balances[chainAssetId] else {
-            return .right(
-                AssetListAssetAccountPrice(
-                    assetInfo: asset.displayInfo,
-                    balance: 0,
-                    price: priceData
-                )
-            )
-        }
-
-        return .left(
-            AssetListAssetAccountPrice(
-                assetInfo: asset.displayInfo,
-                balance: assetBalance.totalInPlank,
-                price: priceData
-            ))
-    }
-
-    func createAssetAccountPriceLock(
-        chainAssetId: ChainAssetId,
-        priceData: PriceData
-    ) -> AssetListAssetAccountPrice? {
-        let chainId = chainAssetId.chainId
-        let assetId = chainAssetId.assetId
-
-        guard let chain = model.allChains[chainId],
-              let asset = chain.assets.first(where: { $0.assetId == assetId }) else {
-            return nil
-        }
-
-        guard case let .success(assetBalance) = model.balances[chainAssetId], assetBalance.locked > 0 else {
-            return nil
-        }
-
-        return AssetListAssetAccountPrice(
-            assetInfo: asset.displayInfo,
-            balance: assetBalance.locked,
-            price: priceData
-        )
-    }
-
-    func createHeaderPriceState(
-        from priceMapping: [ChainAssetId: PriceData],
-        externalBalances: [AssetListAssetAccountPrice]
-    ) -> LoadableViewModelState<[AssetListAssetAccountPrice]> {
-        var priceState: LoadableViewModelState<[AssetListAssetAccountPrice]> = .loaded(value: [])
-
-        for (chainAssetId, priceData) in priceMapping {
-            switch priceState {
-            case .loading:
-                priceState = .loading
-            case let .cached(items):
-                guard let newItem = createAssetAccountPrice(
-                    chainAssetId: chainAssetId,
-                    priceData: priceData
-                ) else {
-                    priceState = .cached(value: items)
-                    continue
-                }
-                priceState = .cached(value: items + [newItem.value])
-            case let .loaded(items):
-                guard let newItem = createAssetAccountPrice(
-                    chainAssetId: chainAssetId,
-                    priceData: priceData
-                ) else {
-                    priceState = .cached(value: items)
-                    continue
-                }
-
-                switch newItem {
-                case let .left(item):
-                    priceState = .loaded(value: items + [item])
-                case let .right(item):
-                    priceState = .cached(value: items + [item])
-                }
-            }
-        }
-
-        return priceState + externalBalances
-    }
-
-    func createHeaderLockState(
-        from priceMapping: [ChainAssetId: PriceData],
-        externalBalances: [AssetListAssetAccountPrice]
-    ) -> [AssetListAssetAccountPrice]? {
-        guard checkNonZeroLocks() else {
-            return nil
-        }
-
-        let locks: [AssetListAssetAccountPrice] = priceMapping.reduce(into: []) { accum, keyValue in
-            if let lock = createAssetAccountPriceLock(chainAssetId: keyValue.key, priceData: keyValue.value) {
-                accum.append(lock)
-            }
-        }
-
-        return locks + externalBalances
-    }
-
-    func checkNonZeroLocks() -> Bool {
-        let locks = model.balances.map { (try? $0.value.get())?.locked ?? 0 }
-
-        if locks.contains(where: { $0 > 0 }) {
-            return true
-        }
-
-        let externalBalances = (try? model.externalBalanceResult?.get()) ?? [:]
-
-        if externalBalances.contains(where: { $0.value.contains(where: { $0.amount > 0 }) }) {
-            return true
-        }
-
-        return false
-    }
-
     func provideAssetViewModels() {
         guard let viewModel = createAssetsViewModel() else { return }
 
         view?.didReceiveGroups(viewModel: viewModel)
-    }
-
-    func externalBalanceModel(prices: [ChainAssetId: PriceData]) -> [AssetListAssetAccountPrice] {
-        switch model.externalBalanceResult {
-        case .failure, .none:
-            return []
-        case let .success(externalBalance):
-            return externalBalance.compactMap { chainAssetId, externalAssetBalances in
-                guard let chain = model.allChains[chainAssetId.chainId] else {
-                    return nil
-                }
-                guard let asset = chain.asset(for: chainAssetId.assetId) else {
-                    return nil
-                }
-
-                let price = prices[chainAssetId] ?? .zero()
-
-                let contributedAmount = externalAssetBalances.reduce(0) { $0 + $1.amount }
-
-                guard contributedAmount > 0 else {
-                    return nil
-                }
-
-                return AssetListAssetAccountPrice(
-                    assetInfo: asset.displayInfo,
-                    balance: contributedAmount,
-                    price: price
-                )
-            }
-        }
     }
 
     func createGroupViewModels() -> [AssetListGroupType] {
@@ -408,7 +223,6 @@ private extension AssetListPresenter {
         let params = AssetListNetworkGroupViewModelParams(
             chain: chain,
             assets: assetInfoList,
-            value: groupModel.value,
             connected: true
         )
 
@@ -538,34 +352,8 @@ extension AssetListPresenter: AssetListPresenterProtocol {
         wireframe.showTokensManage(from: view)
     }
 
-    func presentCard() {
-        guard let wallet else { return }
-
-        wireframe.showCard(
-            from: view,
-            wallet: wallet
-        )
-    }
-
     func presentLocks() {
-        guard
-            checkNonZeroLocks(),
-            let priceResult = model.priceResult,
-            let prices = try? priceResult.get(),
-            let locks = try? model.locksResult?.get(),
-            let holds = try? model.holdsResult?.get(),
-            let externalBalances = try? model.externalBalanceResult?.get() else {
-            return
-        }
-
-        let params = LocksViewInput(
-            prices: prices,
-            balances: model.balances.values.compactMap { try? $0.get() },
-            chains: model.allChains,
-            locks: locks,
-            holds: holds,
-            externalBalances: externalBalances
-        )
+        guard let params = AssetListPresenterHelpers.lockInput(from: model) else { return }
 
         wireframe.showBalanceBreakdown(from: view, params: params)
     }

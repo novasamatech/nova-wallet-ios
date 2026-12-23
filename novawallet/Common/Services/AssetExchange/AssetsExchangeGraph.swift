@@ -9,6 +9,7 @@ enum AssetExchangePathScope: Equatable {
 
 protocol AssetsExchangeGraphProtocol: AnyObject {
     var hasExchangerEdges: Bool { get }
+    var onChainRecoveryId: UUID? { get }
 
     func fetchPaths(
         from assetIn: ChainAssetId,
@@ -19,6 +20,7 @@ protocol AssetsExchangeGraphProtocol: AnyObject {
 
     func fetchReachability() -> AssetsExchageGraphReachabilityProtocol
     func exchangerOrigins(for destination: ChainAssetId) -> Set<ChainAssetId>
+    func excludesXcmRoute(from origin: ChainAssetId, to destination: ChainAssetId) -> Bool
 
     func fetchAssetsIn(given assetOutId: ChainAssetId?) -> Set<ChainAssetId>
     func fetchAssetsOut(given assetInId: ChainAssetId?) -> Set<ChainAssetId>
@@ -31,7 +33,9 @@ final class AssetsExchangeGraph {
     let onChainFilter: Filter
     let fullFilter: Filter
     let hasExchangerEdges: Bool
+    private(set) var onChainRecoveryId: UUID?
 
+    private var xcmTransfers: [ChainAssetId: Set<ChainAssetId>]?
     private var cachedReachability: AssetsExchageGraphReachabilityProtocol?
 
     init(model: AssetsExchangeGraphModel, onChainFilter: Filter, fullFilter: Filter) {
@@ -46,7 +50,9 @@ final class AssetsExchangeGraph {
 
     convenience init(
         model: AssetsExchangeGraphModel,
-        pathFilter: AssetExchangePathFilter
+        pathFilter: AssetExchangePathFilter,
+        xcmTransfers: [ChainAssetId: Set<ChainAssetId>]? = nil,
+        onChainRecoveryId: UUID? = nil
     ) {
         let swapEdgeChainIds = Self.collectSwapEdgeChainIds(in: model)
 
@@ -67,6 +73,9 @@ final class AssetsExchangeGraph {
                 )
             )
         )
+
+        self.xcmTransfers = xcmTransfers
+        self.onChainRecoveryId = onChainRecoveryId
     }
 }
 
@@ -154,6 +163,27 @@ extension AssetsExchangeGraph: AssetsExchangeGraphProtocol {
                 result.insert(entry.key)
             }
         }
+    }
+
+    func excludesXcmRoute(from origin: ChainAssetId, to destination: ChainAssetId) -> Bool {
+        guard origin.chainId != destination.chainId, let xcmTransfers, xcmTransfers[origin] != nil else {
+            return false
+        }
+
+        let connections = xcmTransfers.reduce(into: [ChainModel.Id: Set<ChainModel.Id>]()) { result, entry in
+            var targets = entry.value
+            if entry.key.chainId != origin.chainId, let edges = model.connections[entry.key] {
+                let firstHopOnly = edges.filter {
+                    $0.type == .crossChain && $0.requiresOriginKeepAliveOnIntermediatePosition()
+                }
+                targets.subtract(firstHopOnly.map(\.destination))
+            }
+
+            result[entry.key.chainId, default: []].formUnion(targets.map(\.chainId))
+        }
+        let graph = GraphModelFactory.createFromConnections([connections])
+
+        return !graph.calculateReachableNodes(for: origin.chainId, filter: .allEdges()).contains(destination.chainId)
     }
 
     func fetchAssetsIn(given assetOutId: ChainAssetId?) -> Set<ChainAssetId> {

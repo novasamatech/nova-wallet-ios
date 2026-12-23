@@ -1,8 +1,8 @@
 import UIKit
+import NovaModuleSeam
 
-protocol SubtensorValidatorInfoPresentable {
-    var state: SubtensorSharedStateProtocol { get }
-}
+@ModuleSeam
+protocol SubtensorValidatorInfoPresentable: SubtensorSharedStateHolding {}
 
 extension SubtensorValidatorInfoPresentable {
     func showValidatorInfo(

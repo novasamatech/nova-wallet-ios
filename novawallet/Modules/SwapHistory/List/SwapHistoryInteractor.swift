@@ -80,9 +80,7 @@ private extension SwapHistoryInteractor {
             } else {
                 assets.formUnion([record.payChainAssetId, record.receiveChainAssetId])
 
-                if record.networkFee != nil {
-                    assets.insert(record.feeChainAssetId)
-                }
+                assets.formUnion(record.networkFeeAmounts.keys)
 
                 if record.status == .refunded, let order = record.order {
                     assets.insert(order.payAsset)
@@ -174,10 +172,6 @@ private final class SwapHistoryPriceSubscription: PriceLocalStorageSubscriber, P
         priceLocalSubscriptionFactory = factory
         self.onChange = onChange
         provider = subscribeToPriceHistory(for: priceId, currency: currency)
-    }
-
-    deinit {
-        provider?.removeObserver(self)
     }
 
     func handlePriceHistory(result: Result<PriceHistory?, Error>, priceId _: AssetModel.PriceId) {

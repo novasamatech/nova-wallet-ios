@@ -28,7 +28,7 @@ final class WalletHistoryFilterViewController: UIViewController, ViewHolder {
     }
 
     override func loadView() {
-        let layout = WalletHistoryFilterViewLayout()
+        let layout = WalletHistoryFilterViewLayout(grouped: usesSwapBackground)
 
         if usesSwapBackground {
             layout.insertSwapBackground()
@@ -60,7 +60,12 @@ final class WalletHistoryFilterViewController: UIViewController, ViewHolder {
             action: #selector(actionReset)
         )
 
-        resetItem.setupDefaultTitleStyle(with: .regularBody)
+        if usesSwapBackground {
+            navigationItem.leftBarButtonItem = .swapCloseButton(for: self)
+            resetItem.applyNoLiquidGlassStyle()
+        }
+
+        resetItem.setupDefaultTitleStyle(with: usesSwapBackground ? .regularSubheadline : .regularBody)
 
         navigationItem.rightBarButtonItem = resetItem
     }
@@ -72,7 +77,7 @@ final class WalletHistoryFilterViewController: UIViewController, ViewHolder {
         rootView.tableView.dataSource = self
         rootView.tableView.delegate = self
 
-        rootView.tableView.rowHeight = 48.0
+        rootView.tableView.rowHeight = usesSwapBackground ? UIConstants.actionHeight : 48.0
         rootView.tableView.separatorInset = UIEdgeInsets(
             top: 0.0,
             left: UIConstants.horizontalInset,
@@ -127,6 +132,10 @@ extension WalletHistoryFilterViewController: UITableViewDataSource {
         let cell = tableView.dequeueReusableCellWithType(SwitchTableViewCell.self)!
         cell.delegate = self
 
+        if usesSwapBackground {
+            cell.backgroundColor = R.color.colorBlockBackground()
+        }
+
         let locale = localizationManager?.selectedLocale ?? Locale.current
         let title = items[indexPath.row].title.value(for: locale)
         let isOn = items[indexPath.row].isOn
@@ -142,6 +151,11 @@ extension WalletHistoryFilterViewController: UITableViewDelegate {
         let view: IconTitleHeaderView = tableView.dequeueReusableHeaderFooterView()
 
         let title = viewModel?.sections[section].title.value(for: selectedLocale) ?? ""
+
+        if usesSwapBackground {
+            view.titleView.detailsLabel.apply(style: .semiboldFootnoteSecondary)
+            view.contentInsets = UIEdgeInsets(top: 10, left: 4, bottom: 12, right: 4)
+        }
 
         view.bind(title: title, icon: nil)
 

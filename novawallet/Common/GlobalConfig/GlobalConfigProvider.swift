@@ -32,19 +32,14 @@ extension GlobalConfigProvider: GlobalConfigProviding {
     }
 
     func createFreshConfigWrapper() -> CompoundOperationWrapper<GlobalConfig> {
-        let fetchOperation: BaseOperation<GlobalConfig> = createFetchOperation(
+        let fetchWrapper: CompoundOperationWrapper<GlobalConfig> = createFetchWrapper(
             from: configUrl,
             shouldUseCache: false
         )
 
-        let mapOperation = ClosureOperation<GlobalConfig> {
-            let config = try fetchOperation.extractNoCancellableResultData()
+        return fetchWrapper.mapped { config in
             self.config = config
             return config
         }
-
-        mapOperation.addDependency(fetchOperation)
-
-        return CompoundOperationWrapper(targetOperation: mapOperation, dependencies: [fetchOperation])
     }
 }

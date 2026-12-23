@@ -169,7 +169,7 @@ extension BaseDataValidatingFactoryProtocol {
             }
 
             self?.basePresentable.presentFeeNotReceived(from: view, locale: locale)
-        }, preservesCondition: { fee != nil })
+        }, preservesCondition: { fee != nil }).identified(as: .fee)
     }
 
     func exsitentialDepositIsNotViolated(
@@ -216,7 +216,7 @@ extension BaseDataValidatingFactoryProtocol {
             balance: balanceDecimal,
             spendingAmount: spendingAmount,
             locale: locale
-        )
+        ).identified(as: .balance)
     }
 
     func canPayFeeInPlank(
@@ -233,7 +233,7 @@ extension BaseDataValidatingFactoryProtocol {
             fee: fee,
             asset: asset,
             locale: locale
-        )
+        ).identified(as: .balance)
     }
 
     func canPayFeeSpendingAmountInPlank(
@@ -252,7 +252,7 @@ extension BaseDataValidatingFactoryProtocol {
             spendingAmount: spendingAmount,
             asset: asset,
             locale: locale
-        )
+        ).identified(as: .balance)
     }
 
     func accountIsNotSystem(for accountId: AccountId?, locale: Locale) -> DataValidating {
@@ -328,7 +328,7 @@ extension BaseDataValidatingFactoryProtocol {
             } else {
                 return false
             }
-        })
+        }).identified(as: .balance)
     }
 
     func hasProfitAfterClaim(

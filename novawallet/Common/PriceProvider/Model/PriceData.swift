@@ -26,6 +26,12 @@ extension PriceData {
         )
     }
 
+    var hasPositiveRate: Bool {
+        guard let decimalRate else { return false }
+
+        return decimalRate > 0
+    }
+
     var decimalRate: Decimal? {
         Decimal(string: price)
     }

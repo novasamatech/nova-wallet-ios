@@ -55,6 +55,7 @@ back to whatever is available.
 dependency is iOS-only, so `swift test` builds for macOS and fails — test them through
 `xcodebuild` against a simulator destination instead. `NovaOperationSupport` has no test target
 (it mirrors app-only helper code — see project-layout.md); build it rather than testing it.
+Run [NovaModuleSeam tests](../../../Packages/NovaModuleSeam/README.md#testing) on macOS.
 
 ```bash
 (cd Packages/NovaAuth && RUN_IN_CI=true xcodebuild test -scheme NovaAuth \
@@ -134,8 +135,9 @@ Both run pinned versions through Mint, so results match CI and the build phases.
 
 ## Dependencies
 
-Mostly SPM, remote — plus three local packages under `Packages/`: `NovaAnalytics`,
-`NovaAuth`, and `NovaOperationSupport` (see project-layout.md). Versions are pinned in
+Mostly SPM, remote — plus four local packages under `Packages/`: `NovaAnalytics`,
+`NovaAuth`, `NovaOperationSupport` and `NovaModuleSeam` (see project-layout.md).
+`NovaModuleSeam` shares Cuckoo’s swift-syntax version. Versions are pinned in
 one place, `novawallet.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`,
 which also carries `logger-ios`, added when the local packages arrived. Testing a package on
 its own makes it write a `Packages/<Name>/Package.resolved`; those are git-ignored
@@ -156,7 +158,7 @@ Core (novasama-maintained):
 | `hydra-math-swift`       | 0.5.0   | Hydration pool maths                         |
 | `logger-ios`             | 0.0.1   | `SDKLogger`, used by the app + local packages |
 | `WalletConnectSwiftV2`   | 1.9.9   | WalletConnect (fork)                         |
-| `web3swift`              | 3.3.1   | EVM (fork)                                   |
+| `web3swift`              | 3.3.2   | EVM (fork)                                   |
 | `Starscream`             | 4.0.13  | WebSocket (fork)                             |
 
 Third-party: `SnapKit` 5.0.1, `Kingfisher` 6.3.0, `SwiftyBeaver` 2.1.1, `R.swift` 7.8.0,

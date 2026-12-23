@@ -38,6 +38,8 @@ struct GiftPrepareShareViewFactory {
             coordinator: .shared,
             selectedWallet: selectedWallet,
             giftRepository: giftRepository,
+            giftsLocalSubscriptionFactory: GiftsLocalSubscriptionFactory.shared,
+            statusTracker: style == .prepareShare && chainAsset.asset.isEvmNative ? GiftsStatusTracker.create() : nil,
             reclaimWrapperFactory: reclaimFactory,
             giftSecretsManager: giftSecretsManager,
             chainRegistry: ChainRegistryFacade.sharedRegistry,
@@ -217,6 +219,7 @@ private extension GiftPrepareShareViewFactory {
         )
 
         return EvmGiftReclaimWrapperFactory(
+            coordinator: .shared,
             chainRegistry: chainRegistry,
             walletChecker: GiftReclaimWalletChecker(),
             claimOperationFactory: claimFactory,

@@ -14,6 +14,10 @@ protocol AuthorizationAccessible {
     var isAuthorizing: Bool { get }
 }
 
+extension Notification.Name {
+    static let modalAuthorizationDidFinish = Notification.Name("com.novawallet.modalAuthorizationDidFinish")
+}
+
 private let authorization = UUID().uuidString
 
 private enum AuthorizationConstants {
@@ -102,7 +106,7 @@ extension AuthorizationPresentable {
             return
         }
 
-        guard let presentingController = UIApplication.shared.keyWindow?.rootViewController?
+        guard let presentingController = UIApplication.shared.novaWindow?.rootViewController?
             .topModalViewController else {
             return
         }
@@ -140,6 +144,7 @@ extension AuthorizationPresentable {
         authorizationView.controller.presentingViewController?.dismiss(animated: true) {
             self.authorizationView = nil
             completionBlock(result)
+            NotificationCenter.default.post(name: .modalAuthorizationDidFinish, object: result)
         }
     }
 }

@@ -1,6 +1,7 @@
 import UIKit
 import BigInt
 import Operation_iOS
+import SubstrateSdk
 
 final class TransferEvmOnChainConfirmInteractor: EvmOnChainTransferInteractor {
     let signingWrapper: SigningWrapperProtocol
@@ -125,7 +126,9 @@ extension TransferEvmOnChainConfirmInteractor: TransferConfirmOnChainInteractorI
                     eventCenter.notify(with: WalletTransactionListUpdated())
                     completeSubmission(recepient: recepient)
                 case let .failure(EvmTrackedSubmissionError.beforeBroadcast(error)):
-                    presenter?.didReceiveError(error)
+                    submitionPresenter?.didFailEvmSubmission(error)
+                case let .failure(error) where error is JSONRPCError:
+                    submitionPresenter?.didFailEvmSubmission(error)
                 case let .failure(error):
                     presenter?.didReceiveError(error)
                 }

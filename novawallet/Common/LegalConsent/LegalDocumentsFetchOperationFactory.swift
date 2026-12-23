@@ -20,10 +20,10 @@ private extension LegalDocumentsFetchOperationFactory {
 // MARK: - LegalDocumentsFetchOperationFactoryProtocol
 
 extension LegalDocumentsFetchOperationFactory: LegalDocumentsFetchOperationFactoryProtocol {
-    func fetchOperation() -> BaseOperation<LegalDocumentsRemote> {
+    func createWrapper() -> CompoundOperationWrapper<LegalDocumentsRemote> {
         guard let url = createURL() else { return .createWithError(NetworkBaseError.invalidUrl) }
 
-        return createFetchOperation(
+        return createFetchWrapper(
             from: url,
             shouldUseCache: false,
             timeout: Constants.timeout

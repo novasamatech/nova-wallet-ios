@@ -11,8 +11,10 @@ protocol SwapTokensFlowStateProtocol {
     var exchangerAvailability: ExchangerAvailabilityProtocol { get }
 
     var hasExchangerEdges: Bool { get }
+    var onChainRecoveryId: UUID? { get }
 
     func fundingRouteWrapper(
+        from origin: ChainAssetId?,
         to destination: ChainAssetId,
         availability: ExchangerAvailabilityState
     ) -> CompoundOperationWrapper<Bool?>
@@ -24,6 +26,15 @@ protocol SwapTokensFlowStateProtocol {
 
     func setupAssetExchangeService() -> AssetsExchangeServiceProtocol
     func setupWalletDelayedCallExecProvider() -> WalletDelayedExecutionProviding
+}
+
+extension SwapTokensFlowStateProtocol {
+    func fundingRouteWrapper(
+        to destination: ChainAssetId,
+        availability: ExchangerAvailabilityState
+    ) -> CompoundOperationWrapper<Bool?> {
+        fundingRouteWrapper(from: nil, to: destination, availability: availability)
+    }
 }
 
 final class SwapTokensFlowState {
@@ -38,6 +49,7 @@ final class SwapTokensFlowState {
     private var delayedCallExecProvider: WalletDelayedExecutionProviding?
 
     private(set) var hasExchangerEdges = false
+    private(set) var onChainRecoveryId: UUID?
 
     init(
         assetListObservable: AssetListModelObservable,
@@ -72,6 +84,7 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
     }
 
     func fundingRouteWrapper(
+        from origin: ChainAssetId?,
         to destination: ChainAssetId,
         availability: ExchangerAvailabilityState
     ) -> CompoundOperationWrapper<Bool?> {
@@ -85,7 +98,29 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
                 return nil
             }
 
-            return !graph.fetchAssetsIn(given: destination).isEmpty
+            guard let origin else {
+                return !graph.fetchAssetsIn(given: destination).isEmpty
+            }
+
+            let destinations = graph.fetchAssetsOut(given: origin)
+            guard !destinations.isEmpty, let chain = chainRegistry.getChain(for: origin.chainId) else {
+                return nil
+            }
+
+            if chain.isPureEvm {
+                return availability.region == .available ? destinations.contains(destination) : nil
+            }
+
+            if destinations.contains(destination) {
+                return true
+            }
+
+            let canReceive = availability.catalogue?.assets.contains {
+                $0.chainAssetId == destination && $0.canReceive
+            }
+            guard availability.region == .refused || canReceive == false else { return nil }
+
+            return graph.excludesXcmRoute(from: origin, to: destination) ? false : nil
         }
     }
 
@@ -96,6 +131,7 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
 
         currentGraphProvider = nil
         hasExchangerEdges = false
+        onChainRecoveryId = nil
         exchangeService.state.value?.throttle()
         exchangeService.state = .init(value: nil)
         delayedCallExecProvider?.throttle()
@@ -180,6 +216,7 @@ extension SwapTokensFlowState: SwapTokensFlowStateProtocol {
             }
 
             hasExchangerEdges = graph?.hasExchangerEdges ?? false
+            onChainRecoveryId = graph?.onChainRecoveryId
         }
 
         let service = AssetsExchangeService(
@@ -243,6 +280,68 @@ private extension SwapTokensFlowState {
                 timeProvider: { Date() },
                 logger: params.logger
             )
+        }
+    }
+}
+
+final class SwapPayAccountRouteCheck {
+    private let state: SwapTokensFlowStateProtocol
+    private let operationQueue: OperationQueue
+    private let logger: LoggerProtocol
+    private let callStore = CancellableCallStore()
+    private var pending: (pay: ChainAssetId, receive: ChainAssetId, onUnsupported: () -> Void)?
+
+    var availability: ExchangerAvailabilityState? {
+        didSet { refresh() }
+    }
+
+    init(state: SwapTokensFlowStateProtocol, operationQueue: OperationQueue, logger: LoggerProtocol) {
+        self.state = state
+        self.operationQueue = operationQueue
+        self.logger = logger
+    }
+
+    deinit {
+        cancel()
+    }
+
+    func start(pay: ChainAssetId, receive: ChainAssetId, onUnsupported: @escaping () -> Void) {
+        pending = (pay, receive, onUnsupported)
+        refresh()
+    }
+
+    func cancel() {
+        pending = nil
+        callStore.cancel()
+    }
+
+    func refresh() {
+        callStore.cancel()
+
+        guard let pending, let availability, !availability.isRefreshing else { return }
+
+        let hasCatalogue = availability.region == .available && availability.catalogue != nil
+        guard hasCatalogue || availability.region == .refused else { return }
+
+        executeCancellable(
+            wrapper: state.fundingRouteWrapper(from: pending.pay, to: pending.receive, availability: availability),
+            inOperationQueue: operationQueue,
+            backingCallIn: callStore,
+            runningCallbackIn: .main
+        ) { [weak self] result in
+            guard let self else { return }
+
+            switch result {
+            case let .success(supported):
+                guard let supported else { return }
+
+                self.pending = nil
+                if !supported {
+                    pending.onUnsupported()
+                }
+            case let .failure(error):
+                logger.error("Pay route check failed: \(error)")
+            }
         }
     }
 }

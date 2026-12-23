@@ -24,6 +24,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
 
     private var externalBalancesSubscriptions: [ChainAssetId: StreamableProvider<ExternalAssetBalance>] = [:]
     private var externalBalances: [ChainAssetId: [ExternalAssetBalance]] = [:]
+    private var externalBalanceResults: AssetListExternalBalanceResults = [:]
     private var externalBalancesChainAssetIds = Set<ChainAssetId>()
 
     private(set) var priceSubscription: StreamableProvider<PriceData>?
@@ -32,6 +33,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
     private(set) var enabledChains: [ChainModel.Id: ChainModel] = [:]
     private(set) var accountChains: [ChainModel.Id: ChainModel] = [:]
     private(set) var visibility: AssetVisibility?
+    private(set) var visibilityPreferences: AssetListModel.VisibilityPreferences?
 
     private var visibilitySubscription: StreamableProvider<AssetVisibilityLocal>?
     private var visibilityRows: [String: AssetVisibilityLocal]?
@@ -74,6 +76,7 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
         externalBalancesSubscriptions.values.forEach { $0.removeObserver(self) }
         externalBalancesSubscriptions = [:]
         externalBalances = [:]
+        externalBalanceResults = [:]
         externalBalancesChainAssetIds = .init()
     }
 
@@ -283,7 +286,13 @@ class AssetListBaseInteractor: WalletLocalStorageSubscriber,
 
     private func updatePriceProvider(currency: Currency) {
         clear(streamableProvider: &priceSubscription)
-        priceSubscription = subscribeAllPrices(currency: currency)
+        let options = StreamableProviderObserverOptions(
+            alwaysNotifyOnRefresh: true,
+            waitsInProgressSyncOnAdd: false,
+            initialSize: 0,
+            refreshWhenEmpty: true
+        )
+        priceSubscription = subscribeAllPrices(currency: currency, options: options)
     }
 
     func updateExternalBalancesSubscription(from allChains: [ChainModel]) {
@@ -482,8 +491,19 @@ private extension AssetListBaseInteractor {
         clear(streamableProvider: &visibilitySubscription)
 
         visibilityRows = nil
+        visibilityPreferences = nil
         visibilitySubscriptionFailed = false
         visibility = nil
+    }
+
+    func retryVisibility(for metaId: MetaAccountModel.Id) {
+        guard visibilitySubscriptionFailed, visibilityRows == nil, selectedWalletSettings.value?.metaId == metaId else {
+            return
+        }
+
+        visibilitySubscriptionFailed = false
+        clear(streamableProvider: &visibilitySubscription)
+        visibilitySubscription = subscribeToAssetVisibilityProvider(for: metaId)
     }
 
     func resolveVisibilityIfPossible() {
@@ -553,11 +573,21 @@ extension AssetListBaseInteractor: AssetVisibilityLocalStorageSubscriber, AssetV
         switch result {
         case let .success(changes):
             visibilitySubscriptionFailed = false
-            visibilityRows = changes.mergeToDict(visibilityRows ?? [:])
+            let rows = changes.mergeToDict(visibilityRows ?? [:])
+            visibilityRows = rows
+            visibilityPreferences = .loaded(
+                walletId: metaId,
+                hidden: Set(rows.values.compactMap { $0.state == .hidden ? $0.chainAssetId : nil })
+            )
             resolveVisibilityIfPossible()
         case let .failure(error):
             logger?.error("Can't observe asset visibility: \(error)")
             visibilitySubscriptionFailed = true
+            if visibilityRows == nil {
+                visibilityPreferences = .unavailable { [weak self] in
+                    self?.retryVisibility(for: metaId)
+                }
+            }
             resolveVisibilityIfPossible()
         }
     }
@@ -581,25 +611,22 @@ extension AssetListBaseInteractor: ExternalAssetBalanceSubscriptionHandler, Exte
             return
         }
 
-        switch result {
-        case let .failure(error):
-            baseBuilder?.applyExternalBalances(.failure(error))
-        case let .success(changes):
-            externalBalances = changes.reduce(
-                into: externalBalances
-            ) { result, change in
+        let id = chainAsset.chainAssetId
+        externalBalanceResults[id] = result.map { changes in
+            let balances = changes.reduce(into: externalBalances[id] ?? []) { items, change in
                 switch change {
-                case let .insert(externalBalance), let .update(externalBalance):
-                    var items = result[chainAsset.chainAssetId] ?? []
-                    items.addOrReplaceSingle(externalBalance)
-                    result[chainAsset.chainAssetId] = items
-                case let .delete(deletedIdentifier):
-                    result[chainAsset.chainAssetId]?.removeAll(where: { $0.identifier == deletedIdentifier })
+                case let .insert(balance), let .update(balance):
+                    items.addOrReplaceSingle(balance)
+                case let .delete(identifier):
+                    items.removeAll(where: { $0.identifier == identifier })
                 }
             }
 
-            baseBuilder?.applyExternalBalances(.success(externalBalances))
+            externalBalances[id] = balances
+            return balances
         }
+
+        baseBuilder?.applyExternalBalances(externalBalanceResults)
     }
 }
 
@@ -626,6 +653,7 @@ extension AssetListBaseInteractor: SelectedCurrencyDepending {
             return
         }
 
+        removeNotExistingPriceIds(from: [])
         updatePriceProvider(currency: selectedCurrency)
     }
 }

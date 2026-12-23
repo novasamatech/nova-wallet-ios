@@ -1,4 +1,5 @@
 import UIKit
+import NovaModuleSeam
 
 struct AlertPresentableAction {
     enum Style {
@@ -31,6 +32,7 @@ struct AlertPresentableViewModel {
     let closeAction: String?
 }
 
+@ModuleSeam
 protocol AlertPresentable: AnyObject {
     func present(
         message: String?,

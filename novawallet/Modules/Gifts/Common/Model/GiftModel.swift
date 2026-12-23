@@ -46,5 +46,9 @@ extension GiftModel {
         case claimed
         case reclaimed
         case created
+
+        var isCompleted: Bool {
+            self == .claimed || self == .reclaimed
+        }
     }
 }

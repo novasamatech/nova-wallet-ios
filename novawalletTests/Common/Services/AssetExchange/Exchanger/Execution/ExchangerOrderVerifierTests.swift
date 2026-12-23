@@ -96,6 +96,7 @@ final class ExchangerOrderVerifierTests: XCTestCase {
     ) throws -> ExchangerCreatedOrder {
         ExchangerCreatedOrder(
             orderId: orderId,
+            orderKey: try XCTUnwrap(ExchangerApiExamples.orderCredential),
             state: state,
             pollAfterSeconds: 30,
             depositAddress: try deposit ?? AccountId(repeating: 3, count: 32).toAddress(using: payChain.chainFormat),

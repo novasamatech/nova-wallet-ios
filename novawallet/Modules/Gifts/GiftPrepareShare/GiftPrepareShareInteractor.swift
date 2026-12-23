@@ -11,17 +11,22 @@ final class GiftPrepareShareInteractor {
     let reclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol
     let giftSecretsManager: GiftSecretsProvidingProtocol
     let giftRepository: AnyDataProviderRepository<GiftModel>
+    let statusTracker: GiftsStatusTrackerProtocol?
+    let giftsLocalSubscriptionFactory: GiftsLocalSubscriptionFactoryProtocol
     let chainRegistry: ChainRegistryProtocol
     let operationQueue: OperationQueue
 
     let logger: LoggerProtocol
 
     private let quoteCall = CancellableCallStore()
+    private var giftsProvider: StreamableProvider<GiftModel>?
 
     init(
         coordinator: EvmGiftSpendCoordinator,
         selectedWallet: MetaAccountModel,
         giftRepository: AnyDataProviderRepository<GiftModel>,
+        giftsLocalSubscriptionFactory: GiftsLocalSubscriptionFactoryProtocol,
+        statusTracker: GiftsStatusTrackerProtocol?,
         reclaimWrapperFactory: GiftReclaimWrapperFactoryProtocol,
         giftSecretsManager: GiftSecretsManagerProtocol,
         chainRegistry: ChainRegistryProtocol,
@@ -32,6 +37,8 @@ final class GiftPrepareShareInteractor {
         self.coordinator = coordinator
         self.selectedWallet = selectedWallet
         self.giftRepository = giftRepository
+        self.giftsLocalSubscriptionFactory = giftsLocalSubscriptionFactory
+        self.statusTracker = statusTracker
         self.reclaimWrapperFactory = reclaimWrapperFactory
         self.giftSecretsManager = giftSecretsManager
         self.chainRegistry = chainRegistry
@@ -41,47 +48,13 @@ final class GiftPrepareShareInteractor {
     }
 
     deinit {
-        quoteCall.clear()
+        quoteCall.cancel()
     }
 }
 
 // MARK: - Private
 
 private extension GiftPrepareShareInteractor {
-    func provideData(for giftId: GiftModel.Id) {
-        let fetchOperation = giftRepository.fetchOperation(
-            by: { giftId },
-            options: .init()
-        )
-
-        execute(
-            operation: fetchOperation,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            guard let self else { return }
-
-            switch result {
-            case let .success(gift):
-                guard
-                    let gift,
-                    let chain = chainRegistry.getChain(for: gift.chainAssetId.chainId),
-                    let chainAsset = chain.chainAsset(for: gift.chainAssetId.assetId)
-                else { return }
-
-                let outputModel = GiftPrepareShareInteractorOutputData(
-                    chainAsset: chainAsset,
-                    gift: gift
-                )
-
-                presenter?.didReceive(outputModel)
-            case let .failure(error):
-                presenter?.didReceive(error)
-                logger.error("Failed on fetch local gift: \(error)")
-            }
-        }
-    }
-
     func fetchSharingPayload(gift: GiftModel, chainAsset: ChainAsset) {
         let info = GiftSecretKeyInfo(
             accountId: gift.giftAccountId,
@@ -129,9 +102,37 @@ private extension GiftPrepareShareInteractor {
     }
 }
 
+extension GiftPrepareShareInteractor: AnyProviderAutoCleaning {}
+
+extension GiftPrepareShareInteractor: GiftsLocalStorageSubscriber, GiftsLocalSubscriptionHandler {
+    func handleAllGifts(result: Result<[DataProviderChange<GiftModel>], Error>) {
+        switch result {
+        case let .success(changes):
+            guard
+                let gift = changes.mergeToDict([:])[giftId],
+                let chain = chainRegistry.getChain(for: gift.chainAssetId.chainId),
+                let chainAsset = chain.chainAsset(for: gift.chainAssetId.assetId)
+            else { return }
+
+            if chainAsset.asset.isEvmNative, gift.status.isCompleted {
+                statusTracker?.stopTracking()
+                quoteCall.cancel()
+            } else if gift.status == .pending {
+                statusTracker?.startTracking(for: gift)
+            }
+
+            presenter?.didReceive(GiftPrepareShareInteractorOutputData(chainAsset: chainAsset, gift: gift))
+        case let .failure(error):
+            presenter?.didReceive(error)
+            logger.error("Failed on local gift subscription: \(error)")
+        }
+    }
+}
+
 extension GiftPrepareShareInteractor: GiftPrepareShareInteractorInputProtocol {
     func setup() {
-        provideData(for: giftId)
+        clear(streamableProvider: &giftsProvider)
+        giftsProvider = subscribeAllGifts(for: selectedWallet.metaId)
     }
 
     func share(

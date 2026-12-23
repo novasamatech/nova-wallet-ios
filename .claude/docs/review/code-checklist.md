@@ -3,8 +3,6 @@
 File-by-file review. For each violation note severity (blocking/major/minor), quote `file:line`, and
 give a concrete fix.
 
-For user-facing changes, apply the [shared analytics checks](../code/analytics.md) and report coverage separately.
-
 ## Error Handling
 
 - [ ] No force unwraps (`!`), no `as!` — guard/throw instead
@@ -25,6 +23,14 @@ For user-facing changes, apply the [shared analytics checks](../code/analytics.m
 - [ ] Validation runs before every submission path
 
 **Ref:** architecture/transactions.md
+
+## Analytics
+
+- [ ] [Seam observers](../code/analytics.md) use the declaring protocol and correct call phase.
+- [ ] Validation IDs, retries and abandonment preserve their original triggers.
+- [ ] Event order, payloads and object lifetimes were checked against the baseline.
+- [ ] For user-facing changes, [verify triggers and silent cases](../code/analytics.md#migrate-and-verify)
+      and report analytics separately, including privacy and optional field handling.
 
 ## Concurrency
 

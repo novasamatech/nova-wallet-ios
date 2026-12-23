@@ -142,6 +142,7 @@ enum ExchangerApi {
 
     struct CreatedOrder: Decodable {
         let orderId: String
+        let orderKey: String
         let state: ExchangerOrderState
         let pollAfterSeconds: Int
         let depositAddress: String

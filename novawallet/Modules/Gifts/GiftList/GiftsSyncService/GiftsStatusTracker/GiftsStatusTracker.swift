@@ -32,6 +32,15 @@ final class GiftsStatusTracker {
     private let giftChainMapping = InMemoryCache<AccountId, ChainModel.Id>()
     private let existingBalances = InMemoryCache<AccountId, AssetBalance>()
 
+    fileprivate final class PayoutCheck {
+        let call = CancellableCallStore()
+        var lastBalance: Balance?
+        var revision: UUID?
+        var retry = false
+    }
+
+    private let payoutChecks = InMemoryCache<AccountId, PayoutCheck>()
+
     private let blocksToWait: BlockNumber = 10
 
     init(
@@ -65,6 +74,12 @@ private extension GiftsStatusTracker {
         chainAsset: ChainAsset
     ) {
         let subscription = walletSubscriptionFactory.createSubscription()
+        let check = PayoutCheck()
+
+        if chainAsset.asset.isEvmNative {
+            cancelPayoutCheck(for: gift.giftAccountId)
+            payoutChecks.store(value: check, for: gift.giftAccountId)
+        }
 
         remoteBalancesSubscriptions.store(
             value: subscription,
@@ -78,16 +93,77 @@ private extension GiftsStatusTracker {
             callbackClosure: { [weak self] result in
                 switch result {
                 case let .success(update):
-                    self?.handleBalanceUpdate(
-                        for: gift,
-                        balance: update.balance,
-                        chainAsset: chainAsset
-                    )
+                    if chainAsset.asset.isEvmNative {
+                        self?.handleNativeBalance(update.balance, for: gift, check: check)
+                    } else {
+                        self?.handleBalanceUpdate(for: gift, balance: update.balance, chainAsset: chainAsset)
+                    }
                 case let .failure(error):
                     self?.logger.error("Failed remote balance subscription: \(error)")
                 }
             }
         )
+    }
+
+    func cancelPayoutCheck(for accountId: AccountId) {
+        guard let check = payoutChecks.fetchValue(for: accountId) else { return }
+
+        payoutChecks.removeValue(for: accountId)
+        workingQueue.async { check.call.cancel() }
+    }
+
+    func handleNativeBalance(_ balance: AssetBalance?, for gift: GiftModel, check: PayoutCheck) {
+        let id = gift.giftAccountId
+        guard payoutChecks.fetchValue(for: id) === check else { return }
+
+        let key = EvmGiftSpendKey(gift)
+        if let status = coordinator?.confirmedSpend(for: key)?.status(for: gift.chainAssetId.assetId) {
+            check.call.cancel()
+            removeSyncingAccountId(id)
+            delegate?.giftsTracker(self, didReceive: status, for: id)
+            return
+        }
+
+        let revision = coordinator?.revision(for: key)
+        let attemptEnded = revision != check.revision
+        guard let value = balance?.transferable, value != check.lastBalance || attemptEnded || check.retry else {
+            if !check.call.hasCall { removeSyncingAccountId(id) }
+            return
+        }
+
+        let isRetry = value == check.lastBalance && !attemptEnded
+        let needsCheck = attemptEnded || (check.lastBalance.map { value < $0 } ?? true)
+        check.revision = revision
+        check.lastBalance = value
+        check.retry = false
+        check.call.cancel()
+
+        if value > 0 { delegate?.giftsTracker(self, didReceive: .pending, for: id) }
+
+        guard let coordinator, gift.status == .pending, needsCheck || isRetry else {
+            removeSyncingAccountId(id)
+            return
+        }
+
+        addSyncingAccountId(id)
+        executeCancellable(
+            wrapper: coordinator.createSpentWrapper(for: gift, watching: true),
+            inOperationQueue: operationQueue,
+            backingCallIn: check.call,
+            runningCallbackIn: workingQueue
+        ) { [weak self] result in
+            guard let self, payoutChecks.fetchValue(for: id) === check,
+                  check.lastBalance == value, check.revision == revision else { return }
+
+            removeSyncingAccountId(id)
+            if case let .failure(error) = result {
+                check.retry = !isRetry
+                logger.error("Could not verify gift payout: \(error)")
+            }
+            if let status = coordinator.confirmedSpend(for: key)?.status(for: gift.chainAssetId.assetId) {
+                delegate?.giftsTracker(self, didReceive: status, for: id)
+            }
+        }
     }
 
     func handleBalanceUpdate(
@@ -97,29 +173,6 @@ private extension GiftsStatusTracker {
     ) {
         let giftAccountId = gift.giftAccountId
         let chainId = chainAsset.chain.chainId
-
-        if chainAsset.asset.isEvmNative {
-            removeSyncingAccountId(giftAccountId)
-
-            if let spend = coordinator?.confirmedSpend(for: EvmGiftSpendKey(gift)) {
-                switch spend {
-                case .reclaim:
-                    delegate?.giftsTracker(self, didReceive: .reclaimed, for: giftAccountId)
-                    return
-                case .claim where balance?.transferable == 0:
-                    delegate?.giftsTracker(self, didReceive: .claimed, for: giftAccountId)
-                    return
-                default:
-                    break
-                }
-            }
-
-            if let balance, balance.transferable > 0 {
-                delegate?.giftsTracker(self, didReceive: .pending, for: giftAccountId)
-            }
-
-            return
-        }
 
         var status: GiftModel.Status?
 
@@ -299,6 +352,7 @@ extension GiftsStatusTracker: GiftsStatusTrackerProtocol {
     }
 
     func stopTracking(for giftAccountId: AccountId) {
+        cancelPayoutCheck(for: giftAccountId)
         remoteBalancesSubscriptions.fetchValue(for: giftAccountId)?.unsubscribe()
         remoteBalancesSubscriptions.removeValue(for: giftAccountId)
         blockNumberSubscriptions.removeValue(for: giftAccountId)
@@ -309,6 +363,7 @@ extension GiftsStatusTracker: GiftsStatusTrackerProtocol {
     }
 
     func stopTracking() {
+        payoutChecks.fetchAllKeys().forEach { cancelPayoutCheck(for: $0) }
         remoteBalancesSubscriptions.fetchAllValues().forEach { $0.unsubscribe() }
         remoteBalancesSubscriptions.removeAllValues()
         blockNumberSubscriptions.fetchAllValues().forEach { $0.unsubscribe() }

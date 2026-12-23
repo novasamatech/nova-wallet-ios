@@ -21,6 +21,7 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
     private var quoteCallStore = CancellableCallStore()
     private var feeCallStore = CancellableCallStore()
     private let quoteDebouncer: Debouncer?
+    private(set) var pendingQuoteScope: AssetExchangeQuoteScope?
 
     private var assetBalanceProviders: [ChainAssetId: StreamableProvider<AssetBalance>] = [:]
     private var accountInfoProviders: [ChainModel.Id: AnyDataProvider<DecodedAccountInfo>] = [:]
@@ -235,7 +236,9 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
             return
         }
 
+        pendingQuoteScope = scope
         quoteDebouncer.debounce { [weak self] in
+            self?.pendingQuoteScope = nil
             self?.fetchQuote(args: args, scope: scope)
         }
     }
@@ -299,16 +302,17 @@ class SwapBaseInteractor: AnyCancellableCleaning, AnyProviderAutoCleaning, SwapB
         ) { [weak self] result in
             switch result {
             case let .success(fee):
-                self?.basePresenter?.didReceive(
-                    fee: fee,
-                    feeChainAssetId: fee.feeAssetId
-                )
+                self?.provideFee(fee)
             case let .failure(error):
                 self?.basePresenter?.didReceive(
                     baseError: .fetchFeeFailed(error, feeAsset.chainAssetId)
                 )
             }
         }
+    }
+
+    func provideFee(_ fee: AssetExchangeFee) {
+        basePresenter?.didReceive(fee: fee, feeChainAssetId: fee.feeAssetId)
     }
 
     func chainAccountResponse(for chainAsset: ChainAsset) -> ChainAccountResponse? {

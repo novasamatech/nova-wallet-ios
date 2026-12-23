@@ -2,7 +2,7 @@ import Foundation
 import Operation_iOS
 
 protocol AnnouncementsFetchOperationFactoryProtocol {
-    func fetchOperation() -> BaseOperation<AnnouncementsRemote>
+    func createWrapper() -> CompoundOperationWrapper<AnnouncementsRemote>
 }
 
 final class AnnouncementsFetchOperationFactory: BaseFetchOperationFactory {
@@ -24,10 +24,10 @@ private extension AnnouncementsFetchOperationFactory {
 // MARK: - AnnouncementsFetchOperationFactoryProtocol
 
 extension AnnouncementsFetchOperationFactory: AnnouncementsFetchOperationFactoryProtocol {
-    func fetchOperation() -> BaseOperation<AnnouncementsRemote> {
+    func createWrapper() -> CompoundOperationWrapper<AnnouncementsRemote> {
         guard let url = createURL() else { return .createWithError(NetworkBaseError.invalidUrl) }
 
-        return createFetchOperation(
+        return createFetchWrapper(
             from: url,
             shouldUseCache: false,
             timeout: Constants.timeout

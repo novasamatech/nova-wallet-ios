@@ -36,9 +36,7 @@ protocol SwapBaseViewModelFactoryProtocol {
     ) -> DifferenceViewModel?
 
     func feeViewModel(
-        amountInFiat: Decimal,
-        isEditable: Bool,
-        currencyId: Int?,
+        total: AssetExchangeFee.Total,
         locale: Locale
     ) -> NetworkFeeInfoViewModel
 
@@ -217,19 +215,27 @@ extension SwapBaseViewModelFactory: SwapBaseViewModelFactoryProtocol {
     }
 
     func feeViewModel(
-        amountInFiat: Decimal,
-        isEditable: Bool,
-        currencyId: Int?,
+        total: AssetExchangeFee.Total,
         locale: Locale
     ) -> NetworkFeeInfoViewModel {
-        let amount = balanceViewModelFactoryFacade.priceFromFiatAmount(
-            amountInFiat,
-            currencyId: currencyId
-        ).value(for: locale)
+        let amount = total.formatted(using: balanceViewModelFactoryFacade, locale: locale)
 
         return .init(
-            isEditable: isEditable,
+            isEditable: false,
             balanceViewModel: BalanceViewModel(amount: amount, price: nil)
         )
+    }
+}
+
+extension AssetExchangeFee.Total {
+    func formatted(using facade: BalanceViewModelFactoryFacadeProtocol, locale: Locale) -> String {
+        switch self {
+        case let .fiat(value, currencyId):
+            facade.priceFromFiatAmount(value, currencyId: currencyId).value(for: locale)
+        case let .token(value, asset):
+            facade.amountFromValue(targetAssetInfo: asset, value: value).value(for: locale)
+        case .unavailable:
+            R.string(preferredLanguages: locale.rLanguages).localizable.commonValueUnknown()
+        }
     }
 }

@@ -26,6 +26,33 @@ extension SwapSetupPresenter {
         return quote.hasSamePath(other: fee.route)
     }
 
+    var maxEvmTokenSellAmount: Balance? {
+        guard
+            payAmountInput?.isMax == true,
+            let asset = getPayChainAsset(),
+            asset.chain.isPureEvm, asset.asset.isAnyEvm,
+            !maxBalanceRequote.isAwaitingPayBalance,
+            getQuoteArgs()?.direction != .buy else {
+            return nil
+        }
+
+        return getMaxModel().calculateInPlank()
+    }
+
+    var shouldReplaceMaxTokenQuote: Bool {
+        guard let spendable = maxEvmTokenSellAmount else {
+            return false
+        }
+
+        let requested = getQuoteArgs()?.amount ?? 0
+
+        guard let quote else {
+            return requested != spendable
+        }
+
+        return requested > spendable || quote.route.amountIn > spendable
+    }
+
     func requoteMaxOnBalanceChange() {
         guard payAmountInput?.isMax == true else {
             return
@@ -84,12 +111,22 @@ extension SwapSetupPresenter {
         provideQuoteState()
     }
 
+    func deferMaxBalanceRequote() {
+        maxBalanceRequoteScheduler.cancel()
+        maxBalanceRequote.isCatchUpPending = true
+    }
+
     func catchUpMaxBalanceRequote() {
         guard maxBalanceRequote.isCatchUpPending else {
             return
         }
 
         maxBalanceRequote.isCatchUpPending = false
+
+        if getQuoteArgs() == nil, shouldReplaceMaxTokenQuote {
+            retryQuote()
+            return
+        }
 
         guard
             payAmountInput?.isMax == true,
@@ -153,11 +190,6 @@ private extension SwapSetupPresenter {
         } else {
             requoteUnaffordableMax()
         }
-    }
-
-    func deferMaxBalanceRequote() {
-        maxBalanceRequoteScheduler.cancel()
-        maxBalanceRequote.isCatchUpPending = true
     }
 
     func requoteUnaffordableMax() {

@@ -62,8 +62,8 @@ extension SwapRouteDetailsViewController: SwapRouteDetailsViewProtocol {
         rootView.routeDetailsView.bind(viewModel: viewModel)
     }
 
-    func didReceiveExchangerNote(isVisible: Bool) {
-        rootView.setExchangerNoteVisible(isVisible)
+    func didReceiveExchangerDetails(isExchange: Bool, isEstimate: Bool) {
+        rootView.setExchangerDetails(isExchange: isExchange, isEstimate: isEstimate)
     }
 }
 

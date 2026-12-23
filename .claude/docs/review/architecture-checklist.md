@@ -3,8 +3,6 @@
 Structural review: does the change sit in the right place and use the right mechanism? Run this
 before the line-by-line pass in review/code-checklist.md.
 
-For user-facing changes, apply the [shared analytics checks](../code/analytics.md) and report coverage separately.
-
 ## Module Structure
 
 - [ ] New screens are full VIPER modules with all 7 files (or a documented reason not to)
@@ -104,6 +102,13 @@ push-notifications.md
 - [ ] An existing `OperationManagerFacade` queue is used
 
 **Ref:** code/concurrency.md
+
+## Analytics
+
+- [ ] New and migrated screens keep tracking in a [companion](../code/analytics.md).
+- [ ] The ViewFactory creates one scope per screen with a presenter anchor and weak view.
+- [ ] User-facing changes follow the [shared event contract](../code/analytics.md#shared-event-contract).
+      Report coverage, intentional omissions and Android differences separately.
 
 ## Cross-Cutting
 

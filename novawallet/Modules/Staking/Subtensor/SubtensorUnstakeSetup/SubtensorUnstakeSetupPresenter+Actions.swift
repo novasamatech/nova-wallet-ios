@@ -116,7 +116,6 @@ extension SubtensorUnstakeSetupPresenter: SubtensorUnstakeSetupPresenterProtocol
             }
 
             model.acknowledgedQuote = acknowledgedQuote(for: dependencies.quoteContext)
-            trackInitiated(for: model)
             isConfirmationShown = true
             wireframe.showConfirmation(from: view, model: model)
         }
@@ -160,8 +159,7 @@ extension SubtensorUnstakeSetupPresenter {
                 self?.loadGroupHotkeys()
             },
             onUnstakeAll: createUnstakeAllOffer(),
-            quoteContext: createQuoteContext(),
-            analytics: createValidationReporter()
+            quoteContext: createQuoteContext()
         )
     }
 

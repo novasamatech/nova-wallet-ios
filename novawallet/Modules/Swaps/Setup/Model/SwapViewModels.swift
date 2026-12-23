@@ -29,6 +29,7 @@ struct SwapPriceDifferenceViewModel {
 
 struct SwapExchangerDetailsViewModel: Equatable {
     let showsExecutionTime: Bool
+    let showsNetworkFee: Bool
     let showsSlippage: Bool
     let warning: String?
 }

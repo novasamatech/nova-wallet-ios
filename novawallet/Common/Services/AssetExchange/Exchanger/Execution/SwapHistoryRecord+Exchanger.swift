@@ -24,6 +24,9 @@ extension SwapHistoryRecord {
             ) {
             self = runRecord
         } else {
+            let estimation = operationArgs.runEstimation
+            let fees = estimation?.operationFees.first?.groupedAmountByAsset()
+
             self.init(
                 localId: UUID(),
                 metaId: context.wallet.metaId,
@@ -33,9 +36,9 @@ extension SwapHistoryRecord {
                 feeChainAssetId: operationArgs.feeAsset,
                 amountIn: request.payAmount,
                 amountOutEstimate: createdOrder.receiveEstimate,
-                networkFee: operationArgs.runNetworkFee ?? networkFee,
+                networkFee: estimation == nil ? networkFee : operationArgs.runNetworkFee,
                 routeKind: .exchanger,
-                legs: [SwapHistoryLeg(assetOut: request.receiveAsset.chainAssetId, label: .exchange)]
+                legs: [SwapHistoryLeg(assetOut: request.receiveAsset.chainAssetId, label: .exchange, networkFees: fees)]
             )
         }
 

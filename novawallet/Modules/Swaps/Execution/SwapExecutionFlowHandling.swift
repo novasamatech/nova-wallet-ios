@@ -141,7 +141,32 @@ extension SwapExecutionPresentedFlowHandler: SwapExecutionFlowHandling {
         payChainAsset: ChainAsset,
         receiveChainAsset: ChainAsset
     ) {
-        completeFlow(from: view, payChainAsset: payChainAsset, receiveChainAsset: receiveChainAsset)
+        if completionClosure != nil {
+            completeFlow(from: view, payChainAsset: payChainAsset, receiveChainAsset: receiveChainAsset)
+            return
+        }
+
+        let operationState = AssetOperationState(
+            assetListObservable: flowState.assetListObservable,
+            swapCompletionClosure: nil
+        )
+
+        guard
+            let tabs = UIApplication.shared.tabBarController,
+            let navigation = tabs.viewControllers?[safe: MainTabBarIndex.wallet] as? UINavigationController,
+            let details = AssetDetailsContainerViewFactory.createView(
+                chainAsset: receiveChainAsset,
+                operationState: operationState
+            ) else {
+            return
+        }
+
+        popToOrigin(animated: false)
+        MainTransitionHelper.dismissAllModals(from: view) { _ in
+            tabs.selectedIndex = MainTabBarIndex.wallet
+            navigation.popToRootViewController(animated: false)
+            navigation.pushViewController(details.controller, animated: true)
+        }
     }
 
     func retryFlow(from view: ControllerBackedProtocol?, initState: SwapSetupInitState) {

@@ -2,13 +2,7 @@ import UIKit
 import SnapKit
 
 final class WalletHistoryFilterViewLayout: UIView {
-    let tableView: UITableView = {
-        let tableView = UITableView()
-        tableView.tableFooterView = UIView()
-        tableView.backgroundColor = .clear
-        tableView.separatorColor = R.color.colorDivider()!
-        return tableView
-    }()
+    let tableView: UITableView
 
     let applyButton: TriangularedButton = {
         let button = TriangularedButton()
@@ -16,8 +10,27 @@ final class WalletHistoryFilterViewLayout: UIView {
         return button
     }()
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(grouped: Bool) {
+        tableView = UITableView(frame: .zero, style: grouped ? .insetGrouped : .plain)
+
+        super.init(frame: .zero)
+
+        tableView.tableFooterView = UIView()
+        tableView.backgroundColor = .clear
+        tableView.separatorColor = R.color.colorDivider()
+
+        if grouped {
+            tableView.separatorStyle = .none
+            tableView.sectionFooterHeight = 8
+            tableView.sectionHeaderTopPadding = 0
+            tableView.directionalLayoutMargins = .init(
+                top: 0,
+                leading: UIConstants.horizontalInset,
+                bottom: 0,
+                trailing: UIConstants.horizontalInset
+            )
+        }
+
         configure()
         setupLayout()
     }

@@ -77,6 +77,7 @@ struct SwapSetupViewFactory {
             presenter: presenter,
             chartViewProvider: chartView,
             placement: placement,
+            applicationHandler: ApplicationHandler(),
             localizationManager: LocalizationManager.shared
         )
 
@@ -148,6 +149,7 @@ struct SwapSetupViewFactory {
                 logger: Logger.shared
             ),
             currencyManager: currencyManager,
+            priceRefreshProvider: PriceProviderFactory.shared,
             selectedWallet: selectedWallet,
             operationQueue: operationQueue,
             logger: Logger.shared

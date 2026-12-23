@@ -74,24 +74,8 @@ extension SwapSetupPresenter {
     }
 
     func provideFeeViewModel() {
-        guard
-            let operations = quote?.metaOperations,
-            let totalFeeInFiat = fee?.calculateTotalFeeInFiat(
-                matching: operations,
-                priceStore: priceStore
-            ) else {
-            view?.didReceiveNetworkFee(viewModel: .loading)
-            return
-        }
-
-        let viewModel = viewModelFactory.feeViewModel(
-            amountInFiat: totalFeeInFiat,
-            isEditable: false,
-            currencyId: feeAssetPriceData?.currencyId,
-            locale: selectedLocale
-        )
-
-        view?.didReceiveNetworkFee(viewModel: .loaded(value: viewModel))
+        let viewModel = networkFeeViewModel(using: viewModelFactory, locale: selectedLocale)
+        view?.didReceiveNetworkFee(viewModel: viewModel)
     }
 
     func provideCommissionDisclosureViewModel() {

@@ -77,6 +77,7 @@ extension ExchangerPersistedOrder {
 
         order = ExchangerOrderRecord(
             orderId: createdOrder.orderId,
+            orderKey: createdOrder.orderKey,
             payAsset: request.payAsset.chainAssetId,
             receiveAsset: request.receiveAsset.chainAssetId,
             payAmount: createdOrder.sentPayAmount,
@@ -87,7 +88,8 @@ extension ExchangerPersistedOrder {
             tracked: ExchangerOrderTrackedState(
                 state: createdOrder.state,
                 pollAfterSeconds: createdOrder.pollAfterSeconds,
-                nextCheckAt: now.addingTimeInterval(TimeInterval(createdOrder.pollAfterSeconds))
+                nextCheckAt: now.addingTimeInterval(TimeInterval(createdOrder.pollAfterSeconds)),
+                stageReachedAt: createdOrder.state == .awaitingDeposit ? [createdOrder.state.rawValue: now] : [:]
             )
         )
 

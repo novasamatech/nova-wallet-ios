@@ -1,12 +1,12 @@
 import Foundation
+import NovaModuleSeam
 
 protocol SubtensorOperationResultDelegate: AnyObject {
     func didRequestRetry()
 }
 
-protocol SubtensorOperationResultPresenting {
-    var state: SubtensorSharedStateProtocol { get }
-
+@ModuleSeam
+protocol SubtensorOperationResultPresenting: SubtensorSharedStateHolding {
     func showOperationResult(
         from view: ControllerBackedProtocol?,
         request: SubtensorOperationResultRequest,

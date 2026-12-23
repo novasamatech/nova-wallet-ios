@@ -1,12 +1,14 @@
 import Foundation
-import NovaAnalytics
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SubtensorStakeSetupViewProtocol: ControllerBackedProtocol, LoadableViewProtocol {
     func didReceiveAmount(inputViewModel: AmountInputViewModelProtocol)
     func didReceiveAmountAsset(viewModel: AssetBalanceViewModelProtocol)
     func didReceive(viewModel: SubtensorStakeSetupViewModel)
 }
 
+@ModuleSeam
 protocol SubtensorStakeSetupPresenterProtocol: AnyObject {
     func showAllSubnets()
     func retry()
@@ -43,6 +45,7 @@ protocol SubtensorStakeSetupInteractorInputProtocol: SubtensorBaseInteractorInpu
     func saveSlippage(_ tolerance: BigRational)
 }
 
+@ModuleSeam
 protocol SubtensorStakeSetupInteractorOutputProtocol: SubtensorBaseInteractorOutputProtocol {
     func didReceiveQuickPickSnapshot(_ result: Result<SubtensorQuickPickSnapshot, Error>)
     func didReceiveValidator(_ validator: SubtensorValidatorDirectoryItem?, on subnet: SubtensorSubnetRef)
@@ -57,15 +60,25 @@ protocol SubtensorStakeSetupInteractorOutputProtocol: SubtensorBaseInteractorOut
     func didReceiveBlockTime(_ blockTime: BlockTime)
 }
 
+@ModuleSeam
 protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentable, FeeRetryable,
-    CommonRetryable, SubtensorErrorPresentable, GetTokenOptionsPresentable, SubtensorInfoSheetPresentable,
+    CommonRetryable, SubtensorErrorPresentable, SubtensorInfoSheetPresentable,
     SubtensorValidatorInfoPresentable, CollatorStakingDelegationSelectable {
     func showAllSubnets(
         from view: SubtensorStakeSetupViewProtocol?,
         browseState: SubtensorSubnetBrowseState,
         delegate: SubtensorSubnetSelectDelegate,
-        source: SubnetListSource
+        mode: SubtensorStakeSetupMode,
+        rootEntryPresentation: SubtensorRootEntryPresentation
     )
+
+    func showTaoFunding(
+        from view: SubtensorStakeSetupViewProtocol?,
+        funding: SubtensorTaoFunding,
+        account: MetaChainAccountResponse
+    )
+
+    func showGetTaoOptions(from view: SubtensorStakeSetupViewProtocol?, locale: Locale)
 
     func showConfirmation(
         from view: ControllerBackedProtocol?,
@@ -76,7 +89,7 @@ protocol SubtensorStakeSetupWireframeProtocol: AlertPresentable, ErrorPresentabl
         from view: SubtensorStakeSetupViewProtocol?,
         target: SubtensorStakeTarget,
         selectedHotkey: AccountId?,
-        analytics: SubtensorValidatorSelectAnalytics,
+        recommendedHotkey: AccountId?,
         delegate: SubtensorValidatorSelectDelegate
     )
 

@@ -1,11 +1,14 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam
 protocol SubtensorUnstakeSetupViewProtocol: ControllerBackedProtocol, LoadableViewProtocol {
     func didReceiveAmount(inputViewModel: AmountInputViewModelProtocol)
     func didReceiveAmountAsset(viewModel: AssetViewModel)
     func didReceive(viewModel: SubtensorUnstakeSetupViewModel)
 }
 
+@ModuleSeam
 protocol SubtensorUnstakeSetupPresenterProtocol: AnyObject {
     func setup()
     func didAppear()
@@ -25,6 +28,7 @@ protocol SubtensorUnstakeSetupInteractorInputProtocol: SubtensorBaseInteractorIn
     func loadGroupHotkeys(_ hotkeys: [AccountId], netuid: UInt16)
 }
 
+@ModuleSeam
 protocol SubtensorUnstakeSetupInteractorOutputProtocol: SubtensorBaseInteractorOutputProtocol {
     func didReceiveSubnetsInfo(_ info: SubtensorSubnetsInfo)
     func didReceiveSubnetsInfoError(_ error: Error)

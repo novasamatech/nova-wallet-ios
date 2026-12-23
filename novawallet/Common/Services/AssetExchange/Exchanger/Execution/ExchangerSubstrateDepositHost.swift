@@ -6,12 +6,12 @@ final class ExchangerSubstrateDepositHost {
     let senderAccount: ChainAccountResponse
     let extrinsicOperationFactory: ExtrinsicOperationFactoryProtocol
     let submissionMonitorFactory: ExtrinsicSubmitMonitorFactoryProtocol
-    let signingWrapper: SigningWrapperProtocol
     let runtimeService: RuntimeProviderProtocol
     let assetStorageInfoFactory: AssetStorageInfoOperationFactoryProtocol
     let operationQueue: OperationQueue
     let watchBudget: TimeInterval
 
+    private let signingWrapper: SigningWrapperProtocol
     private let transferCommandFactory = SubstrateTransferCommandFactory()
 
     init(
@@ -165,6 +165,10 @@ extension ExchangerSubstrateDepositHost {
 }
 
 extension ExchangerSubstrateDepositHost: ExchangerDepositHosting {
+    var orderApproval: ExchangerOrderApproving? {
+        signingWrapper as? ExchangerOrderApproving
+    }
+
     func createFeeWrapper(for request: ExchangerDepositRequest) -> CompoundOperationWrapper<AssetExchangeOperationFee> {
         let storageInfoWrapper = createStorageInfoWrapper(for: request)
 

@@ -4,29 +4,38 @@ import BigInt
 import Operation_iOS
 
 struct AssetListAssetAccountInfo {
-    let assetId: AssetModel.Id
-    let assetInfo: AssetBalanceDisplayInfo
+    let asset: AssetModel
     let balance: BigUInt?
     let priceData: PriceData?
+
+    var assetId: AssetModel.Id { asset.assetId }
+    var assetInfo: AssetBalanceDisplayInfo { asset.displayInfo }
+
+    static func total(from items: [AssetListAssetAccountInfo]) -> Decimal? {
+        var total: Decimal = 0
+
+        for item in items where item.asset.hasPrice || item.priceData != nil {
+            guard let balance = item.balance else { return nil }
+            guard balance > 0 else { continue }
+
+            guard
+                let price = item.priceData?.decimalRate, price > 0,
+                let amount = Decimal.fromSubstrateAmount(balance, precision: item.assetInfo.assetPrecision)
+            else {
+                return nil
+            }
+
+            total += amount * price
+        }
+
+        return total > 0 || !items.contains(where: { ($0.balance ?? 0) > 0 }) ? total : nil
+    }
 }
 
 struct AssetListNetworkGroupViewModelParams {
     let chain: ChainModel
     let assets: [AssetListAssetAccountInfo]
-    let value: Decimal
     let connected: Bool
-
-    init(
-        chain: ChainModel,
-        assets: [AssetListAssetAccountInfo],
-        value: Decimal,
-        connected: Bool
-    ) {
-        self.chain = chain
-        self.assets = assets
-        self.value = value
-        self.connected = connected
-    }
 }
 
 struct AssetListTokenGroupViewModelParams {
@@ -34,50 +43,18 @@ struct AssetListTokenGroupViewModelParams {
     let group: AssetListAssetGroupModel
     let maybePrices: [ChainAssetId: PriceData]?
     let connected: Bool
-
-    init(
-        assetsList: [AssetListAssetModel],
-        group: AssetListAssetGroupModel,
-        maybePrices: [ChainAssetId: PriceData]?,
-        connected: Bool
-    ) {
-        self.assetsList = assetsList
-        self.group = group
-        self.maybePrices = maybePrices
-        self.connected = connected
-    }
 }
 
 struct AssetListTokenGroupAssetViewModelParams {
     let assetModel: AssetListAssetModel
     let maybePrices: [ChainAssetId: PriceData]?
     let connected: Bool
-
-    init(
-        assetModel: AssetListAssetModel,
-        maybePrices: [ChainAssetId: PriceData]?,
-        connected: Bool
-    ) {
-        self.assetModel = assetModel
-        self.maybePrices = maybePrices
-        self.connected = connected
-    }
 }
 
 struct AssetListNetworkGroupAssetViewModelParams {
     let chainId: ChainModel.Id
     let assetAccountInfo: AssetListAssetAccountInfo
     let connected: Bool
-
-    init(
-        chainId: ChainModel.Id,
-        assetAccountInfo: AssetListAssetAccountInfo,
-        connected: Bool
-    ) {
-        self.chainId = chainId
-        self.assetAccountInfo = assetAccountInfo
-        self.connected = connected
-    }
 }
 
 protocol AssetListAssetViewModelFactoryProtocol {
@@ -114,6 +91,28 @@ class AssetListAssetViewModelFactory {
 
     private(set) lazy var cssColorFactory = CSSGradientFactory()
 
+    func formatPrice(
+        from prices: [AssetListAssetAccountInfo],
+        currencyId: Int?,
+        useSuffixForBigNumbers: Bool = true,
+        locale: Locale
+    ) -> String {
+        guard let total = AssetListAssetAccountInfo.total(from: prices) else {
+            return R.string(preferredLanguages: locale.rLanguages).localizable.commonValueUnknown()
+        }
+
+        let assetDisplayInfo = priceAssetInfoFactory.createAssetBalanceDisplayInfo(
+            from: currencyId ?? currencyManager.selectedCurrency.id
+        )
+
+        return formattingCache.formatPrice(
+            total,
+            info: assetDisplayInfo,
+            useSuffixForBigNumbers: useSuffixForBigNumbers,
+            locale: locale
+        )
+    }
+
     init(
         chainAssetViewModelFactory: ChainAssetViewModelFactoryProtocol,
         priceAssetInfoFactory: PriceAssetInfoFactoryProtocol,
@@ -139,7 +138,7 @@ private extension AssetListAssetViewModelFactory {
         connected: Bool,
         genericParams: ViewModelFactoryGenericParams
     ) -> AssetListAssetBalanceViewModel {
-        let priceState = createPriceState(assetAccountInfo: assetAccountInfo, locale: genericParams.locale)
+        let priceState = createPriceState(priceData: assetAccountInfo.priceData, locale: genericParams.locale)
 
         let (balanceState, balanceValueState) = createBalanceState(
             assetAccountInfo: assetAccountInfo,
@@ -154,106 +153,33 @@ private extension AssetListAssetViewModelFactory {
         )
     }
 
-    func createAssetAccountInfo(
-        from asset: AssetListAssetModel,
-        chain: ChainModel,
-        maybePrices: [ChainAssetId: PriceData]?
-    ) -> AssetListAssetAccountInfo {
-        let assetModel = asset.chainAssetModel.asset
-        let chainAssetId = ChainAssetId(chainId: chain.chainId, assetId: assetModel.assetId)
-
-        let assetInfo = assetModel.displayInfo
-
-        let priceData: PriceData?
-
-        if let prices = maybePrices {
-            priceData = prices[chainAssetId] ?? PriceData.zero()
-        } else {
-            priceData = nil
-        }
-
-        return AssetListAssetAccountInfo(
-            assetId: asset.chainAssetModel.asset.assetId,
-            assetInfo: assetInfo,
-            balance: asset.totalAmount,
-            priceData: priceData
-        )
-    }
-
     func createBalanceViewModel(
-        for group: AssetListAssetGroupModel,
+        for params: AssetListTokenGroupViewModelParams,
         assetInfo: AssetBalanceDisplayInfo,
-        maybePrices: [ChainAssetId: PriceData]?,
         genericParams: ViewModelFactoryGenericParams
     ) -> AssetListAssetBalanceViewModel {
-        let priceData: PriceData? = {
-            if let priceDataKey = group.multichainToken.instances.first(
-                where: { maybePrices?[$0.chainAssetId] != nil }
-            )?.chainAssetId {
-                maybePrices?[priceDataKey]
-            } else {
-                nil
-            }
-        }()
+        let items = params.assetsList.map {
+            AssetListPresenterHelpers.createAssetAccountInfo(
+                from: $0,
+                chain: $0.chainAssetModel.chain,
+                maybePrices: params.maybePrices
+            )
+        }
+        let priceData = items.compactMap(\.priceData).first
+        let priceState = createPriceState(priceData: priceData, locale: genericParams.locale)
 
-        let totalInfo = AssetListAssetAccountInfo(
-            assetId: 0,
-            assetInfo: assetInfo,
-            balance: group.amount.toSubstrateAmount(precision: assetInfo.assetPrecision),
-            priceData: priceData
-        )
-
-        let priceState = createPriceState(
-            assetAccountInfo: totalInfo,
+        let amount = formattingCache.formatDecimalAmount(
+            params.group.amount,
+            info: assetInfo,
             locale: genericParams.locale
         )
-
-        let (amountState, valueState) = createBalanceState(
-            for: group.amount,
-            value: group.value,
-            assetDisplayInfo: assetInfo,
-            priceData: priceData,
-            genericParams: genericParams
-        )
+        let value = formatPrice(from: items, currencyId: priceData?.currencyId, locale: genericParams.locale)
 
         return AssetListAssetBalanceViewModel(
             price: priceState,
-            balanceAmount: amountState,
-            balanceValue: valueState
+            balanceAmount: .loaded(value: .wrapped(amount, with: genericParams.privacyModeEnabled)),
+            balanceValue: .loaded(value: .wrapped(value, with: genericParams.privacyModeEnabled))
         )
-    }
-
-    func createBalanceState(
-        for balance: Decimal,
-        value: Decimal,
-        assetDisplayInfo: AssetBalanceDisplayInfo,
-        priceData: PriceData?,
-        genericParams: ViewModelFactoryGenericParams
-    ) -> (
-        LoadableViewModelState<SecuredViewModel<String>>,
-        LoadableViewModelState<SecuredViewModel<String>>
-    ) {
-        let balanceViewModelFactory = balanceViewModelFactory(assetInfo: assetDisplayInfo)
-
-        let balanceAmountString = formattingCache.formatDecimalAmount(
-            balance,
-            info: assetDisplayInfo,
-            locale: genericParams.locale
-        )
-
-        let loadedAmount: LoadableViewModelState<SecuredViewModel<String>> = .loaded(
-            value: .wrapped(balanceAmountString, with: genericParams.privacyModeEnabled)
-        )
-
-        if let priceData {
-            let balanceValue = balanceViewModelFactory.priceFromFiatAmount(
-                value,
-                currencyId: priceData.currencyId
-            ).value(for: genericParams.locale)
-            return (loadedAmount, .loaded(value: .wrapped(balanceValue, with: genericParams.privacyModeEnabled)))
-        } else {
-            return (loadedAmount, .loading)
-        }
     }
 
     func createBalanceState(
@@ -307,13 +233,13 @@ private extension AssetListAssetViewModelFactory {
     }
 
     func createPriceState(
-        assetAccountInfo: AssetListAssetAccountInfo,
+        priceData: PriceData?,
         locale: Locale
     ) -> LoadableViewModelState<AssetPriceViewModel> {
         if
-            let priceData = assetAccountInfo.priceData,
+            let priceData,
             let price = Decimal(string: priceData.price) {
-            let priceChangeValue = (assetAccountInfo.priceData?.dayChange ?? 0.0) / 100.0
+            let priceChangeValue = (priceData.dayChange ?? 0.0) / 100.0
             let priceChangeString = percentFormatter.value(for: locale)
                 .stringFromDecimal(priceChangeValue) ?? ""
             let priceAssetInfo = priceAssetInfoFactory.createAssetBalanceDisplayInfo(from: priceData.currencyId)
@@ -355,13 +281,10 @@ extension AssetListAssetViewModelFactory: AssetListAssetViewModelFactoryProtocol
 
         let iconViewModel = ImageViewModelFactory.createChainIconOrDefault(from: params.chain.icon)
 
-        let priceString: String = if let asset = params.assets.first, let priceData = asset.priceData {
-            balanceViewModelFactory(assetInfo: asset.assetInfo)
-                .priceFromFiatAmount(params.value, currencyId: priceData.currencyId)
-                .value(for: genericParams.locale)
-        } else {
-            ""
-        }
+        let currencyId = params.assets.compactMap { $0.priceData?.currencyId }.first
+        let priceString = params.assets.isEmpty
+            ? R.string(preferredLanguages: genericParams.locale.rLanguages).localizable.commonValueUnknown()
+            : formatPrice(from: params.assets, currencyId: currencyId, locale: genericParams.locale)
 
         return AssetListNetworkGroupViewModel(
             networkName: networkName,
@@ -401,9 +324,8 @@ extension AssetListAssetViewModelFactory: AssetListAssetViewModelFactoryProtocol
         )
 
         let balanceViewModel = createBalanceViewModel(
-            for: params.group,
+            for: params,
             assetInfo: assetInfo,
-            maybePrices: params.maybePrices,
             genericParams: genericParams
         )
 
@@ -418,7 +340,7 @@ extension AssetListAssetViewModelFactory: AssetListAssetViewModelFactoryProtocol
         params: AssetListTokenGroupAssetViewModelParams,
         genericParams: ViewModelFactoryGenericParams
     ) -> AssetListTokenGroupAssetViewModel? {
-        let assetInfo = createAssetAccountInfo(
+        let assetInfo = AssetListPresenterHelpers.createAssetAccountInfo(
             from: params.assetModel,
             chain: params.assetModel.chainAssetModel.chain,
             maybePrices: params.maybePrices
