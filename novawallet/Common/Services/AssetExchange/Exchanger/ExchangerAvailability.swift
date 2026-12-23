@@ -13,6 +13,7 @@ struct ExchangerAvailabilityState: Equatable {
     let region: ExchangerRegionState
     let catalogue: ExchangerAssetList?
     var isRefreshing = false
+    var hasStarted = false
 }
 
 protocol ExchangerAvailabilityProtocol: AnyObject {
@@ -126,7 +127,8 @@ private extension ExchangerAvailability {
         state.state = ExchangerAvailabilityState(
             region: current.region,
             catalogue: catalogue && current.region == .none ? nil : current.catalogue,
-            isRefreshing: true
+            isRefreshing: true,
+            hasStarted: isStarted
         )
 
         if check { sendCheck(intent: intent) }
@@ -172,7 +174,8 @@ private extension ExchangerAvailability {
 
         catalogueIntent = nil
         state.state = ExchangerAvailabilityState(
-            region: state.state.region, catalogue: catalogue, isRefreshing: !pendingChecks.isEmpty
+            region: state.state.region, catalogue: catalogue,
+            isRefreshing: !pendingChecks.isEmpty, hasStarted: isStarted
         )
         scheduleRetryIfNeeded()
     }
@@ -310,7 +313,8 @@ extension ExchangerAvailability: ExchangerAvailabilityProtocol {
         }
 
         state.state = ExchangerAvailabilityState(
-            region: region, catalogue: catalogue, isRefreshing: !pendingChecks.isEmpty || catalogueIntent != nil
+            region: region, catalogue: catalogue,
+            isRefreshing: !pendingChecks.isEmpty || catalogueIntent != nil, hasStarted: isStarted
         )
     }
 

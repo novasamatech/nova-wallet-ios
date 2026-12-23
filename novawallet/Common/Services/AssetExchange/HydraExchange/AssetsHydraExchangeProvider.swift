@@ -335,5 +335,8 @@ final class AssetsHydraExchangeProvider: AssetsExchangeBaseProvider {
 
     override func performThrottle() {
         chainRegistry.chainsUnsubscribe(self)
+        syncQueue.async { [weak self] in
+            self?.supportedChains = nil
+        }
     }
 }

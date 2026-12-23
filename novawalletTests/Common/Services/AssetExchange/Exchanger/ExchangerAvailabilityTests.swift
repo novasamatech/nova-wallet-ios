@@ -204,7 +204,7 @@ private final class ExchangerEdgesTestContext {
         provider.setup()
         provider.subscribeExchanges(self, notifyingIn: syncQueue) { [weak self] exchanges in
             guard let self else { return }
-            edges = exchanges.compactMap { $0 as? ExchangerAssetsExchange }.flatMap(\.edges)
+            edges = (exchanges ?? []).compactMap { $0 as? ExchangerAssetsExchange }.flatMap(\.edges)
             edgeCounts.append(edges.count)
         }
     }
