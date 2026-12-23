@@ -23,13 +23,6 @@ final class AHMInfoRepository {
 // MARK: - Private
 
 private extension AHMInfoRepository {
-    func fetchCachedConfigs() -> [AHMRemoteData] {
-        mutex.lock()
-        defer { mutex.unlock() }
-
-        return cache.fetchAllValues()
-    }
-
     func createFetchWrapper(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMRemoteData?> {
         let fetchAllWrapper = createFetchAllWrapper()
 
@@ -79,11 +72,10 @@ private extension AHMInfoRepository {
 
 extension AHMInfoRepository: AHMInfoRepositoryProtocol {
     func fetch(by chainId: ChainModel.Id) -> CompoundOperationWrapper<AHMRemoteData?> {
-        // The config lists only the migrated chains, so a filled cache also answers for all the others
-        let cachedConfigs = fetchCachedConfigs()
+        let cachedValue = cache.fetchValue(for: chainId)
 
-        guard cachedConfigs.isEmpty else {
-            return .createWithResult(cachedConfigs.first { $0.sourceData.chainId == chainId })
+        guard cachedValue == nil else {
+            return .createWithResult(cachedValue)
         }
 
         return createFetchWrapper(by: chainId)
