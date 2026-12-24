@@ -140,7 +140,8 @@ or, when cross-feature, `Common/Services/Analytics/`.
 | `*Subscriber` / `*Handler` | Local subscription trait / its callbacks              |
 | `*Presentable`             | Wireframe mix-in                                      |
 | `*ViewModel`               | View-facing data                                      |
-| `*Protocol`                | Protocol (all protocols end with `Protocol`, except the `*Presentable`/`*able` traits) |
+| `*Protocol`                | Factory, facade, service and VIPER protocols (code/naming-and-hygiene.md) |
+| `*ing`                     | Small role protocol for one collaborator (`SwapSetupPrefillResolving`) |
 
 ## Generated & Vendored Files — Never Edit
 

@@ -30,6 +30,12 @@ same piece of work. Ask again when the work moves to a different bug or feature.
 
 - Put the key first in the subject line, then the usual lowercase subject:
   `NW-2511 toggle token select network chips and allow several at once`
+- **The subject is one short line**: lowercase, imperative, naming the behaviour in user or domain
+  terms (`offer a retry when the router existential deposit fetch fails`). No `feat:`/`fix(x):`
+  prefix, no trailing period, no body.
+- **One behaviour per commit.** Tests go in their own commit right after the code (`test …`,
+  `cover …`). A correction of your own earlier commit is a new commit named for the change
+  (`trim …`, `drop …`, `reuse …`), not an amend.
 - One commit, one task. If a change covers two tasks, split it into two commits. Only when it
   cannot be split, list both keys: `NW-2510 NW-2511 ...`.
 - "No task" confirmed by the developer: commit without a key and do not add a placeholder. If the
@@ -48,3 +54,12 @@ and CI-only changes.
   `feature/nw-2452-swap-screen`.
 - A pull request names every task it covers: the key in the title when there is one task, a list
   of keys in the description when there are several.
+- **PR title**: `NW-xxxx <lowercase sentence>` for one task, otherwise `<Area>: <lowercase
+  sentence>` (`Swaps: block Hydration swaps below the pool minimum`).
+- **PR body sections**: `## Why` (the problem, with evidence), `## What changed` (one bullet per
+  outcome), `## Verification` (what was run, with results, and an explicit list of what was not
+  run), `## Not in this PR` (follow-ups) when there are any.
+- **A stacked PR** opens with the Jira key and the PR it is stacked on (`Jira: NW-xxxx.` /
+  `This PR is stacked on #<n>…`) and is retargeted to `develop` once its base merges.
+- **`develop` is brought into a branch with a merge commit**, not a rebase.
+- **Plan, design and other working documents are not committed** to this repository.
