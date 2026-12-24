@@ -87,7 +87,7 @@ struct AssetListBuilderResult {
         case pendingOperations
     }
 
-    let walletId: MetaAccountModel.Id?
+    let wallet: MetaAccountModel?
     let model: Model
     let changeKind: ChangeKind
 }

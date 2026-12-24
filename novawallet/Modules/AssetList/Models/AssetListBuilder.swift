@@ -68,7 +68,7 @@ final class AssetListBuilder: AssetListBaseBuilder {
 private extension AssetListBuilder {
     func publish(_ changeKind: AssetListBuilderResult.ChangeKind) {
         let result = AssetListBuilderResult(
-            walletId: wallet?.metaId,
+            wallet: wallet,
             model: currentModel,
             changeKind: changeKind
         )
