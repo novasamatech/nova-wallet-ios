@@ -79,6 +79,9 @@ while handling those signals. If none fits, ask the owner before adding a new me
 
 ## Migrate and verify
 
+Use the [capture kit](../../harness/analytics-capture/README.md) to compare event streams
+when migrating a screen or changing a trigger. Revert its temporary hooks before committing.
+
 Record the current events and child navigation before removing inline tracking,
 `+Analytics.swift` extensions and abandon trackers. Compare success, failure, dismissal,
 validation stops and retries. Check event order, payloads, duplicate suppression and
