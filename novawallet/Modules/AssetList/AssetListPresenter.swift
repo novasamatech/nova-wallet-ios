@@ -16,7 +16,8 @@ final class AssetListPresenter: RampFlowManaging, BannersModuleInputOwnerProtoco
     let viewModelFactory: AssetListViewModelFactoryProtocol
     let inlinableAlertViewModelFactory: InlinableAlertViewModelFactoryProtocol
 
-    private var wallet: MetaAccountModel?
+    private var wallet: MetaAccountModel? { valuation.wallet }
+    private var valuation = AssetListHeaderValuation()
 
     private var walletIdenticon: Data?
 
@@ -77,7 +78,7 @@ private extension AssetListPresenter {
             return nil
         }
 
-        let (totalValue, totalLocks) = AssetListPresenterHelpers.headerPrices(from: model)
+        let currencyId = viewModelFactory.selectedCurrencyId
 
         let viewModel = viewModelFactory.createHeaderViewModel(
             params: .init(
@@ -89,8 +90,8 @@ private extension AssetListPresenter {
                     walletConnectSessionsCount: walletConnectSessionsCount,
                     hasWalletsUpdates: hasWalletsUpdates
                 ),
-                prices: totalValue,
-                locks: totalLocks,
+                total: valuation.update(from: model, currencyId: currencyId, hasHiddenAssets: hasHiddenAssets),
+                locks: AssetListPresenterHelpers.headerLocks(from: model, currencyId: currencyId),
                 hasSwaps: model.hasSwaps(),
                 hasGifts: model.hasGifts()
             ),
@@ -353,7 +354,9 @@ extension AssetListPresenter: AssetListPresenterProtocol {
     }
 
     func presentLocks() {
-        guard let params = AssetListPresenterHelpers.lockInput(from: model) else { return }
+        guard let params = AssetListPresenterHelpers.lockInput(
+            from: model, currencyId: viewModelFactory.selectedCurrencyId
+        ) else { return }
 
         wireframe.showBalanceBreakdown(from: view, params: params)
     }
@@ -463,7 +466,7 @@ extension AssetListPresenter: AssetListPresenterProtocol {
 
 extension AssetListPresenter: AssetListInteractorOutputProtocol {
     func didReceive(result: AssetListBuilderResult) {
-        guard result.walletId != nil, result.walletId == walletId else {
+        guard valuation.accepts(result) else {
             return
         }
 
@@ -478,7 +481,7 @@ extension AssetListPresenter: AssetListInteractorOutputProtocol {
     }
 
     func didReceive(wallet: MetaAccountModel) {
-        self.wallet = wallet
+        valuation = .init(wallet: wallet)
 
         name = wallet.name
         walletIdenticon = wallet.walletIdenticonData()

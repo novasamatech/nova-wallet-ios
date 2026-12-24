@@ -14,21 +14,18 @@ struct AssetListAssetAccountInfo {
     static func total(from items: [AssetListAssetAccountInfo]) -> Decimal? {
         var total: Decimal = 0
 
-        for item in items where item.asset.hasPrice || item.priceData != nil {
-            guard let balance = item.balance else { return nil }
-            guard balance > 0 else { continue }
+        for item in items {
+            guard let balance = item.balance, balance > 0 else { continue }
+            guard let price = item.priceData?.decimalRate, price > 0 else { continue }
 
-            guard
-                let price = item.priceData?.decimalRate, price > 0,
-                let amount = Decimal.fromSubstrateAmount(balance, precision: item.assetInfo.assetPrecision)
-            else {
+            guard let amount = Decimal.fromSubstrateAmount(balance, precision: item.assetInfo.assetPrecision) else {
                 return nil
             }
 
             total += amount * price
         }
 
-        return total > 0 || !items.contains(where: { ($0.balance ?? 0) > 0 }) ? total : nil
+        return total > 0 || items.allSatisfy { $0.balance == 0 } ? total : nil
     }
 }
 
@@ -94,7 +91,6 @@ class AssetListAssetViewModelFactory {
     func formatPrice(
         from prices: [AssetListAssetAccountInfo],
         currencyId: Int?,
-        useSuffixForBigNumbers: Bool = true,
         locale: Locale
     ) -> String {
         guard let total = AssetListAssetAccountInfo.total(from: prices) else {
@@ -105,12 +101,7 @@ class AssetListAssetViewModelFactory {
             from: currencyId ?? currencyManager.selectedCurrency.id
         )
 
-        return formattingCache.formatPrice(
-            total,
-            info: assetDisplayInfo,
-            useSuffixForBigNumbers: useSuffixForBigNumbers,
-            locale: locale
-        )
+        return formattingCache.formatPrice(total, info: assetDisplayInfo, locale: locale)
     }
 
     init(

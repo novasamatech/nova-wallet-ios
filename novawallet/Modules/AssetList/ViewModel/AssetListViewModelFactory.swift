@@ -14,13 +14,15 @@ struct AssetListHeaderParams {
 
     let title: String
     let wallet: Wallet
-    let prices: LoadableViewModelState<[AssetListAssetAccountInfo]>?
+    let total: LoadableViewModelState<Decimal>
     let locks: [AssetListAssetAccountInfo]?
     let hasSwaps: Bool
     let hasGifts: Bool
 }
 
 protocol AssetListViewModelFactoryProtocol: AssetListAssetViewModelFactoryProtocol {
+    var selectedCurrencyId: Int { get }
+
     func createHeaderViewModel(
         params: AssetListHeaderParams,
         genericParams: ViewModelFactoryGenericParams
@@ -67,13 +69,13 @@ final class AssetListViewModelFactory: AssetListAssetViewModelFactory {
 
 private extension AssetListViewModelFactory {
     func createTotalPrice(
-        from prices: LoadableViewModelState<[AssetListAssetAccountInfo]>,
+        for params: AssetListHeaderParams,
         genericParams: ViewModelFactoryGenericParams
     ) -> LoadableViewModelState<SecuredViewModel<AssetListTotalAmountViewModel>> {
-        prices.map { items in
-            let formattedPrice = formatPrice(
-                from: items,
-                currencyId: items.compactMap { $0.priceData?.currencyId }.first,
+        params.total.map { total in
+            let formattedPrice = formattingCache.formatPrice(
+                total,
+                info: priceAssetInfoFactory.createAssetBalanceDisplayInfo(from: currencyManager.selectedCurrency.id),
                 useSuffixForBigNumbers: false,
                 locale: genericParams.locale
             )
@@ -155,6 +157,8 @@ private extension AssetListViewModelFactory {
 // MARK: - AssetListViewModelFactoryProtocol
 
 extension AssetListViewModelFactory: AssetListViewModelFactoryProtocol {
+    var selectedCurrencyId: Int { currencyManager.selectedCurrency.id }
+
     func createHeaderViewModel(
         params: AssetListHeaderParams,
         genericParams: ViewModelFactoryGenericParams
@@ -176,8 +180,8 @@ extension AssetListViewModelFactory: AssetListViewModelFactoryProtocol {
             nil
         }
 
-        let amount = createTotalPrice(from: params.prices ?? .loading, genericParams: genericParams)
-        let locks = params.prices == nil ? nil : createLocksViewModel(for: params.locks, genericParams: genericParams)
+        let amount = createTotalPrice(for: params, genericParams: genericParams)
+        let locks = createLocksViewModel(for: params.locks, genericParams: genericParams)
 
         return AssetListHeaderViewModel(
             walletConnectSessionsCount: formattedWalletConnectSessionsCount,
