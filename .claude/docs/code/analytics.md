@@ -42,8 +42,10 @@ guessing a contract.
 ## Wire the screen
 
 1. Apply `@ModuleSeam` to the VIPER protocols you need to observe and their parents except
-   `AnyObject`. Use `refining:` for constrained defaults. See the
-   [macro guide](../../../Packages/NovaModuleSeam/README.md) for supported requirements.
+   `AnyObject`. For each seam you instantiate, add `extension PSeam: PForwarding {}` next
+   to protocol `P` so whole-module optimization sees the conformance. Use `refining:` for
+   constrained defaults. See the [macro guide](../../../Packages/NovaModuleSeam/README.md)
+   for supported requirements.
 2. In the ViewFactory, create the companion with immutable inputs, then
    `ModuleSeamScope(observer: analytics)`. Create funnel trackers in the companion’s initializer.
 3. Give the view controller the presenter seam as `.anchor`. Use `.member` for interactor

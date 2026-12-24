@@ -16,9 +16,10 @@ public struct ModuleSeamMacro: PeerMacro, ExtensionMacro {
         let name = protocolDecl.name.text
         let access = protocolDecl.seamAccess
         let requirements = try SeamRequirement.parse(protocolDecl, owner: SeamOwner(name: name, access: access))
-        let forwardingParents = ["ModuleSeamForwarding"]
-            + protocolDecl.seamParents.map { "\($0)Forwarding" }
-            + node.seamRefinedProtocols.flatMap { ["\($0)Forwarding", $0] }
+        // Swift 6.4 WMO misses conformances on top-level peers (swiftlang/swift#94996).
+        // Let a source-written extension opt the seam into all its protocols at once.
+        let forwardingParents = [name, "ModuleSeamForwarding"]
+            + (protocolDecl.seamParents + node.seamRefinedProtocols).map { "\($0)Forwarding" }
 
         let initializer = SeamSource.block(
             "\(access)init(_ target: any \(name) & AnyObject, scope: ModuleSeamScope, role: ModuleSeamRole)",
@@ -33,7 +34,7 @@ public struct ModuleSeamMacro: PeerMacro, ExtensionMacro {
             ),
             SeamSource.block("\(access)protocol \(name)Forwarding: \(forwardingParents.joined(separator: ", "))", []),
             SeamSource.block(
-                "\(access)final class \(name)Seam: ModuleSeamBase, \(name), \(name)Forwarding",
+                "\(access)final class \(name)Seam: ModuleSeamBase",
                 [initializer]
             )
         ].map { DeclSyntax(stringLiteral: $0) }

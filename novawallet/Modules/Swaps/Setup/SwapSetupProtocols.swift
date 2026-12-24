@@ -170,3 +170,9 @@ enum SwapSetupViewIssue: Equatable {
         return false
     }
 }
+
+extension SwapSetupViewProtocolSeam: SwapSetupViewProtocolForwarding {}
+extension SwapSetupPresenterProtocolSeam: SwapSetupPresenterProtocolForwarding {}
+extension SwapSetupInteractorInputProtocolSeam: SwapSetupInteractorInputProtocolForwarding {}
+extension SwapSetupInteractorOutputProtocolSeam: SwapSetupInteractorOutputProtocolForwarding {}
+extension SwapConfirmationPresentingSeam: SwapConfirmationPresentingForwarding {}

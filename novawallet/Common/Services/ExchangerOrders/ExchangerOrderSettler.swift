@@ -100,3 +100,5 @@ private final class ExchangerOrderSettlementLogger: ExchangerOrderSettlementOutp
         }
     }
 }
+
+extension ExchangerOrderSettlementOutputSeam: ExchangerOrderSettlementOutputForwarding {}

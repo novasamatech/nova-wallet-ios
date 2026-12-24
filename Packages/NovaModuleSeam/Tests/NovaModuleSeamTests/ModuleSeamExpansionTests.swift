@@ -28,10 +28,10 @@ final class ModuleSeamExpansionTests: XCTestCase {
                 func observe(_ call: ProbeOutputCall, phase: ModuleSeamPhase)
             }
 
-            protocol ProbeOutputForwarding: ModuleSeamForwarding {
+            protocol ProbeOutputForwarding: ProbeOutput, ModuleSeamForwarding {
             }
 
-            final class ProbeOutputSeam: ModuleSeamBase, ProbeOutput, ProbeOutputForwarding {
+            final class ProbeOutputSeam: ModuleSeamBase {
                 init(_ target: any ProbeOutput & AnyObject, scope: ModuleSeamScope, role: ModuleSeamRole) {
                     super.init(target: target, scope: scope, role: role)
                 }

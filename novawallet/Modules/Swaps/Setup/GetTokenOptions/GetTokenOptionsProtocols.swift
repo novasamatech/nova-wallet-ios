@@ -24,3 +24,6 @@ protocol GetTokenOptionsInteractorInputProtocol: AnyObject {
 protocol GetTokenOptionsInteractorOutputProtocol: AnyObject {
     func didReceive(model: GetTokenOptionsModel)
 }
+
+extension GetTokenOptionsPresenterProtocolSeam: GetTokenOptionsPresenterProtocolForwarding {}
+extension GetTokenOptionsWireframeProtocolSeam: GetTokenOptionsWireframeProtocolForwarding {}

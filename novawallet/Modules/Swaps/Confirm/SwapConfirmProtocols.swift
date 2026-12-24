@@ -74,3 +74,7 @@ protocol SwapConfirmWireframeProtocol: SwapBaseWireframeProtocol, AddressOptions
 
     func returnToForm(from view: SwapConfirmViewProtocol?)
 }
+
+extension SwapConfirmPresenterProtocolSeam: SwapConfirmPresenterProtocolForwarding {}
+extension SwapConfirmInteractorInputProtocolSeam: SwapConfirmInteractorInputProtocolForwarding {}
+extension SwapConfirmInteractorOutProtocolSeam: SwapConfirmInteractorOutProtocolForwarding {}

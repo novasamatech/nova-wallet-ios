@@ -82,3 +82,7 @@ protocol SwapExecutionWireframeProtocol: ShortTextInfoPresentable, MessageSheetP
 
     func showExchangerSupport(from view: ControllerBackedProtocol?)
 }
+
+extension SwapExecutionPresenterProtocolSeam: SwapExecutionPresenterProtocolForwarding {}
+extension SwapExecutionInteractorInputProtocolSeam: SwapExecutionInteractorInputProtocolForwarding {}
+extension SwapExecutionInteractorOutputProtocolSeam: SwapExecutionInteractorOutputProtocolForwarding {}

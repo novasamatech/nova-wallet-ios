@@ -5,6 +5,7 @@ import XCTest
 @ModuleSeam(refining: ProbeAlerting.self) protocol ProbeRetrying { func retry(after action: @escaping () -> Void) }
 extension ProbeRetrying where Self: ProbeAlerting { func retry(after action: @escaping () -> Void) { alert("retry"); action() } }
 @ModuleSeam protocol ProbeScreen: ProbeAlerting, ProbeRetrying {}
+extension ProbeScreenSeam: ProbeScreenForwarding {}
 
 private final class ProbeRecorder: ProbeScreen, ProbeRetryingObserver {
     var log: [String] = []
@@ -59,6 +60,8 @@ final class ModuleSeamForwardingTests: XCTestCase {
     func present(from view: String, fee: Int, maxClosure: @escaping () -> Void)
     func present(from view: String, fee: Int, getToken: Bool)
 }
+
+extension ProbeFeeAlertSeam: ProbeFeeAlertForwarding {}
 
 private final class FeeAlertRecorder: ProbeFeeAlert, ProbeFeeAlertObserver {
     var log: [String] = []

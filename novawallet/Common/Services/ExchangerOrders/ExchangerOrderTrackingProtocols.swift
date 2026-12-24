@@ -59,3 +59,5 @@ protocol SwapHistoryStoreProtocol {
 
     func createWalletRecordsDeleteWrapper(for metaIds: Set<MetaAccountModel.Id>) -> CompoundOperationWrapper<Void>
 }
+
+extension ExchangerOrderRegisteringSeam: ExchangerOrderRegisteringForwarding {}

@@ -5,6 +5,22 @@ observer about every method call, and forwards the call unchanged. The app uses 
 boundaries from an analytics companion; the package itself knows nothing about analytics. App-side
 rules, lifetime and recipes: [.claude/docs/code/analytics.md](../../.claude/docs/code/analytics.md).
 
+## Wrap a protocol
+
+```swift
+@ModuleSeam
+protocol PresenterProtocol: AnyObject {
+    func setup()
+}
+
+extension PresenterProtocolSeam: PresenterProtocolForwarding {}
+```
+
+Add the extension next to each protocol whose seam you instantiate. Parent protocols only
+need the annotation unless you also instantiate their seams. Keeping the conformance in
+source lets Swift 6.4 see both implementations under whole-module optimization
+([swiftlang/swift#94996](https://github.com/swiftlang/swift/issues/94996)).
+
 ## What `@ModuleSeam` generates
 
 Attached to a protocol `P`:
@@ -14,9 +30,9 @@ Attached to a protocol `P`:
   next distinct label separates `presentUpToForFeeMaxClosure` from `presentUpToForFeeGetToken`.
   Payloads drop `@escaping`, `@autoclosure` and `@Sendable`. Properties have no case.
 - `protocol PObserver: AnyObject` with `observe(_ call: PCall, phase: ModuleSeamPhase)`.
-- `protocol PForwarding`, refining `ModuleSeamForwarding`, every parent's `Forwarding`, and every
-  `refining:` protocol together with its `Forwarding`.
-- `final class PSeam: ModuleSeamBase, P, PForwarding`, built with `PSeam(target, scope:role:)`.
+- `protocol PForwarding`, refining `P`, `ModuleSeamForwarding` and the forwarding protocols of
+  all parents and `refining:` arguments.
+- `final class PSeam: ModuleSeamBase`, built with `PSeam(target, scope:role:)`.
 - `extension P where Self: PForwarding`: each method notifies `.will`, forwards inside
   `ModuleSeamScope.withCurrent(seamScope)`, then notifies `.did`. Properties forward without
   notifying. Calls are reported to the observer of the protocol that declares them.
@@ -59,6 +75,22 @@ cd Packages/NovaModuleSeam && swift test
 
 The tests run on the macOS host and are not part of CI. SwiftPM does not re-expand unchanged test
 files after a macro change: `touch Tests/NovaModuleSeamTests/*.swift` before trusting a run.
+
+### Optimized dispatch
+
+Swift 6.4.4 can call a concrete presenter's method with the seam as `self` when the macro
+generates the conformance. This crashed Swaps on first load. Testability masks the problem.
+After `swift test`, run this standalone check from this package directory on Xcode 27.3.
+
+```bash
+bin=$(swift build --show-bin-path)
+swiftc -O -whole-module-optimization -I "$bin" -L "$bin" -lNovaModuleSeam \
+  -load-plugin-executable "$bin/NovaModuleSeamMacros#NovaModuleSeamMacros" \
+  Tests/OptimizedDispatch.swift -o "$bin/OptimizedDispatch" && "$bin/OptimizedDispatch"
+```
+
+The check exits successfully only if the presenter receives the call and the observer
+receives both phases in order.
 
 ## Dependencies
 
