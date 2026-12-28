@@ -11,7 +11,6 @@ final class TransactionHistoryPresenter {
     let logger: LoggerProtocol?
     let address: AccountAddress
 
-    private var ahmFullInfo: AHMFullInfo?
     private var items: [String: TransactionHistoryItem] = [:]
     private var filter: WalletHistoryFilter = .all
     private var priceCalculator: TokenPriceCalculatorProtocol?
@@ -49,7 +48,6 @@ final class TransactionHistoryPresenter {
             models,
             priceCalculator: priceCalculator,
             address: address,
-            ahmInfo: ahmFullInfo,
             locale: selectedLocale
         )
 
@@ -63,6 +61,10 @@ final class TransactionHistoryPresenter {
 }
 
 extension TransactionHistoryPresenter: TransactionHistoryPresenterProtocol {
+    var canShowEmptyState: Bool {
+        items.isEmpty || localFilter != nil
+    }
+
     func setup() {
         interactor.setup()
     }
@@ -91,20 +93,6 @@ extension TransactionHistoryPresenter: TransactionHistoryPresenterProtocol {
             from: view,
             filter: filter,
             delegate: self
-        )
-    }
-
-    func actionViewRelay() {
-        guard let ahmFullInfo else { return }
-
-        let chainAsset = ChainAsset(
-            chain: ahmFullInfo.sourceChain,
-            asset: ahmFullInfo.asset
-        )
-
-        wireframe.showAssetDetails(
-            from: view,
-            chainAsset: chainAsset
         )
     }
 }
@@ -155,14 +143,6 @@ extension TransactionHistoryPresenter: TransactionHistoryInteractorOutputProtoco
         } else {
             view?.startLoading()
         }
-    }
-
-    func didReceive(ahmFullInfo: AHMFullInfo) {
-        guard self.ahmFullInfo != ahmFullInfo else { return }
-
-        self.ahmFullInfo = ahmFullInfo
-
-        reloadView()
     }
 }
 

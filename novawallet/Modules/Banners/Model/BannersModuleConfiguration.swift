@@ -9,8 +9,6 @@ enum Banners {
     enum Domain: String, Codable {
         case dApps = "dapps"
         case assets
-        case ahmKusama = "ahm_kusama"
-        case ahmPolkadot = "ahm_polkadot"
     }
 }
 

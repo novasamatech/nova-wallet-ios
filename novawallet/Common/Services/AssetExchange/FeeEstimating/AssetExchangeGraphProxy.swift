@@ -41,7 +41,8 @@ extension AssetExchangeGraphProxy: AssetQuoteFactoryProtocol {
         let possiblePaths = actualGraph.fetchPaths(
             from: args.assetIn,
             to: args.assetOut,
-            maxTopPaths: maxQuotePaths
+            maxTopPaths: maxQuotePaths,
+            scope: .onChain
         )
 
         let routeManager = AssetsExchangeRouteManager(

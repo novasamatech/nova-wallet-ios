@@ -8,14 +8,12 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
     weak var assetPriceChartModule: AssetPriceChartModuleInputProtocol?
 
     let wireframe: AssetDetailsWireframeProtocol
-    let ahmViewModelFactory: AHMInfoViewModelFactoryProtocol
     let viewModelFactory: AssetDetailsViewModelFactoryProtocol
     let interactor: AssetDetailsInteractorInputProtocol
     let chainAsset: ChainAsset
     let selectedAccount: MetaAccountModel
     let logger: LoggerProtocol?
 
-    private var ahmInfo: AHMFullInfo?
     private var priceData: PriceData?
     private var balance: AssetBalance?
     private var locks: [AssetLock] = []
@@ -23,13 +21,13 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
     private var externalAssetBalances: [ExternalAssetBalance] = []
     private var rampActions: [RampAction] = []
     private var availableOperations: AssetDetailsOperation = []
+    private var swapAvailability: AssetDetailsSwapAvailability = .unavailable
 
     init(
         interactor: AssetDetailsInteractorInputProtocol,
         localizableManager: LocalizationManagerProtocol,
         chainAsset: ChainAsset,
         selectedAccount: MetaAccountModel,
-        ahmViewModelFactory: AHMInfoViewModelFactoryProtocol,
         viewModelFactory: AssetDetailsViewModelFactoryProtocol,
         wireframe: AssetDetailsWireframeProtocol,
         logger: LoggerProtocol?
@@ -38,7 +36,6 @@ final class AssetDetailsPresenter: RampFlowManaging, AssetPriceChartInputOwnerPr
         self.wireframe = wireframe
         self.chainAsset = chainAsset
         self.selectedAccount = selectedAccount
-        self.ahmViewModelFactory = ahmViewModelFactory
         self.viewModelFactory = viewModelFactory
         self.logger = logger
         localizationManager = localizableManager
@@ -77,17 +74,15 @@ private extension AssetDetailsPresenter {
 
         view.didReceive(balance: balanceModel)
         view.didReceive(availableOperations: availableOperations)
+        view.didReceive(swapUnavailableReason: createSwapUnavailableReason())
+    }
 
-        let ahmAlertModel: InlinableAlertView.Model? = if let ahmInfo {
-            ahmViewModelFactory.createAssetDetailsAlertViewModel(
-                info: ahmInfo,
-                locale: selectedLocale
-            )
-        } else {
-            nil
+    func createSwapUnavailableReason() -> String? {
+        guard swapAvailability == .regionRefused else {
+            return nil
         }
 
-        view.didReceive(ahmAlert: ahmAlertModel)
+        return R.string(preferredLanguages: selectedLocale.rLanguages).localizable.swapsExchangerRegionUnavailable()
     }
 
     func validateAndProccedRamp(with type: RampActionType) {
@@ -218,54 +213,20 @@ extension AssetDetailsPresenter: AssetDetailsPresenterProtocol {
     }
 
     func handleSwap() {
-        wireframe.showSwaps(from: view, chainAsset: chainAsset)
-    }
+        let initState = switch swapAvailability {
+        case .receive:
+            SwapSetupInitState(payChainAsset: nil, receiveChainAsset: chainAsset)
+        case .pay, .unavailable, .regionRefused:
+            SwapSetupInitState(payChainAsset: chainAsset)
+        }
 
-    func handleAHMAlertClose() {
-        interactor.closeAHMAlert()
-    }
-
-    func handleAHMAlertAction() {
-        guard
-            let destinationChain = ahmInfo?.destinationChain,
-            let asset = ahmInfo?.asset
-        else { return }
-
-        let chainAsset = ChainAsset(
-            chain: destinationChain,
-            asset: asset
-        )
-
-        wireframe.showAssetDetails(
-            from: view,
-            chainAsset: chainAsset
-        )
-    }
-
-    func handleAHMAlertLearnMore() {
-        guard
-            let view,
-            let ahmWikiUrl = ahmInfo?.info.wikiURL
-        else { return }
-
-        wireframe.showWeb(
-            url: ahmWikiUrl,
-            from: view,
-            style: .automatic
-        )
+        wireframe.showSwaps(from: view, initState: initState)
     }
 }
 
 // MARK: AssetDetailsInteractorOutputProtocol
 
 extension AssetDetailsPresenter: AssetDetailsInteractorOutputProtocol {
-    func didReceive(ahmInfo: AHMFullInfo?) {
-        guard ahmInfo != self.ahmInfo else { return }
-
-        self.ahmInfo = ahmInfo
-        updateView()
-    }
-
     func didReceive(rampActions: [RampAction]) {
         self.rampActions = rampActions
         updateView()
@@ -298,6 +259,10 @@ extension AssetDetailsPresenter: AssetDetailsInteractorOutputProtocol {
     func didReceive(availableOperations: AssetDetailsOperation) {
         self.availableOperations = availableOperations
         updateView()
+    }
+
+    func didReceive(swapAvailability: AssetDetailsSwapAvailability) {
+        self.swapAvailability = swapAvailability
     }
 
     func didReceive(externalBalanceChanges: [DataProviderChange<ExternalAssetBalance>]) {

@@ -56,8 +56,11 @@ localization catalogs.
 
 ## In-App Handling
 
-`PushNotificationHandlingService.shared.handle(userInfo:)` is called from
-`AppDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:)`.
+`AppDelegate` receives taps from the notification center and from the connecting scene.
+`SceneActionQueue` acknowledges each delegate callback after staging it. It deduplicates by
+request identifier and delivery date until backgrounding. After scene activation and the
+inactivity check, it forwards each distinct tap to `PushNotificationHandlingService.shared`
+when no modal PIN is visible. The downstream facade still prioritizes the latest screen.
 
 - `PushNotificationsHandlerFactory` builds the handler for the payload type.
 - `PushNotificationOpenScreenFacade` performs the navigation; handlers that need a specific wallet

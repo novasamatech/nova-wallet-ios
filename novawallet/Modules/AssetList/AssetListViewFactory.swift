@@ -33,6 +33,8 @@ struct AssetListViewFactory {
             settingsManager: SettingsManager.shared,
             currencyManager: currencyManager,
             walletConnect: walletConnect,
+            applicationHandler: ApplicationHandler(),
+            priceRefreshProvider: PriceProviderFactory.shared,
             logger: Logger.shared
         )
 

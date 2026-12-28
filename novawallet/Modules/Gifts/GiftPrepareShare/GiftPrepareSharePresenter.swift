@@ -1,4 +1,5 @@
 import Foundation
+import BigInt
 import Foundation_iOS
 
 final class GiftPrepareSharePresenter {
@@ -13,6 +14,7 @@ final class GiftPrepareSharePresenter {
     var gift: GiftModel?
     var viewModel: GiftPrepareViewModel?
 
+    private var isBusy = false
     var flowStyle: GiftPrepareShareViewStyle
 
     init(
@@ -49,18 +51,62 @@ private extension GiftPrepareSharePresenter {
         view?.didReceive(viewModel: viewModel)
     }
 
-    func presentReclaimRetryable() {
-        guard let gift else { return }
+    func presentClaimError(_ giftClaimError: GiftClaimError) {
+        let localizedStrings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
 
-        wireframe.showRetryableError(
+        switch giftClaimError {
+        case .alreadyClaimed:
+            wireframe.showError(
+                from: view,
+                title: localizedStrings.giftErrorAlreadyClaimedTitle(),
+                message: localizedStrings.giftErrorAlreadyClaimedMessage(),
+                actionTitle: localizedStrings.commonGotIt()
+            )
+        case let .giftClaimFailed(_, monitorError as EvmTransactionMonitorError) where monitorError.mayStillLand:
+            wireframe.present(
+                error: monitorError,
+                from: view,
+                locale: localizationManager.selectedLocale
+            )
+        default:
+            if flowStyle == .share {
+                presentReclaimRetryable()
+            } else {
+                wireframe.present(
+                    error: giftClaimError,
+                    from: view,
+                    locale: localizationManager.selectedLocale
+                )
+            }
+        }
+    }
+
+    func presentPendingSpend() {
+        let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
+        wireframe.showError(
             from: view,
-            locale: localizationManager.selectedLocale,
-            retryAction: { [weak self] in self?.interactor.reclaim(gift: gift) }
+            title: strings.commonTransactionTakingLongerTitle(),
+            message: strings.giftErrorTransactionPendingMessage(),
+            actionTitle: strings.commonGotIt()
         )
     }
 
-    func presentReclaimDialog(continueAction: @escaping () -> Void) {
-        guard let viewModel else { return }
+    func presentReclaimRetryable() {
+        wireframe.showRetryableError(
+            from: view,
+            locale: localizationManager.selectedLocale,
+            retryAction: { [weak self] in self?.actionReclaim() }
+        )
+    }
+
+    func presentReclaimDialog(amount: BigUInt, continueAction: @escaping () -> Void) {
+        guard let chainAsset else { return }
+
+        let displayAmount = viewModelFactory.reclaimAmount(
+            amount,
+            chainAsset: chainAsset,
+            locale: localizationManager.selectedLocale
+        )
 
         let localizedStrings = R.string(
             preferredLanguages: localizationManager.selectedLocale.rLanguages
@@ -78,7 +124,7 @@ private extension GiftPrepareSharePresenter {
         )
 
         let alertViewModel = AlertPresentableViewModel(
-            title: localizedStrings.giftReclaimDialogTitle(viewModel.amount),
+            title: localizedStrings.giftReclaimDialogTitle(displayAmount),
             message: localizedStrings.giftReclaimDialogMessage(),
             actions: [cancelAction, continueAction],
             closeAction: nil
@@ -100,18 +146,18 @@ extension GiftPrepareSharePresenter: GiftPrepareSharePresenterProtocol {
     }
 
     func actionShare() {
-        guard let gift, let chainAsset else { return }
+        guard let gift, let chainAsset, viewModel?.actionTitle != nil, !isBusy else { return }
 
+        isBusy = true
         interactor.share(gift: gift, chainAsset: chainAsset)
     }
 
     func actionReclaim() {
-        guard let gift else { return }
+        guard let gift, viewModel?.actionTitle != nil, !isBusy else { return }
 
-        presentReclaimDialog { [weak self] in
-            self?.view?.didReceive(reclaimLoading: true)
-            self?.interactor.reclaim(gift: gift)
-        }
+        isBusy = true
+        view?.didReceive(reclaimLoading: true)
+        interactor.reclaim(gift: gift, confirmedAmount: nil)
     }
 }
 
@@ -125,7 +171,52 @@ extension GiftPrepareSharePresenter: GiftPrepareShareInteractorOutputProtocol {
         provideViewModel()
     }
 
+    func didReceiveReclaimAmount(_ amount: BigUInt) {
+        isBusy = false
+        view?.didReceive(reclaimLoading: false)
+
+        guard let gift else { return }
+        guard amount > 0 else {
+            didReceive(GiftSpendError.insufficientFee)
+            return
+        }
+
+        presentReclaimDialog(amount: amount) { [weak self] in
+            guard let self, viewModel?.actionTitle != nil, !isBusy else { return }
+
+            isBusy = true
+            view?.didReceive(reclaimLoading: true)
+            interactor.reclaim(gift: gift, confirmedAmount: amount)
+        }
+    }
+
+    func didFailShare(_ error: Error) {
+        isBusy = false
+
+        switch error {
+        case EvmGiftSpendError.pending:
+            presentPendingSpend()
+        case GiftClaimError.alreadyClaimed:
+            presentClaimError(.alreadyClaimed)
+        case GiftSpendError.insufficientBalance:
+            let strings = R.string(preferredLanguages: localizationManager.selectedLocale.rLanguages).localizable
+            wireframe.showError(
+                from: view,
+                title: strings.commonErrorGeneralTitle(),
+                message: strings.giftErrorShareBalanceMessage(),
+                actionTitle: strings.commonGotIt()
+            )
+        default:
+            wireframe.showRetryableError(
+                from: view,
+                locale: localizationManager.selectedLocale,
+                retryAction: { [weak self] in self?.actionShare() }
+            )
+        }
+    }
+
     func didReceive(_ sharingPayload: GiftSharingPayload) {
+        isBusy = false
         guard let gift, let chainAsset else { return }
 
         let items = viewModelFactory.createShareItems(
@@ -154,32 +245,24 @@ extension GiftPrepareSharePresenter: GiftPrepareShareInteractorOutputProtocol {
     }
 
     func didReceive(_ error: Error) {
+        isBusy = false
         view?.didReceive(reclaimLoading: false)
 
         let localizedStrings = R.string(
             preferredLanguages: localizationManager.selectedLocale.rLanguages
         ).localizable
 
-        if let giftClaimError = error as? GiftClaimError {
-            switch giftClaimError {
-            case .alreadyClaimed:
-                wireframe.showError(
-                    from: view,
-                    title: localizedStrings.giftErrorAlreadyClaimedTitle(),
-                    message: localizedStrings.giftErrorAlreadyClaimedMessage(),
-                    actionTitle: localizedStrings.commonGotIt()
-                )
-            default:
-                if flowStyle == .share {
-                    presentReclaimRetryable()
-                } else {
-                    wireframe.present(
-                        error: error,
-                        from: view,
-                        locale: localizationManager.selectedLocale
-                    )
-                }
-            }
+        if case EvmGiftSpendError.pending = error {
+            presentPendingSpend()
+        } else if case GiftSpendError.insufficientFee = error {
+            wireframe.showError(
+                from: view,
+                title: localizedStrings.commonNotEnoughFeeTitle(),
+                message: localizedStrings.giftErrorReclaimFeeMessage(),
+                actionTitle: localizedStrings.commonGotIt()
+            )
+        } else if let giftClaimError = error as? GiftClaimError {
+            presentClaimError(giftClaimError)
         } else if let giftClaimError = error as? GiftReclaimWalletCheckError {
             guard case let .noAccountForChain(_, name) = giftClaimError else {
                 presentReclaimRetryable()

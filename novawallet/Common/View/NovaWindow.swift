@@ -36,8 +36,8 @@ final class NovaWindow: UIWindow {
     }
 
     private func prepareStatusView() -> ApplicationStatusView {
-        let topMargin = UIApplication.shared.statusBarFrame.size.height
-        let width = UIApplication.shared.statusBarFrame.size.width
+        let topMargin = windowScene?.statusBarManager?.statusBarFrame.height ?? safeAreaInsets.top
+        let width = bounds.width
         let height = topMargin + Constants.statusHeight
 
         let origin = CGPoint(x: 0.0, y: -height)

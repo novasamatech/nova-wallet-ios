@@ -10,7 +10,7 @@ typealias ERC20UpdateServiceCompletionClosure = () -> Void
 final class ERC20BalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     let holder: AccountAddress
     let assetContracts: Set<EvmAssetContractId>
-    let connection: JSONRPCEngine
+    private let read: EvmBalanceRead
     let updateHandler: EvmBalanceUpdateHandling
     let operationQueue: OperationQueue
     let block: EvmBalanceUpdateBlock
@@ -18,13 +18,12 @@ final class ERC20BalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     let completion: ERC20UpdateServiceCompletionClosure?
     let workQueue: DispatchQueue
 
-    private var queryIds: [UInt16]?
     let callStore = CancellableCallStore()
 
     init(
         holder: AccountAddress,
         assetContracts: Set<EvmAssetContractId>,
-        connection: JSONRPCEngine,
+        read: EvmBalanceRead,
         updateHandler: EvmBalanceUpdateHandling,
         operationQueue: OperationQueue,
         block: EvmBalanceUpdateBlock,
@@ -35,7 +34,7 @@ final class ERC20BalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
     ) {
         self.holder = holder
         self.assetContracts = assetContracts
-        self.connection = connection
+        self.read = read
         self.updateHandler = updateHandler
         self.operationQueue = operationQueue
         self.workQueue = workQueue
@@ -65,7 +64,10 @@ final class ERC20BalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
             switch result {
             case .success:
                 self?.completeImmediate(nil)
-                self?.completion?()
+                self?.workQueue.async { [weak self] in
+                    guard let self, getIsActive() else { return }
+                    completion?()
+                }
             case let .failure(error):
                 self?.completeImmediate(error)
             }
@@ -96,16 +98,15 @@ final class ERC20BalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
         }
     }
 
-    private func fetchBalances(
-        for holder: AccountAddress,
-        assetContracts: Set<EvmAssetContractId>
-    ) {
+    private func submitBatch(
+        for contracts: [EvmAssetContractId],
+        connection: JSONRPCEngine,
+        receive: @escaping (Result<[Result<JSON, Error>], Error>) -> Void
+    ) throws -> [UInt16] {
         let batchId = UUID().uuidString
 
-        let assetContractList = Array(assetContracts)
-
         do {
-            for assetContract in assetContractList {
+            for assetContract in contracts {
                 let call = try queryMessageFactory.erc20Balance(
                     of: holder,
                     contractAddress: assetContract.contract
@@ -115,42 +116,42 @@ final class ERC20BalanceUpdateService: BaseSyncService, AnyCancellableCleaning {
                 try connection.addBatchCallMethod(EvmQueryMessage.method, params: params, batchId: batchId)
             }
 
-            queryIds = try connection.submitBatch(
+            return try connection.submitBatch(
                 for: batchId,
                 options: JSONRPCOptions(resendOnReconnect: true)
-            ) { [weak self] responses in
-                guard let self else {
-                    return
-                }
-
-                dispatchInQueueWhenPossible(workQueue, locking: mutex) { [weak self] in
-                    guard let self else {
-                        return
-                    }
-
-                    let balances = extractBalances(
-                        from: responses,
-                        assetContracts: assetContractList
-                    )
-
-                    handleAndComplete(balances: balances, holder: holder)
-                }
+            ) { responses in
+                receive(.success(responses))
             }
         } catch {
             connection.clearBatch(for: batchId)
-            complete(error)
+            throw error
         }
     }
 
     override func performSyncUp() {
-        fetchBalances(for: holder, assetContracts: assetContracts)
+        guard isActive else { return }
+
+        let contracts = Array(assetContracts)
+        let request: EvmBalanceRead.Request<[Result<JSON, Error>]> = { [weak self] connection, receive in
+            guard let self else { throw JSONRPCEngineError.clientCancelled }
+            return try submitBatch(for: contracts, connection: connection, receive: receive)
+        }
+
+        read.start(on: workQueue, locking: mutex, request: request) { [weak self] result in
+            guard let self, isActive, isSyncing else { return }
+
+            switch result {
+            case let .success(responses):
+                let balances = extractBalances(from: responses, assetContracts: contracts)
+                handleAndComplete(balances: balances, holder: holder)
+            case let .failure(error):
+                completeImmediate(error)
+            }
+        }
     }
 
     override func stopSyncUp() {
-        if let queryIds = queryIds {
-            connection.cancelForIdentifiers(queryIds)
-        }
-
+        read.cancel()
         callStore.cancel()
     }
 }

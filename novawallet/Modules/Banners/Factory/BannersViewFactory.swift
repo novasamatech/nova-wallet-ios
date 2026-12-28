@@ -41,6 +41,7 @@ struct BannersViewFactory {
         let operationQueue = OperationManagerFacade.sharedDefaultQueue
 
         let interactor = BannersInteractor(
+            domain: domain,
             bannersFactory: bannersFactory,
             localizationFactory: localizationFactory,
             settingsManager: SettingsManager.shared,
@@ -73,7 +74,7 @@ struct BannersViewFactory {
 
     private static func closeFeatureAvailability(for domain: Banners.Domain) -> Bool {
         switch domain {
-        case .dApps, .ahmKusama, .ahmPolkadot:
+        case .dApps:
             false
         case .assets:
             true

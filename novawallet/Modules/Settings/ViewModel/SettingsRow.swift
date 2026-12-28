@@ -25,10 +25,13 @@ enum SettingsRow {
     case networks
     case appearance
     case privacy
+    #if F_DEV
+        case exchangerSimulation
+    #endif
 }
 
 extension SettingsRow {
-    // swiftlint:disable:next cyclomatic_complexity
+    // swiftlint:disable:next cyclomatic_complexity function_body_length
     func title(for locale: Locale) -> String {
         switch self {
         case .wallets:
@@ -77,6 +80,10 @@ extension SettingsRow {
             R.string(preferredLanguages: locale.rLanguages).localizable.settingsAppearance()
         case .privacy:
             R.string(preferredLanguages: locale.rLanguages).localizable.settingsPrivacyTitle()
+        #if F_DEV
+            case .exchangerSimulation:
+                "Exchanger simulation"
+        #endif
         }
     }
 
@@ -128,6 +135,21 @@ extension SettingsRow {
             R.image.iconAppearance()
         case .privacy:
             R.image.iconAnalyticsPrivacyShield()
+        #if F_DEV
+            case .exchangerSimulation:
+                R.image.iconSwap()
+        #endif
         }
     }
 }
+
+#if F_DEV
+    extension SettingsRow {
+        static let exchangerSimulationOptions: [ExchangerSimulationScenario?] =
+            [nil] + ExchangerSimulationScenario.allCases.map { $0 }
+
+        static func exchangerSimulationValue(for scenario: ExchangerSimulationScenario?) -> String {
+            scenario?.rawValue ?? "Off"
+        }
+    }
+#endif

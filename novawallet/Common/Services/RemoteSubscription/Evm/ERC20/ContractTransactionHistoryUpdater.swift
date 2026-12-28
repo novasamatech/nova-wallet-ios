@@ -13,7 +13,7 @@ final class ContractTransactionHistoryUpdater {
     let operationQueue: OperationQueue
     let eventCenter: EventCenterProtocol
     let accountId: AccountId
-    let assetContracts: Set<EvmAssetContractId>
+    let assetContracts: [AccountId: EvmAssetContractId]
     let logger: LoggerProtocol
 
     private lazy var parser = EvmEventParser()
@@ -32,7 +32,11 @@ final class ContractTransactionHistoryUpdater {
         self.operationQueue = operationQueue
         self.eventCenter = eventCenter
         self.accountId = accountId
-        self.assetContracts = assetContracts
+        self.assetContracts = assetContracts.reduce(into: [:]) { contracts, asset in
+            if let address = try? asset.contract.toEthereumAccountId() {
+                contracts[address] = asset
+            }
+        }
         self.logger = logger
     }
 
@@ -54,8 +58,7 @@ final class ContractTransactionHistoryUpdater {
     private func createAndSaveTransaction(
         for event: EventLog,
         assetContract: EvmAssetContractId,
-        transferEvent: ERC20TransferEvent,
-        logger: LoggerProtocol
+        transferEvent: ERC20TransferEvent
     ) {
         let transactionHashString = event.transactionHash.toHex(includePrefix: true)
 
@@ -64,10 +67,18 @@ final class ContractTransactionHistoryUpdater {
             transactionHash: transactionHashString
         )
 
-        let saveOperation = repository.saveOperation({
-            let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()
+        let saveOperation = repository.saveOperation({ [parser, accountId, assetContracts] in
+            let receipt = try? transactionReceiptWrapper.targetOperation.extractNoCancellableResultData()?
+                .validated(for: transactionHashString)
 
-            logger.debug("Tx receipt \(transactionHashString): \(String(describing: receipt))")
+            guard let status = parser.subscriptionStatus(
+                for: transferEvent,
+                in: receipt,
+                account: accountId,
+                isSubscribed: { assetContracts[$0] != nil }
+            ) else {
+                return []
+            }
 
             let fee = receipt?.fee.map { String($0) }
 
@@ -81,13 +92,13 @@ final class ContractTransactionHistoryUpdater {
                 sender: transferEvent.sender,
                 receiver: transferEvent.receiver,
                 amountInPlank: String(transferEvent.amount),
-                status: .success,
+                status: status,
                 txHash: transactionHashString,
                 timestamp: Int64(Date().timeIntervalSince1970),
                 fee: fee,
                 feeAssetId: nil,
-                blockNumber: UInt64(event.blockNumber),
-                txIndex: nil,
+                blockNumber: receipt.map { _ in UInt64(event.blockNumber) },
+                txIndex: Int16(exactly: event.transactionIndex).map { UInt16($0) },
                 callPath: CallCodingPath.erc20Tranfer,
                 call: nil,
                 swap: nil
@@ -114,19 +125,14 @@ final class ContractTransactionHistoryUpdater {
     }
 
     private func insertOrUpdateTransaction(for event: EventLog) {
-        let contract = event.address.addressData
-
-        let optAssetContract = assetContracts.first { assetContract in
-            let assetContractData = try? assetContract.contract.toEthereumAccountId()
-            return contract == assetContractData
-        }
-
-        guard let assetContract = optAssetContract else {
+        guard let assetContract = assetContracts[event.address.addressData] else {
             logger.error("Can't find evm asset for contract \(event.address)")
             return
         }
 
-        guard let transferEvent = parser.parseERC20Transfer(from: event) else {
+        guard
+            event.topics.first == ERC20TransferEvent.topic,
+            let transferEvent = parser.parseERC20Transfer(from: event) else {
             logger.error("Can't parse ERC20 transfer event: \(event)")
             return
         }
@@ -136,8 +142,7 @@ final class ContractTransactionHistoryUpdater {
         createAndSaveTransaction(
             for: event,
             assetContract: assetContract,
-            transferEvent: transferEvent,
-            logger: logger
+            transferEvent: transferEvent
         )
     }
 

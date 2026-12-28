@@ -178,7 +178,7 @@ private extension SubtensorStakeSetupPresenter {
             from: view,
             target: target,
             selectedHotkey: validatorState.validator?.hotkey,
-            analytics: SubtensorValidatorSelectAnalytics(recommendedHotkey: recommendedHotkey, abandonTracker: nil),
+            recommendedHotkey: recommendedHotkey,
             delegate: self
         )
     }
@@ -253,18 +253,6 @@ private extension SubtensorStakeSetupPresenter {
     }
 }
 
-extension SubtensorStakeSetupPresenter: RampFlowManaging, RampDelegate {
-    func rampDidComplete(action: RampActionType, chainAsset _: ChainAsset) {
-        wireframe.popTopControllers(from: view) { [weak self] in
-            guard let self else {
-                return
-            }
-
-            wireframe.presentRampDidComplete(view: view, action: action, locale: selectedLocale)
-        }
-    }
-}
-
 extension SubtensorStakeSetupPresenter {
     func createValidationDependencies(for target: SubtensorStakeTarget) -> SubtensorStakeValidatingDependencies {
         SubtensorStakeValidatingDependencies(
@@ -281,8 +269,7 @@ extension SubtensorStakeSetupPresenter {
                 self?.refreshPreflight()
             },
             quoteContext: createQuoteContext(),
-            isValidatorInactive: selectedValidatorItem?.isInactive == true,
-            analytics: createValidationReporter(for: target)
+            isValidatorInactive: selectedValidatorItem?.isInactive == true
         )
     }
 

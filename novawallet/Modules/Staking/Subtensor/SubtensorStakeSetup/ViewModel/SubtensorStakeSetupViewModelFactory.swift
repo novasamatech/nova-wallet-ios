@@ -106,16 +106,24 @@ extension SubtensorStakeSetupViewModelFactory {
         for input: SubtensorStakeSetupViewModelInput,
         locale: Locale
     ) -> SubtensorGetTaoViewModel? {
-        guard input.amountState == .noTao else {
+        guard input.amountState == .noTao, let funding = input.taoFunding else {
             return nil
         }
 
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
         let balance = formatAmount(input.transferable ?? 0, locale: locale)
 
+        if case .receive = funding {
+            return SubtensorGetTaoViewModel(
+                title: strings.stakingSubtensorUiGetTaoTitle(),
+                message: strings.stakingSubtensorUiGetTaoReceiveMessage(balance),
+                action: strings.walletReceiveTitleFormat(chainAsset.asset.symbol)
+            )
+        }
+
         return SubtensorGetTaoViewModel(
             title: strings.stakingSubtensorUiGetTaoTitle(),
-            message: strings.stakingSubtensorUiGetTaoMessage(balance),
+            message: strings.stakingSubtensorUiGetTaoSwapMessage(balance),
             action: strings.stakingSubtensorUiGetTaoAction()
         )
     }
@@ -240,6 +248,13 @@ extension SubtensorStakeSetupViewModelFactory {
         locale: Locale
     ) -> SubtensorSetupActionViewModel {
         let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+
+        if input.amountState == .exceedsBalance {
+            return SubtensorSetupActionViewModel(
+                title: strings.swapsSetupDepositButtonTitle(chainAsset.asset.symbol),
+                isEnabled: true
+            )
+        }
 
         if input.needsValidatorPick, input.amountState != .noTao {
             return SubtensorSetupActionViewModel(title: strings.stakingSubtensorSelectValidator(), isEnabled: true)

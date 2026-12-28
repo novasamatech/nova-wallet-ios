@@ -22,8 +22,7 @@ struct StakingBondMoreConfirmViewFactory {
             from: interactor,
             wireframe: wireframe,
             amount: amount,
-            assetInfo: chainAsset.assetDisplayInfo,
-            chain: chainAsset.chain,
+            chainAsset: chainAsset,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
 
@@ -42,18 +41,18 @@ struct StakingBondMoreConfirmViewFactory {
         from interactor: StakingBondMoreConfirmationInteractorInputProtocol,
         wireframe: StakingBondMoreConfirmationWireframeProtocol,
         amount: Decimal,
-        assetInfo: AssetBalanceDisplayInfo,
-        chain: ChainModel,
+        chainAsset: ChainAsset,
         priceAssetInfoFactory: PriceAssetInfoFactoryProtocol
     ) -> StakingBondMoreConfirmationPresenter {
         let balanceViewModelFactory = BalanceViewModelFactory(
-            targetAssetInfo: assetInfo,
+            targetAssetInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
 
         let confirmationViewModelFactory = StakingBondMoreConfirmViewModelFactory()
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         return StakingBondMoreConfirmationPresenter(
             interactor: interactor,
@@ -62,8 +61,8 @@ struct StakingBondMoreConfirmViewFactory {
             confirmViewModelFactory: confirmationViewModelFactory,
             balanceViewModelFactory: balanceViewModelFactory,
             dataValidatingFactory: dataValidatingFactory,
-            assetInfo: assetInfo,
-            chain: chain,
+            assetInfo: chainAsset.assetDisplayInfo,
+            chain: chainAsset.chain,
             localizationManager: LocalizationManager.shared,
             logger: Logger.shared
         )

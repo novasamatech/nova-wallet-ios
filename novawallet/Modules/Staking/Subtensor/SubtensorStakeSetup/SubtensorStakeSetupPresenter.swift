@@ -1,7 +1,6 @@
 import BigInt
 import Foundation
 import Foundation_iOS
-import NovaAnalytics
 
 final class SubtensorStakeSetupPresenter {
     weak var view: SubtensorStakeSetupViewProtocol?
@@ -25,6 +24,7 @@ final class SubtensorStakeSetupPresenter {
     var isPresetRequested = false
     var presetError: Error?
     var inputResult: AmountInputResult?
+    var taoFunding: SubtensorTaoFunding?
     var balance: AssetBalance?
     var isBalanceLoaded = false
     var price: PriceData?
@@ -63,9 +63,6 @@ final class SubtensorStakeSetupPresenter {
     var isConfirmationShown = false
     var isLockedValidatorPending = false
     var recommendedHotkey: AccountId?
-    var isNoBalanceTracked = false
-    let abandonTracker = AnalyticsAbandonTracker { nil }
-    let dataAnalytics = SubtensorDataAnalytics(screen: .setup)
 
     init(
         interactor: SubtensorStakeSetupInteractorInputProtocol,
@@ -123,7 +120,6 @@ extension SubtensorStakeSetupPresenter {
 
     func startMode() {
         target = mode.initialTarget
-        resetAnalytics()
         validatorState = .pending
         validatorItem = nil
         isPresetRequested = false
@@ -321,7 +317,6 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
         interactor.loadNovaFeeRate()
         interactor.loadExistentialDeposit()
 
-        trackScreenOpened()
         startMode()
     }
 
@@ -336,7 +331,6 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
 
     func retry() {
         if presetError != nil {
-            dataAnalytics.trackRetry(.recommendations)
             retryPreset()
         } else {
             retryQuickPick()
@@ -344,24 +338,23 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
     }
 
     func getTao() {
-        wireframe.showGetTokenOptions(
-            from: view,
-            purchaseHandler: self,
-            destinationChainAsset: chainAsset,
-            locale: selectedLocale
-        )
+        guard let taoFunding else { return }
+
+        wireframe.showTaoFunding(from: view, funding: taoFunding, account: selectedAccount)
     }
 
     func proceed() {
-        if case .subnetPick = mode, validatorState == .none {
+        let input = createViewModelInput()
+
+        if input.amountState == .exceedsBalance {
+            wireframe.showGetTaoOptions(from: view, locale: selectedLocale)
+            return
+        } else if input.needsValidatorPick {
             selectValidator()
             return
         }
 
-        guard
-            let target,
-            validatorState.validator != nil,
-            let amount = inputAmount(), amount > 0 else {
+        guard let target, validatorState.validator != nil, let amount = input.amount, amount > 0 else {
             return
         }
 
@@ -378,7 +371,6 @@ extension SubtensorStakeSetupPresenter: SubtensorStakeSetupPresenterProtocol {
 
             view?.didStopLoading()
             model.acknowledgedQuote = acknowledgedQuote(for: dependencies.quoteContext)
-            trackInitiated(for: model)
             isConfirmationShown = true
             wireframe.showConfirmation(from: view, model: model)
         }

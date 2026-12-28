@@ -2,7 +2,7 @@ import Foundation
 import Operation_iOS
 
 protocol LegalDocumentsFetchOperationFactoryProtocol {
-    func fetchOperation() -> BaseOperation<LegalDocumentsRemote>
+    func createWrapper() -> CompoundOperationWrapper<LegalDocumentsRemote>
 }
 
 /// `consentRequiredWrapper()` collapses a failed documents fetch into `false`, which is

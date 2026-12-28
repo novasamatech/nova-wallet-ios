@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 
 enum SubtensorStakeSetupViewFactory {
     static func createRootDetailsView(
@@ -66,6 +67,23 @@ enum SubtensorStakeSetupViewFactory {
 }
 
 private extension SubtensorStakeSetupViewFactory {
+    static func makeSwapStateFactory(
+        for account: MetaChainAccountResponse,
+        observable: AssetListModelObservable
+    ) -> () -> SwapTokensFlowStateProtocol? {
+        {
+            guard let wallet = SelectedWalletSettings.shared.value, wallet.metaId == account.metaId else {
+                return nil
+            }
+
+            return SwapTokensFlowState(
+                assetListObservable: observable,
+                assetExchangeParams: AssetExchangeGraphProvidingParams(wallet: wallet)
+            )
+        }
+    }
+
+    // swiftlint:disable:next function_body_length
     static func createView(
         for state: SubtensorSharedStateProtocol,
         mode: SubtensorStakeSetupMode,
@@ -80,10 +98,26 @@ private extension SubtensorStakeSetupViewFactory {
 
         let chainAsset = state.stakingOption.chainAsset
         let interactor = SubtensorStakeSetupInteractor(
-            flowServices: services, state: state,
+            flowServices: services,
+            state: state,
+            makeSwapState: makeSwapStateFactory(for: services.account, observable: state.flowState.assetListObservable),
             blockTimeOperationFactory: BlockTimeOperationFactory(chain: chainAsset.chain), logger: Logger.shared
         )
-        let wireframe = SubtensorStakeSetupWireframe(state: state)
+
+        let analytics = SubtensorStakeSetupAnalytics(
+            chainAsset: chainAsset,
+            walletType: services.account.chainAccount.type.analyticsWalletType,
+            rootEntryPresentation: rootEntryPresentation
+        )
+
+        let scope = ModuleSeamScope(observer: analytics)
+
+        let wireframe = SubtensorStakeSetupWireframeProtocolSeam(
+            SubtensorStakeSetupWireframe(state: state),
+            scope: scope,
+            role: .member
+        )
+
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: services.currencyManager)
         let localizationManager = LocalizationManager.shared
 
@@ -125,11 +159,18 @@ private extension SubtensorStakeSetupViewFactory {
             recommendedHotkey: recommendedHotkey
         )
 
-        let view = SubtensorStakeSetupViewController(presenter: presenter, localizationManager: localizationManager)
+        let view = SubtensorStakeSetupViewController(
+            presenter: SubtensorStakeSetupPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
+            localizationManager: localizationManager
+        )
 
-        presenter.view = view
-        interactor.presenter = presenter
+        let viewSeam = SubtensorStakeSetupViewProtocolSeam(view, scope: scope, role: .weakMember)
+        let outputSeam = SubtensorStakeSetupInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
+        presenter.view = viewSeam
+        interactor.presenter = outputSeam
         dataValidationFactory.view = view
+        analytics.source = presenter
 
         return view
     }

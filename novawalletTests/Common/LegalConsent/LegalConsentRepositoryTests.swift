@@ -45,8 +45,8 @@ final class LegalConsentRepositoryTests: XCTestCase {
         let factory = MockLegalDocumentsFetchOperationFactoryProtocol()
 
         stub(factory) { stub in
-            stub.fetchOperation().then {
-                BaseOperation.createWithError(NetworkBaseError.unexpectedEmptyData)
+            stub.createWrapper().then {
+                CompoundOperationWrapper.createWithError(NetworkBaseError.unexpectedEmptyData)
             }
         }
 
@@ -132,7 +132,7 @@ final class LegalConsentRepositoryTests: XCTestCase {
         XCTAssertTrue(resolveConsentRequired(repository))
         XCTAssertTrue(resolveConsentRequired(repository))
 
-        verify(factory, times(1)).fetchOperation()
+        verify(factory, times(1)).createWrapper()
     }
 
     func testFailedFetchIsNotCached() {
@@ -142,14 +142,14 @@ final class LegalConsentRepositoryTests: XCTestCase {
         var shouldFail = true
 
         stub(factory) { stub in
-            stub.fetchOperation().then { [validJson] in
+            stub.createWrapper().then { [validJson] in
                 guard !shouldFail else {
-                    return BaseOperation.createWithError(NetworkBaseError.unexpectedEmptyData)
+                    return CompoundOperationWrapper.createWithError(NetworkBaseError.unexpectedEmptyData)
                 }
 
-                return ClosureOperation {
+                return CompoundOperationWrapper(targetOperation: ClosureOperation {
                     try JSONDecoder().decode(LegalDocumentsRemote.self, from: Data(validJson.utf8))
-                }
+                })
             }
         }
 
@@ -161,7 +161,7 @@ final class LegalConsentRepositoryTests: XCTestCase {
 
         XCTAssertTrue(resolveConsentRequired(repository))
 
-        verify(factory, times(2)).fetchOperation()
+        verify(factory, times(2)).createWrapper()
     }
 
     // MARK: - Private
@@ -170,10 +170,10 @@ final class LegalConsentRepositoryTests: XCTestCase {
         let factory = MockLegalDocumentsFetchOperationFactoryProtocol()
 
         stub(factory) { stub in
-            stub.fetchOperation().then { [validJson] in
-                ClosureOperation {
+            stub.createWrapper().then { [validJson] in
+                CompoundOperationWrapper(targetOperation: ClosureOperation {
                     try JSONDecoder().decode(LegalDocumentsRemote.self, from: Data(validJson.utf8))
-                }
+                })
             }
         }
 

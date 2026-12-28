@@ -119,6 +119,10 @@ Conventions:
 Every behaviour change in a module with existing tests must update those tests — Presenter and
 mapper suites are the usual peers.
 
+For [screen analytics](analytics.md), commit tests for the macro, runtime, funnels,
+validation reporting and shared helpers only. Keep those tests within 10% of added
+production lines. Verify screen behavior by comparing event streams.
+
 ## Integration Tests
 
 `novawalletIntegrationTests/` hits real nodes and backends: chain registry setup, extrinsic
@@ -145,3 +149,4 @@ governance fetching, cloud backup.
 
 - code/build-and-tooling.md — how to run the suites
 - code/migrations.md — why migration tests matter
+- code/analytics.md — analytics verification and its test budget

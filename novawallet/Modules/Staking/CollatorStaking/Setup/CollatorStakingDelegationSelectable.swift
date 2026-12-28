@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 
 struct CollatorStakingTargetPickerContent {
     let title: LocalizableResource<String>?
@@ -9,6 +10,7 @@ struct CollatorStakingTargetPickerContent {
     var allowsActionOnly = false
 }
 
+@ModuleSeam
 protocol CollatorStakingDelegationSelectable {
     func showDelegationSelection(
         from view: ControllerBackedProtocol?,

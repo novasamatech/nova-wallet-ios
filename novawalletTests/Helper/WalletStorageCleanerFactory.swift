@@ -8,9 +8,13 @@ extension WalletStorageCleanerFactory {
         storageFacade: UserDataStorageTestFacade
     ) -> WalletStorageCleaning {
         let dAppSettingsCleaner = createDAppSettingsCleaner(storageFacade: storageFacade)
+        let swapHistoryCleaner = RemovedWalletSwapHistoryCleaner(
+            store: SwapHistoryStore(storageFacade: storageFacade)
+        )
 
-        let cleaners = [
-            dAppSettingsCleaner
+        let cleaners: [WalletStorageCleaning] = [
+            dAppSettingsCleaner,
+            swapHistoryCleaner
         ]
 
         let mainCleaner = WalletStorageCleaner(cleanersCascade: cleaners)

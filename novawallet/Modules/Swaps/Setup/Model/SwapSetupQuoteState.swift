@@ -8,6 +8,7 @@ enum SwapSetupQuoteState: Equatable {
     case loaded
     case noRoute(AssetConversion.Direction)
     case noLiquidity(AssetConversion.Direction)
+    case outOfLimits(AssetConversion.Direction)
     case failed(AssetConversion.Direction)
 
     init(quoteArgs: AssetConversion.QuoteArgs?, quoteResult: Result<AssetExchangeQuote, Error>?) {
@@ -23,10 +24,12 @@ enum SwapSetupQuoteState: Equatable {
             self = .loaded
         case let .failure(error):
             switch SwapQuoteFailure(error: error) {
-            case .noRoute:
+            case .noRoute, .exchangerRegionRefused:
                 self = .noRoute(quoteArgs.direction)
             case .noLiquidity:
                 self = .noLiquidity(quoteArgs.direction)
+            case .exchangerLimits:
+                self = .outOfLimits(quoteArgs.direction)
             case .fetchFailed:
                 self = .failed(quoteArgs.direction)
             }
@@ -49,9 +52,13 @@ enum SwapQuoteFailure: Equatable {
     case noRoute
     case noLiquidity
     case fetchFailed
+    case exchangerLimits(ExchangerQuoteError)
+    case exchangerRegionRefused
 
     init(error: Error) {
-        if Self.isNoRoute(error) {
+        if let exchangerFailure = Self.exchangerFailure(from: error) {
+            self = exchangerFailure
+        } else if Self.isNoRoute(error) {
             self = .noRoute
         } else if Self.isFetchFailure(error) {
             self = .fetchFailed
@@ -62,6 +69,21 @@ enum SwapQuoteFailure: Equatable {
 }
 
 private extension SwapQuoteFailure {
+    static func exchangerFailure(from error: Error) -> SwapQuoteFailure? {
+        guard let quoteError = error as? ExchangerQuoteError else {
+            return nil
+        }
+
+        switch quoteError {
+        case .outOfRange:
+            return .exchangerLimits(quoteError)
+        case .regionRefused:
+            return .exchangerRegionRefused
+        case .unavailable:
+            return .fetchFailed
+        }
+    }
+
     static func isNoRoute(_ error: Error) -> Bool {
         if case .noRoute = error as? AssetsExchangeOperationFactoryError {
             return true

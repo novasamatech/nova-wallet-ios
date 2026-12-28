@@ -1,4 +1,5 @@
 import Foundation
+import BigInt
 
 protocol GiftPrepareShareViewProtocol: ControllerBackedProtocol {
     func didReceive(viewModel: GiftPrepareViewModel)
@@ -13,7 +14,7 @@ protocol GiftPrepareSharePresenterProtocol: AnyObject {
 
 protocol GiftPrepareShareInteractorInputProtocol: AnyObject {
     func setup()
-    func reclaim(gift: GiftModel)
+    func reclaim(gift: GiftModel, confirmedAmount: BigUInt?)
     func share(
         gift: GiftModel,
         chainAsset: ChainAsset
@@ -24,6 +25,8 @@ protocol GiftPrepareShareInteractorOutputProtocol: AnyObject {
     func didReceive(_ data: GiftPrepareShareInteractorOutputData)
     func didReceive(_ sharingPayload: GiftSharingPayload)
     func didReceiveClaimSuccess()
+    func didReceiveReclaimAmount(_ amount: BigUInt)
+    func didFailShare(_ error: Error)
     func didReceive(_ error: Error)
 }
 

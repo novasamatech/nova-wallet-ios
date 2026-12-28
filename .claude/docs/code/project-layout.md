@@ -1,6 +1,6 @@
 # Project Layout — Where Does It Belong?
 
-One Xcode project plus three local SPM packages under `Packages/`. The structural boundaries
+One Xcode project plus four local SPM packages under `Packages/`. The structural boundaries
 are `Common/` (shared) vs. `Modules/` (features) inside the app target, and the package
 boundary outside it. Placing code correctly is the most common review question.
 
@@ -11,9 +11,10 @@ boundary outside it. Placing code correctly is the most common review question.
 | Analytics events, the queue, consent, the uploader                         | `Packages/NovaAnalytics` |
 | Shared authentication, DeviceCheck, bearer issuance                             | `Packages/NovaAuth` |
 | Operation combining, longrun primitives, `CompoundOperationWrapper` helpers | `Packages/NovaOperationSupport` |
+| The `@ModuleSeam` macro and `ModuleSeamScope` (no analytics, app target only) | `Packages/NovaModuleSeam` |
 
-`Packages/NovaOperationSupport` is not a domain boundary like the other two — it mirrors app
-code that Operation-iOS 2.1.2 does not provide (`OperationCombiningService`, the `Longrun`
+`Packages/NovaOperationSupport` is not a domain boundary like `NovaAnalytics` and `NovaAuth` — it
+mirrors app code that Operation-iOS 2.1.2 does not provide (`OperationCombiningService`, the `Longrun`
 primitives, `insertingHead`/`insertingTail`, `addDependency(wrapper:)`, and the
 `CompoundOperationWrapper` result conveniences). Every member in it is byte-identical to its
 app original; it exists only because both `NovaAuth` and `NovaAnalytics` need these
@@ -55,7 +56,8 @@ and a refused registration keeps the client ID while background demands wait out
 delay. Settings managers are injected
 through `NovaAuthConfiguration`; set/read-back provides no durable commit acknowledgement.
 Package test targets take no external test dependencies: XCTest and hand-written doubles,
-never Cuckoo.
+never Cuckoo. (`NovaModuleSeam` tests also use `SwiftSyntaxMacrosTestSupport` from the
+swift-syntax dependency the macro already has.)
 
 ## Decision Table
 
@@ -94,6 +96,7 @@ never Cuckoo.
 ```
 Modules/{Feature}/{Module}/
   {Module}ViewController.swift  ViewLayout  Presenter  Interactor  Wireframe  Protocols  ViewFactory
+  {Module}Analytics.swift  the analytics companion, when the screen has analytics (code/analytics.md)
   Model/      module-only models, errors, small helpers
   View/       module-only UIKit components and cells
   ViewModel/  view models + factories
@@ -101,6 +104,8 @@ Modules/{Feature}/{Module}/
 
 Deeper feature areas nest one more level (`Modules/Staking/NominationPools/Unstake/Confirm/…`), with
 shared feature code hoisted to `Modules/Staking/Model|View|ViewModel|Services|Operations|Validation/`.
+Shared analytics helpers go in the feature's `Analytics/` folder (`Modules/Staking/Subtensor/Analytics/`)
+or, when cross-feature, `Common/Services/Analytics/`.
 
 ## Promotion Rules
 

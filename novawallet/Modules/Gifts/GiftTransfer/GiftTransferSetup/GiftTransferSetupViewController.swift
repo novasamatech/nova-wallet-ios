@@ -189,6 +189,7 @@ extension GiftTransferSetupViewController: GiftTransferSetupViewProtocol {
 
     func didReceive(issues: [GiftSetupViewIssue]) {
         self.issues = issues
+        updateActionButtonState()
 
         rootView.hideIssues()
 

@@ -96,6 +96,7 @@ final class AssetListTotalBalanceView: UIView {
     }
 
     private var skeletonView: SkrullableView?
+    private var isLoading = false
     private var shadowView1: RoundedView = .create { view in
         view.cornerRadius = 12
         view.fillColor = .clear
@@ -137,7 +138,7 @@ final class AssetListTotalBalanceView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
 
-        if skeletonView != nil {
+        if isLoading {
             setupSkeleton()
         }
     }
@@ -148,17 +149,16 @@ final class AssetListTotalBalanceView: UIView {
             amountLabel.originalView.bind(value.originalContent)
             amountLabel.bind(value.privacyMode)
 
-            if let lockedAmount = viewModel.locksAmount {
-                setupStateWithLocks(amount: lockedAmount)
-            } else {
-                setupStateWithoutLocks()
-            }
-
             stopLoadingIfNeeded()
         case .loading:
             amountLabel.originalView.text = ""
-            setupStateWithoutLocks()
             startLoadingIfNeeded()
+        }
+
+        if let lockedAmount = viewModel.locksAmount {
+            setupStateWithLocks(amount: lockedAmount)
+        } else {
+            setupStateWithoutLocks()
         }
 
         swapButton.isEnabled = viewModel.hasSwaps
@@ -290,19 +290,14 @@ final class AssetListTotalBalanceView: UIView {
     }
 
     func startLoadingIfNeeded() {
-        guard skeletonView == nil else {
-            return
-        }
-
+        isLoading = true
         amountLabel.alpha = 0.0
 
         setupSkeleton()
     }
 
     func stopLoadingIfNeeded() {
-        guard skeletonView != nil else {
-            return
-        }
+        isLoading = false
 
         skeletonView?.stopSkrulling()
         skeletonView?.removeFromSuperview()

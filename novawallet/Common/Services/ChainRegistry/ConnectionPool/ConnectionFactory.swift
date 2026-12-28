@@ -17,7 +17,7 @@ protocol ConnectionFactoryProtocol {
     func updateConnection(
         _ connection: ChainConnection,
         chain: ChainNodeConnectable
-    )
+    ) -> Bool
 
     func updateOneShotConnection(
         _ connection: OneShotConnection,
@@ -30,10 +30,36 @@ protocol ConnectionFactoryProtocol {
 final class ConnectionFactory {
     let logger: SDKLoggerProtocol
     let operationQueue: OperationQueue
+    private let proxyRouting: EvmRpcProxyRoutingProtocol?
 
-    init(logger: SDKLoggerProtocol, operationQueue: OperationQueue) {
+    init(
+        logger: SDKLoggerProtocol,
+        operationQueue: OperationQueue,
+        proxyRouting: EvmRpcProxyRoutingProtocol? = nil
+    ) {
         self.logger = logger
         self.operationQueue = operationQueue
+        self.proxyRouting = proxyRouting
+    }
+
+    func nodeUrls(for chain: ChainNodeConnectable, webSocket: Bool) -> [URL] {
+        let predicate: NSPredicate = webSocket ? .ws : .urlPredicate
+
+        if case .manual = chain.connectionMode {
+            return extractNodeUrls(from: chain, schemaPredicate: predicate)
+        }
+
+        guard let route = proxyRouting?.route(for: chain.chainId) else {
+            return extractNodeUrls(from: chain, schemaPredicate: predicate)
+        }
+
+        let proxyUrl = webSocket ? route.wssUrl : route.httpsUrl
+        if chain.connectionMode == .novaRpc {
+            return [proxyUrl]
+        }
+
+        let urls = extractNodeUrls(from: chain, schemaPredicate: predicate)
+        return [proxyUrl] + urls.filter { $0 != proxyUrl }
     }
 }
 
@@ -47,13 +73,8 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         for chain: ChainNodeConnectable,
         delegate: WebSocketEngineDelegate?
     ) throws -> ChainConnection {
-        let urlModels = extractNodeUrls(
-            from: chain,
-            schemaPredicate: .ws
-        )
-
-        return try createConnection(
-            urlModels: urlModels,
+        try createConnection(
+            urls: nodeUrls(for: chain, webSocket: true),
             for: chain,
             delegate: delegate
         )
@@ -64,34 +85,35 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         chain: ChainNodeConnectable,
         delegate: WebSocketEngineDelegate?
     ) throws -> ChainConnection {
-        guard let urlModel = nodeUrl(from: node) else {
+        guard let url = node.getUrl(for: chain.chainId),
+              EvmRpcProxyChains.pathByChainId[chain.chainId] == nil || url.isEligibleEthereumSocket else {
             throw ConnectionFactoryError.invalidNode
         }
 
         return try createConnection(
-            urlModels: [urlModel],
+            urls: [url],
             for: chain,
             delegate: delegate
         )
     }
 
-    func updateConnection(_ connection: ChainConnection, chain: ChainNodeConnectable) {
-        let newUrlModels = extractNodeUrls(
-            from: chain,
-            schemaPredicate: .ws
-        )
-        let newUrls = newUrlModels.map(\.url)
+    func updateConnection(_ connection: ChainConnection, chain: ChainNodeConnectable) -> Bool {
+        let newUrls = nodeUrls(for: chain, webSocket: true)
+
+        if newUrls.isEmpty, EvmRpcProxyChains.pathByChainId[chain.chainId] != nil {
+            connection.disconnect(true)
+            return false
+        }
 
         if Set(connection.urls) != Set(newUrls) {
             connection.changeUrls(newUrls)
         }
+
+        return true
     }
 
     func createOneShotConnection(for chain: ChainNodeConnectable) throws -> OneShotConnection {
-        let urls = extractNodeUrls(
-            from: chain,
-            schemaPredicate: .urlPredicate
-        ).map(\.url)
+        let urls = nodeUrls(for: chain, webSocket: false)
 
         let nodeSwitcher = JSONRRPCodeNodeSwitcher(codes: ConnectionNodeSwitchCode.allCodes)
 
@@ -114,10 +136,7 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         _ connection: OneShotConnection,
         chain: ChainNodeConnectable
     ) {
-        let newUrls = extractNodeUrls(
-            from: chain,
-            schemaPredicate: .urlPredicate
-        ).map(\.url)
+        let newUrls = nodeUrls(for: chain, webSocket: false)
 
         if Set(connection.urls) != Set(newUrls) {
             connection.changeUrls(newUrls)
@@ -125,19 +144,23 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
     }
 
     private func createConnection(
-        urlModels: [ConnectionCreationParams],
+        urls: [URL],
         for chain: ChainNodeConnectable,
         delegate: WebSocketEngineDelegate?
     ) throws -> ChainConnection {
         let healthCheckMethod: HealthCheckMethod = chain.hasSubstrateRuntime ? .substrate : .websocketPingPong
         let nodeSwitcher = JSONRRPCodeNodeSwitcher(codes: ConnectionNodeSwitchCode.allCodes)
 
-        let urls = urlModels.map(\.url)
+        let transportFactory = ConnectionTransportFactory(
+            chainId: chain.chainId,
+            proxyRouting: proxyRouting,
+            operationQueue: operationQueue
+        )
 
         guard
             let connection = WebSocketEngine(
                 urls: urls,
-                connectionFactory: ConnectionTransportFactory(),
+                connectionFactory: transportFactory,
                 customNodeSwitcher: nodeSwitcher,
                 healthCheckMethod: healthCheckMethod,
                 name: chain.name,
@@ -150,26 +173,23 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
         return connection
     }
 
-    private func nodeUrl(from node: ChainNodeModel) -> ConnectionCreationParams? {
-        guard let url = node.getUrl() else {
-            return nil
-        }
-
-        return ConnectionCreationParams(url: url)
-    }
-
     private func extractNodeUrls(
         from chain: ChainNodeConnectable,
         schemaPredicate: NSPredicate
-    ) -> [ConnectionCreationParams] {
-        let filteredNodes = if case let .manual(selectedNode) = chain.connectionMode {
-            schemaPredicate.evaluate(with: selectedNode.url)
-                ? Set([selectedNode])
-                : Set()
-        } else {
-            chain.nodes.filter { schemaPredicate.evaluate(with: $0.url) }
+    ) -> [URL] {
+        let usesProxyRoutes = EvmRpcProxyChains.pathByChainId[chain.chainId] != nil
+
+        func matchesLane(_ node: ChainNodeModel) -> Bool {
+            let candidate = usesProxyRoutes ? node.url.lowercased() : node.url
+            return schemaPredicate.evaluate(with: candidate)
         }
 
+        if case let .manual(selectedNode) = chain.connectionMode,
+           let url = selectedNode.resolvedConnectionURL(for: chain.chainId) {
+            return matchesLane(selectedNode) ? [url] : []
+        }
+
+        let filteredNodes = chain.nodes.filter(matchesLane)
         let nodes: [ChainNodeModel]
 
         switch chain.nodeSwitchStrategy {
@@ -179,6 +199,38 @@ extension ConnectionFactory: ConnectionFactoryProtocol {
             nodes = filteredNodes.shuffled()
         }
 
-        return nodes.compactMap { nodeUrl(from: $0) }
+        return nodes.compactMap { $0.resolvedConnectionURL(for: chain.chainId) }
+    }
+}
+
+extension ChainNodeModel {
+    func resolvedConnectionURL(for chainId: ChainModel.Id) -> URL? {
+        guard let url = getUrl(for: chainId) else { return nil }
+
+        guard EvmRpcProxyChains.pathByChainId[chainId] != nil else { return url }
+
+        if url.scheme == "https" || (source == .remote && url.scheme == "http") {
+            return url
+        }
+
+        return url.isEligibleEthereumSocket ? url : nil
+    }
+
+    func getUrl(for chainId: ChainModel.Id) -> URL? {
+        let resolved = getUrl()
+        guard EvmRpcProxyChains.pathByChainId[chainId] != nil, let url = resolved, let scheme = url.scheme,
+              scheme != scheme.lowercased() else {
+            return resolved
+        }
+
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.scheme = scheme.lowercased()
+        return components?.url
+    }
+}
+
+extension URL {
+    var isEligibleEthereumSocket: Bool {
+        scheme == "wss" && NSPredicate.ws.evaluate(with: absoluteString.lowercased())
     }
 }

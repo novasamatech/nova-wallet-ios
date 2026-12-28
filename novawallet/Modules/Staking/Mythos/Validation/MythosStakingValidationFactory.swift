@@ -3,6 +3,7 @@ import Foundation_iOS
 
 final class MythosStakingValidationFactory {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
 
     var collatorStakingPresentable: CollatorStakingErrorPresentable { presentable }
     let assetDisplayInfo: AssetBalanceDisplayInfo

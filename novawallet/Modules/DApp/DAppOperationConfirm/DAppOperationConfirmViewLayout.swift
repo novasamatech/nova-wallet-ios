@@ -36,6 +36,12 @@ final class DAppOperationConfirmViewLayout: SCGenericActionLayoutView<UIStackVie
     let networkCell = StackTableCell()
 
     let feeCell = StackNetworkFeeCell()
+    let maximumFeeCell: StackTableCell = .create {
+        $0.titleLabel.numberOfLines = 2
+        $0.detailsLabel.adjustsFontSizeToFitWidth = true
+        $0.detailsLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        $0.titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
 
     let transactionDetailsTableView: StackTableView = .create { view in
         view.cellHeight = 52
@@ -96,6 +102,7 @@ final class DAppOperationConfirmViewLayout: SCGenericActionLayoutView<UIStackVie
         senderTableView.addArrangedSubview(accountCell)
         senderTableView.addArrangedSubview(networkCell)
         senderTableView.addArrangedSubview(feeCell)
+        senderTableView.addArrangedSubview(maximumFeeCell)
 
         addArrangedSubview(transactionDetailsTableView, spacingAfter: 8)
         transactionDetailsTableView.addArrangedSubview(transactionDetailsCell)

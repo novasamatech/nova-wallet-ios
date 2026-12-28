@@ -45,11 +45,13 @@ struct ChainModel: Equatable, Hashable {
     enum ConnectionMode: Hashable, Equatable, Codable {
         case manual(ChainNodeModel)
         case autoBalanced
+        case novaRpc
 
         var rawValue: Int16 {
             switch self {
             case .manual: 0
             case .autoBalanced: 1
+            case .novaRpc: 2
             }
         }
 
@@ -59,6 +61,8 @@ struct ChainModel: Equatable, Hashable {
                 self = .manual(node)
             case (1, _):
                 self = .autoBalanced
+            case (2, _):
+                self = .novaRpc
             default:
                 return nil
             }

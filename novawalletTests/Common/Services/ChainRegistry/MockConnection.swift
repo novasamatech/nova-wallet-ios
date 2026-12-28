@@ -6,6 +6,8 @@ final class MockConnection {
     let internalConnection = MockTestJSONRPCEngine()
     let autobalancing = MockConnectionAutobalancing()
     let stateReporting = MockConnectionStateReporting()
+    private(set) var connectCount = 0
+    private(set) var disconnectFlags: [Bool] = []
 }
 
 extension MockConnection: ChainConnection {
@@ -19,9 +21,13 @@ extension MockConnection: ChainConnection {
         stateReporting.state
     }
 
-    func connect() {}
+    func connect() {
+        connectCount += 1
+    }
 
-    func disconnect(_: Bool) {}
+    func disconnect(_ force: Bool) {
+        disconnectFlags.append(force)
+    }
 
     func subscribe<P, T>(
         _ method: String, params: P?,

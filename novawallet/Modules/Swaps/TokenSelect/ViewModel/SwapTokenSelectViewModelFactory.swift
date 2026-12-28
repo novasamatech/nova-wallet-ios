@@ -7,6 +7,7 @@ struct SwapTokenSelectListViewModelParams {
     let counterpartSymbol: String?
     let isSearching: Bool
     let isFiltering: Bool
+    let hasRoutesFailure: Bool
 }
 
 protocol SwapTokenSelectViewModelFactoryProtocol {
@@ -26,6 +27,8 @@ protocol SwapTokenSelectViewModelFactoryProtocol {
         from networks: [ChainModel],
         selectedNetworks: Set<ChainModel.Id>
     ) -> [SwapTokenSelectNetworkViewModel]
+
+    func createNotAvailableViewModel(for chainAsset: ChainAsset) -> TitleDetailsSheetViewModel
 }
 
 final class SwapTokenSelectViewModelFactory {
@@ -56,16 +59,28 @@ private extension SwapTokenSelectViewModelFactory {
     func createTokenRows(
         from items: [SwapTokenSelectItem],
         params: SwapTokenSelectListViewModelParams,
+        offersAddAccount: Bool = true,
+        isDimmed: Bool = false,
         locale: Locale
     ) -> [SwapTokenSelectRowViewModel] {
         items.map { item in
-            .token(createTokenViewModel(from: item, params: params, locale: locale))
+            .token(
+                createTokenViewModel(
+                    from: item,
+                    params: params,
+                    offersAddAccount: offersAddAccount && !item.hasAccount,
+                    isDimmed: isDimmed,
+                    locale: locale
+                )
+            )
         }
     }
 
     func createTokenViewModel(
         from item: SwapTokenSelectItem,
         params: SwapTokenSelectListViewModelParams,
+        offersAddAccount: Bool,
+        isDimmed: Bool,
         locale: Locale
     ) -> SwapTokenSelectTokenViewModel {
         let chainAsset = item.chainAsset
@@ -78,8 +93,12 @@ private extension SwapTokenSelectViewModelFactory {
             tokenIcon: assetIconViewModelFactory.createAssetIconViewModel(from: chainAsset.assetDisplayInfo),
             networkIcon: network.icon,
             balance: createBalanceViewModel(from: item, locale: locale),
+            addAccountTitle: offersAddAccount
+                ? R.string(preferredLanguages: locale.rLanguages).localizable.accountsAddAccount()
+                : nil,
             isCurrent: chainAsset.chainAssetId == params.currentChainAssetId,
-            isPending: chainAsset.chainAssetId == params.pendingChainAssetId
+            isPending: chainAsset.chainAssetId == params.pendingChainAssetId,
+            isDimmed: isDimmed
         )
     }
 
@@ -114,11 +133,28 @@ private extension SwapTokenSelectViewModelFactory {
             + (list.balancesLoading ? [.loading] : [])
 
         let otherRows = createTokenRows(from: list.otherTokens, params: params, locale: locale)
-        let notSwappableRows = createTokenRows(from: list.notSwappable, params: params, locale: locale)
+        let notAvailableRows = createTokenRows(
+            from: list.notAvailable,
+            params: params,
+            offersAddAccount: false,
+            isDimmed: true,
+            locale: locale
+        )
+        let notSwappableRows = createTokenRows(
+            from: list.notSwappable,
+            params: params,
+            isDimmed: true,
+            locale: locale
+        )
 
         let sections = [
             SwapTokenSelectSectionViewModel(title: strings.swapsTokenSelectYourTokens(), rows: yourRows),
             SwapTokenSelectSectionViewModel(title: strings.swapsTokenSelectOtherTokens(), rows: otherRows),
+            SwapTokenSelectSectionViewModel(
+                title: strings.swapsTokenSelectNotAvailable(),
+                subtitle: strings.swapsExchangerRegionUnavailable(),
+                rows: notAvailableRows
+            ),
             SwapTokenSelectSectionViewModel(
                 title: strings.swapsTokenSelectNotSwappable(params.counterpartSymbol ?? ""),
                 rows: notSwappableRows
@@ -149,6 +185,17 @@ extension SwapTokenSelectViewModelFactory: SwapTokenSelectViewModelFactoryProtoc
         params: SwapTokenSelectListViewModelParams,
         locale: Locale
     ) -> SwapTokenSelectListViewModel {
+        if params.hasRoutesFailure {
+            let strings = R.string(preferredLanguages: locale.rLanguages).localizable
+            let action = IconWithTitleViewModel(icon: R.image.iconRefresh(), title: strings.commonRetry())
+            let retry = SwapTokenSelectSectionViewModel(
+                title: strings.commonErrorNoDataRetrieved(),
+                rows: [.retry(action)]
+            )
+            let sections = list.map { createSections(from: $0, params: params, locale: locale) } ?? []
+            return .sections([retry] + sections)
+        }
+
         guard let list else {
             return .loading
         }
@@ -214,5 +261,29 @@ extension SwapTokenSelectViewModelFactory: SwapTokenSelectViewModelFactoryProtoc
                 isSelected: selectedNetworks.contains(chain.chainId)
             )
         }
+    }
+
+    func createNotAvailableViewModel(for chainAsset: ChainAsset) -> TitleDetailsSheetViewModel {
+        let symbol = chainAsset.asset.symbol
+        let networkName = networkViewModelFactory.createViewModel(from: chainAsset.chain).name
+
+        return TitleDetailsSheetViewModel(
+            title: LocalizableResource { locale in
+                R.string(preferredLanguages: locale.rLanguages).localizable.swapsTokenSelectNotAvailableTitle(symbol)
+            },
+            message: LocalizableResource { locale in
+                R.string(preferredLanguages: locale.rLanguages).localizable.swapsTokenSelectNotAvailableDetails(
+                    symbol,
+                    networkName
+                )
+            },
+            mainAction: MessageSheetAction(
+                title: LocalizableResource { locale in
+                    R.string(preferredLanguages: locale.rLanguages).localizable.commonGotIt()
+                },
+                handler: {}
+            ),
+            secondaryAction: nil
+        )
     }
 }

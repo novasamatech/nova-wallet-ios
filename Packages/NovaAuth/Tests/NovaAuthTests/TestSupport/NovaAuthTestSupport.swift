@@ -24,7 +24,7 @@ final class AuthHarness {
         NovaAuth(dependencies: NovaAuthDependencies(
             appAttest: apple, identityStore: NovaAuthSettingsIdentityStore(settingsManager: settings),
             tokenStore: tokens, clock: clock, random: random,
-            http: http ?? server,
+            http: http ?? server, socket: server,
             ownerQueue: ownerQueue, bootstrapQueue: OperationQueue(), requestQueue: OperationQueue(),
             appIdentity: appIdentity, logger: nil
         ))
@@ -236,6 +236,24 @@ private extension FakeAuthServer {
             return Reply(body: Data(token.utf8))
         default:
             return business(request)
+        }
+    }
+}
+
+extension FakeAuthServer: NovaAuthSocketTransportProtocol {
+    func createOpenWrapper(
+        for request: URLRequest,
+        beforeSend: @escaping () throws -> Void
+    ) -> CompoundOperationWrapper<NovaAuthSocketOpening> {
+        createResponseWrapper(for: request, kind: .authorized, beforeSend: beforeSend) { reply in
+            let url = try XCTUnwrap(reply.response.url)
+            var components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+            components.scheme = "wss"
+            let upgrade = try XCTUnwrap(HTTPURLResponse(
+                url: XCTUnwrap(components.url), statusCode: reply.response.statusCode,
+                httpVersion: nil, headerFields: reply.response.allHeaderFields as? [String: String]
+            ))
+            return .refused(try XCTUnwrap(NovaAuthSocketTransport.refusedResponse(upgrade, httpsURL: url)))
         }
     }
 }

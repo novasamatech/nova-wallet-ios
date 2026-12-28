@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Foundation_iOS
 
 final class SettingsWireframe {
     let serviceCoordinator: ServiceCoordinatorProtocol
@@ -181,3 +182,42 @@ extension SettingsWireframe: SettingsWireframeProtocol, AnalyticsPrivacyPresenta
         )
     }
 }
+
+#if F_DEV
+    private typealias ExchangerSimulationPicker = ModalPickerViewController<
+        SelectableTitleTableViewCell,
+        SelectableTitleTableViewCell.Model
+    >
+
+    extension SettingsWireframeProtocol {
+        func showExchangerSimulationPicker(
+            from view: ControllerBackedProtocol?,
+            selected: ExchangerSimulationScenario?,
+            delegate: ModalPickerViewControllerDelegate
+        ) {
+            let options = SettingsRow.exchangerSimulationOptions
+
+            let items = options.map { option in
+                LocalizableResource { _ in
+                    SelectableTitleTableViewCell.Model(
+                        title: SettingsRow.exchangerSimulationValue(for: option),
+                        selected: option == selected
+                    )
+                }
+            }
+
+            guard let picker = ModalPickerFactory.createSelectionList(
+                title: LocalizableResource { SettingsRow.exchangerSimulation.title(for: $0) },
+                items: items,
+                selectedIndex: options.firstIndex(of: selected) ?? 0,
+                delegate: delegate
+            ) as? ExchangerSimulationPicker else {
+                return
+            }
+
+            picker.isScrollEnabled = true
+
+            view?.controller.present(picker, animated: true)
+        }
+    }
+#endif

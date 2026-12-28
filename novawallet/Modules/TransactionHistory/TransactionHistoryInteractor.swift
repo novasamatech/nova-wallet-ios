@@ -6,17 +6,15 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
     weak var presenter: TransactionHistoryInteractorOutputProtocol?
 
     let fetcherFactory: TransactionHistoryFetcherFactoryProtocol
-    let chainRegistry: ChainRegistryProtocol
     let chainAsset: ChainAsset
     let priceLocalSubscriptionFactory: PriceProviderFactoryProtocol
     let localFilterFactory: TransactionHistoryLocalFilterFactoryProtocol
-    let ahmInfoFactory: AHMFullInfoFactoryProtocol
-    let metaAccount: MetaAccountModel
     let accountId: AccountId
     let pageSize: Int
     let operationQueue: OperationQueue
 
     private var fetcher: TransactionHistoryFetching?
+    private var isFetching = false
     private var priceProvider: AnySingleValueProvider<PriceHistory>?
 
     private var localFilterCancellable: CancellableCall?
@@ -24,25 +22,19 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
     init(
         accountId: AccountId,
         chainAsset: ChainAsset,
-        metaAccount: MetaAccountModel,
         fetcherFactory: TransactionHistoryFetcherFactoryProtocol,
-        chainRegistry: ChainRegistryProtocol,
         localFilterFactory: TransactionHistoryLocalFilterFactoryProtocol,
         priceLocalSubscriptionFactory: PriceProviderFactoryProtocol,
         currencyManager: CurrencyManagerProtocol,
-        ahmInfoFactory: AHMFullInfoFactoryProtocol,
         operationQueue: OperationQueue,
         pageSize: Int
     ) {
         self.accountId = accountId
         self.chainAsset = chainAsset
         self.fetcherFactory = fetcherFactory
-        self.chainRegistry = chainRegistry
         self.localFilterFactory = localFilterFactory
         self.priceLocalSubscriptionFactory = priceLocalSubscriptionFactory
         self.pageSize = pageSize
-        self.metaAccount = metaAccount
-        self.ahmInfoFactory = ahmInfoFactory
         self.operationQueue = operationQueue
         self.currencyManager = currencyManager
     }
@@ -56,6 +48,9 @@ final class TransactionHistoryInteractor: AnyCancellableCleaning, AnyProviderAut
 
 private extension TransactionHistoryInteractor {
     func setupFetcher(for filter: WalletHistoryFilter) {
+        fetcher?.delegate = nil
+        fetcher = nil
+
         do {
             fetcher = try fetcherFactory.createFetcher(
                 for: accountId,
@@ -65,12 +60,12 @@ private extension TransactionHistoryInteractor {
             )
 
             fetcher?.delegate = self
-
             fetcher?.start()
-            presenter?.didReceiveFetchingState(isComplete: false)
         } catch {
             presenter?.didReceive(error: .setupFailed(error))
         }
+
+        didUpdateFetchingState()
     }
 
     func setupPriceHistorySubscription() {
@@ -110,45 +105,6 @@ private extension TransactionHistoryInteractor {
 
         operationQueue.addOperations(wrapper.allOperations, waitUntilFinished: false)
     }
-
-    func checkIfHasRelayChainAccount(relayChainId: ChainModel.Id) -> Bool {
-        guard let chain = chainRegistry.getChain(for: relayChainId) else {
-            return false
-        }
-
-        let chainAccountRequest = chain.accountRequest()
-
-        return metaAccount.fetch(for: chainAccountRequest) != nil
-    }
-
-    func provideAHMInfo() {
-        guard
-            let parentChainId = chainAsset.chain.parentId,
-            checkIfHasRelayChainAccount(relayChainId: parentChainId)
-        else {
-            return
-        }
-
-        let wrapper = ahmInfoFactory.fetch(by: parentChainId)
-
-        execute(
-            wrapper: wrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case let .success(fullInfo):
-                guard
-                    let fullInfo,
-                    fullInfo.destinationChain.chainId == self?.chainAsset.chain.chainId
-                else { return }
-
-                self?.presenter?.didReceive(ahmFullInfo: fullInfo)
-            case let .failure(error):
-                self?.presenter?.didReceive(error: .fetchFailed(error))
-            }
-        }
-    }
 }
 
 // MARK: - TransactionHistoryInteractorInputProtocol
@@ -164,7 +120,6 @@ extension TransactionHistoryInteractor: TransactionHistoryInteractorInputProtoco
     }
 
     func setup() {
-        provideAHMInfo()
         provideLocalFilter()
         setupPriceHistorySubscription()
         setupFetcher(for: .all)
@@ -214,12 +169,16 @@ extension TransactionHistoryInteractor: TransactionHistoryFetcherDelegate {
     }
 
     func didReceiveHistoryError(_: TransactionHistoryFetching, error: TransactionHistoryFetcherError) {
+        isFetching = false
         presenter?.didReceive(error: .fetchFailed(error))
     }
 
     func didUpdateFetchingState() {
-        guard let fetcher = fetcher else { return }
-        presenter?.didReceiveFetchingState(isComplete: !fetcher.isFetching)
+        let fetching = fetcher?.isFetching ?? false
+        guard fetching != isFetching else { return }
+
+        isFetching = fetching
+        presenter?.didReceiveFetchingState(isComplete: !fetching)
     }
 }
 

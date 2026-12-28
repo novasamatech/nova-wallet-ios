@@ -2,10 +2,11 @@ import Foundation
 import Operation_iOS
 
 protocol TransactionLocalSubscriptionFactoryProtocol {
-    func getTransactionsProviderById(
-        _ txId: String,
-        chainId: ChainModel.Id
-    ) -> StreamableProvider<TransactionHistoryItem>
+    func createTransactionSubscription(
+        for txId: String,
+        chainId: ChainModel.Id,
+        handler: TransactionLocalSubscriptionHandler
+    ) -> TransactionLocalSubscription
 
     func getUtilityAssetTransactionsProvider(
         for source: TransactionHistoryItemSource,
@@ -43,10 +44,6 @@ final class TransactionLocalSubscriptionFactory {
         providerStore = providerStore.filter { $0.value.target != nil }
     }
 
-    private func createKey(from txId: String, chainId: ChainModel.Id) -> String {
-        chainId + txId
-    }
-
     private func createKey(
         from source: TransactionHistoryItemSource,
         address: AccountAddress,
@@ -60,23 +57,6 @@ final class TransactionLocalSubscriptionFactory {
         } else {
             return key
         }
-    }
-
-    func getProvider(
-        for txId: String,
-        chainId: ChainModel.Id
-    ) -> StreamableProvider<TransactionHistoryItem>? {
-        let key = createKey(from: txId, chainId: chainId)
-        return providerStore[key]?.target as? StreamableProvider<TransactionHistoryItem>
-    }
-
-    func storeProvider(
-        _ provider: StreamableProvider<TransactionHistoryItem>,
-        txId: String,
-        chainId: ChainModel.Id
-    ) {
-        let key = createKey(from: txId, chainId: chainId)
-        providerStore[key] = WeakWrapper(target: provider)
     }
 
     func getProvider(
@@ -131,26 +111,28 @@ final class TransactionLocalSubscriptionFactory {
 }
 
 extension TransactionLocalSubscriptionFactory: TransactionLocalSubscriptionFactoryProtocol {
-    func getTransactionsProviderById(
-        _ txId: String,
-        chainId: ChainModel.Id
-    ) -> StreamableProvider<TransactionHistoryItem> {
-        runStoreCleaner()
+    func createTransactionSubscription(
+        for txId: String,
+        chainId: ChainModel.Id,
+        handler: TransactionLocalSubscriptionHandler
+    ) -> TransactionLocalSubscription {
+        let filter = NSPredicate.filterTransactionsBy(transactionId: txId, chainId: chainId)
+        let repository: CoreDataRepository<TransactionHistoryItem, CDTransactionItem>
+            = storageFacade.createRepository(filter: filter)
 
-        if let provider = getProvider(for: txId, chainId: chainId) {
-            return provider
-        }
-
-        let provider = createTransactionsProvider(
-            for: NSPredicate.filterTransactionsBy(transactionId: txId),
-            entityFilter: { entity in
-                entity.chainId == chainId && entity.identifier == txId
-            }
+        let observable = CoreDataContextObservable(
+            service: repository.databaseService,
+            mapper: repository.dataMapper,
+            predicate: { filter.evaluate(with: $0) },
+            processingQueue: .main
         )
 
-        storeProvider(provider, txId: txId, chainId: chainId)
-
-        return provider
+        return TransactionLocalSubscription(
+            observable: observable,
+            snapshot: repository.fetchAllOperation(with: RepositoryFetchOptions()),
+            operationQueue: operationQueue,
+            handler: handler
+        )
     }
 
     func getUtilityAssetTransactionsProvider(

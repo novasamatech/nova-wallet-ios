@@ -5,6 +5,7 @@ public enum AnalyticsPropertyKey: String, CaseIterable {
     case assetListStyle = "asset_list_style"
     case durationBucket = "duration_bucket"
     case source
+    case side
     case method
     case lastStep = "last_step"
     case featureId = "feature_id"
@@ -21,9 +22,11 @@ public enum AnalyticsPropertyKey: String, CaseIterable {
     case assetOutCategory = "asset_out_category"
     case amountBucket = "amount_bucket"
     case slippageBucket = "slippage_bucket"
+    case routeKind = "route_kind"
     case isCrossChain = "is_cross_chain"
     case reason
     case stage
+    case status
     case stakingType = "staking_type"
     case voteDirection = "vote_direction"
     case convictionLevel = "conviction_level"

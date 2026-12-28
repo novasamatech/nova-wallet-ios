@@ -34,6 +34,7 @@ protocol SwapDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
         params: SwapModel,
         remoteValidatingClosure: @escaping SwapRemoteValidatingClosure,
         onQuoteUpdate: @escaping (AssetExchangeQuote) -> Void,
+        onInvalidQuote: @escaping (SwapModel.InvalidQuoteReason) -> Void,
         locale: Locale
     ) -> DataValidating
 
@@ -45,6 +46,7 @@ protocol SwapDataValidatorFactoryProtocol: BaseDataValidatingFactoryProtocol {
 
     func noPoolTradeLimitExceeded(
         params: SwapModel,
+        isValidationCurrent: @escaping () -> Bool,
         remoteValidatingClosure: @escaping SwapPoolTradeLimitValidatingClosure,
         poolTradeLimitAction: SwapPoolTradeLimitApplying?,
         locale: Locale
@@ -59,15 +61,18 @@ final class SwapDataValidatorFactory: SwapDataValidatorFactoryProtocol {
     let presentable: SwapErrorPresentable
     let balanceViewModelFactoryFacade: BalanceViewModelFactoryFacadeProtocol
     let percentFormatter: LocalizableResource<NumberFormatter>
+    let exchangerRateBand: ExchangerRateBand?
 
     init(
         presentable: SwapErrorPresentable,
         balanceViewModelFactoryFacade: BalanceViewModelFactoryFacadeProtocol,
-        percentFormatter: LocalizableResource<NumberFormatter>
+        percentFormatter: LocalizableResource<NumberFormatter>,
+        exchangerRateBand: ExchangerRateBand? = nil
     ) {
         self.presentable = presentable
         self.balanceViewModelFactoryFacade = balanceViewModelFactoryFacade
         self.percentFormatter = percentFormatter
+        self.exchangerRateBand = exchangerRateBand
     }
 
     // swiftlint:disable:next function_body_length cyclomatic_complexity
@@ -337,9 +342,11 @@ final class SwapDataValidatorFactory: SwapDataValidatorFactoryProtocol {
         params: SwapModel,
         remoteValidatingClosure: @escaping SwapRemoteValidatingClosure,
         onQuoteUpdate: @escaping (AssetExchangeQuote) -> Void,
+        onInvalidQuote: @escaping (SwapModel.InvalidQuoteReason) -> Void,
         locale: Locale
     ) -> DataValidating {
         var reason: SwapModel.InvalidQuoteReason?
+        let rateBand = exchangerRateBand
 
         return AsyncWarningConditionViolation(
             onWarning: { [weak self] delegate in
@@ -349,6 +356,14 @@ final class SwapDataValidatorFactory: SwapDataValidatorFactoryProtocol {
                     let viewModelFactory = self?.balanceViewModelFactoryFacade else {
                     return
                 }
+
+                if case let .rateChange(rateUpdate) = reason, params.isExchangerQuote, rateBand == nil {
+                    onQuoteUpdate(rateUpdate.newQuote)
+                    delegate.didCompleteAsyncHandling()
+                    return
+                }
+
+                onInvalidQuote(reason)
 
                 switch reason {
                 case let .rateChange(rateUpdate):
@@ -399,10 +414,12 @@ final class SwapDataValidatorFactory: SwapDataValidatorFactoryProtocol {
                         from: view,
                         locale: locale
                     )
+                case .routeChanged:
+                    break
                 }
             },
             preservesCondition: { preservationCallback in
-                params.asyncCheckQuoteValidity(remoteValidatingClosure) { result in
+                params.asyncCheckQuoteValidity(remoteValidatingClosure, rateBand: rateBand) { result in
                     let preserves = result == nil
                     reason = result
 

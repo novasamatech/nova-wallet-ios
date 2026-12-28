@@ -6,6 +6,7 @@ typealias SwapPoolTradeLimitValidatingClosure =
 extension SwapDataValidatorFactory {
     func noPoolTradeLimitExceeded(
         params: SwapModel,
+        isValidationCurrent: @escaping () -> Bool,
         remoteValidatingClosure: @escaping SwapPoolTradeLimitValidatingClosure,
         poolTradeLimitAction: SwapPoolTradeLimitApplying?,
         locale: Locale
@@ -15,6 +16,10 @@ extension SwapDataValidatorFactory {
 
         let poolTradeLimitValidation = AsyncWarningConditionViolation(
             onWarning: { [weak self] delegate in
+                guard isValidationCurrent() else {
+                    return
+                }
+
                 self?.presentPoolTradeLimitCheck(
                     failedCheck,
                     params: params,

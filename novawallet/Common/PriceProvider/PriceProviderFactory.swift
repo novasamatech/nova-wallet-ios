@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Operation_iOS
 
 protocol PriceProviderFactoryProtocol {
@@ -17,7 +17,12 @@ protocol PriceProviderFactoryProtocol {
     ) -> AnySingleValueProvider<PriceHistory>
 }
 
-class PriceProviderFactory {
+protocol PriceRefreshProviding {
+    func refreshPricesIfStale(for currency: Currency)
+    func updateDemand(_ ids: Set<AssetModel.PriceId>, for currency: Currency, owner: AnyObject)
+}
+
+class PriceProviderFactory: PriceRefreshProviding {
     static let shared = PriceProviderFactory(
         chainRegistry: ChainRegistryFacade.sharedRegistry,
         storageFacade: SubstrateDataStorageFacade.shared,
@@ -26,7 +31,7 @@ class PriceProviderFactory {
     )
 
     private var providers: [String: WeakWrapper] = [:]
-    private var sources: [String: AnyStreamableSource<PriceData>] = [:]
+    private var sources: [String: CoingeckoStreamableSource] = [:]
 
     let storageFacade: StorageFacadeProtocol
     let operationQueue: OperationQueue
@@ -44,6 +49,14 @@ class PriceProviderFactory {
         self.operationQueue = operationQueue
         self.logger = logger
         priceProvider = PriceIdProvider(chainRegistry: chainRegistry)
+    }
+
+    func refreshPricesIfStale(for currency: Currency) {
+        sources[currency.coingeckoId]?.refreshIfStale()
+    }
+
+    func updateDemand(_ ids: Set<AssetModel.PriceId>, for currency: Currency, owner: AnyObject) {
+        sources[currency.coingeckoId]?.updateDemand(ids, owner: owner)
     }
 
     private func clearIfNeeded() {
@@ -68,7 +81,7 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
             return provider
         }
 
-        let source: AnyStreamableSource<PriceData> = self.source(for: currency)
+        let source = self.source(for: currency)
 
         let mapper = PriceDataMapper()
         let filter = NSPredicate.price(for: priceId, currencyId: currency.id)
@@ -94,12 +107,13 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
         }
 
         let provider = StreamableProvider<PriceData>(
-            source: source,
+            source: AnyStreamableSource(source),
             repository: AnyDataProviderRepository(repository),
             observable: AnyDataProviderRepositoryObservable(observable),
             operationManager: OperationManager(operationQueue: operationQueue)
         )
 
+        source.track(provider: provider)
         providers[identifier] = WeakWrapper(target: provider)
 
         return provider
@@ -115,7 +129,7 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
             return provider
         }
 
-        let source: AnyStreamableSource<PriceData> = self.source(for: currency)
+        let source = self.source(for: currency)
 
         let mapper = PriceDataMapper()
         let filter = NSPredicate.prices(for: currency.id)
@@ -139,12 +153,13 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
         }
 
         let provider = StreamableProvider<PriceData>(
-            source: source,
+            source: AnyStreamableSource(source),
             repository: AnyDataProviderRepository(repository),
             observable: AnyDataProviderRepositoryObservable(observable),
             operationManager: OperationManager(operationQueue: operationQueue)
         )
 
+        source.track(provider: provider)
         providers[cacheKey] = WeakWrapper(target: provider)
 
         return provider
@@ -185,7 +200,7 @@ extension PriceProviderFactory: PriceProviderFactoryProtocol {
 }
 
 private extension PriceProviderFactory {
-    func source(for currency: Currency) -> AnyStreamableSource<PriceData> {
+    func source(for currency: Currency) -> CoingeckoStreamableSource {
         let cacheKey = currency.coingeckoId
         guard let cached = sources[cacheKey] else {
             let mapper = PriceDataMapper()
@@ -195,13 +210,15 @@ private extension PriceProviderFactory {
                 sortDescriptors: [],
                 mapper: AnyCoreDataMapper(mapper)
             )
-            let coingecko = CoingeckoStreamableSource(
+            let source = CoingeckoStreamableSource(
                 priceIdsObservable: priceProvider.priceIdsObservable,
                 currency: currency,
                 repository: AnyDataProviderRepository(repository),
-                operationQueue: operationQueue
+                operationQueue: operationQueue,
+                logger: logger,
+                currencyManager: CurrencyManager.shared,
+                isApplicationActive: UIApplication.shared.applicationState == .active
             )
-            let source = AnyStreamableSource(coingecko)
             sources[cacheKey] = source
             return source
         }

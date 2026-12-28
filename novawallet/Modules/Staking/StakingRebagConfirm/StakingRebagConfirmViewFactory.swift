@@ -72,6 +72,7 @@ struct StakingRebagConfirmViewFactory {
         let tokenFormatter = assetBalanceFormatterFactory.createTokenFormatter(for: assetDisplayInfo)
 
         let dataValidatingFactory = StakingDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = StakingRebagConfirmPresenter(
             chainAsset: chainAsset,

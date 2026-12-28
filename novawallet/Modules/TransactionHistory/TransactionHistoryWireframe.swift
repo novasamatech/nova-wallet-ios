@@ -66,26 +66,6 @@ extension TransactionHistoryWireframe: TransactionHistoryWireframeProtocol {
         presentInNavigation(operationDetailsView.controller, from: view)
     }
 
-    func showAssetDetails(
-        from view: TransactionHistoryViewProtocol?,
-        chainAsset: ChainAsset
-    ) {
-        guard let assetDetailsView = AssetDetailsContainerViewFactory.createView(
-            chainAsset: chainAsset,
-            operationState: operationState
-        ),
-            let navigationController = view?.controller.navigationController
-        else {
-            return
-        }
-
-        var viewControllers = navigationController.viewControllers
-        let index = viewControllers.count - 1
-        viewControllers[index] = assetDetailsView.controller
-
-        navigationController.setViewControllers(viewControllers, animated: true)
-    }
-
     func closeTopModal(from view: TransactionHistoryViewProtocol) {
         view.controller.topModalViewController.dismiss(animated: true)
     }

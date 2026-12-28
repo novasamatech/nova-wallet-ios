@@ -54,7 +54,6 @@ enum StakingMainViewFactory {
             stakingOption: stakingOption,
             childPresenterFactory: childPresenterFactory,
             viewModelFactory: StakingMainViewModelFactory(),
-            ahmViewModelFactory: AHMInfoViewModelFactory(),
             announcementViewModelFactory: AnnouncementViewModelFactory(),
             localizationManager: localizationManager,
             logger: Logger.shared
@@ -79,10 +78,7 @@ enum StakingMainViewFactory {
         let facade = UserDataStorageFacade.shared
         let stakingRewardsFilterRepository = AnyDataProviderRepository(facade.createRepository(mapper: mapper))
 
-        let ahmInfoFactory = AHMFullInfoFactory(filterSetKeypath: \.ahmStakingAlertClosedChains)
-
         return .init(
-            ahmInfoFactory: ahmInfoFactory,
             announcementsRepository: AnnouncementsRepository.shared,
             settingsManager: settings,
             stakingOption: stakingOption,

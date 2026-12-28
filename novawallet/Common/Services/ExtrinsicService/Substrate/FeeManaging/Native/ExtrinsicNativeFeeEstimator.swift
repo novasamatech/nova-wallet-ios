@@ -178,10 +178,8 @@ extension ExtrinsicNativeFeeEstimator: ExtrinsicFeeEstimating {
             let dispatchInfoList = try feeOperation.extractNoCancellableResultData()
             let senderResolution = try extrinsicCreatingResultClosure().sender
 
-            let payer = ExtrinsicFeePayer(senderResolution: senderResolution)
-
             let items = try dispatchInfoList.map { dispatchInfo in
-                guard let fee = ExtrinsicFee(dispatchInfo: dispatchInfo, payer: payer) else {
+                guard let fee = ExtrinsicFee(dispatchInfo: dispatchInfo, sender: senderResolution) else {
                     throw ExtrinsicFeeEstimatingError.brokenFee
                 }
 

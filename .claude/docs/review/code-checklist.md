@@ -24,6 +24,14 @@ give a concrete fix.
 
 **Ref:** architecture/transactions.md
 
+## Analytics
+
+- [ ] [Seam observers](../code/analytics.md) use the declaring protocol and correct call phase.
+- [ ] Validation IDs, retries and abandonment preserve their original triggers.
+- [ ] Event order, payloads and object lifetimes were checked against the baseline.
+- [ ] For user-facing changes, [verify triggers and silent cases](../code/analytics.md#migrate-and-verify)
+      and report analytics separately, including privacy and optional field handling.
+
 ## Concurrency
 
 - [ ] No `async`/`await`, actors, `AsyncStream`, or new Combine usage

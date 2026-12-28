@@ -7,7 +7,6 @@ import Foundation_iOS
 final class StakingMainInteractor: AnyProviderAutoCleaning {
     weak var presenter: StakingMainInteractorOutputProtocol?
 
-    let ahmInfoFactory: AHMFullInfoFactoryProtocol
     let announcementsRepository: AnnouncementsRepositoryProtocol
     let settingsManager: SettingsManagerProtocol
     let selectedWalletSettings: SelectedWalletSettings
@@ -22,7 +21,6 @@ final class StakingMainInteractor: AnyProviderAutoCleaning {
     private var stakingRewardFiltersPeriod: StakingRewardFiltersPeriod?
 
     init(
-        ahmInfoFactory: AHMFullInfoFactoryProtocol,
         announcementsRepository: AnnouncementsRepositoryProtocol,
         settingsManager: SettingsManagerProtocol,
         stakingOption: Multistaking.ChainAssetOption,
@@ -32,7 +30,6 @@ final class StakingMainInteractor: AnyProviderAutoCleaning {
         operationQueue: OperationQueue,
         logger: LoggerProtocol
     ) {
-        self.ahmInfoFactory = ahmInfoFactory
         self.announcementsRepository = announcementsRepository
         self.settingsManager = settingsManager
         self.stakingOption = stakingOption
@@ -74,39 +71,6 @@ final class StakingMainInteractor: AnyProviderAutoCleaning {
         operationQueue.addOperation(fetchFilterOperation)
     }
 
-    func ahmDestinationChainMatchIfExists(info: AHMFullInfo?) -> Bool {
-        guard let info else { return true }
-
-        return info.destinationChain.chainId == chainAsset.chain.chainId
-    }
-
-    func provideAHMInfo() {
-        guard let parentChainId = chainAsset.chain.parentId else {
-            return
-        }
-
-        let fetchWrapper = ahmInfoFactory.fetch(by: parentChainId)
-
-        execute(
-            wrapper: fetchWrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            guard let self else { return }
-
-            switch result {
-            case let .success(info):
-                guard ahmDestinationChainMatchIfExists(info: info) else {
-                    return
-                }
-
-                presenter?.didReceiveAHMInfo(info)
-            case let .failure(error):
-                logger.error("Failed on fetch AHM info: \(error)")
-            }
-        }
-    }
-
     func provideAnnouncement() {
         let fetchWrapper = announcementsRepository.fetchAnnouncementsWrapper(for: .staking)
 
@@ -131,7 +95,6 @@ extension StakingMainInteractor: StakingMainInteractorInputProtocol {
     func setup() {
         presenter?.didReceiveExpansion(settingsManager.stakingNetworkExpansion)
 
-        provideAHMInfo()
         provideAnnouncement()
         provideStakingRewardsFilter()
 
@@ -170,15 +133,6 @@ extension StakingMainInteractor: StakingMainInteractorInputProtocol {
         }
 
         operationQueue.addOperation(saveOperation)
-    }
-
-    func closeAHMAlert() {
-        guard let parentChainId = chainAsset.chain.parentId else {
-            return
-        }
-
-        settingsManager.ahmStakingAlertClosedChains.add(parentChainId)
-        provideAHMInfo()
     }
 }
 

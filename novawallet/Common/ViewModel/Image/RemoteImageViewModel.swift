@@ -44,9 +44,11 @@ extension RemoteImageViewModel: ImageViewModelProtocol {
             options.append(.transition(.fade(0.25)))
         }
 
+        let image = ConfigMirrorImageSource(url: url)
+
         imageView.kf.setImage(
-            with: url,
-            options: options
+            with: image.source,
+            options: options + image.options
         ) { [weak self] result in
             guard let self else {
                 return

@@ -5,12 +5,25 @@ import SubstrateSdk
 
 final class ExtrinsicOperationFactoryStub: ExtrinsicOperationFactoryProtocol {
     var connection: JSONRPCEngine { MockConnection() }
+    private let builder: ExtrinsicBuilderProtocol?
+
+    init(builder: ExtrinsicBuilderProtocol? = nil) {
+        self.builder = builder
+    }
 
     func buildExtrinsic(
-        _: @escaping ExtrinsicBuilderClosure,
+        _ closure: @escaping ExtrinsicBuilderClosure,
         signer _: SigningWrapperProtocol,
         payingFeeIn _: ChainAssetId?
     ) -> CompoundOperationWrapper<ExtrinsicBuiltModel> {
+        if let builder {
+            do {
+                _ = try closure(builder)
+            } catch {
+                return .createWithError(error)
+            }
+        }
+
         let extrinsic = Data(repeating: 7, count: 32).toHex(includePrefix: true)
 
         let chainAccount = AccountGenerator.generateSubstrateChainAccountResponse(

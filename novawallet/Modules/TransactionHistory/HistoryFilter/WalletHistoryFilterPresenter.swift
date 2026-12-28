@@ -1,4 +1,5 @@
 import Foundation
+import Foundation_iOS
 
 final class WalletHistoryFilterPresenter {
     weak var view: WalletHistoryFilterViewProtocol?
@@ -18,8 +19,12 @@ final class WalletHistoryFilterPresenter {
             WalletHistoryFilterItemViewModel(title: row.title, isOn: currentFilter.contains(row.filter))
         }
 
+        let title = LocalizableResource { locale in
+            R.string(preferredLanguages: locale.rLanguages).localizable.walletFiltersHeader()
+        }
+
         return WalletHistoryFilterViewModel(
-            items: items,
+            sections: [.init(title: title, items: items)],
             canApply: currentFilter != initialFilter,
             canReset: currentFilter != .all
         )
@@ -31,8 +36,8 @@ extension WalletHistoryFilterPresenter: WalletHistoryFilterPresenterProtocol {
         view?.didReceive(viewModel: createViewModel())
     }
 
-    func toggleFilterItem(at index: Int) {
-        guard let filter = WalletHistoryFilterRow(rawValue: index)?.filter else {
+    func toggleFilterItem(at indexPath: IndexPath) {
+        guard let filter = WalletHistoryFilterRow(rawValue: indexPath.row)?.filter else {
             return
         }
 

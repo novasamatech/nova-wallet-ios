@@ -265,7 +265,6 @@ final class OperationDetailsViewModelFactory {
         let walletViewModel = try? walletViewModelFactory.createViewModel(from: model.wallet)
 
         return OperationSwapViewModel(
-            direction: model.direction,
             assetIn: assetInViewModel,
             assetOut: assetOutViewModel,
             rate: rateViewModel,

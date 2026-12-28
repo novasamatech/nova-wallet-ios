@@ -92,27 +92,12 @@ enum WalletConnectSignModelFactory {
     private static func createEthereumTransaction(for params: AnyCodable, method: WalletConnectMethod) throws -> JSON {
         let json = try params.get(JSON.self)
 
-        guard
-            let wcTransaction = try? json.arrayValue?.first?.map(
-                to: WalletConnectEthereumTransaction.self
-            ) else {
-            throw WalletConnectSignModelFactoryError.invalidParams(
-                params: json,
-                method: method
-            )
+        guard let array = json.arrayValue, array.count == 1, let transaction = array.first,
+              transaction.dictValue != nil else {
+            throw WalletConnectSignModelFactoryError.invalidParams(params: json, method: method)
         }
 
-        let transaction = EthereumTransaction(
-            from: wcTransaction.from,
-            to: wcTransaction.to,
-            gas: wcTransaction.gasLimit?.toHexWithPrefix(),
-            gasPrice: wcTransaction.gasPrice?.toHexWithPrefix(),
-            value: wcTransaction.value?.toHexWithPrefix(),
-            data: wcTransaction.data,
-            nonce: wcTransaction.nonce?.toHexWithPrefix()
-        )
-
-        return try transaction.toScaleCompatibleJSON()
+        return transaction
     }
 
     private static func parseAndValidateEthereumParams(

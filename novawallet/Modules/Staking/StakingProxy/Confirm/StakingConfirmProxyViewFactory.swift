@@ -31,6 +31,7 @@ struct StakingConfirmProxyViewFactory {
                 priceAssetInfoFactory: priceAssetInfoFactory
             )
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = StakingConfirmProxyPresenter(
             chainAsset: chainAsset,

@@ -33,6 +33,10 @@ final class SwapFeeDetailsPresenter {
 
 extension SwapFeeDetailsPresenter: SwapFeeDetailsPresenterProtocol {
     func setup() {
+        viewModelFactory.priceStore.observePrices(for: self) { [weak self] in
+            self?.provideViewModel()
+        }
+
         provideViewModel()
     }
 }

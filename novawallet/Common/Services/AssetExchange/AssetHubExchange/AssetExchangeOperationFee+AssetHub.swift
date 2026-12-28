@@ -1,11 +1,11 @@
 import Foundation
 
 extension AssetExchangeOperationFee {
-    init(extrinsicFee: ExtrinsicFeeProtocol, args: AssetExchangeAtomicOperationArgs) {
+    init(extrinsicFee: ExtrinsicFeeProtocol, feeAsset: ChainAssetId) {
         submissionFee = .init(
             amountWithAsset: .init(
                 amount: extrinsicFee.amount,
-                asset: args.feeAsset
+                asset: feeAsset
             ),
             payer: extrinsicFee.payer,
             weight: extrinsicFee.weight

@@ -29,7 +29,10 @@ final class AnalyticsSessionTrackerTests: XCTestCase {
         let tracker = makeTracker(recorder: recorder, now: { now })
 
         tracker.startSession()
-        now = now.addingTimeInterval(42)
+        now = now.addingTimeInterval(35)
+        let foreground = Notification(name: .init("foreground"))
+        tracker.didReceiveWillEnterForeground(notification: foreground)
+        now = now.addingTimeInterval(7)
         tracker.didReceiveDidEnterBackground(notification: .init(name: .init("test")))
 
         XCTAssertEqual(recorder.eventNames, ["session_started", "session_ended"])
@@ -38,5 +41,8 @@ final class AnalyticsSessionTrackerTests: XCTestCase {
             recorder.events.last?.properties[.durationBucket],
             .enumerated(DurationBucket.from30sTo60s.rawValue)
         )
+
+        tracker.didReceiveWillEnterForeground(notification: foreground)
+        XCTAssertEqual(recorder.eventNames, ["session_started", "session_ended", "session_started"])
     }
 }

@@ -1,5 +1,7 @@
 import Foundation
+import NovaModuleSeam
 
+@ModuleSeam(refining: AlertPresentable.self, CommonRetryable.self, ErrorPresentable.self)
 protocol SubtensorErrorPresentable: SwapErrorPresentable {
     func presentPreflightNotReceived(
         _ view: ControllerBackedProtocol,

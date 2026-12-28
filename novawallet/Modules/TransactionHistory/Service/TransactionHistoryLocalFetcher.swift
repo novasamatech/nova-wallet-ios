@@ -5,6 +5,7 @@ final class TransactionHistoryLocalFetcher {
     let provider: StreamableProvider<TransactionHistoryItem>
 
     weak var delegate: TransactionHistoryFetcherDelegate?
+    private(set) var isFetching = false
 
     init(provider: StreamableProvider<TransactionHistoryItem>) {
         self.provider = provider
@@ -16,11 +17,8 @@ extension TransactionHistoryLocalFetcher: TransactionHistoryFetching {
         true
     }
 
-    var isFetching: Bool {
-        false
-    }
-
     func start() {
+        isFetching = true
         provider.removeObserver(self)
 
         let updateClosure: ([DataProviderChange<TransactionHistoryItem>]) -> Void = { [weak self] changes in
@@ -29,6 +27,11 @@ extension TransactionHistoryLocalFetcher: TransactionHistoryFetching {
             }
 
             strongSelf.delegate?.didReceiveHistoryChanges(strongSelf, changes: changes)
+
+            if strongSelf.isFetching {
+                strongSelf.isFetching = false
+                strongSelf.delegate?.didUpdateFetchingState()
+            }
         }
 
         let failureClosure: (Error) -> Void = { [weak self] error in
@@ -36,6 +39,7 @@ extension TransactionHistoryLocalFetcher: TransactionHistoryFetching {
                 return
             }
 
+            strongSelf.isFetching = false
             strongSelf.delegate?.didReceiveHistoryError(strongSelf, error: .remoteFetchFailed(error))
         }
 

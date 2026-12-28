@@ -3,7 +3,7 @@ import Keystore_iOS
 import Operation_iOS
 
 struct AssetExchangeGraphProvidingParams {
-    let wallet: MetaAccountModel
+    private(set) var wallet: MetaAccountModel
     let substrateStorageFacade: StorageFacadeProtocol
     let userDataStorageFacade: StorageFacadeProtocol
     let chainRegistry: ChainRegistryProtocol
@@ -40,5 +40,14 @@ struct AssetExchangeGraphProvidingParams {
         )
 
         self.logger = logger
+    }
+
+    mutating func updateWalletIfNeeded(_ newWallet: MetaAccountModel) -> Bool {
+        guard wallet.replacingName(with: newWallet.name) != newWallet else {
+            return false
+        }
+
+        wallet = newWallet
+        return true
     }
 }

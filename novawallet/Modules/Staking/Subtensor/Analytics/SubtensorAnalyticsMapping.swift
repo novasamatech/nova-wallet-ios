@@ -25,7 +25,7 @@ extension OperationCheckCommonResult {
             walletType == .multisig ? .multisigUnsupported : .proxy
         case .noSigning:
             .watchOnly
-        case .noCardSupport, .noSellSupport, .noGiftSupport, .noRampActions, .available:
+        case .noSellSupport, .noGiftSupport, .noRampActions, .available:
             nil
         }
     }
@@ -38,26 +38,5 @@ extension SubtensorStakeTarget {
 
     var analyticsNetuid: AnalyticsContentValue? {
         .netuid(netuid)
-    }
-}
-
-extension SubtensorAmountPolicy {
-    static func analyticsKind(for input: SubtensorSellPlanInput?) -> StakingValidationKind? {
-        guard let input else {
-            return .insufficientBalance
-        }
-
-        switch sellPlan(for: input) {
-        case .sellAll, .partial:
-            return nil
-        case .exceedsAvailable:
-            return .insufficientBalance
-        case .belowMinimumOut:
-            return .minStake
-        case .remainderWouldBeSwept:
-            return .dustRemainder
-        case .remainderWouldBeErased:
-            return .holdLocked
-        }
     }
 }

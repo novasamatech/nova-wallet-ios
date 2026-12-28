@@ -4,6 +4,7 @@ protocol CrowdloanDataValidatingFactoryProtocol: BaseDataValidatingFactoryProtoc
 
 final class CrowdloanDataValidatingFactory: CrowdloanDataValidatingFactoryProtocol {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
     let presentable: CrowdloanErrorPresentable
 
     var basePresentable: BaseErrorPresentable { presentable }

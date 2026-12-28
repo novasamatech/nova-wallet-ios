@@ -1,9 +1,16 @@
 import UIKit
 import Keystore_iOS
 
-@UIApplicationMain
+@main
 class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
+
+    private(set) lazy var sceneActions = SceneActionQueue(
+        securityLayer: SecurityLayerService.shared,
+        pushes: PushNotificationHandlingService.shared
+    ) { [weak self] url in
+        _ = self?.urlHandlingFacade.handle(url: url)
+    }
 
     var settings: SettingsManagerProtocol { SettingsManager.shared }
 
@@ -15,23 +22,30 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         guard !EnviromentVariables.isUnitTesting else { return true }
 
-        let rootWindow = NovaWindow()
-        window = rootWindow
-
-        // the requirement is to set the delegate before living didFinishLaunching
         setupPushNotificationsDelegate()
 
+        return true
+    }
+
+    func connectWindow(to scene: UIWindowScene) -> UIWindow {
+        if let window {
+            window.windowScene = scene
+            window.makeKeyAndVisible()
+            return window
+        }
+
+        let rootWindow = NovaWindow(windowScene: scene)
+        window = rootWindow
         let presenter = RootPresenterFactory.createPresenter(with: rootWindow)
         presenter.loadOnLaunch()
 
         rootWindow.makeKeyAndVisible()
 
-        // setup the facade after dependencies are proper initialized by Root module
         setupUrlHandling()
 
         markAppFirstTimeLaunchIfNeeded()
 
-        return true
+        return rootWindow
     }
 
     func setupPushNotificationsDelegate() {
@@ -49,14 +63,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         settings.isAppFirstLaunch = false
     }
 
-    func application(
-        _: UIApplication,
-        open url: URL,
-        options _: [UIApplication.OpenURLOptionsKey: Any] = [:]
-    ) -> Bool {
-        urlHandlingFacade.handle(url: url)
-    }
-
     func application(_: UIApplication, supportedInterfaceOrientationsFor _: UIWindow?) -> UIInterfaceOrientationMask {
         DeviceOrientationManager.shared.enabledOrientations
     }
@@ -69,21 +75,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Logger.shared.error("Failed to register push notifications: \(error)")
-    }
-
-    func application(
-        _: UIApplication,
-        continue userActivity: NSUserActivity,
-        restorationHandler _: @escaping ([any UIUserActivityRestoring]?) -> Void
-    ) -> Bool {
-        guard
-            userActivity.activityType == NSUserActivityTypeBrowsingWeb,
-            let url = userActivity.webpageURL
-        else {
-            return false
-        }
-
-        return urlHandlingFacade.handle(url: url)
     }
 }
 
@@ -101,9 +92,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let userInfo = response.notification.request.content.userInfo
-        PushNotificationHandlingService.shared.handle(userInfo: userInfo) { _ in
-            completionHandler()
+        DispatchQueue.main.async {
+            self.sceneActions.receive(response, completion: completionHandler)
         }
     }
 }

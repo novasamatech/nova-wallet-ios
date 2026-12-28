@@ -98,6 +98,7 @@ protocol AccountCreateViewFactoryProtocol: AnyObject {
     static func createViewForReplaceChainAccount(
         metaAccountModel: MetaAccountModel,
         chainModelId: ChainModel.Id,
-        isEthereumBased: Bool
+        isEthereumBased: Bool,
+        completion: (() -> Void)?
     ) -> AccountCreateViewProtocol?
 }

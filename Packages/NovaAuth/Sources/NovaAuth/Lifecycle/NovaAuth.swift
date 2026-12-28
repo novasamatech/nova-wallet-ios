@@ -1,7 +1,7 @@
 import Foundation
 import Operation_iOS
 
-public final class NovaAuth: NovaAuthClientProtocol {
+public final class NovaAuth: NovaAuthClientProtocol, NovaAuthSocketClientProtocol {
     let dependencies: NovaAuthDependencies
     let bootstrap: NovaAuthBootstrapOperationFactory
     let gate = NSLock()
@@ -23,7 +23,7 @@ public final class NovaAuth: NovaAuthClientProtocol {
             identityStore: NovaAuthSettingsIdentityStore(settingsManager: configuration.settingsManager),
             tokenStore: NovaAuthKeychainTokenStore(service: configuration.keychainService),
             clock: clock, random: NovaAuthSystemRandom(),
-            http: http,
+            http: http, socket: NovaAuthSocketTransport(),
             ownerQueue: configuration.ownerQueue, bootstrapQueue: configuration.bootstrapQueue,
             requestQueue: configuration.requestQueue, appIdentity: configuration.appIdentity,
             logger: configuration.logger
@@ -82,6 +82,11 @@ public final class NovaAuth: NovaAuthClientProtocol {
         beforeSend: @escaping () throws -> Void
     ) -> CompoundOperationWrapper<NovaAuthResponse> {
         NovaAuthAuthorizedOperationFactory(owner: self).createWrapper(request: request, beforeSend: beforeSend)
+    }
+
+    public func createSocketWrapper(for request: NovaAuthRequest) -> CompoundOperationWrapper<NovaAuthSocketOpening> {
+        guard request.method == .get else { return .createWithError(NovaAuthError.invalidRequest) }
+        return NovaAuthAuthorizedOperationFactory(owner: self).createSocketWrapper(request: request)
     }
 
     func validate(context: NovaAuthContext) throws {

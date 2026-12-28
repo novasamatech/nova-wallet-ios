@@ -96,34 +96,14 @@ extension AssetDetailsWireframe: AssetDetailsWireframeProtocol {
 
     func showSwaps(
         from view: AssetDetailsViewProtocol?,
-        chainAsset: ChainAsset
+        initState: SwapSetupInitState
     ) {
         presentSwapFlow(
             from: view,
             state: swapState,
-            initState: SwapSetupInitState(payChainAsset: chainAsset),
+            initState: initState,
             source: .assetDetails
         )
-    }
-
-    func showAssetDetails(
-        from view: AssetDetailsViewProtocol?,
-        chainAsset: ChainAsset
-    ) {
-        guard let assetDetailsView = AssetDetailsContainerViewFactory.createView(
-            chainAsset: chainAsset,
-            operationState: operationState
-        ),
-            let navigationController = view?.controller.navigationController
-        else {
-            return
-        }
-
-        var viewControllers = navigationController.viewControllers
-        let index = viewControllers.count - 1
-        viewControllers[index] = assetDetailsView.controller
-
-        navigationController.setViewControllers(viewControllers, animated: true)
     }
 
     func presentSuccessAlert(

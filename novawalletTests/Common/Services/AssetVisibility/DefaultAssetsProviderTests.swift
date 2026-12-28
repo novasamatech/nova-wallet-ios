@@ -5,6 +5,9 @@ import Operation_iOS
 import XCTest
 
 final class DefaultAssetsProviderTests: XCTestCase {
+    private typealias File = (data: Data, remote: DefaultAssetsRemote)
+    private typealias Decode = (Data) throws -> File
+
     private let url = URL(string: "https://example.com/default-assets.json")!
 
     func testPersistedConfigurationIsAvailableBeforeRemoteFetch() throws {
@@ -62,7 +65,8 @@ final class DefaultAssetsProviderTests: XCTestCase {
     func testFailedRemoteWithoutCacheFallsBackToAllVisible() throws {
         let factory = MockDataOperationFactoryProtocol()
         stub(factory) {
-            $0.fetchData(from: url).thenReturn(BaseOperation.createWithError(CommonError.dataCorruption))
+            $0.createFetchWrapper(from: url, transform: any(Decode.self))
+                .thenReturn(CompoundOperationWrapper.createWithError(CommonError.dataCorruption))
         }
         let provider = DefaultAssetsProvider(
             url: url,
@@ -97,7 +101,8 @@ final class DefaultAssetsProviderTests: XCTestCase {
         _ = try fetchList(from: firstProvider)
         let factory = MockDataOperationFactoryProtocol()
         stub(factory) {
-            $0.fetchData(from: url).thenReturn(BaseOperation.createWithError(CommonError.dataCorruption))
+            $0.createFetchWrapper(from: url, transform: any(Decode.self))
+                .thenReturn(CompoundOperationWrapper.createWithError(CommonError.dataCorruption))
         }
         let provider = DefaultAssetsProvider(
             url: url,
@@ -112,6 +117,41 @@ final class DefaultAssetsProviderTests: XCTestCase {
         let nextProvider = makeProvider(data: Data(), chains: [chain], settings: settings)
         XCTAssertEqual(nextProvider.cachedDefaultAssets?.ids, [id])
         XCTAssertEqual(try fetchList(from: nextProvider).ids, [id])
+    }
+
+    func testUnsupportedMirrorVersionFallsBackAndPersistsOnlyOriginalBytes() throws {
+        let original = ApplicationConfig.shared.defaultAssetsURL
+        let mirror = try XCTUnwrap(ConfigMirrorURLResolver.shared.mirrorURL(for: original))
+        let chain = ChainModelGenerator.generateChain(generatingAssets: 1, addressPrefix: 0)
+        let id = try XCTUnwrap(chain.utilityChainAssetId())
+        let valid = makeData(version: 1, ids: [id])
+        let settings = InMemorySettingsManager()
+        let provider = DefaultAssetsProvider(
+            url: original,
+            dataOperationFactory: DataOperationFactory(),
+            chainRegistry: MockChainRegistryProtocol().applyDefault(for: [chain]),
+            settingsManager: settings,
+            logger: Logger.shared
+        )
+
+        let session = URLSession(configuration: ConfigMirrorStubURLProtocol.configuration)
+        defer {
+            session.invalidateAndCancel()
+            ConfigMirrorStubURLProtocol.stub([:])
+        }
+
+        ConfigMirrorStubURLProtocol.stub([
+            mirror: .response(200, makeData(version: 2, ids: [id])),
+            original: .response(200, valid)
+        ])
+        let wrapper = provider.createRefreshDefaultAssetsWrapper()
+        for operation in wrapper.dependencies {
+            try XCTUnwrap(operation as? NetworkOperation<File>).networkSession = session
+        }
+
+        XCTAssertEqual(try execute(wrapper).ids, [id])
+        XCTAssertEqual(ConfigMirrorStubURLProtocol.requests.compactMap(\.url), [mirror, original])
+        XCTAssertEqual(settings.defaultAssetsConfiguration, valid)
     }
 
     func testUnsupportedVersionFallsBackToAllVisible() throws {
@@ -194,7 +234,9 @@ private extension DefaultAssetsProviderTests {
         let chainRegistry = MockChainRegistryProtocol().applyDefault(for: chains)
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: url).thenReturn(BaseOperation.createWithResult(data))
+            stub.createFetchWrapper(from: url, transform: any(Decode.self)).then { _, decode in
+                CompoundOperationWrapper(targetOperation: ClosureOperation { try decode(data) })
+            }
         }
 
         return DefaultAssetsProvider(

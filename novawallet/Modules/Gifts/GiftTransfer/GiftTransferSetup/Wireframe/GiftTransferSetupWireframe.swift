@@ -21,12 +21,14 @@ extension GiftTransferSetupWireframe: GiftTransferSetupWireframeProtocol {
     func showConfirmation(
         from view: (any GiftTransferSetupViewProtocol)?,
         chainAsset: ChainAsset,
-        sendingAmount: OnChainTransferAmount<Decimal>
+        sendingAmount: OnChainTransferAmount<Decimal>,
+        refreshAfterReserveFailure: @escaping () -> Void
     ) {
         guard let confirmView = GiftTransferConfirmViewFactory.createView(
             from: chainAsset,
             amount: sendingAmount,
-            transferCompletion: transferCompletion
+            transferCompletion: transferCompletion,
+            refreshAfterReserveFailure: refreshAfterReserveFailure
         ) else { return }
 
         view?.controller.navigationController?.pushViewController(

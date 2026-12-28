@@ -64,17 +64,6 @@ extension SubtensorConfirmPresenter {
 
         requestShieldQuote(for: operation)
     }
-
-    func keepPriceMoveAcknowledgement() {
-        if waitsForShieldQuote {
-            analytics.holdPriceMoveAcknowledgement()
-        }
-    }
-
-    func refreshFeeKeepingAcknowledgement() {
-        keepPriceMoveAcknowledgement()
-        refreshFeeAtTap()
-    }
 }
 
 private extension SubtensorConfirmPresenter {

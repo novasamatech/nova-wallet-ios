@@ -12,6 +12,8 @@ protocol StakingBaseDataValidatingFactoryProtocol: BaseDataValidatingFactoryProt
 
 class StakingBaseDataValidatingFactory: StakingBaseDataValidatingFactoryProtocol {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
+    var currentFeeOrigin: (() -> AccountId?)?
     var basePresentable: BaseErrorPresentable { presentable }
     private let presentable: StakingBaseErrorPresentable
     let balanceFactory: BalanceViewModelFactoryProtocol?

@@ -59,6 +59,7 @@ final class ChainRegistry {
     let logger: LoggerProtocol?
 
     private(set) var runtimeVersionSubscriptions: [ChainModel.Id: RuntimeSubscriptionInfo] = [:]
+    private var pendingProxyChains: Set<ChainModel.Id> = []
     private var availableChains: [ChainModel.Id: ChainModel] = [:]
 
     private var chainsChangesObservers: [ChainsObserver] = []
@@ -84,7 +85,29 @@ final class ChainRegistry {
         self.specVersionSubscriptionFactory = specVersionSubscriptionFactory
         self.logger = logger
 
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(retryPendingProxyChains(_:)),
+            name: .proxyConnectionsDidUpdate,
+            object: connectionPool
+        )
         subscribeToChains()
+    }
+
+    @objc private func retryPendingProxyChains(_: Notification) {
+        mutex.lock()
+        defer { mutex.unlock() }
+
+        for chainId in pendingProxyChains {
+            guard let chain = availableChains[chainId], chain.syncMode.enabled() else { continue }
+
+            do {
+                try updateSyncMode(for: chain)
+                chainsChangesObservers.forEach { $0.updateClosure([.update(newItem: chain)], availableChains) }
+            } catch {
+                logger?.error("Failed to restore proxy connection: \(error)")
+            }
+        }
     }
 
     private func subscribeToChains() {
@@ -132,6 +155,7 @@ final class ChainRegistry {
 
                     try updateSyncMode(for: chain)
                 case let .delete(chainId):
+                    pendingProxyChains.remove(chainId)
                     availableChains[chainId] = nil
 
                     connectionPool.deactivateConnection(for: chainId)
@@ -151,7 +175,13 @@ final class ChainRegistry {
     private func updateSyncMode(for chain: ChainModel) throws {
         switch chain.syncMode {
         case .full, .light:
-            let connection = try connectionPool.setupConnection(for: chain)
+            let connection: ChainConnection
+            do {
+                connection = try connectionPool.setupConnection(for: chain)
+            } catch ConnectionFactoryError.noNodes where EvmRpcProxyChains.pathByChainId[chain.chainId] != nil {
+                pendingProxyChains.insert(chain.chainId)
+                throw ConnectionFactoryError.noNodes
+            }
 
             setupRuntimeHandlingIfNeeded(for: chain, connection: connection)
             setupRuntimeVersionSubscriptionIfNeeded(for: chain, connection: connection)
@@ -161,6 +191,7 @@ final class ChainRegistry {
             clearRuntimeHandlingIfNeeded(for: chain.chainId)
         }
 
+        pendingProxyChains.remove(chain.chainId)
         logger?.debug("Sync mode \(chain.syncMode) applied to \(chain.name)")
     }
 
@@ -238,47 +269,22 @@ final class ChainRegistry {
 
 extension ChainRegistry: ChainRegistryProtocol {
     var availableChainIds: Set<ChainModel.Id>? {
-        mutex.lock()
-
-        defer {
-            mutex.unlock()
-        }
-
-        return Set(availableChains.keys)
+        mutex.withLock { Set(availableChains.keys) }
     }
 
     func getChain(for chainId: ChainModel.Id) -> ChainModel? {
-        mutex.lock()
-
-        defer {
-            mutex.unlock()
-        }
-
-        return availableChains[chainId]
+        mutex.withLock { availableChains[chainId] }
     }
 
     func getConnection(for chainId: ChainModel.Id) -> ChainConnection? {
-        mutex.lock()
-
-        defer {
-            mutex.unlock()
-        }
-
-        return connectionPool.getConnection(for: chainId)
+        mutex.withLock { connectionPool.getConnection(for: chainId) }
     }
 
     func getOneShotConnection(for chainId: ChainModel.Id) -> JSONRPCEngine? {
-        mutex.lock()
-
-        defer {
-            mutex.unlock()
+        mutex.withLock {
+            guard let chain = availableChains[chainId] else { return nil }
+            return connectionPool.getOneShotConnection(for: chain)
         }
-
-        guard let chain = availableChains[chainId] else {
-            return nil
-        }
-
-        return connectionPool.getOneShotConnection(for: chain)
     }
 
     func getRuntimeProvider(for chainId: ChainModel.Id) -> RuntimeProviderProtocol? {
@@ -304,13 +310,9 @@ extension ChainRegistry: ChainRegistryProtocol {
     }
 
     func switchSync(mode: ChainSyncMode, chainId: ChainModel.Id) throws {
-        mutex.lock()
-
-        defer {
-            mutex.unlock()
+        try mutex.withLock {
+            try internalSwitchSync(mode: mode, chainId: chainId)
         }
-
-        try internalSwitchSync(mode: mode, chainId: chainId)
     }
 
     func chainsSubscribe(

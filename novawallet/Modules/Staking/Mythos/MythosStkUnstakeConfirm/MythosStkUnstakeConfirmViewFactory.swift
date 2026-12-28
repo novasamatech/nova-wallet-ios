@@ -36,6 +36,7 @@ struct MythosStkUnstakeConfirmViewFactory {
             assetDisplayInfo: assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = MythosStkUnstakeConfirmPresenter(
             interactor: interactor,

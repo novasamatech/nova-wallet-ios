@@ -3,15 +3,16 @@ import Operation_iOS
 protocol TransactionHistoryViewProtocol: ControllerBackedProtocol, Draggable {
     func startLoading()
     func stopLoading()
-    func didReceive(viewModel: [TransactionHistorySectionModel])
+    func didReceive(viewModel: [TransactionSectionModel])
 }
 
 protocol TransactionHistoryPresenterProtocol: AnyObject {
+    var canShowEmptyState: Bool { get }
+
     func setup()
     func select(item: TransactionItemViewModel)
     func loadNext()
     func showFilter()
-    func actionViewRelay()
 }
 
 protocol TransactionHistoryInteractorInputProtocol: AnyObject {
@@ -23,7 +24,6 @@ protocol TransactionHistoryInteractorInputProtocol: AnyObject {
 }
 
 protocol TransactionHistoryInteractorOutputProtocol: AnyObject {
-    func didReceive(ahmFullInfo: AHMFullInfo)
     func didReceive(error: TransactionHistoryError)
     func didReceive(changes: [DataProviderChange<TransactionHistoryItem>])
     func didReceive(priceCalculator: TokenPriceCalculatorProtocol)
@@ -40,10 +40,6 @@ protocol TransactionHistoryWireframeProtocol: ErrorPresentable, AlertPresentable
     func showOperationDetails(
         from view: TransactionHistoryViewProtocol,
         operation: TransactionHistoryItem
-    )
-    func showAssetDetails(
-        from view: TransactionHistoryViewProtocol?,
-        chainAsset: ChainAsset
     )
     func closeTopModal(from view: TransactionHistoryViewProtocol)
 }

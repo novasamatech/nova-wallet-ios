@@ -32,6 +32,7 @@ struct ParaStkRedeemViewFactory {
             assetDisplayInfo: assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfoFactory
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let presenter = ParaStkRedeemPresenter(
             interactor: interactor,

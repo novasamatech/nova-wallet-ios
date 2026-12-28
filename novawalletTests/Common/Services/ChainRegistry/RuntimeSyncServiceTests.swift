@@ -93,9 +93,9 @@ class RuntimeSyncServiceTests: XCTestCase {
         // stub chain types file fetch from remote source
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: any()).then { _ in
+            stub.createFetchWrapper(from: any()).then { _ in
                 let responseData = Data.random(of: 1024)!
-                return BaseOperation.createWithResult(responseData)
+                return CompoundOperationWrapper.createWithResult(responseData)
             }
         }
 
@@ -307,14 +307,14 @@ class RuntimeSyncServiceTests: XCTestCase {
         var failureCounterForTypes: Int = 0
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: any()).then { _ in
+            stub.createFetchWrapper(from: any()).then { _ in
                 if failureCounterForTypes < chainCount {
                     failureCounterForTypes += 1
 
-                    return BaseOperation.createWithError(BaseOperationError.unexpectedDependentResult)
+                    return CompoundOperationWrapper.createWithError(BaseOperationError.unexpectedDependentResult)
                 } else {
                     let responseData = Data.random(of: 1024)!
-                    return BaseOperation.createWithResult(responseData)
+                    return CompoundOperationWrapper.createWithResult(responseData)
                 }
             }
         }
@@ -429,14 +429,14 @@ class RuntimeSyncServiceTests: XCTestCase {
         var failureCounterForTypes: Int = 0
 
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: any()).then { _ in
+            stub.createFetchWrapper(from: any()).then { _ in
                 if failureCounterForTypes < chainCount {
                     failureCounterForTypes += 1
 
-                    return BaseOperation.createWithError(BaseOperationError.unexpectedDependentResult)
+                    return CompoundOperationWrapper.createWithError(BaseOperationError.unexpectedDependentResult)
                 } else {
                     let responseData = Data.random(of: 1024)!
-                    return BaseOperation.createWithResult(responseData)
+                    return CompoundOperationWrapper.createWithResult(responseData)
                 }
             }
         }
@@ -636,9 +636,9 @@ class RuntimeSyncServiceTests: XCTestCase {
         filesOperationFactory: MockRuntimeFilesOperationFactoryProtocol
     ) {
         stub(dataOperationFactory) { stub in
-            stub.fetchData(from: any()).then { _ in
+            stub.createFetchWrapper(from: any()).then { _ in
                 let responseData = Data.random(of: 1024)!
-                return BaseOperation.createWithResult(responseData)
+                return CompoundOperationWrapper.createWithResult(responseData)
             }
         }
 

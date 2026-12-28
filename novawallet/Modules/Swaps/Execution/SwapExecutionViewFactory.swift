@@ -1,5 +1,6 @@
 import Foundation
 import Foundation_iOS
+import NovaModuleSeam
 
 struct SwapExecutionViewFactory {
     static func createView(
@@ -16,15 +17,20 @@ struct SwapExecutionViewFactory {
             visibilityWriter: AssetVisibilityWriter.shared,
             osMediator: OperatingSystemMediator(),
             eventCenter: EventCenter.shared,
+            historyRecorder: SwapHistoryOnChainRecorder.shared,
+            itemsObserver: createItemsObserver(),
+            orderTracker: ExchangerOrderTracker.shared,
             operationQueue: OperationManagerFacade.sharedDefaultQueue
         )
 
-        let wireframe = SwapExecutionWireframe(flowState: flowState, flowHandler: flowHandler)
+        let wireframe = SwapExecutionWireframe(
+            flowState: flowState,
+            flowHandler: flowHandler,
+            supportURL: ApplicationConfig.shared.changeNowSupportURL
+        )
 
         let priceAssetInfoFactory = PriceAssetInfoFactory(currencyManager: currencyManager)
-        let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(
-            priceAssetInfoFactory: priceAssetInfoFactory
-        )
+        let balanceViewModelFactoryFacade = BalanceViewModelFactoryFacade(priceAssetInfoFactory: priceAssetInfoFactory)
 
         let priceDiffModelFactory = SwapPriceDifferenceModelFactory(config: .defaultConfig)
         let percentFormatter = NumberFormatter.percentSingle.localizableResource()
@@ -38,9 +44,12 @@ struct SwapExecutionViewFactory {
             percentFormatter: percentFormatter
         )
 
+        let analytics = SwapExecutionAnalytics(model: model, prices: flowState.priceStore)
+        let scope = ModuleSeamScope(observer: analytics)
+
         let presenter = SwapExecutionPresenter(
             model: model,
-            interactor: interactor,
+            interactor: SwapExecutionInteractorInputProtocolSeam(interactor, scope: scope, role: .member),
             wireframe: wireframe,
             executionViewModelFactory: SwapExecutionViewModelFactory(),
             detailsViewModelFactory: detailsViewModelFactory,
@@ -49,13 +58,19 @@ struct SwapExecutionViewFactory {
         )
 
         let view = SwapExecutionViewController(
-            presenter: presenter,
+            presenter: SwapExecutionPresenterProtocolSeam(presenter, scope: scope, role: .anchor),
             localizationManager: LocalizationManager.shared
         )
 
+        let outputSeam = SwapExecutionInteractorOutputProtocolSeam(presenter, scope: scope, role: .member)
+
         presenter.view = view
-        interactor.presenter = presenter
+        interactor.presenter = outputSeam
 
         return view
+    }
+
+    private static func createItemsObserver() -> SwapHistoryItemsObserving {
+        SwapHistoryItemsObserver(subscriptionFactory: SwapHistorySubscriptionFactory.shared, logger: Logger.shared)
     }
 }

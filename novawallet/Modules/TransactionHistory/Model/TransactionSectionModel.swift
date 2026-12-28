@@ -1,19 +1,26 @@
 import UIKit
 
-enum TransactionHistorySectionModel: Hashable {
-    case ahmHint(TransactionHistoryItemModel)
-    case transaction(TransactionSectionModel)
-}
-
-enum TransactionHistoryItemModel: Hashable {
-    case ahmHint(HistoryAHMViewModel)
-    case transaction(TransactionItemViewModel)
-}
-
 struct TransactionSectionModel: Hashable {
     let title: String
     let date: Date
-    let items: [TransactionHistoryItemModel]
+    let items: [TransactionItemViewModel]
+
+    static func groupedByDay(
+        _ items: [TransactionItemViewModel],
+        calendar: Calendar,
+        title: (Date) -> String
+    ) -> [TransactionSectionModel] {
+        Dictionary(grouping: items) {
+            let date = Date(timeIntervalSince1970: TimeInterval($0.timestamp))
+            return calendar.date(bySettingHour: 0, minute: 0, second: 0, of: date)!
+        }.map { day, dayItems in
+            TransactionSectionModel(
+                title: title(day),
+                date: day,
+                items: dayItems.sorted { $0.timestamp > $1.timestamp }
+            )
+        }.sorted { $0.date > $1.date }
+    }
 }
 
 struct TransactionItemViewModel: Hashable {
@@ -47,10 +54,12 @@ struct TransactionItemViewModel: Hashable {
 struct TransactionTypeViewModel {
     let type: TransactionType
     let isIncome: Bool
+    let isSigned: Bool
 
-    init(_ type: TransactionType, isIncome: Bool? = nil) {
+    init(_ type: TransactionType, isIncome: Bool? = nil, isSigned: Bool = true) {
         self.type = type
         self.isIncome = isIncome ?? TransactionTypeViewModel.incomeDefault(for: type)
+        self.isSigned = isSigned
     }
 
     static func incomeDefault(for type: TransactionType) -> Bool {

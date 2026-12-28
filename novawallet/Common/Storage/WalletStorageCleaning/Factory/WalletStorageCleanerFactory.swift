@@ -12,6 +12,7 @@ enum WalletStorageCleanerFactory {
         )
         let removedDAppSettingsCleaner = createRemovedWalletDAppSettingsCleaner()
         let removedAssetVisibilityCleaner = createRemovedWalletAssetVisibilityCleaner()
+        let removedSwapHistoryCleaner = createRemovedWalletSwapHistoryCleaner()
         let updatedBrowserStateCleaner = createUpdatedWalletBrowserStateCleaner(
             using: operationQueue
         )
@@ -26,6 +27,7 @@ enum WalletStorageCleanerFactory {
             removedBrowserStateCleaner,
             removedDAppSettingsCleaner,
             removedAssetVisibilityCleaner,
+            removedSwapHistoryCleaner,
             updateNotificationsSettingsCleaner,
             updatedBrowserStateCleaner
         ]
@@ -72,6 +74,10 @@ enum WalletStorageCleanerFactory {
 
     private static func createRemovedWalletAssetVisibilityCleaner() -> WalletStorageCleaning {
         RemovedWalletAssetVisibilityCleaner(storageFacade: UserDataStorageFacade.shared)
+    }
+
+    private static func createRemovedWalletSwapHistoryCleaner() -> WalletStorageCleaning {
+        RemovedWalletSwapHistoryCleaner(store: SwapHistoryStore(storageFacade: UserDataStorageFacade.shared))
     }
 
     private static func createRemovedNotificationsSettingsCleaner(

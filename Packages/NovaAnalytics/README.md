@@ -19,3 +19,5 @@ replaces the profile-3 protocol's user-driven re-creation wording.
 The backend must authorize the existing analytics POST with profile 3 before rollout; see
 [the NovaAuth package](../NovaAuth/README.md). Run tests using the NovaAnalytics scheme and an
 iOS simulator, not `swift test`.
+
+See [screen analytics](../../.claude/docs/code/analytics.md) for event triggers and companions.

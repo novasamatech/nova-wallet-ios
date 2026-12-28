@@ -28,11 +28,44 @@ public enum SwapSource: String, CaseIterable, AnalyticsPropertyConvertible {
     case swapsTab = "swaps_tab"
 }
 
+public enum SwapNetworkFilterSource: String, CaseIterable, AnalyticsPropertyConvertible {
+    case chip
+    case networksSheet = "networks_sheet"
+}
+
+public enum SwapNetworkFilterMode: String, CaseIterable, AnalyticsPropertyConvertible {
+    case all
+    case filtered
+}
+
+public enum SwapTokenPickerSide: String, CaseIterable, AnalyticsPropertyConvertible {
+    case pay
+    case receive
+}
+
+public enum SwapLoadFailureReason: String, CaseIterable, AnalyticsPropertyConvertible {
+    case networkError = "network_error"
+    case unknown
+}
+
 public enum SwapFailureReason: String, CaseIterable, AnalyticsPropertyConvertible {
     case networkError = "network_error"
     case executionReverted = "execution_reverted"
     case userCancelled = "user_cancelled"
     case unknown
+}
+
+public enum SwapRouteKind: String, CaseIterable, AnalyticsPropertyConvertible {
+    case onChain = "on_chain"
+    case exchanger
+    case mixed
+}
+
+public enum SwapExchangerOrderStatus: String, CaseIterable, AnalyticsPropertyConvertible {
+    case completed
+    case refunded
+    case failed
+    case expired
 }
 
 public enum StakingStage: String, CaseIterable, AnalyticsPropertyConvertible {
@@ -178,7 +211,5 @@ public enum StakingFlowSource: String, CaseIterable, AnalyticsPropertyConvertibl
 public enum AnalyticsBannerScreen: String, CaseIterable, AnalyticsPropertyConvertible {
     case dApps = "dapps"
     case assets
-    case ahmKusama = "ahm_kusama"
-    case ahmPolkadot = "ahm_polkadot"
     case unknown
 }

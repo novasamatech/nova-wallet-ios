@@ -165,11 +165,13 @@ extension HistoryItemTableViewCell {
         subtitleLabel.text = transactionModel.subtitle
         amountDetailsLabel.text = transactionModel.amountDetails
 
-        if transactionModel.typeViewModel.isIncome {
-            amountLabel.text = "+ \(transactionModel.amount)"
+        let typeViewModel = transactionModel.typeViewModel
+
+        if typeViewModel.isIncome {
+            amountLabel.text = typeViewModel.isSigned ? "+ \(transactionModel.amount)" : transactionModel.amount
             amountLabel.textColor = R.color.colorTextPositive()!
         } else {
-            amountLabel.text = "- \(transactionModel.amount)"
+            amountLabel.text = typeViewModel.isSigned ? "- \(transactionModel.amount)" : transactionModel.amount
             amountLabel.textColor = R.color.colorTextPrimary()!
         }
 

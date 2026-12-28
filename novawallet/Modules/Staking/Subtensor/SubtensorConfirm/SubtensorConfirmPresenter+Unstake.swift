@@ -121,21 +121,17 @@ extension SubtensorConfirmPresenter {
             assetDisplayInfo: viewModelFactory.amountDisplayInfo(for: model.target, catalogue: catalogue),
             syncFailed: isPositionsSyncFailed || positionsState == nil,
             onFeeRefresh: { [weak self] in
-                self?.refreshFeeKeepingAcknowledgement()
+                self?.refreshFeeAtTap()
             },
             onPreflightRefresh: { [weak self] in
                 self?.refreshPreflight()
             },
             onPositionsRefresh: { [weak self] in
                 self?.interactor.refreshPositions()
-            },
-            onPositionsStale: { [weak self] in
-                self?.keepPriceMoveAcknowledgement()
             }
         )
 
         dependencies.quoteContext = createQuoteContext()
-        dependencies.analytics = createValidationReporter()
 
         dataValidationFactory.validateUnstake(for: dependencies, locale: selectedLocale) { [weak self] in
             self?.handOffAtTap()

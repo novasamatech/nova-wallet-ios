@@ -6,5 +6,5 @@ struct GiftPrepareViewModel {
     let animation: LottieAnimation
     let amount: String
     let assetIcon: ImageViewModelProtocol
-    let actionTitle: String
+    let actionTitle: String?
 }

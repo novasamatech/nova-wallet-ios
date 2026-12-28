@@ -5,7 +5,7 @@ protocol AssetDetailsViewProtocol: AnyObject, ControllerBackedProtocol, Containa
     func didReceive(balance: AssetDetailsBalanceModel)
     func didReceive(availableOperations: AssetDetailsOperation)
     func didReceiveChartAvailable(_ available: Bool)
-    func didReceive(ahmAlert: InlinableAlertView.Model?)
+    func didReceive(swapUnavailableReason: String?)
 }
 
 protocol AssetDetailsPresenterProtocol: AnyObject {
@@ -15,14 +15,10 @@ protocol AssetDetailsPresenterProtocol: AnyObject {
     func handleBuySell()
     func handleLocks()
     func handleSwap()
-    func handleAHMAlertClose()
-    func handleAHMAlertAction()
-    func handleAHMAlertLearnMore()
 }
 
 protocol AssetDetailsInteractorInputProtocol: AnyObject {
     func setup()
-    func closeAHMAlert()
 }
 
 protocol AssetDetailsInteractorOutputProtocol: AnyObject {
@@ -34,18 +30,14 @@ protocol AssetDetailsInteractorOutputProtocol: AnyObject {
     func didReceive(selectedCurrency: Currency)
     func didReceive(error: AssetDetailsError)
     func didReceive(availableOperations: AssetDetailsOperation)
+    func didReceive(swapAvailability: AssetDetailsSwapAvailability)
     func didReceive(rampActions: [RampAction])
-    func didReceive(ahmInfo: AHMFullInfo?)
 }
 
 protocol AssetDetailsWireframeProtocol: AnyObject,
     RampActionsPresentable, RampPresentable, AlertPresentable,
-    MessageSheetPresentable, FeatureSupportChecking, WebPresentable {
+    MessageSheetPresentable, FeatureSupportChecking {
     func showSendTokens(
-        from view: AssetDetailsViewProtocol?,
-        chainAsset: ChainAsset
-    )
-    func showAssetDetails(
         from view: AssetDetailsViewProtocol?,
         chainAsset: ChainAsset
     )
@@ -57,7 +49,7 @@ protocol AssetDetailsWireframeProtocol: AnyObject,
     func showNoSigning(from view: AssetDetailsViewProtocol?)
     func showLedgerNotSupport(for tokenName: String, from view: AssetDetailsViewProtocol?)
     func showLocks(from view: AssetDetailsViewProtocol?, model: AssetDetailsLocksViewModel)
-    func showSwaps(from view: AssetDetailsViewProtocol?, chainAsset: ChainAsset)
+    func showSwaps(from view: AssetDetailsViewProtocol?, initState: SwapSetupInitState)
     func dropModalFlow(
         from view: AssetDetailsViewProtocol?,
         completion: @escaping () -> Void
@@ -71,5 +63,4 @@ enum AssetDetailsError: Error {
     case externalBalances(Error)
     case swaps(Error)
     case holds(Error)
-    case ahmInfo(Error)
 }

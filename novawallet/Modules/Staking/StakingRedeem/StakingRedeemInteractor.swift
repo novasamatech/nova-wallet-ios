@@ -21,6 +21,8 @@ final class StakingRedeemInteractor: RuntimeConstantFetching, AccountFetching {
     let feeProxy: ExtrinsicFeeProxyProtocol
     let operationQueue: OperationQueue
 
+    private(set) var controllerFee = StakingControllerFeeState()
+
     private var stashItemProvider: StreamableProvider<StashItem>?
     private var activeEraProvider: AnyDataProvider<DecodedActiveEra>?
     private var ledgerProvider: AnyDataProvider<DecodedLedgerInfo>?
@@ -123,6 +125,7 @@ final class StakingRedeemInteractor: RuntimeConstantFetching, AccountFetching {
 
     private func estimateFee(with numberOfSlasingSpans: UInt32) {
         guard let extrinsicService = extrinsicService else {
+            controllerFee.feeOrigin = nil
             presenter?.didReceiveFee(result: .failure(CommonError.undefined))
             return
         }
@@ -244,11 +247,11 @@ extension StakingRedeemInteractor: StakingLocalStorageSubscriber, StakingLocalSu
             clear(dataProvider: &ledgerProvider)
 
             let maybeStashItem = try result.get()
-            let maybeControllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
+            controllerFee.controllerId = try maybeStashItem.map { try $0.controller.toAccountId() }
 
             presenter?.didReceiveStashItem(result: result)
 
-            if let controllerId = maybeControllerId {
+            if let controllerId = controllerFee.controllerId {
                 ledgerProvider = subscribeLedgerInfo(for: controllerId, chainId: chainAsset.chain.chainId)
 
                 balanceProvider = subscribeToAssetBalanceProvider(
@@ -281,6 +284,7 @@ extension StakingRedeemInteractor: StakingLocalStorageSubscriber, StakingLocalSu
             }
 
         } catch {
+            controllerFee.controllerId = nil
             presenter?.didReceiveStashItem(result: .failure(error))
             presenter?.didReceiveAccountBalance(result: .failure(error))
             presenter?.didReceiveStakingLedger(result: .failure(error))
@@ -303,10 +307,14 @@ extension StakingRedeemInteractor: StakingLocalStorageSubscriber, StakingLocalSu
 extension StakingRedeemInteractor: WalletLocalStorageSubscriber, WalletLocalSubscriptionHandler {
     func handleAssetBalance(
         result: Result<AssetBalance?, Error>,
-        accountId _: AccountId,
+        accountId: AccountId,
         chainId _: ChainModel.Id,
         assetId _: AssetModel.Id
     ) {
+        guard controllerFee.receiveBalance(result, for: accountId) else {
+            return
+        }
+
         presenter?.didReceiveAccountBalance(result: result)
     }
 }
@@ -319,6 +327,7 @@ extension StakingRedeemInteractor: PriceLocalStorageSubscriber, PriceLocalSubscr
 
 extension StakingRedeemInteractor: ExtrinsicFeeProxyDelegate {
     func didReceiveFee(result: Result<ExtrinsicFeeProtocol, Error>, for _: TransactionFeeId) {
+        controllerFee.feeOrigin = (try? result.get())?.originAccountId
         presenter?.didReceiveFee(result: result)
     }
 }

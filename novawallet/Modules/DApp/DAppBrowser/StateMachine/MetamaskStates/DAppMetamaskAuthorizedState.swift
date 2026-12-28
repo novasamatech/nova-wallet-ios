@@ -14,7 +14,7 @@ final class DAppMetamaskAuthorizedState: DAppMetamaskBaseState {
     }
 
     private func sendTransaction(from message: MetamaskMessage, host: String) {
-        guard let transactionInfo = message.object else {
+        guard let transactionInfo = message.object, transactionInfo.dictValue != nil else {
             let error = MetamaskError.invalidParams(with: "transaction missing")
             provideError(for: message.identifier, error: error, nextState: self)
 

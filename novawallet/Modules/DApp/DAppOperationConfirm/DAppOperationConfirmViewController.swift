@@ -54,6 +54,9 @@ final class DAppOperationConfirmViewController: UIViewController, ViewHolder {
         rootView.networkCell.titleLabel.text = R.string(preferredLanguages: languages).localizable.commonNetwork()
 
         rootView.feeCell.rowContentView.locale = selectedLocale
+        rootView.maximumFeeCell.titleLabel.text = R.string(
+            preferredLanguages: languages
+        ).localizable.evmTransactionMaximumFee()
 
         rootView.transactionDetailsCell.titleLabel.text = R.string(
             preferredLanguages: languages
@@ -116,13 +119,24 @@ extension DAppOperationConfirmViewController: DAppOperationConfirmViewProtocol {
     }
 
     func didReceive(feeViewModel: DAppOperationFeeViewModel) {
+        rootView.maximumFeeCell.isHidden = true
+        rootView.confirmButton.isEnabled = true
+        rootView.transactionDetailsCell.isEnabled = true
+
         switch feeViewModel {
-        case .loading:
+        case let .loading(blocksConfirmation):
+            rootView.confirmButton.isEnabled = !blocksConfirmation
+            rootView.transactionDetailsCell.isEnabled = !blocksConfirmation
             rootView.feeCell.isHidden = false
             rootView.feeCell.rowContentView.bind(viewModel: nil)
         case .empty:
             rootView.feeCell.isHidden = true
-        case let .loaded(value):
+        case let .loaded(value, maximum):
+            if let maximum {
+                rootView.maximumFeeCell.isHidden = false
+                rootView.maximumFeeCell.bind(details: maximum)
+            }
+
             rootView.feeCell.isHidden = false
             rootView.feeCell.rowContentView.bind(viewModel: value)
         }

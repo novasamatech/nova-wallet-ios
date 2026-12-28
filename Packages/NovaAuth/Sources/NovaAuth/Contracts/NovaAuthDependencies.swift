@@ -8,6 +8,7 @@ struct NovaAuthDependencies {
     let clock: NovaAuthClockProtocol
     let random: NovaAuthRandomProtocol
     let http: NovaAuthHTTPProtocol
+    let socket: NovaAuthSocketTransportProtocol
     let ownerQueue: OperationQueue
     let bootstrapQueue: OperationQueue
     let requestQueue: OperationQueue

@@ -84,7 +84,7 @@ class GiftTransferPresenter {
                 asset: chainAsset.assetDisplayInfo,
                 locale: selectedLocale
             ),
-            dataValidatingFactory.canPayFeeSpendingAmountInPlank(
+            dataValidatingFactory.canPayTransferFee(
                 balance: senderFeeAssetTransferable,
                 fee: fee?.value,
                 spendingAmount: sendingAmount,

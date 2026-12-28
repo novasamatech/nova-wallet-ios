@@ -33,6 +33,7 @@ protocol TransferConfirmCrossChainInteractorInputProtocol: CrossChainTransferSet
 
 protocol TransferConfirmOnChainInteractorOutputProtocol: OnChainTransferSetupInteractorOutputProtocol {
     func didCompleteSubmition(by sender: ExtrinsicSenderResolution?)
+    func didFailEvmSubmission(_ error: Error)
 }
 
 protocol TransferConfirmCrossChainInteractorOutputProtocol: CrossChainTransferSetupInteractorOutputProtocol {

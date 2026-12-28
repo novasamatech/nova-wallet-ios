@@ -169,6 +169,7 @@ extension SubstrateGiftClaimFactory: SubstrateGiftClaimFactoryProtocol {
 
         return claimFactory.reclaimGift(
             gift,
+            validateBalance: nil,
             claimWrapperProvider: claimWrapperProvider
         )
     }

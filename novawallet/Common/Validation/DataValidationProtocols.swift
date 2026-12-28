@@ -16,7 +16,13 @@ protocol DataValidatingDelegate: AnyObject {
 }
 
 protocol DataValidating {
+    var validationId: DataValidationId? { get }
+
     func validate(notifying delegate: DataValidatingDelegate) -> DataValidationProblem?
+}
+
+extension DataValidating {
+    var validationId: DataValidationId? { nil }
 }
 
 protocol DataValidationRunnerProtocol {

@@ -131,6 +131,7 @@ extension GiftPrepareShareViewLayout {
         animationView.animation = viewModel.animation
         amountLabel.text = viewModel.amount
         shareActionButton.imageWithTitleView?.title = viewModel.actionTitle
+        shareActionButton.isHidden = viewModel.actionTitle == nil
 
         viewModel.assetIcon.loadImage(
             on: assetImageView,
@@ -138,7 +139,9 @@ extension GiftPrepareShareViewLayout {
             animated: true
         )
 
-        guard configuration.playAnimation else {
+        guard configuration.playAnimation, viewModel.actionTitle != nil else {
+            titleLabel.alpha = 1
+            amountView.alpha = 1
             animationView.currentProgress = 1.0
             return
         }

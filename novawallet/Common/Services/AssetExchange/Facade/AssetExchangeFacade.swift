@@ -3,10 +3,7 @@ import Foundation
 final class AssetExchangeFacade {
     static func createGraphProvider(
         for params: AssetExchangeGraphProvidingParams,
-        feeSupportProvider: AssetsExchangeFeeSupportProviding,
-        exchangesStateMediator: AssetsExchangeStateMediating,
-        pathCostEstimator: AssetsExchangePathCostEstimating,
-        delayedCallExecProvider: WalletDelayedExecutionProviding
+        dependencies: AssetExchangeGraphProvidingDependencies
     ) -> AssetsExchangeGraphProviding {
         let suffiencyProvider = AssetExchangeSufficiencyProvider()
 
@@ -22,7 +19,7 @@ final class AssetExchangeFacade {
                         logger: params.logger
                     ),
                     chainRegistry: params.chainRegistry,
-                    pathCostEstimator: pathCostEstimator,
+                    pathCostEstimator: dependencies.pathCostEstimator,
                     fungibilityPreservationProvider: AssetFungibilityPreservationProvider.createFromKnownChains(),
                     signingWrapperFactory: params.signingWrapperFactory,
                     userStorageFacade: params.userDataStorageFacade,
@@ -34,10 +31,10 @@ final class AssetExchangeFacade {
                 AssetsHydraExchangeProvider(
                     selectedWallet: params.wallet,
                     chainRegistry: params.chainRegistry,
-                    pathCostEstimator: pathCostEstimator,
+                    pathCostEstimator: dependencies.pathCostEstimator,
                     userStorageFacade: params.userDataStorageFacade,
                     substrateStorageFacade: params.substrateStorageFacade,
-                    exchangeStateRegistrar: exchangesStateMediator,
+                    exchangeStateRegistrar: dependencies.exchangesStateMediator,
                     operationQueue: params.operationQueue,
                     logger: params.logger
                 ),
@@ -45,18 +42,20 @@ final class AssetExchangeFacade {
                 AssetsHubExchangeProvider(
                     wallet: params.wallet,
                     chainRegistry: params.chainRegistry,
-                    pathCostEstimator: pathCostEstimator,
+                    pathCostEstimator: dependencies.pathCostEstimator,
                     signingWrapperFactory: params.signingWrapperFactory,
                     userStorageFacade: params.userDataStorageFacade,
                     substrateStorageFacade: params.substrateStorageFacade,
-                    exchangeStateRegistrar: exchangesStateMediator,
+                    exchangeStateRegistrar: dependencies.exchangesStateMediator,
                     operationQueue: params.operationQueue,
                     logger: params.logger
-                )
+                ),
+
+                dependencies.exchangerProvider
             ],
-            feeSupportProvider: feeSupportProvider,
+            feeSupportProvider: dependencies.feeSupportProvider,
             suffiencyProvider: suffiencyProvider,
-            delayedCallExecProvider: delayedCallExecProvider,
+            delayedCallExecProvider: dependencies.delayedCallExecProvider,
             operationQueue: params.operationQueue,
             logger: params.logger
         )

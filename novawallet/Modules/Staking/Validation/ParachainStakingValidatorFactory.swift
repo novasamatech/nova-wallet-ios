@@ -5,6 +5,7 @@ import Foundation_iOS
 extension ParachainStaking {
     final class ValidatorFactory: ParaStkValidatorFactoryProtocol {
         weak var view: ControllerBackedProtocol?
+        var feeTokenAsset: ChainAsset?
 
         var collatorStakingPresentable: CollatorStakingErrorPresentable { presentable }
         let assetDisplayInfo: AssetBalanceDisplayInfo

@@ -50,18 +50,18 @@ class CommonTypesSyncService {
 
         isSyncing = true
 
-        let fetchOperation = dataOperationFactory.fetchData(from: url)
+        let fetchWrapper = dataOperationFactory.createFetchWrapper(from: url)
         let saveOperation = filesOperationFactory.saveCommonTypesOperation {
-            try fetchOperation.extractNoCancellableResultData()
+            try fetchWrapper.targetOperation.extractNoCancellableResultData()
         }
 
-        saveOperation.addDependency(operations: [fetchOperation])
+        saveOperation.addDependency(wrapper: fetchWrapper)
 
         saveOperation.targetOperation.completionBlock = { [weak self] in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     _ = try saveOperation.targetOperation.extractNoCancellableResultData()
-                    let data = try fetchOperation.extractNoCancellableResultData()
+                    let data = try fetchWrapper.targetOperation.extractNoCancellableResultData()
 
                     let remoteHash = try dataHasher.hash(data: data)
 
@@ -73,7 +73,7 @@ class CommonTypesSyncService {
         }
 
         operationQueue.addOperations(
-            [fetchOperation] + saveOperation.allOperations,
+            fetchWrapper.allOperations + saveOperation.allOperations,
             waitUntilFinished: false
         )
     }

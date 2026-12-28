@@ -1,3 +1,5 @@
+import NovaModuleSeam
+
 protocol UnifiedAddressPopupViewProtocol: ControllerBackedProtocol {
     func didReceive(_ viewModel: UnifiedAddressPopup.ViewModel)
 }
@@ -25,6 +27,7 @@ protocol UnifiedAddressPopupWireframeProtocol: AnyObject,
     func close(from view: ControllerBackedProtocol?)
 }
 
+@ModuleSeam
 protocol UnifiedAddressPopupPresentable {
     func presentUnifiedAddressPopup(
         from view: ControllerBackedProtocol?,

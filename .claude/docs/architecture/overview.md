@@ -1,8 +1,8 @@
 # Architecture Overview
 
 Nova Wallet iOS is a non-custodial multi-chain wallet for the Polkadot/Kusama ecosystem plus EVM
-chains. It is a single Xcode project plus three local SPM packages (NovaAuth, NovaAnalytics, NovaOperationSupport) under `Packages/`, with one app
-target, one notification service extension, and two test targets.
+chains. One Xcode project contains the app, notification service extension and two test targets.
+Local packages under `Packages/` are NovaAuth, NovaAnalytics, NovaOperationSupport and NovaModuleSeam.
 
 ## Stack
 
@@ -17,7 +17,7 @@ target, one notification service extension, and two test targets.
 | Persistence       | CoreData via two storage facades + `SettingsManager` (UserDefaults) + Keychain |
 | Resources         | R.swift (`R.color`, `R.image`, `R.string(preferredLanguages:).localizable`)   |
 | Localization      | `.strings` catalogs per language + `LocalizableResource<T>`                   |
-| Dependency mgmt   | Swift Package Manager, remote plus three local packages under `Packages/`    |
+| Dependency mgmt   | Swift Package Manager, remote plus four local packages under `Packages/`     |
 | Codegen           | R.swift (build phase), Sourcery (CI keys), Cuckoo (test mocks, checked in)     |
 | CI/CD             | GitHub Actions + fastlane (Firebase distribution, TestFlight)                 |
 
@@ -36,7 +36,8 @@ Deployment target iOS 16.0, Swift language version 5.0, dark-mode only UI.
 
 ```
 novawallet/
-  AppDelegate.swift        # launch, URL handling, push delegate
+  AppDelegate.swift        # wallet startup, single retained window, push delegate
+  SceneDelegate.swift      # scene connection, launch options, incoming URLs
   Common/                  # everything shared across modules
     Model/                 # domain models (ChainModel, ChainAsset, MetaAccountModel, ...)
     Services/              # long-lived services (ChainRegistry, ExtrinsicService, sync services)
@@ -61,7 +62,7 @@ novawallet/
 ## Runtime Shape
 
 ```
-AppDelegate
+SceneDelegate → AppDelegate.connectWindow(to:)
   └─ NovaWindow
        └─ RootPresenterFactory.createPresenter(with:)      # Modules/Root
             ├─ storage migrations + settings setup

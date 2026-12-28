@@ -6,17 +6,16 @@ import Keystore_iOS
 final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
     static func createView() -> MainTabBarViewProtocol? {
         let localizationManager = LocalizationManager.shared
-        let preSyncServiceCoordinator = PreSyncServiceCoordinator.createDefault()
         let serviceCoordinator = ServiceCoordinator.createDefault(for: URLHandlingServiceFacade.shared)
 
+        let wireframe = MainTabBarWireframe()
+
         guard
-            let interactor = createInteractor(
-                preSyncServiceCoordinator: preSyncServiceCoordinator,
-                serviceCoordinator: serviceCoordinator
-            ),
+            let interactor = createInteractor(serviceCoordinator: serviceCoordinator),
             let controllers = createControllers(
                 localizationManager: localizationManager,
-                serviceCoordinator: serviceCoordinator
+                serviceCoordinator: serviceCoordinator,
+                assetListObservable: wireframe.assetListObservable
             )
         else { return nil }
 
@@ -30,10 +29,6 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
         view.moreControllers = controllers.moreItems
         view.viewControllers = controllers.tabs
 
-        let wireframe = MainTabBarWireframe(
-            cardScreenNavigationFactory: CardScreenNavigationFactory()
-        )
-
         presenter.view = view
         presenter.interactor = interactor
         presenter.wireframe = wireframe
@@ -46,10 +41,7 @@ final class MainTabBarViewFactory: MainTabBarViewFactoryProtocol {
 // MARK: Private
 
 private extension MainTabBarViewFactory {
-    static func createInteractor(
-        preSyncServiceCoordinator: PreSyncServiceCoordinatorProtocol,
-        serviceCoordinator: ServiceCoordinatorProtocol
-    ) -> MainTabBarInteractor? {
+    static func createInteractor(serviceCoordinator: ServiceCoordinatorProtocol) -> MainTabBarInteractor? {
         let urlServiceFacade: URLHandlingServiceFacadeProtocol = URLHandlingServiceFacade.shared
 
         guard
@@ -84,11 +76,11 @@ private extension MainTabBarViewFactory {
             logger: logger
         )
 
-        let interactor = MainTabBarInteractor(
-            applicationHandler: ApplicationHandler(),
+        return MainTabBarInteractor(
             eventCenter: EventCenter.shared,
-            preSyncServiceCoodrinator: preSyncServiceCoordinator,
             serviceCoordinator: serviceCoordinator,
+            transactionTrackingFacade: TransactionTrackingFacade.shared,
+            exchangerOrderTracker: ExchangerOrderTracker.shared,
             secretImportService: secretImportService,
             walletMigrationService: walletMigrateService,
             screenOpenService: screenOpenService,
@@ -101,21 +93,19 @@ private extension MainTabBarViewFactory {
             legalConsentRepository: LegalConsentRepository.shared,
             analyticsConsent: AnalyticsFacadeFactory.createDefault().consent,
             walletSettings: SelectedWalletSettings.shared,
-            operationQueue: operationQueue,
-            logger: logger
+            operationQueue: operationQueue
         )
-
-        return interactor
     }
 
     static func createControllers(
         localizationManager: LocalizationManagerProtocol,
-        serviceCoordinator: ServiceCoordinatorProtocol
+        serviceCoordinator: ServiceCoordinatorProtocol,
+        assetListObservable: AssetListModelObservable
     ) -> (tabs: [UIViewController], moreItems: [MainTabBarMoreItem: UIViewController])? {
         let dAppMediator = serviceCoordinator.dappMediator
         let walletNotificationService = serviceCoordinator.walletNotificationService
         let delegatedAccountSyncService = serviceCoordinator.delegatedAccountSyncService
-        let assetListObservable = AssetListModelObservable(state: .init(value: .init()))
+        FeeTokenRouter.shared.attach(assetListObservable: assetListObservable)
 
         guard
             let walletController = createWalletController(
@@ -287,6 +277,7 @@ private extension MainTabBarViewFactory {
             pairPrefillResolver: SwapSetupViewFactory.createPrefillResolver(),
             walletSettings: SelectedWalletSettings.shared,
             eventCenter: EventCenter.shared,
+            exchangerAvailability: ExchangerAvailability.shared,
             localizationManager: localizationManager
         )
 

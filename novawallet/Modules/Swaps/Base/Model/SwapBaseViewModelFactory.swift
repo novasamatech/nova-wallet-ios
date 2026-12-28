@@ -2,6 +2,12 @@ import Foundation
 import BigInt
 import Foundation_iOS
 
+struct SwapRouteHop {
+    let chainIn: ChainModel?
+    let chainOut: ChainModel?
+    let isExchange: Bool
+}
+
 struct RateParams {
     let assetDisplayInfoIn: AssetBalanceDisplayInfo
     let assetDisplayInfoOut: AssetBalanceDisplayInfo
@@ -14,7 +20,11 @@ protocol SwapBaseViewModelFactoryProtocol {
 
     func routeViewModel(from metaOperations: [AssetExchangeMetaOperationProtocol]) -> [SwapRouteItemView.ViewModel]
 
+    func routeViewModel(from hops: [SwapRouteHop]) -> [SwapRouteItemView.ViewModel]
+
     func executionTimeViewModel(from timeInterval: TimeInterval, locale: Locale) -> String
+
+    func exchangerExecutionTimeViewModel(from durationMinutes: ClosedRange<Int>, locale: Locale) -> String
 
     func commissionDisclosureViewModel(rate: BigRational, locale: Locale) -> String
 
@@ -26,11 +36,11 @@ protocol SwapBaseViewModelFactoryProtocol {
     ) -> DifferenceViewModel?
 
     func feeViewModel(
-        amountInFiat: Decimal,
-        isEditable: Bool,
-        currencyId: Int?,
+        total: AssetExchangeFee.Total,
         locale: Locale
     ) -> NetworkFeeInfoViewModel
+
+    func exchangerLimitText(for error: ExchangerQuoteError, payChainAsset: ChainAsset, locale: Locale) -> String?
 }
 
 class SwapBaseViewModelFactory {
@@ -38,6 +48,7 @@ class SwapBaseViewModelFactory {
     let priceDifferenceModelFactory: SwapPriceDifferenceModelFactoryProtocol
     let percentFormatter: LocalizableResource<NumberFormatter>
     let priceAssetInfoFactory: PriceAssetInfoFactoryProtocol
+    let quantityFormatter = NumberFormatter.quantity.localizableResource()
 
     init(
         balanceViewModelFactoryFacade: BalanceViewModelFactoryFacadeProtocol,
@@ -79,7 +90,23 @@ class SwapBaseViewModelFactory {
 }
 
 extension SwapBaseViewModelFactory: SwapBaseViewModelFactoryProtocol {
+    func exchangerLimitText(for error: ExchangerQuoteError, payChainAsset: ChainAsset, locale: Locale) -> String? {
+        balanceViewModelFactoryFacade.exchangerLimitText(
+            for: error,
+            payChainAssetId: payChainAsset.chainAssetId,
+            locale: locale
+        )
+    }
+
     func rateViewModel(from params: RateParams, locale: Locale) -> String {
+        Self.rateViewModel(from: params, facade: balanceViewModelFactoryFacade, locale: locale)
+    }
+
+    static func rateViewModel(
+        from params: RateParams,
+        facade: BalanceViewModelFactoryFacadeProtocol,
+        locale: Locale
+    ) -> String {
         guard
             let rate = Decimal.rateFromSubstrate(
                 amount1: params.amountIn,
@@ -90,11 +117,11 @@ extension SwapBaseViewModelFactory: SwapBaseViewModelFactoryProtocol {
             return ""
         }
 
-        let amountIn = balanceViewModelFactoryFacade.amountFromValue(
+        let amountIn = facade.amountFromValue(
             targetAssetInfo: params.assetDisplayInfoIn,
             value: 1
         ).value(for: locale)
-        let amountOut = balanceViewModelFactoryFacade.amountFromValue(
+        let amountOut = facade.amountFromValue(
             targetAssetInfo: params.assetDisplayInfoOut,
             value: rate
         ).value(for: locale)
@@ -123,22 +150,46 @@ extension SwapBaseViewModelFactory: SwapBaseViewModelFactoryProtocol {
     }
 
     func routeViewModel(from metaOperations: [AssetExchangeMetaOperationProtocol]) -> [SwapRouteItemView.ViewModel] {
-        let chains = metaOperations.flatMap { operation in
-            [operation.assetIn.chain, operation.assetOut.chain]
-        }
+        routeViewModel(from: metaOperations.map {
+            SwapRouteHop(chainIn: $0.assetIn.chain, chainOut: $0.assetOut.chain, isExchange: $0.label == .exchange)
+        })
+    }
 
-        var interchangingChains: [ChainModel] = []
+    func routeViewModel(from hops: [SwapRouteHop]) -> [SwapRouteItemView.ViewModel] {
+        var items: [SwapRouteItemView.ViewModel] = []
+        var lastChainId: ChainModel.Id?
 
-        for chain in chains where interchangingChains.last?.chainId != chain.chainId {
-            interchangingChains.append(chain)
-        }
+        let appendChain: (ChainModel?) -> Void = { chain in
+            guard let chain, lastChainId != chain.chainId else {
+                return
+            }
 
-        return interchangingChains.map { chain in
-            SwapRouteItemView.ItemViewModel(
-                title: nil,
-                icon: ImageViewModelFactory.createChainIconOrDefault(from: chain.icon)
+            lastChainId = chain.chainId
+            items.append(
+                SwapRouteItemView.ItemViewModel(
+                    title: nil,
+                    icon: ImageViewModelFactory.createChainIconOrDefault(from: chain.icon)
+                )
             )
         }
+
+        for hop in hops {
+            appendChain(hop.chainIn)
+
+            if hop.isExchange {
+                items.append(
+                    SwapRouteItemView.ItemViewModel(
+                        title: nil,
+                        icon: R.image.iconChangeNow().map { StaticImageViewModel(image: $0) }
+                    )
+                )
+                lastChainId = nil
+            }
+
+            appendChain(hop.chainOut)
+        }
+
+        return items
     }
 
     func executionTimeViewModel(from timeInterval: TimeInterval, locale: Locale) -> String {
@@ -147,24 +198,44 @@ extension SwapBaseViewModelFactory: SwapBaseViewModelFactoryProtocol {
         ).approximately()
     }
 
+    func exchangerExecutionTimeViewModel(from durationMinutes: ClosedRange<Int>, locale: Locale) -> String {
+        let formatter = quantityFormatter.value(for: locale)
+
+        let lowerBound = formatter.string(from: NSNumber(value: durationMinutes.lowerBound)) ?? ""
+        let upperBound = formatter.string(from: NSNumber(value: durationMinutes.upperBound)) ?? ""
+
+        return R.string(preferredLanguages: locale.rLanguages).localizable.swapsExchangerExecTimeRange(
+            lowerBound,
+            upperBound
+        )
+    }
+
     func commissionDisclosureViewModel(rate: BigRational, locale: Locale) -> String {
         Self.commissionDisclosure(rate: rate, percentFormatter: percentFormatter, locale: locale)
     }
 
     func feeViewModel(
-        amountInFiat: Decimal,
-        isEditable: Bool,
-        currencyId: Int?,
+        total: AssetExchangeFee.Total,
         locale: Locale
     ) -> NetworkFeeInfoViewModel {
-        let amount = balanceViewModelFactoryFacade.priceFromFiatAmount(
-            amountInFiat,
-            currencyId: currencyId
-        ).value(for: locale)
+        let amount = total.formatted(using: balanceViewModelFactoryFacade, locale: locale)
 
         return .init(
-            isEditable: isEditable,
+            isEditable: false,
             balanceViewModel: BalanceViewModel(amount: amount, price: nil)
         )
+    }
+}
+
+extension AssetExchangeFee.Total {
+    func formatted(using facade: BalanceViewModelFactoryFacadeProtocol, locale: Locale) -> String {
+        switch self {
+        case let .fiat(value, currencyId):
+            facade.priceFromFiatAmount(value, currencyId: currencyId).value(for: locale)
+        case let .token(value, asset):
+            facade.amountFromValue(targetAssetInfo: asset, value: value).value(for: locale)
+        case .unavailable:
+            R.string(preferredLanguages: locale.rLanguages).localizable.commonValueUnknown()
+        }
     }
 }

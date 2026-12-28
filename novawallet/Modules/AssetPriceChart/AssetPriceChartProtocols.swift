@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import NovaModuleSeam
 
 enum AssetPriceChartState {
     case loading
@@ -32,6 +33,7 @@ protocol AssetPriceChartModuleInputProtocol: AnyObject {
     func reload()
 }
 
+@ModuleSeam
 protocol AssetPriceChartModuleOutputProtocol: AnyObject {
     func didReceiveChartState(_ state: AssetPriceChartState)
     func didSelectChartPeriod(_ period: PriceHistoryPeriod)
@@ -104,3 +106,5 @@ protocol AssetPriceChartInteractorOutputProtocol: AnyObject {
     func didReceive(price: PriceData?)
     func didReceive(_ error: AssetPriceChartInteractorError)
 }
+
+extension AssetPriceChartModuleOutputProtocolSeam: AssetPriceChartModuleOutputProtocolForwarding {}

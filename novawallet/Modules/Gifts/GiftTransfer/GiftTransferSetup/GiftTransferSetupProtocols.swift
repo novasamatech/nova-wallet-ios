@@ -12,6 +12,7 @@ protocol GiftTransferSetupViewProtocol: ControllerBackedProtocol {
 }
 
 protocol GiftTransferSetupInteractorInputProtocol: AnyObject {
+    func invalidateFee()
     func setup()
     func estimateFee(for amount: OnChainTransferAmount<BigUInt>)
 }
@@ -37,10 +38,15 @@ protocol GiftTransferSetupWireframeProtocol: AlertPresentable,
     func showConfirmation(
         from view: GiftTransferSetupViewProtocol?,
         chainAsset: ChainAsset,
-        sendingAmount: OnChainTransferAmount<Decimal>
+        sendingAmount: OnChainTransferAmount<Decimal>,
+        refreshAfterReserveFailure: @escaping () -> Void
     )
     func popTopControllers(
         from view: ControllerBackedProtocol?,
         completion: @escaping () -> Void
     )
+}
+
+extension GiftTransferSetupInteractorInputProtocol {
+    func invalidateFee() {}
 }

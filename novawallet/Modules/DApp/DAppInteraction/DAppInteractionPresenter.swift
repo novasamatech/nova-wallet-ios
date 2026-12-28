@@ -3,7 +3,7 @@ import UIKit_iOS
 import Foundation_iOS
 
 final class DAppInteractionPresenter: AlertPresentable, ErrorPresentable {
-    var window: UIWindow? { UIApplication.shared.keyWindow }
+    var window: UIWindow? { UIApplication.shared.novaWindow }
 
     weak var interactor: DAppInteractionInputProtocol?
 

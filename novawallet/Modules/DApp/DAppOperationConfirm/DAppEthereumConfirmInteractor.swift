@@ -1,7 +1,6 @@
 import Foundation
 import BigInt
 import Operation_iOS
-import SwiftRLP
 import SubstrateSdk
 
 final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
@@ -11,11 +10,13 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
     let operationQueue: OperationQueue
     let signingWrapperFactory: SigningWrapperFactoryProtocol
     let shouldSendTransaction: Bool
+    let forcesLegacyTransactions: Bool
     let chainId: String
 
-    private var transaction: EthereumTransaction?
+    private var transaction: DAppEthereumTransaction?
     private var ethereumService: EvmTransactionServiceProtocol?
     private var signingWrapper: SigningWrapperProtocol?
+    private var quoteId = UUID()
     private var lastFee: EvmFeeModel?
 
     init(
@@ -25,7 +26,8 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
         validationProviderFactory: EvmValidationProviderFactoryProtocol,
         operationQueue: OperationQueue,
         signingWrapperFactory: SigningWrapperFactoryProtocol,
-        shouldSendTransaction: Bool
+        shouldSendTransaction: Bool,
+        forcesLegacyTransactions: Bool
     ) {
         self.chainId = chainId
         self.request = request
@@ -34,38 +36,42 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
         self.operationQueue = operationQueue
         self.signingWrapperFactory = signingWrapperFactory
         self.shouldSendTransaction = shouldSendTransaction
+        self.forcesLegacyTransactions = forcesLegacyTransactions
     }
+}
 
-    private func setupServices() {
-        let optTransaction = try? request.operationData.map(to: EthereumTransaction.self)
+private extension DAppEthereumConfirmInteractor {
+    func setupServices() throws {
+        let transaction = try DAppEthereumTransaction(
+            json: request.operationData,
+            chainId: chainId,
+            forcesLegacy: forcesLegacyTransactions
+        )
 
-        guard let transaction = optTransaction else {
-            let error = DAppOperationConfirmInteractorError.extrinsicBadField(name: "root")
-            presenter?.didReceive(modelResult: .failure(error))
-            return
+        guard
+            let chainAccountId = try? AccountId(hexString: transaction.from),
+            let accountResponse = request.wallet.fetchEthereum(for: chainAccountId),
+            request.transportName != DAppTransports.walletConnect || chainAccountId == request.accountId else {
+            throw DAppOperationConfirmInteractorError.extrinsicBadField(name: "from")
         }
 
         self.transaction = transaction
 
-        guard
-            let transaction = try? request.operationData.map(to: EthereumTransaction.self),
-            let chainAccountId = try? AccountId(hexString: transaction.from),
-            let accountResponse = request.wallet.fetchEthereum(for: chainAccountId) else {
-            presenter?.didReceive(modelResult: .failure(ChainAccountFetchingError.accountNotExists))
-            return
-        }
+        let nonceProvider: EvmNonceProviderProtocol
 
-        let defaultGasPriceProvider = createDefaultGasPriceProvider(for: transaction)
-        let maxPriorityGasPriceProvider = createMaxPriorityGasPriceProvider(for: transaction)
-        let gasLimitProvider = createGasLimitProvider(for: transaction)
-        let nonceProvider = createNonceProvider(for: transaction)
+        if let nonce = transaction.nonce {
+            nonceProvider = EvmConstantNonceProvider(value: nonce)
+        } else {
+            nonceProvider = EvmDefaultNonceProvider(operationFactory: ethereumOperationFactory)
+        }
 
         ethereumService = EvmTransactionService(
             accountId: chainAccountId,
             operationFactory: ethereumOperationFactory,
-            maxPriorityGasPriceProvider: maxPriorityGasPriceProvider,
-            defaultGasPriceProvider: defaultGasPriceProvider,
-            gasLimitProvider: gasLimitProvider,
+            maxPriorityGasPriceProvider: forcesLegacyTransactions ? nil :
+                EvmMaxPriorityGasPriceProvider(operationFactory: ethereumOperationFactory),
+            defaultGasPriceProvider: EvmLegacyGasPriceProvider(operationFactory: ethereumOperationFactory),
+            gasLimitProvider: EvmDefaultGasLimitProvider(operationFactory: ethereumOperationFactory),
             nonceProvider: nonceProvider,
             chainFormat: .ethereum,
             evmChainId: chainId,
@@ -73,78 +79,6 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
         )
 
         signingWrapper = signingWrapperFactory.createSigningWrapper(for: accountResponse)
-    }
-
-    private func createBuilderClosure(for transaction: EthereumTransaction) -> EvmTransactionBuilderClosure {
-        { builder in
-
-            var currentBuilder = builder
-
-            if let dataHex = transaction.data {
-                guard let data = try? Data(hexString: dataHex) else {
-                    throw DAppOperationConfirmInteractorError.extrinsicBadField(name: "data")
-                }
-
-                currentBuilder = currentBuilder.usingTransactionData(data)
-            }
-
-            if let value = transaction.value {
-                guard let valueInt = BigUInt.fromHexString(value) else {
-                    throw DAppOperationConfirmInteractorError.extrinsicBadField(name: "value")
-                }
-
-                currentBuilder = currentBuilder.sendingValue(valueInt)
-            }
-
-            if let receiver = transaction.to {
-                currentBuilder = currentBuilder.toAddress(receiver)
-            }
-
-            return currentBuilder
-        }
-    }
-
-    private func createGasLimitProvider(for transaction: EthereumTransaction) -> EvmGasLimitProviderProtocol {
-        if let gasLimit = transaction.gas, let value = try? BigUInt(hex: gasLimit), value > 0 {
-            return EvmConstantGasLimitProvider(value: value)
-        } else {
-            return EvmDefaultGasLimitProvider(operationFactory: ethereumOperationFactory)
-        }
-    }
-
-    private func createDefaultGasPriceProvider(
-        for transaction: EthereumTransaction
-    ) -> EvmGasPriceProviderProtocol {
-        if let gasPrice = transaction.gasPrice, let value = try? BigUInt(hex: gasPrice), value > 0 {
-            return EvmConstantGasPriceProvider(value: value)
-        } else {
-            return EvmLegacyGasPriceProvider(operationFactory: ethereumOperationFactory)
-        }
-    }
-
-    private func createMaxPriorityGasPriceProvider(
-        for transaction: EthereumTransaction
-    ) -> EvmGasPriceProviderProtocol {
-        if let gasPrice = transaction.gasPrice, let value = try? BigUInt(hex: gasPrice), value > 0 {
-            return EvmConstantGasPriceProvider(value: value)
-        } else {
-            return EvmMaxPriorityGasPriceProvider(operationFactory: ethereumOperationFactory)
-        }
-    }
-
-    private func createNonceProvider(for transaction: EthereumTransaction) -> EvmNonceProviderProtocol {
-        if let nonce = transaction.nonce, let value = BigUInt.fromHexString(nonce) {
-            return EvmConstantNonceProvider(value: value)
-        } else {
-            return EvmDefaultNonceProvider(operationFactory: ethereumOperationFactory)
-        }
-    }
-
-    private func provideConfirmationModel(for transaction: EthereumTransaction) {
-        guard let chainAccountId = try? Data(hexString: transaction.from) else {
-            presenter?.didReceive(feeResult: .failure(ChainAccountFetchingError.accountNotExists))
-            return
-        }
 
         let model = DAppOperationConfirmModel(
             accountName: request.wallet.name,
@@ -159,38 +93,49 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
         presenter?.didReceive(modelResult: .success(model))
     }
 
-    private func provideFeeModel(
-        for transaction: EthereumTransaction,
-        service: EvmTransactionServiceProtocol,
-        validationProviderFactory: EvmValidationProviderFactoryProtocol
+    func provideFeeModel(
+        for transaction: DAppEthereumTransaction,
+        service: EvmTransactionServiceProtocol
     ) {
         lastFee = nil
+        quoteId = UUID()
 
-        service.estimateFee(createBuilderClosure(for: transaction), runningIn: .main) { [weak self] result in
-            switch result {
-            case let .success(model):
-                self?.lastFee = model
-                let validationProvider = validationProviderFactory.createGasPriceValidation(for: model)
-                let feeModel = FeeOutputModel(
-                    value: ExtrinsicFee(amount: model.fee, payer: nil, weight: .zero),
-                    validationProvider: validationProvider
+        service.estimateFee(transaction.builderClosure, runningIn: .main) { [weak self, quoteId] result in
+            guard let self, self.quoteId == quoteId else {
+                return
+            }
+
+            do {
+                let automatic = try result.get()
+                let model = try transaction.resolveFee(using: automatic)
+                self.lastFee = model
+                let validation = self.validationProviderFactory.createGasPriceValidation(
+                    for: model,
+                    comparingTo: automatic
                 )
 
-                self?.presenter?.didReceive(feeResult: .success(feeModel))
-            case let .failure(error):
-                self?.presenter?.didReceive(feeResult: .failure(error))
+                let output = FeeOutputModel(
+                    value: ExtrinsicFee(amount: model.reserve, displayAmount: model.fee, payer: nil, weight: .zero),
+                    validationProvider: validation
+                )
+
+                self.presenter?.didReceive(feeResult: .success(output))
+            } catch let error as DAppOperationConfirmInteractorError {
+                self.presenter?.didReceive(modelResult: .failure(error))
+            } catch {
+                self.presenter?.didReceive(feeResult: .failure(error))
             }
         }
     }
 
-    private func confirmSend(
-        for transaction: EthereumTransaction,
+    func confirmSend(
+        for transaction: DAppEthereumTransaction,
         price: EvmTransactionPrice,
         service: EvmTransactionServiceProtocol,
         signer: SigningWrapperProtocol
     ) {
         service.submit(
-            createBuilderClosure(for: transaction),
+            transaction.builderClosure,
             price: price,
             signer: signer,
             runningIn: .main
@@ -216,14 +161,14 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
         }
     }
 
-    private func confirmSign(
-        for transaction: EthereumTransaction,
+    func confirmSign(
+        for transaction: DAppEthereumTransaction,
         price: EvmTransactionPrice,
         service: EvmTransactionServiceProtocol,
         signer: SigningWrapperProtocol
     ) {
         service.sign(
-            createBuilderClosure(for: transaction),
+            transaction.builderClosure,
             price: price,
             signer: signer,
             runningIn: .main
@@ -251,20 +196,12 @@ final class DAppEthereumConfirmInteractor: DAppOperationBaseInteractor {
 
 extension DAppEthereumConfirmInteractor: DAppOperationConfirmInteractorInputProtocol {
     func setup() {
-        setupServices()
-
-        guard
-            let transaction = transaction,
-            let ethereumService = ethereumService else {
-            return
+        do {
+            try setupServices()
+            estimateFee()
+        } catch {
+            presenter?.didReceive(modelResult: .failure(error))
         }
-
-        provideConfirmationModel(for: transaction)
-        provideFeeModel(
-            for: transaction,
-            service: ethereumService,
-            validationProviderFactory: validationProviderFactory
-        )
     }
 
     func estimateFee() {
@@ -274,11 +211,7 @@ extension DAppEthereumConfirmInteractor: DAppOperationConfirmInteractorInputProt
             return
         }
 
-        provideFeeModel(
-            for: transaction,
-            service: ethereumService,
-            validationProviderFactory: validationProviderFactory
-        )
+        provideFeeModel(for: transaction, service: ethereumService)
     }
 
     func confirm() {
@@ -295,7 +228,7 @@ extension DAppEthereumConfirmInteractor: DAppOperationConfirmInteractorInputProt
             return
         }
 
-        let txPrice = EvmTransactionPrice(gasLimit: feeModel.gasLimit, gasPrice: feeModel.gasPrice)
+        let txPrice = feeModel.transactionPrice
 
         if shouldSendTransaction {
             confirmSend(for: transaction, price: txPrice, service: ethereumService, signer: signer)
@@ -310,6 +243,11 @@ extension DAppEthereumConfirmInteractor: DAppOperationConfirmInteractorInputProt
     }
 
     func prepareTxDetails() {
-        presenter?.didReceive(txDetailsResult: .success(request.operationData))
+        guard let transaction, let lastFee else {
+            return
+        }
+
+        let details = transaction.details(for: lastFee.transactionPrice)
+        presenter?.didReceive(txDetailsResult: .success(details))
     }
 }

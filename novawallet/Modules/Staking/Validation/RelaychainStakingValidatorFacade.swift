@@ -60,6 +60,7 @@ final class RelaychainStakingValidatorFacade {
         locale: Locale
     ) -> [DataValidating] {
         let assetDisplayInfo = params.chainAsset.assetDisplayInfo
+        directStakingValidatingFactory.feeTokenAsset = params.chainAsset
 
         return [
             directStakingValidatingFactory.has(

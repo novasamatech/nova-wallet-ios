@@ -75,6 +75,7 @@ class ConnectionPoolTests: XCTestCase {
 
                 stub.updateConnection(any(), chain: any()).then { connection, chain in
                     connection.changeUrls(chain.nodes.compactMap { URL(string: $0.url) })
+                    return true
                 }
             }
 

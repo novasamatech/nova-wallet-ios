@@ -75,6 +75,7 @@ struct GovernanceDelegateConfirmViewFactory {
         let referendumDisplayStringFactory = ReferendumDisplayStringFactory()
 
         let dataValidatingFactory = GovernanceValidatorFactory.createFromPresentable(wireframe, govType: option.type)
+        dataValidatingFactory.feeTokenAsset = option.chain.utilityChainAsset()
 
         let presenter = GovernanceDelegateConfirmPresenter(
             interactor: interactor,

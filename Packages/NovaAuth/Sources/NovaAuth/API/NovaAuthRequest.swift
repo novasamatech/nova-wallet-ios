@@ -12,6 +12,7 @@ public struct NovaAuthRequest {
     public let body: Data?
     public let contentType: String?
     public let intent: NovaAuthDemandIntent
+    public let headers: [String: String]
 
     public init(
         context: NovaAuthContext,
@@ -20,9 +21,11 @@ public struct NovaAuthRequest {
         queryItems: [URLQueryItem],
         body: Data?,
         contentType: String?,
-        intent: NovaAuthDemandIntent = .userDriven
+        intent: NovaAuthDemandIntent = .userDriven,
+        headers: [String: String] = [:]
     ) throws {
         try NovaAuthRoute.validate(method: method, path: path, body: body, contentType: contentType)
+        try NovaAuthHeaderPolicy.validate(extra: headers)
         self.context = context
         self.method = method
         self.path = path
@@ -30,6 +33,7 @@ public struct NovaAuthRequest {
         self.body = body
         self.contentType = contentType
         self.intent = intent
+        self.headers = headers
         _ = try makeURL()
     }
 

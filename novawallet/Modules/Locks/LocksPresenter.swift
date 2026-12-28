@@ -26,13 +26,7 @@ final class LocksPresenter {
     }
 
     private func updateView() {
-        let balanceModel = priceViewModelFactory.formatBalance(
-            balances: input.balances,
-            chains: input.chains,
-            prices: input.prices,
-            externalBalances: input.externalBalances,
-            locale: selectedLocale
-        )
+        let balanceModel = priceViewModelFactory.formatBalance(input: input, locale: selectedLocale)
 
         let header = R.string(preferredLanguages: selectedLocale.rLanguages).localizable.walletSendBalanceTotal()
 
@@ -43,10 +37,14 @@ final class LocksPresenter {
         ])
     }
 
+    private func percentage(for amount: Decimal?, total: Decimal?) -> String {
+        guard let amount, let total, total > 0 else { return "" }
+
+        return formatter.stringFromDecimal(amount / total) ?? ""
+    }
+
     private func createTranferrableSection(balanceModel: FormattedBalance) -> LocksViewSectionModel {
-        let percent = balanceModel.totalPrice > 0 ?
-            balanceModel.transferrablePrice / balanceModel.totalPrice : 0
-        let displayPercent = formatter.stringFromDecimal(percent) ?? ""
+        let displayPercent = percentage(for: balanceModel.transferrablePrice, total: balanceModel.percentageBase)
         return LocksViewSectionModel(
             header: .init(
                 icon: R.image.iconTransferable(),
@@ -59,9 +57,7 @@ final class LocksPresenter {
     }
 
     private func createLocksSection(balanceModel: FormattedBalance) -> LocksViewSectionModel {
-        let percent = balanceModel.totalPrice > 0 ?
-            balanceModel.locksPrice / balanceModel.totalPrice : 0
-        let displayPercent = formatter.stringFromDecimal(percent) ?? ""
+        let displayPercent = percentage(for: balanceModel.locksPrice, total: balanceModel.percentageBase)
         let locksCells = createLocksCells().sorted {
             $0.priceValue > $1.priceValue
         }

@@ -69,7 +69,12 @@ extension ExtrinsicAssetConversionFeeEstimator: ExtrinsicFeeEstimating {
             let items = zip(nativeFees, quotes).map { pair in
                 let amountIn = pair.1.amountIn
                 let amountInWithBuffer = amountIn + self.feeBufferInPercentage.mul(value: amountIn)
-                return ExtrinsicFee(amount: amountInWithBuffer, payer: pair.0.payer, weight: pair.0.weight)
+                return ExtrinsicFee(
+                    amount: amountInWithBuffer,
+                    payer: pair.0.payer,
+                    originAccountId: pair.0.originAccountId,
+                    weight: pair.0.weight
+                )
             }
 
             return ExtrinsicFeeEstimationResult(items: items)

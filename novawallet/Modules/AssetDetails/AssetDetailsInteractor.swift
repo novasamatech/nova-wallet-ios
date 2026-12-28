@@ -1,13 +1,9 @@
 import UIKit
 import Operation_iOS
-import Keystore_iOS
 
 final class AssetDetailsInteractor: AnyCancellableCleaning {
     weak var presenter: AssetDetailsInteractorOutputProtocol?
 
-    let chainRegistry: ChainRegistryProtocol
-    let ahmInfoFactory: AHMFullInfoFactoryProtocol
-    let settingsManager: SettingsManagerProtocol
     let chainAsset: ChainAsset
     let selectedMetaAccount: MetaAccountModel
     let walletLocalSubscriptionFactory: WalletLocalSubscriptionFactoryProtocol
@@ -26,15 +22,15 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
     private var swapsCall = CancellableCallStore()
 
     private var assetExchangeService: AssetsExchangeServiceProtocol?
+    private var isExchangerListed = false
+    private var isExchangerRefused = false
+    private var swapAvailability = AssetDetailsSwapAvailability.unavailable
 
     private var accountId: AccountId? {
         selectedMetaAccount.fetch(for: chainAsset.chain.accountRequest())?.accountId
     }
 
     init(
-        chainRegistry: ChainRegistryProtocol,
-        ahmInfoFactory: AHMFullInfoFactoryProtocol,
-        settingsManager: SettingsManagerProtocol,
         selectedMetaAccount: MetaAccountModel,
         chainAsset: ChainAsset,
         rampProvider: RampProviderProtocol,
@@ -45,9 +41,6 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
         operationQueue: OperationQueue,
         currencyManager: CurrencyManagerProtocol
     ) {
-        self.chainRegistry = chainRegistry
-        self.ahmInfoFactory = ahmInfoFactory
-        self.settingsManager = settingsManager
         self.walletLocalSubscriptionFactory = walletLocalSubscriptionFactory
         self.priceLocalSubscriptionFactory = priceLocalSubscriptionFactory
         self.externalBalancesSubscriptionFactory = externalBalancesSubscriptionFactory
@@ -65,6 +58,7 @@ final class AssetDetailsInteractor: AnyCancellableCleaning {
 
     deinit {
         swapsCall.cancel()
+        swapState.exchangerAvailability.unsubscribe(self)
     }
 }
 
@@ -79,60 +73,82 @@ private extension AssetDetailsInteractor {
         }
     }
 
-    func fetchSwapsAndProvideOperations(for chainAsset: ChainAsset) {
-        swapsCall.cancel()
-
+    func fetchSwapsAndProvideOperations() {
         guard let assetExchangeService else {
             return
         }
 
-        let wrapper = assetExchangeService.fetchAssetsOutWrapper(given: chainAsset.chainAssetId)
+        let chainAssetId = chainAsset.chainAssetId
 
-        let checkOperation = ClosureOperation<Bool> {
-            let reachability = try wrapper.targetOperation.extractNoCancellableResultData()
+        fetchSwapAssets(assetExchangeService.fetchAssetsOutWrapper(given: chainAssetId)) { [weak self] assetsOut in
+            guard let self, assetsOut.isEmpty, isExchangerListed else {
+                self?.provideSwapAvailability(assetsOut.isEmpty ? .unavailable : .pay)
+                return
+            }
 
-            return !reachability.isEmpty
+            fetchSwapAssets(assetExchangeService.fetchAssetsInWrapper(given: chainAssetId)) { [weak self] assetsIn in
+                self?.provideSwapAvailability(assetsIn.isEmpty ? .unavailable : .receive)
+            }
         }
+    }
 
-        checkOperation.addDependency(wrapper.targetOperation)
-
-        let totalWrapper = wrapper.insertingTail(operation: checkOperation)
+    func fetchSwapAssets(
+        _ wrapper: CompoundOperationWrapper<Set<ChainAssetId>>,
+        completion: @escaping (Set<ChainAssetId>) -> Void
+    ) {
+        swapsCall.cancel()
 
         executeCancellable(
-            wrapper: totalWrapper,
+            wrapper: wrapper,
             inOperationQueue: operationQueue,
             backingCallIn: swapsCall,
             runningCallbackIn: .main
         ) { [weak self] result in
-            guard let self = self else {
-                return
-            }
-
             switch result {
-            case let .success(hasSwaps):
-                self.setAvailableOperations(hasSwaps: hasSwaps)
+            case let .success(chainAssetIds):
+                completion(chainAssetIds)
             case let .failure(error):
-                self.presenter?.didReceive(error: .swaps(error))
+                self?.presenter?.didReceive(error: .swaps(error))
             }
         }
     }
 
-    func setupSwapService() {
-        assetExchangeService = swapState.setupAssetExchangeService()
+    func provideSwapAvailability(_ swapAvailability: AssetDetailsSwapAvailability) {
+        let isRefused = swapAvailability == .unavailable && isExchangerRefused
+        self.swapAvailability = isRefused ? .regionRefused : swapAvailability
+        setAvailableOperations()
+    }
 
-        assetExchangeService?.subscribeUpdates(
-            for: self,
-            notifyingIn: .main
-        ) { [weak self] in
+    func subscribeExchangerAvailability() {
+        swapState.exchangerAvailability.subscribe(self, notifyingIn: .main) { [weak self] state in
             guard let self else {
                 return
             }
 
-            fetchSwapsAndProvideOperations(for: chainAsset)
+            let isListed = AssetDetailsSwapAvailability.isExchangerListed(chainAsset, in: state.catalogue)
+            let isRefused = isListed && state.region == .refused
+
+            guard isListed != isExchangerListed || isRefused != isExchangerRefused else {
+                return
+            }
+
+            isExchangerListed = isListed
+            isExchangerRefused = isRefused
+            fetchSwapsAndProvideOperations()
         }
     }
 
-    func setAvailableOperations(hasSwaps: Bool) {
+    func bindSwapService(_ service: AssetsExchangeServiceProtocol) {
+        swapsCall.cancel()
+        assetExchangeService?.unsubscribeUpdates(for: self)
+        assetExchangeService = service
+
+        service.subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
+            self?.fetchSwapsAndProvideOperations()
+        }
+    }
+
+    func setAvailableOperations() {
         guard let accountId = accountId else {
             return
         }
@@ -156,49 +172,13 @@ private extension AssetDetailsInteractor {
 
         operations.insert(.receive)
 
-        if hasSwaps {
+        if swapAvailability.allowsSwap {
             operations.insert(.swap)
         }
 
         presenter?.didReceive(rampActions: rampActions)
+        presenter?.didReceive(swapAvailability: swapAvailability)
         presenter?.didReceive(availableOperations: operations)
-    }
-
-    func checkIfHasAHChainAccount(chainId: ChainModel.Id) -> Bool {
-        guard let chain = chainRegistry.getChain(for: chainId) else {
-            return false
-        }
-
-        let chainAccountRequest = chain.accountRequest()
-
-        return selectedMetaAccount.fetch(for: chainAccountRequest) != nil
-    }
-
-    func provideAHMInfo() {
-        let fetchWrapper = ahmInfoFactory.fetch(by: chainAsset.chain.chainId)
-
-        execute(
-            wrapper: fetchWrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            guard let self else { return }
-
-            switch result {
-            case let .success(info):
-                guard let info else {
-                    presenter?.didReceive(ahmInfo: nil)
-                    return
-                }
-                guard checkIfHasAHChainAccount(chainId: info.destinationChain.chainId) else {
-                    return
-                }
-
-                presenter?.didReceive(ahmInfo: info)
-            case let .failure(error):
-                presenter?.didReceive(error: .ahmInfo(error))
-            }
-        }
     }
 }
 
@@ -209,8 +189,6 @@ extension AssetDetailsInteractor: AssetDetailsInteractorInputProtocol {
         guard let accountId = accountId else {
             return
         }
-
-        provideAHMInfo()
 
         subscribePrice()
 
@@ -241,14 +219,14 @@ extension AssetDetailsInteractor: AssetDetailsInteractorInputProtocol {
             externalBalanceSubscription = nil
         }
 
-        setAvailableOperations(hasSwaps: false)
+        setAvailableOperations()
 
-        setupSwapService()
-    }
+        swapState.subscribeAssetExchangeService(for: self) { [weak self] service in
+            self?.bindSwapService(service)
+        }
 
-    func closeAHMAlert() {
-        settingsManager.ahmAssetDetailsAlertClosedChains.add(chainAsset.chain.chainId)
-        provideAHMInfo()
+        swapState.exchangerAvailability.refresh()
+        subscribeExchangerAvailability()
     }
 }
 

@@ -87,14 +87,6 @@ private extension StakingMainViewController {
             for: .touchUpInside
         )
 
-        rootView.ahmAlertView.closeAction = { [weak self] _ in
-            self?.presenter.handleAHMAlertClose()
-        }
-
-        rootView.ahmAlertView.learnMoreAction = { [weak self] _ in
-            self?.presenter.handleAHMAlertLearnMore()
-        }
-
         rootView.announcementView.onLinkTap = { [weak self] in
             self?.presenter.selectAnnouncementLink()
         }
@@ -256,10 +248,6 @@ extension StakingMainViewController: StakingMainViewProtocol {
 
     func didEditRewardFilters() {
         rootView.rewardView?.filterView.control.deactivate(animated: true)
-    }
-
-    func didReceiveAHMAlert(viewModel: InlinableAlertView.Model?) {
-        rootView.setAHMAlert(with: viewModel)
     }
 
     func didReceiveAnnouncement(viewModel: AnnouncementViewModel?) {

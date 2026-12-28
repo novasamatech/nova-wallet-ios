@@ -7,7 +7,6 @@ final class SubstrateGiftClaimInteractor: GiftClaimInteractor {
     let claimOperationFactory: SubstrateGiftClaimFactoryProtocol
     let assetStorageInfoFactory: AssetStorageInfoOperationFactoryProtocol
 
-    let assetStorageCallStore = CancellableCallStore()
     var assetStorageInfo: AssetStorageInfo?
 
     init(
@@ -60,7 +59,7 @@ final class SubstrateGiftClaimInteractor: GiftClaimInteractor {
             case .success:
                 self?.presenter?.didClaimSuccessfully()
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(claimError: error)
             }
         }
     }
@@ -79,7 +78,10 @@ private extension SubstrateGiftClaimInteractor {
             let chain = chainRegistry.getChain(for: claimableGift.chainAssetId.chainId),
             let asset = chain.asset(for: claimableGift.chainAssetId.assetId),
             let runtimeService = chainRegistry.getRuntimeProvider(for: chain.chainId)
-        else { return }
+        else {
+            presenter?.didReceive(setupError: ChainRegistryError.connectionUnavailable)
+            return
+        }
 
         let assetStorageWrapper = assetStorageInfoFactory.createStorageInfoWrapper(
             from: asset,
@@ -89,7 +91,7 @@ private extension SubstrateGiftClaimInteractor {
         executeCancellable(
             wrapper: assetStorageWrapper,
             inOperationQueue: operationQueue,
-            backingCallIn: assetStorageCallStore,
+            backingCallIn: setupCall,
             runningCallbackIn: .main
         ) { [weak self] result in
             switch result {
@@ -97,7 +99,7 @@ private extension SubstrateGiftClaimInteractor {
                 self?.assetStorageInfo = info
                 self?.continueSetup(with: wallet)
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(setupError: error)
                 self?.logger.error("Failed on fetch asset storage info: \(error)")
             }
         }
@@ -115,17 +117,17 @@ private extension SubstrateGiftClaimInteractor {
             selectedWallet: selectedWallet
         )
 
-        execute(
+        executeCancellable(
             wrapper: wrapper,
             inOperationQueue: operationQueue,
+            backingCallIn: setupCall,
             runningCallbackIn: .main
         ) { [weak self] result in
             switch result {
             case let .success(setupResult):
-                self?.giftedWallet = setupResult.giftedWallet
                 self?.presenter?.didReceive(setupResult)
             case let .failure(error):
-                self?.presenter?.didReceive(error)
+                self?.presenter?.didReceive(setupError: error)
                 self?.logger.error("Failed on setup: \(error)")
             }
         }

@@ -5,6 +5,8 @@ final class SwapPairView: UIView {
     let leftAssetView = SwapElementView()
     let rigthAssetView = SwapElementView()
 
+    private lazy var stackView = SwapPairCardStack(arrangedSubviews: [leftAssetView, rigthAssetView])
+
     let arrowView: RoundedButton = .create {
         $0.imageWithTitleView?.iconImage = R.image.iconForward()
         $0.roundedBackgroundView?.apply(style: .icon)
@@ -26,11 +28,14 @@ final class SwapPairView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    func showArrowCutout() {
+        stackView.arrowSize = SwapReviewPairView.Constants.arrowSize
+        arrowView.roundedBackgroundView?.fillColor = .clear
+    }
+
     private func setupLayout() {
-        let stackView = UIView.hStack(distribution: .fillEqually, spacing: 8, [
-            leftAssetView,
-            rigthAssetView
-        ])
+        stackView.distribution = .fillEqually
+        stackView.spacing = SwapReviewPairView.Constants.cardsSpacing
         addSubview(stackView)
         addSubview(arrowView)
 
@@ -51,5 +56,34 @@ final class SwapPairView: UIView {
                 rigthAssetView.intrinsicContentSize.height
             )
         )
+    }
+}
+
+final class SwapPairCardStack: UIStackView {
+    var arrowSize: CGFloat = 0 {
+        didSet { setNeedsLayout() }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        guard arrowSize > 0 else {
+            layer.mask = nil
+            return
+        }
+
+        let cutout = CGRect(
+            x: bounds.midX - arrowSize / 2,
+            y: bounds.midY - arrowSize / 2,
+            width: arrowSize,
+            height: arrowSize
+        )
+        let path = UIBezierPath(rect: bounds)
+        path.append(UIBezierPath(ovalIn: cutout))
+
+        let mask = CAShapeLayer()
+        mask.fillRule = .evenOdd
+        mask.path = path.cgPath
+        layer.mask = mask
     }
 }

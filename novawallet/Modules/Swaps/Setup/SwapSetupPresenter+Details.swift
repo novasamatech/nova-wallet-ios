@@ -14,6 +14,11 @@ extension SwapSetupPresenter {
     }
 
     func showRateInfo() {
+        guard quote?.hasExchangeOperation != true else {
+            wireframe.showExchangerRateInfo(from: view)
+            return
+        }
+
         wireframe.showRateInfo(
             from: view,
             commissionRate: chargesCommission ? AssetExchangeCommissionConstants.rate : nil
@@ -21,7 +26,7 @@ extension SwapSetupPresenter {
     }
 
     func showRouteDetails() {
-        guard let quote, let fee else {
+        guard let quote, fee != nil || quote.hasExchangeOperation else {
             return
         }
 
@@ -69,24 +74,8 @@ extension SwapSetupPresenter {
     }
 
     func provideFeeViewModel() {
-        guard
-            let operations = quote?.metaOperations,
-            let totalFeeInFiat = fee?.calculateTotalFeeInFiat(
-                matching: operations,
-                priceStore: priceStore
-            ) else {
-            view?.didReceiveNetworkFee(viewModel: .loading)
-            return
-        }
-
-        let viewModel = viewModelFactory.feeViewModel(
-            amountInFiat: totalFeeInFiat,
-            isEditable: false,
-            currencyId: feeAssetPriceData?.currencyId,
-            locale: selectedLocale
-        )
-
-        view?.didReceiveNetworkFee(viewModel: .loaded(value: viewModel))
+        let viewModel = networkFeeViewModel(using: viewModelFactory, locale: selectedLocale)
+        view?.didReceiveNetworkFee(viewModel: viewModel)
     }
 
     func provideCommissionDisclosureViewModel() {
@@ -106,10 +95,11 @@ extension SwapSetupPresenter {
             return
         }
 
-        let viewModel = viewModelFactory.executionTimeViewModel(
-            from: quote.totalExecutionTime(),
-            locale: selectedLocale
-        )
+        let viewModel = if let duration = quote.exchangerDetails?.durationMinutes {
+            viewModelFactory.exchangerExecutionTimeViewModel(from: duration, locale: selectedLocale)
+        } else {
+            viewModelFactory.executionTimeViewModel(from: quote.totalExecutionTime(), locale: selectedLocale)
+        }
 
         view?.didReceiveExecutionTime(viewModel: .loaded(value: viewModel))
     }

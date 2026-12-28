@@ -18,6 +18,14 @@ final class ExtrinsicSubmitMonitorFactoryStub: ExtrinsicSubmitMonitorFactoryProt
     ) -> ExtrinsicSubmitMonitorWrapper {
         .stub { self.submission }
     }
+
+    func submitAndMonitorWrapper(
+        builtExtrinsic _: ExtrinsicBuiltModel,
+        matchingEvents _: ExtrinsicEventsMatching?,
+        completingOn _: ExtrinsicMonitorCompletion
+    ) -> CompoundOperationWrapper<ExtrinsicMonitorSubmission> {
+        ExtrinsicSubmitMonitorWrapper.stub { self.submission }.monitorWrapper
+    }
 }
 
 extension ExtrinsicSubmitMonitorWrapper {

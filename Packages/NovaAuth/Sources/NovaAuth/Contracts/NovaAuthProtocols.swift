@@ -38,7 +38,7 @@ protocol NovaAuthTokenStoreProtocol: AnyObject {
     func removeAll() throws
 }
 
-enum NovaAuthHTTPKind { case bootstrap, businessRead, businessPost }
+enum NovaAuthHTTPKind { case bootstrap, authorized }
 protocol NovaAuthHTTPProtocol: AnyObject {
     func createResponseWrapper<T>(
         for request: URLRequest,

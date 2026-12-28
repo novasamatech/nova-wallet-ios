@@ -225,7 +225,8 @@ enum ChainModelGenerator {
         isEthereumBased: Bool = false,
         hasProxy: Bool = true,
         hasMultisig: Bool = true,
-        enabled: Bool = true
+        enabled: Bool = true,
+        additional: JSON? = nil
     ) -> ChainModel {
         let chainId = defaultChainId ?? Data.random(of: 32)!.toHex()
 
@@ -291,7 +292,7 @@ enum ChainModelGenerator {
             externalApis: externalApis,
             explorers: explorers,
             order: 0,
-            additional: nil,
+            additional: additional,
             syncMode: enabled ? .full : .disabled,
             source: .remote,
             connectionMode: .autoBalanced
@@ -301,8 +302,10 @@ enum ChainModelGenerator {
     static func generateAssetWithId(
         _ identifier: AssetModel.Id,
         symbol: String? = nil,
+        priceId: AssetModel.PriceId? = nil,
         assetPresicion: UInt16 = (9 ... 18).randomElement()!,
         hasStaking: Bool = false,
+        type: AssetType? = nil,
         buyProviders: JSON? = nil,
         sellProviders: JSON? = nil,
         source: AssetModel.Source = .remote
@@ -315,9 +318,9 @@ enum ChainModelGenerator {
             name: UUID().uuidString,
             symbol: assetSymbol,
             precision: assetPresicion,
-            priceId: nil,
+            priceId: priceId,
             stakings: hasStaking ? [.relaychain] : nil,
-            type: nil,
+            type: type?.rawValue,
             typeExtras: nil,
             buyProviders: buyProviders,
             sellProviders: sellProviders,

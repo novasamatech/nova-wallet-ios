@@ -4,21 +4,25 @@ import Operation_iOS
 protocol AssetsExchangeServiceProtocol: ApplicationServiceProtocol {
     func subscribeUpdates(for target: AnyObject, notifyingIn queue: DispatchQueue, closure: @escaping () -> Void)
     func unsubscribeUpdates(for target: AnyObject)
+    func retryFailedExchanges()
 
     func fetchAssetsInWrapper(given assetOutId: ChainAssetId?) -> CompoundOperationWrapper<Set<ChainAssetId>>
     func fetchAssetsOutWrapper(given assetInId: ChainAssetId?) -> CompoundOperationWrapper<Set<ChainAssetId>>
 
     func fetchQuoteWrapper(
-        for args: AssetConversion.QuoteArgs
+        for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote>
     func estimateFee(for args: AssetExchangeFeeArgs) -> CompoundOperationWrapper<AssetExchangeFee>
     func canPayFee(in asset: ChainAsset) -> CompoundOperationWrapper<Bool>
 
     func submit(
         using estimation: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance>
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome>
 
     func submitSingleOperationWrapper(
         using estimation: AssetExchangeFee
@@ -104,12 +108,17 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
     }
 
     func subscribeUpdates(for target: AnyObject, notifyingIn queue: DispatchQueue, closure: @escaping () -> Void) {
+        graphProvider.retryFailedExchanges()
         graphProvider.subscribeGraph(
             target,
             notifyingIn: queue
         ) { _ in
             closure()
         }
+    }
+
+    func retryFailedExchanges() {
+        graphProvider.retryFailedExchanges()
     }
 
     func unsubscribeUpdates(for target: AnyObject) {
@@ -136,6 +145,10 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
         let directionsOperation = ClosureOperation<Set<ChainAssetId>> {
             let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+            if assetOutId == nil, let failure = graph.routeLoadFailure {
+                throw failure
+            }
+
             return graph.fetchAssetsIn(given: assetOutId)
         }
 
@@ -149,6 +162,10 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
         let directionsOperation = ClosureOperation<Set<ChainAssetId>> {
             let graph = try graphWrapper.targetOperation.extractNoCancellableResultData()
+            if assetInId == nil, let failure = graph.routeLoadFailure {
+                throw failure
+            }
+
             return graph.fetchAssetsOut(given: assetInId)
         }
 
@@ -158,10 +175,11 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
     }
 
     func fetchQuoteWrapper(
-        for args: AssetConversion.QuoteArgs
+        for args: AssetConversion.QuoteArgs,
+        scope: AssetExchangeQuoteScope
     ) -> CompoundOperationWrapper<AssetExchangeQuote> {
         prepareWrapper { operationFactory in
-            operationFactory.createQuoteWrapper(args: args)
+            operationFactory.createQuoteWrapper(args: args, scope: scope)
         }
     }
 
@@ -171,14 +189,18 @@ extension AssetsExchangeService: AssetsExchangeServiceProtocol {
 
     func submit(
         using estimation: AssetExchangeFee,
+        networkFee: Balance?,
+        runSwapRecordId: UUID?,
         notifyingIn queue: DispatchQueue,
-        operationStartClosure: @escaping (Int) -> Void
-    ) -> CompoundOperationWrapper<Balance> {
+        progressClosure: @escaping AssetExchangeExecutionProgressClosure
+    ) -> CompoundOperationWrapper<AssetExchangeExecutionOutcome> {
         prepareWrapper {
             $0.createExecutionWrapper(
                 for: estimation,
+                networkFee: networkFee,
+                runSwapRecordId: runSwapRecordId,
                 notifyingIn: queue,
-                operationStartClosure: operationStartClosure
+                progressClosure: progressClosure
             )
         }
     }

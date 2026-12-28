@@ -22,6 +22,11 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
     let blockTimeOperationFactory: BlockTimeOperationFactoryProtocol
     let directoryOperationFactory: SubtensorValidatorDirectoryOperationFactoryProtocol
 
+    private let makeSwapState: () -> SwapTokensFlowStateProtocol?
+    private var swapState: SwapTokensFlowStateProtocol?
+    private var availability: ExchangerAvailabilityState?
+    private var swapService: AssetsExchangeServiceProtocol?
+    private let routeCallStore = CancellableCallStore()
     private let quickPickCallStore = CancellableCallStore()
     private let validatorCallStore = CancellableCallStore()
     private let yieldsCallStore = CancellableCallStore()
@@ -32,9 +37,11 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
     init(
         flowServices: SubtensorFlowServices,
         state: SubtensorSharedStateProtocol,
+        makeSwapState: @escaping () -> SwapTokensFlowStateProtocol?,
         blockTimeOperationFactory: BlockTimeOperationFactoryProtocol,
         logger: LoggerProtocol
     ) {
+        self.makeSwapState = makeSwapState
         presetOperationFactory = state.earnServices.validatorPresetOperationFactory
         yieldOperationFactory = state.earnServices.yieldOperationFactory
         recommendationOperationFactory = state.earnServices.recommendationOperationFactory
@@ -48,6 +55,7 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
     }
 
     deinit {
+        routeCallStore.cancel()
         quickPickCallStore.cancel()
         validatorCallStore.cancel()
         yieldsCallStore.cancel()
@@ -58,6 +66,39 @@ final class SubtensorStakeSetupInteractor: SubtensorBaseInteractor {
 }
 
 private extension SubtensorStakeSetupInteractor {
+    func fetchTaoRoutes() {
+        routeCallStore.cancel()
+
+        guard let swapState, let availability, !availability.isRefreshing else { return }
+
+        executeCancellable(
+            wrapper: swapState.fundingRouteWrapper(to: chainAsset.chainAssetId, availability: availability),
+            inOperationQueue: operationQueue,
+            backingCallIn: routeCallStore,
+            runningCallbackIn: .main
+        ) { [weak self] result in
+            guard let self else { return }
+
+            switch result {
+            case .success(nil):
+                presenter?.didReceiveTaoFunding(nil)
+            case let .success(.some(hasRoute)):
+                if hasRoute {
+                    presenter?.didReceiveTaoFunding(.swap(swapState))
+                } else if TokenOperation.checkReceiveOperationAvailable(
+                    walletType: selectedAccount.type,
+                    chainAsset: chainAsset
+                ).available {
+                    presenter?.didReceiveTaoFunding(.receive)
+                } else {
+                    presenter?.didReceiveTaoFunding(nil)
+                }
+            case let .failure(error):
+                logger.error("TAO routes unavailable: \(error)")
+            }
+        }
+    }
+
     func loadRemoteRankingView(keepingExpiredSeed: Bool) {
         let recommendationOperationFactory = recommendationOperationFactory
         let rankingWrapper = recommendationOperationFactory.createRankedSubnetsWrapper()
@@ -117,6 +158,33 @@ private extension SubtensorStakeSetupInteractor {
 }
 
 extension SubtensorStakeSetupInteractor: SubtensorStakeSetupInteractorInputProtocol {
+    func observeTaoFunding() {
+        guard swapState == nil, let state = makeSwapState() else {
+            return
+        }
+
+        swapState = state
+        state.subscribeAssetExchangeService(for: self) { [weak self] service in
+            guard let self else { return }
+
+            routeCallStore.cancel()
+            swapService?.unsubscribeUpdates(for: self)
+            swapService = service
+            service.subscribeUpdates(for: self, notifyingIn: .main) { [weak self] in
+                self?.fetchTaoRoutes()
+            }
+        }
+
+        state.exchangerAvailability.refresh()
+        state.exchangerAvailability.subscribe(self, notifyingIn: .main) { [weak self] availability in
+            guard let self else { return }
+
+            self.availability = availability
+            presenter?.didReceiveTaoFunding(nil)
+            fetchTaoRoutes()
+        }
+    }
+
     func cancelQuickPickSnapshot() { quickPickCallStore.cancel() }
 
     func loadBlockTime() {

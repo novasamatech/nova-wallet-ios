@@ -89,6 +89,7 @@ struct ExtrinsicSubscribedStatusModel {
 struct ExtrinsicBuiltModel {
     let extrinsic: String
     let sender: ExtrinsicSenderResolution
+    var submissionGuard: TransactionSubmissionGuard?
 }
 
 typealias FeeExtrinsicResult = Result<ExtrinsicFeeProtocol, Error>

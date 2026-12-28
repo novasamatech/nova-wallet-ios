@@ -2,6 +2,7 @@ import Foundation
 import Foundation_iOS
 import SubstrateSdk
 import BigInt
+import Operation_iOS
 
 final class TransferOnChainConfirmPresenter: OnChainTransferPresenter {
     weak var view: TransferConfirmOnChainViewProtocol?
@@ -96,7 +97,7 @@ final class TransferOnChainConfirmPresenter: OnChainTransferPresenter {
             let assetInfo = feeAsset.asset.displayInfo
 
             let feeDecimal = Decimal.fromSubstrateAmount(
-                fee.value.amount,
+                fee.value.displayAmount,
                 precision: assetInfo.assetPrecision
             ) ?? 0.0
 
@@ -129,7 +130,7 @@ final class TransferOnChainConfirmPresenter: OnChainTransferPresenter {
     }
 
     private func presentOptions(for address: AccountAddress) {
-        guard let view = view else {
+        guard let view, !isSubmitting || !chainAsset.asset.isAnyEvm else {
             return
         }
 
@@ -191,9 +192,7 @@ final class TransferOnChainConfirmPresenter: OnChainTransferPresenter {
         interactor.change(recepient: getRecepientAccountId())
     }
 
-    override func didReceiveError(_ error: Error) {
-        super.didReceiveError(error)
-
+    private func stopLoadingAfterFailure(_ error: Error) {
         if isSubmitting {
             isSubmitting = false
 
@@ -201,7 +200,10 @@ final class TransferOnChainConfirmPresenter: OnChainTransferPresenter {
         }
 
         view?.didStopLoading()
+    }
 
+    @discardableResult
+    private func presentSigningError(_ error: Error) -> Bool {
         wireframe.handleExtrinsicSigningErrorPresentationElseDefault(
             error,
             view: view,
@@ -209,6 +211,12 @@ final class TransferOnChainConfirmPresenter: OnChainTransferPresenter {
             locale: selectedLocale,
             completionClosure: nil
         )
+    }
+
+    override func didReceiveError(_ error: Error) {
+        super.didReceiveError(error)
+        stopLoadingAfterFailure(error)
+        presentSigningError(error)
     }
 }
 
@@ -233,7 +241,6 @@ extension TransferOnChainConfirmPresenter: TransferConfirmPresenterProtocol {
         let validators: [DataValidating] = baseValidators(
             for: amount.value,
             recepientAddress: recepientAccountAddress,
-            feeAssetInfo: feeAsset.assetDisplayInfo,
             view: view,
             selectedLocale: selectedLocale
         )
@@ -250,7 +257,7 @@ extension TransferOnChainConfirmPresenter: TransferConfirmPresenterProtocol {
             strongSelf.interactor.submit(
                 amount: amountInPlank,
                 recepient: strongSelf.recepientAccountAddress,
-                lastFee: strongSelf.fee?.value.amount
+                lastFee: strongSelf.fee?.value.displayAmount
             )
         }
     }
@@ -265,6 +272,22 @@ extension TransferOnChainConfirmPresenter: TransferConfirmPresenterProtocol {
 }
 
 extension TransferOnChainConfirmPresenter: TransferConfirmOnChainInteractorOutputProtocol {
+    func didFailEvmSubmission(_ error: Error) {
+        stopLoadingAfterFailure(error)
+
+        guard let view else { return }
+
+        switch error {
+        case SigningWrapperError.pinCheckNotPassed, JSONRPCEngineError.clientCancelled,
+             BaseOperationError.parentOperationCancelled, URLError.cancelled:
+            return
+        default:
+            if error is JSONRPCError || !presentSigningError(error) {
+                wireframe.presentExtrinsicFailed(from: view, locale: selectedLocale)
+            }
+        }
+    }
+
     func didCompleteSubmition(by sender: ExtrinsicSenderResolution?) {
         isSubmitting = false
 

@@ -23,7 +23,6 @@ enum SettingsKey: String {
     case integrateNetworksBannerSeen
     case assetListGroupStyle
     case assetIconsAppearance
-    case novaCardOpenTimestamp
     case closedBanners
     case mythosRestakeEnabled
     case hideUnifiedAddressPopup
@@ -31,9 +30,6 @@ enum SettingsKey: String {
     case assetVisibilitySeeded
     case defaultAssetsConfiguration
     case multisigNotificationsPromoSeen
-    case ahmInfoShownChains
-    case ahmAssetDetailsAlertClosedChains
-    case ahmStakingAlertClosedChains
     case privacyModeSettings
     case legalConsentAcceptedVersions
     case legalConsentPendingSync
@@ -41,9 +37,23 @@ enum SettingsKey: String {
     case subtensorEarnFavouriteSubnets
     case swapLastPair
     case swapTokenSelectNetworks
+    case exchangerTermsAccepted
+    #if F_DEV
+        case exchangerSimulationScenario
+    #endif
 }
 
 extension SettingsManagerProtocol {
+    var exchangerTermsAccepted: Bool {
+        get {
+            bool(for: SettingsKey.exchangerTermsAccepted.rawValue) ?? false
+        }
+
+        set {
+            set(value: newValue, for: SettingsKey.exchangerTermsAccepted.rawValue)
+        }
+    }
+
     var defaultAssetsConfiguration: Data? {
         get {
             data(for: SettingsKey.defaultAssetsConfiguration.rawValue)
@@ -325,20 +335,6 @@ extension SettingsManagerProtocol {
         }
     }
 
-    var novaCardOpenTimestamp: UInt64? {
-        get {
-            string(for: SettingsKey.novaCardOpenTimestamp.rawValue).flatMap { UInt64($0) }
-        }
-
-        set {
-            if let value = newValue {
-                set(value: String(value), for: SettingsKey.novaCardOpenTimestamp.rawValue)
-            } else {
-                removeValue(for: SettingsKey.novaCardOpenTimestamp.rawValue)
-            }
-        }
-    }
-
     var closedBanners: ClosedBanners {
         get {
             value(
@@ -398,51 +394,6 @@ extension SettingsManagerProtocol {
             set(
                 value: newValue,
                 for: SettingsKey.privacyModeSettings.rawValue
-            )
-        }
-    }
-
-    var ahmInfoShownChains: AHMInfoExcludedChains {
-        get {
-            value(
-                of: AHMInfoExcludedChains.self,
-                for: SettingsKey.ahmInfoShownChains.rawValue
-            ) ?? AHMInfoExcludedChains(chainIds: Set())
-        }
-        set {
-            set(
-                value: newValue,
-                for: SettingsKey.ahmInfoShownChains.rawValue
-            )
-        }
-    }
-
-    var ahmAssetDetailsAlertClosedChains: AHMInfoExcludedChains {
-        get {
-            value(
-                of: AHMInfoExcludedChains.self,
-                for: SettingsKey.ahmAssetDetailsAlertClosedChains.rawValue
-            ) ?? AHMInfoExcludedChains(chainIds: Set())
-        }
-        set {
-            set(
-                value: newValue,
-                for: SettingsKey.ahmAssetDetailsAlertClosedChains.rawValue
-            )
-        }
-    }
-
-    var ahmStakingAlertClosedChains: AHMInfoExcludedChains {
-        get {
-            value(
-                of: AHMInfoExcludedChains.self,
-                for: SettingsKey.ahmStakingAlertClosedChains.rawValue
-            ) ?? AHMInfoExcludedChains(chainIds: Set())
-        }
-        set {
-            set(
-                value: newValue,
-                for: SettingsKey.ahmStakingAlertClosedChains.rawValue
             )
         }
     }

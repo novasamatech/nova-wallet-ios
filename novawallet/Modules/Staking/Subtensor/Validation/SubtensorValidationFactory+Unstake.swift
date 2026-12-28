@@ -20,7 +20,7 @@ extension SubtensorValidationFactory {
             presentable.presentStalePositions(view, onRetry: onRetry, locale: locale)
         }, preservesCondition: {
             !syncFailed
-        })
+        }).identified(as: .positionsFresh)
     }
 
     func groupHotkeysLoaded(
@@ -98,7 +98,7 @@ extension SubtensorValidationFactory {
             }
 
             return currentBlock != nil && remainingBlocks == 0
-        })
+        }).identified(as: .rootUnlockInterval)
     }
 }
 
@@ -116,7 +116,7 @@ private extension SubtensorValidationFactory {
             )
         }, preservesCondition: {
             false
-        })
+        }).identified(as: .sellExceedsAvailable)
     }
 
     func createSellBelowMinimumOut(minStake: Balance, locale: Locale) -> DataValidating {
@@ -128,7 +128,7 @@ private extension SubtensorValidationFactory {
             )
         }, preservesCondition: {
             false
-        })
+        }).identified(as: .sellBelowMinimumOut)
     }
 
     func createSweptRemainderWarning(
@@ -153,7 +153,7 @@ private extension SubtensorValidationFactory {
             )
         }, preservesCondition: {
             false
-        })
+        }).identified(as: .sellRemainderSwept)
     }
 
     func createErasedRemainderError(for input: SubtensorSellPlanInput, locale: Locale) -> DataValidating {
@@ -166,7 +166,7 @@ private extension SubtensorValidationFactory {
             )
         }, preservesCondition: {
             false
-        })
+        }).identified(as: .sellRemainderErased)
     }
 }
 

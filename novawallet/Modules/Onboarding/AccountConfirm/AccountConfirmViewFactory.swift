@@ -55,7 +55,8 @@ final class AccountConfirmViewFactory: AccountConfirmViewFactoryProtocol {
     static func createViewForReplace(
         request: ChainAccountImportMnemonicRequest,
         metaAccountModel: MetaAccountModel,
-        chainModelId: ChainModel.Id
+        chainModelId: ChainModel.Id,
+        completion: (() -> Void)?
     ) -> AccountConfirmViewProtocol? {
         guard let interactor = createAddChainAccountConfirmInteractor(
             for: metaAccountModel,
@@ -65,7 +66,7 @@ final class AccountConfirmViewFactory: AccountConfirmViewFactoryProtocol {
             return nil
         }
 
-        let wireframe = AddChainAccount.AccountConfirmWireframe()
+        let wireframe = AddChainAccount.AccountConfirmWireframe(completion: completion)
         return createView(for: interactor, wireframe: wireframe)
     }
 

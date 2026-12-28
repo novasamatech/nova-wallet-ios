@@ -2,13 +2,7 @@ import BigInt
 import Foundation
 
 protocol LocksBalanceViewModelFactoryProtocol {
-    func formatBalance(
-        balances: [AssetBalance],
-        chains: [ChainModel.Id: ChainModel],
-        prices: [ChainAssetId: PriceData],
-        externalBalances: [ChainAssetId: [ExternalAssetBalance]],
-        locale: Locale
-    ) -> FormattedBalance
+    func formatBalance(input: LocksViewInput, locale: Locale) -> FormattedBalance
 
     func formatPlankValue(
         plank: BigUInt,
@@ -24,9 +18,9 @@ struct FormattedBalance {
     let transferrable: String
     let locks: String
 
-    let totalPrice: Decimal
-    let transferrablePrice: Decimal
-    let locksPrice: Decimal
+    let percentageBase: Decimal?
+    let transferrablePrice: Decimal?
+    let locksPrice: Decimal?
 }
 
 struct FormattedPlank {
@@ -50,81 +44,44 @@ final class LocksBalanceViewModelFactory: LocksBalanceViewModelFactoryProtocol {
         self.currencyManager = currencyManager
     }
 
-    func formatBalance(
-        balances: [AssetBalance],
-        chains: [ChainModel.Id: ChainModel],
-        prices: [ChainAssetId: PriceData],
-        externalBalances: [ChainAssetId: [ExternalAssetBalance]],
-        locale: Locale
-    ) -> FormattedBalance {
-        var totalPrice: Decimal = 0
-        var transferrablePrice: Decimal = 0
-        var locksPrice: Decimal = 0
-        var lastPriceData: PriceData?
+    func formatBalance(input: LocksViewInput, locale: Locale) -> FormattedBalance {
+        let chains = input.chains
+        let prices = input.prices
+        let external: [AssetListAssetAccountInfo] = input.externalBalances.compactMap { id, items in
+            guard let asset = chains[id.chainId]?.asset(for: id.assetId) else { return nil }
 
-        for balance in balances {
-            let priceData = prices[balance.chainAssetId] ?? .zero()
-
-            guard let assetPrecision = chains[balance.chainAssetId.chainId]?
-                .asset(for: balance.chainAssetId.assetId)?
-                .precision else {
-                continue
-            }
-
-            let rate = Decimal(string: priceData.price) ?? 0.0
-
-            totalPrice += calculateAmount(
-                from: balance.totalInPlank,
-                precision: assetPrecision,
-                rate: rate
-            )
-            transferrablePrice += calculateAmount(
-                from: balance.transferable,
-                precision: assetPrecision,
-                rate: rate
-            )
-            locksPrice += calculateAmount(
-                from: balance.locked,
-                precision: assetPrecision,
-                rate: rate
-            )
-
-            lastPriceData = priceData
+            return .init(asset: asset, balance: items.reduce(0) { $0 + $1.amount }, priceData: prices[id])
         }
 
-        let externalBalanceTotalPrice: Decimal = externalBalances.reduce(0) { result, externalBalance in
-            guard let asset = chains[externalBalance.key.chainId]?.asset(for: externalBalance.key.assetId) else {
-                return result
+        func holdings(_ keyPath: KeyPath<AssetBalance, Balance>) -> [AssetListAssetAccountInfo] {
+            input.balances.compactMap { balance in
+                let id = balance.chainAssetId
+                guard let asset = chains[id.chainId]?.asset(for: id.assetId) else { return nil }
+
+                return .init(asset: asset, balance: balance[keyPath: keyPath], priceData: prices[id])
             }
-            let priceData = prices[externalBalance.key]
-            let rate = priceData.map { Decimal(string: $0.price) ?? 0 } ?? 0
-            return result + calculateAmount(
-                from: externalBalance.value.reduce(0) { $0 + $1.amount },
-                precision: asset.precision,
-                rate: rate
-            )
         }
 
-        let total = totalPrice + externalBalanceTotalPrice
-        let formattedTotal = formatPrice(
-            amount: total,
-            priceData: lastPriceData,
-            locale: locale
-        )
-        let formattedTransferrable = formatPrice(amount: transferrablePrice, priceData: lastPriceData, locale: locale)
-        let totalLocks = locksPrice + externalBalanceTotalPrice
-        let formattedLocks = formatPrice(
-            amount: totalLocks,
-            priceData: lastPriceData,
-            locale: locale
-        )
+        let priceData = prices.values.first(where: \.hasPositiveRate)
+        let allHoldings = holdings(\.totalInPlank) + external
+        let fullyPriced = allHoldings.allSatisfy { $0.balance == 0 || $0.priceData?.hasPositiveRate == true }
+
+        func total(_ items: [AssetListAssetAccountInfo]) -> Decimal? {
+            let value = AssetListAssetAccountInfo.total(from: items)
+            return !input.hasAllBalances && value == 0 ? nil : value
+        }
+
+        let totalPrice = total(allHoldings)
+        let transferrablePrice = total(holdings(\.transferable))
+        let locksPrice = total(holdings(\.locked) + external)
+
         return .init(
-            total: formattedTotal,
-            transferrable: formattedTransferrable,
-            locks: formattedLocks,
-            totalPrice: total,
+            total: formatPrice(amount: totalPrice, priceData: priceData, locale: locale),
+            transferrable: formatPrice(amount: transferrablePrice, priceData: priceData, locale: locale),
+            locks: formatPrice(amount: locksPrice, priceData: priceData, locale: locale),
+            percentageBase: input.hasAllBalances && fullyPriced ? totalPrice : nil,
             transferrablePrice: transferrablePrice,
-            locksPrice: totalLocks
+            locksPrice: locksPrice
         )
     }
 
@@ -139,49 +96,30 @@ final class LocksBalanceViewModelFactory: LocksBalanceViewModelFactoryProtocol {
             return nil
         }
 
-        let assetPrecision = asset.precision
-
-        let priceData = prices[chainAssetId]
-
-        let rate = priceData.map { Decimal(string: $0.price) ?? 0 } ?? 0
-
-        let price = calculateAmount(
-            from: plank,
-            precision: assetPrecision,
-            rate: rate
-        )
-
-        let amount = calculateAmount(
-            from: plank,
-            precision: assetPrecision,
-            rate: nil
-        )
+        let amount = Decimal.fromSubstrateAmount(plank, precision: asset.displayInfo.assetPrecision) ?? 0
         let formattedAmount = formatAmount(
             amount,
             assetDisplayInfo: ChainAsset(chain: chain, asset: asset).assetDisplayInfo,
             locale: locale
         )
 
-        let formattedPrice = formatPrice(amount: price, priceData: priceData, locale: locale)
+        guard let priceData = prices[chainAssetId], let rate = priceData.decimalRate, rate > 0 else {
+            return .init(amount: formattedAmount, price: nil, priceValue: 0)
+        }
+
+        let price = amount * rate
         return .init(
             amount: formattedAmount,
-            price: formattedPrice,
+            price: formatPrice(amount: price, priceData: priceData, locale: locale),
             priceValue: price
         )
     }
 
-    private func calculateAmount(from plank: BigUInt, precision: UInt16, rate: Decimal?) -> Decimal {
-        let amount = Decimal.fromSubstrateAmount(
-            plank,
-            precision: Int16(precision)
-        ) ?? 0.0
+    private func formatPrice(amount: Decimal?, priceData: PriceData?, locale: Locale) -> String {
+        guard let amount else {
+            return R.string(preferredLanguages: locale.rLanguages).localizable.commonValueUnknown()
+        }
 
-        return rate.map {
-            amount * $0
-        } ?? amount
-    }
-
-    private func formatPrice(amount: Decimal, priceData: PriceData?, locale: Locale) -> String {
         let currencyId = priceData?.currencyId ?? currencyManager.selectedCurrency.id
         let assetDisplayInfo = priceAssetInfoFactory.createAssetBalanceDisplayInfo(from: currencyId)
         let priceFormatter = assetFormatterFactory.createAssetPriceFormatter(for: assetDisplayInfo)

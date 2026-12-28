@@ -15,7 +15,7 @@ final class StubAssetExchangeEdge {
     let poolId: AssetExchangePoolId?
     let isRouted: Bool
     let verdict: AssetExchangeTradeLimitVerdict
-    let quoteClosure: (Balance, AssetConversion.Direction) -> Balance
+    let quoteClosure: (Balance, AssetConversion.Direction) throws -> Balance
 
     init(
         origin: ChainAssetId,
@@ -25,7 +25,7 @@ final class StubAssetExchangeEdge {
         poolId: AssetExchangePoolId? = nil,
         isRouted: Bool = false,
         verdict: AssetExchangeTradeLimitVerdict = .withinLimit,
-        quoteClosure: @escaping (Balance, AssetConversion.Direction) -> Balance = { amount, _ in amount }
+        quoteClosure: @escaping (Balance, AssetConversion.Direction) throws -> Balance = { amount, _ in amount }
     ) {
         self.origin = origin
         self.destination = destination
@@ -40,7 +40,11 @@ final class StubAssetExchangeEdge {
 
 extension StubAssetExchangeEdge: AssetExchangableGraphEdge {
     func quote(amount: Balance, direction: AssetConversion.Direction) -> CompoundOperationWrapper<Balance> {
-        .createWithResult(quoteClosure(amount, direction))
+        do {
+            return .createWithResult(try quoteClosure(amount, direction))
+        } catch {
+            return .createWithError(error)
+        }
     }
 
     func tradeLimitVerdict(
@@ -165,19 +169,32 @@ extension StubAssetExchangeEdge: AssetsHydraExchangeEdgeProtocol {
 final class StubAtomicOperation: AssetExchangeAtomicOperationProtocol {
     let edges: [StubAssetExchangeEdge]
     let args: AssetExchangeAtomicOperationArgs
+    let result: AssetExchangeExecutedStep?
+    private(set) var executedLimit: AssetExchangeSwapLimit?
 
-    init(edges: [StubAssetExchangeEdge], args: AssetExchangeAtomicOperationArgs) {
+    init(
+        edges: [StubAssetExchangeEdge],
+        args: AssetExchangeAtomicOperationArgs,
+        result: AssetExchangeExecutedStep? = nil
+    ) {
         self.edges = edges
         self.args = args
+        self.result = result
     }
 
     var swapLimit: AssetExchangeSwapLimit { args.swapLimit }
 
     func executeWrapper(
-        for _: AssetExchangeSwapLimit,
+        for swapLimit: AssetExchangeSwapLimit,
         hasNextOperation _: Bool
-    ) -> CompoundOperationWrapper<Balance> {
-        .createWithError(StubAssetExchangeEdgeError.notSupported)
+    ) -> CompoundOperationWrapper<AssetExchangeExecutedStep> {
+        executedLimit = swapLimit
+
+        guard let result else {
+            return .createWithError(StubAssetExchangeEdgeError.notSupported)
+        }
+
+        return .createWithResult(result)
     }
 
     func submitWrapper(
@@ -250,7 +267,8 @@ extension AssetExchangeAtomicOperationArgs {
                 slippage: other.swapLimit.slippage
             ),
             feeAsset: feeAsset,
-            commission: other.commission ?? commission
+            commission: other.commission ?? commission,
+            isFirst: isFirst
         )
     }
 }

@@ -181,9 +181,11 @@ private extension GiftClaimViewFactory {
             callbackQueue: .main
         )
 
-        let transactionMonitorFactory = TransactionSubmitMonitorFactory(
+        let transactionMonitorFactory = EvmTrackedSubmissionFactory(
+            chain: chainAsset.chain,
             submissionService: transactionService,
-            evmOperationFactory: operationFactory,
+            trackingFacade: TransactionTrackingFacade.shared,
+            historyRepository: SubstrateRepositoryFactory().createTxRepository(),
             operationQueue: operationQueue
         )
 
@@ -193,6 +195,8 @@ private extension GiftClaimViewFactory {
         ).createEvmFactory(transactionMonitorFactory: transactionMonitorFactory)
 
         return EvmGiftClaimInteractor(
+            coordinator: .shared,
+            balanceQueryFactory: EvmGiftBalanceQueryFactory(chainRegistry: chainRegistry),
             claimDescriptionFactory: claimDescriptionFactory,
             claimOperationFactory: claimOperationFactory,
             chainRegistry: chainRegistry,

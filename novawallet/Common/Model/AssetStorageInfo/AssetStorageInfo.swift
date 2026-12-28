@@ -115,6 +115,23 @@ private extension AssetStorageInfo {
 }
 
 extension AssetStorageInfo {
+    static func extractEvm(from asset: AssetModel) throws -> AssetStorageInfo {
+        switch asset.type.flatMap({ AssetType(rawValue: $0) }) {
+        case .evmAsset:
+            guard let contractAddress = asset.evmContractAddress else {
+                throw AssetStorageInfoError.unexpectedTypeExtras
+            }
+
+            let accountId = try contractAddress.toAccountId(using: .ethereum)
+
+            return .erc20(contractAccount: accountId)
+        case .evmNative:
+            return .evmNative
+        case .none, .orml, .statemine, .ormlHydrationEvm, .equilibrium:
+            throw AssetStorageInfoError.unexpectedTypeExtras
+        }
+    }
+
     static func extract(
         from asset: AssetModel,
         codingFactory: RuntimeCoderFactoryProtocol
@@ -149,16 +166,8 @@ extension AssetStorageInfo {
                 codingFactory: codingFactory
             )
             return .ormlHydrationEvm(info: info)
-        case .evmAsset:
-            guard let contractAddress = asset.evmContractAddress else {
-                throw AssetStorageInfoError.unexpectedTypeExtras
-            }
-
-            let accountId = try contractAddress.toAccountId(using: .ethereum)
-
-            return .erc20(contractAccount: accountId)
-        case .evmNative:
-            return .evmNative
+        case .evmAsset, .evmNative:
+            return try extractEvm(from: asset)
         case .equilibrium:
             guard let extras = try asset.typeExtras?.map(to: EquilibriumAssetExtras.self) else {
                 throw AssetStorageInfoError.unexpectedTypeExtras

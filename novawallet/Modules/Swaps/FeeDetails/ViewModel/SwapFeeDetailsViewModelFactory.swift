@@ -1,6 +1,8 @@
 import Foundation
 
 protocol SwapFeeDetailsViewModelFactoryProtocol {
+    var priceStore: AssetExchangePriceStoring { get }
+
     func createViewModel(
         from operations: [AssetExchangeMetaOperationProtocol],
         fee: AssetExchangeFee,
@@ -28,7 +30,7 @@ private extension SwapFeeDetailsViewModelFactory {
         switch operation.label {
         case .swap:
             R.string(preferredLanguages: locale.rLanguages).localizable.swapsLabelSwap()
-        case .transfer:
+        case .transfer, .exchange:
             R.string(preferredLanguages: locale.rLanguages).localizable.swapsLabelTransfer()
         }
     }
@@ -55,6 +57,14 @@ private extension SwapFeeDetailsViewModelFactory {
                     icon: ImageViewModelFactory.createChainIconOrDefault(from: $0.icon)
                 )
             }
+        case .exchange:
+            [
+                SwapRouteItemView.ViewModel(
+                    title: operation.assetIn.chain.name,
+                    icon: ImageViewModelFactory.createChainIconOrDefault(from: operation.assetIn.chain.icon)
+                ),
+                SwapRouteItemView.ViewModel(title: ExchangerProviderInfo.name, icon: nil)
+            ]
         }
     }
 
@@ -73,7 +83,7 @@ private extension SwapFeeDetailsViewModelFactory {
         return balanceViewModelFacade.balanceFromPrice(
             targetAssetInfo: assetDisplayInfo,
             amount: amount.decimal(assetInfo: assetDisplayInfo),
-            priceData: priceStore.fetchPrice(for: feeAssetId)
+            priceData: priceStore.displayPrice(for: feeAssetId)
         ).value(for: locale)
     }
 
@@ -172,22 +182,6 @@ private extension SwapFeeDetailsViewModelFactory {
             feeGroups: feeGroups
         )
     }
-
-    func createTotalFee(
-        operations: [AssetExchangeMetaOperationProtocol],
-        fee: AssetExchangeFee,
-        locale: Locale
-    ) -> String {
-        let totalAmountInFiat = fee.calculateTotalFeeInFiat(
-            matching: operations,
-            priceStore: priceStore
-        )
-
-        return balanceViewModelFacade.priceFromFiatAmount(
-            totalAmountInFiat,
-            currencyId: priceStore.getCurrencyId()
-        ).value(for: locale)
-    }
 }
 
 extension SwapFeeDetailsViewModelFactory: SwapFeeDetailsViewModelFactoryProtocol {
@@ -200,11 +194,8 @@ extension SwapFeeDetailsViewModelFactory: SwapFeeDetailsViewModelFactoryProtocol
             createOperationViewModel(for: operation, fee: fee, locale: locale)
         }
 
-        let totalFee = createTotalFee(
-            operations: operations,
-            fee: fee,
-            locale: locale
-        )
+        let totalFee = fee.displayTotal(matching: operations, priceStore: priceStore)
+            .formatted(using: balanceViewModelFacade, locale: locale)
 
         return SwapFeeDetailsViewModel(total: totalFee, operationFees: operationFeeViewModels)
     }

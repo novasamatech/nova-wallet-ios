@@ -14,8 +14,17 @@ enum SwapTokenSelectListBuilder {
         let rank = params.assetList.visibility?.defaults.rank ?? [:]
 
         let items = filteredAssets
-            .map { createItem(for: $0, assetList: params.assetList) }
+            .map { createItem(for: $0, params: params) }
             .sorted { compare($0, $1, rank: rank) }
+
+        let notAvailable = AssetSearchBuilder.search(
+            in: filter(createNotAvailable(from: params), by: params.networkFilter),
+            query: params.query
+        )
+        .map { createItem(for: $0, params: params) }
+        .sorted { compare($0, $1, rank: rank) }
+
+        let notAvailableIds = Set(notAvailable.map(\.chainAsset.chainAssetId))
 
         var yourTokens: [SwapTokenSelectItem] = []
         var otherTokens: [SwapTokenSelectItem] = []
@@ -23,8 +32,8 @@ enum SwapTokenSelectListBuilder {
 
         let swappable = params.context.counterpart != nil ? params.swappable : nil
 
-        for item in items {
-            if let swappable, !swappable.contains(item.chainAsset.chainAssetId) {
+        for item in items where !notAvailableIds.contains(item.chainAsset.chainAssetId) {
+            if let swappable, item.hasAccount, !swappable.contains(item.chainAsset.chainAssetId) {
                 notSwappable.append(item)
             } else if item.hasBalance {
                 yourTokens.append(item)
@@ -36,6 +45,7 @@ enum SwapTokenSelectListBuilder {
         return SwapTokenSelectList(
             yourTokens: yourTokens,
             otherTokens: otherTokens,
+            notAvailable: notAvailable,
             notSwappable: notSwappable,
             balancesLoading: params.showsPendingBalances
                 && hasPendingBalances(in: filteredAssets, assetList: params.assetList),
@@ -52,19 +62,94 @@ enum SwapTokenSelectListBuilder {
 
 private extension SwapTokenSelectListBuilder {
     static func createUniverse(from params: SwapTokenSelectListParams) -> [ChainAsset]? {
-        guard let routeUniverse = params.routeUniverse else {
+        guard
+            let routeUniverse = params.routeUniverse,
+            params.side == .receive || params.assetList.visibility != nil else {
             return nil
         }
 
-        let assetList = params.assetList
-        let relayIds = relayChainIds(in: Array(assetList.chainsIncludingHidden.values))
+        let relayIds = relayChainIds(from: params)
         let counterpartId = params.context.counterpart?.chainAssetId
 
-        return assetList.chains(includingHidden: params.side == .receive)
-            .values
-            .filter { !relayIds.contains($0.chainId) && !isPaused($0) }
-            .flatMap { chain in chain.assets.map { ChainAsset(chain: chain, asset: $0) } }
+        return createShownChainAssets(from: params)
+            .filter { !relayIds.contains($0.chain.chainId) && !isPaused($0.chain) }
             .filter { $0.chainAssetId != counterpartId && routeUniverse.contains($0.chainAssetId) }
+    }
+
+    static func createNotAvailable(from params: SwapTokenSelectListParams) -> [ChainAsset] {
+        guard let refusal = params.exchangerRefusal, let routeUniverse = params.routeUniverse else {
+            return []
+        }
+
+        let relayIds = relayChainIds(from: params)
+        let counterpartId = params.context.counterpart?.chainAssetId
+
+        let candidates = refusal.assets.values
+            .filter { params.side == .pay ? $0.canSend : $0.canReceive }
+            .map(\.chainAsset)
+
+        return candidates.filter { chainAsset in
+            let chainAssetId = chainAsset.chainAssetId
+
+            guard
+                chainAssetId != counterpartId,
+                isShown(chainAsset, params: params),
+                !relayIds.contains(chainAssetId.chainId),
+                !isPaused(chainAsset.chain) else {
+                return false
+            }
+
+            guard let counterpartId else {
+                return !routeUniverse.contains(chainAssetId)
+            }
+
+            guard let swappable = params.swappable, !swappable.contains(chainAssetId) else {
+                return false
+            }
+
+            return switch params.side {
+            case .pay:
+                refusal.refuses(pay: chainAssetId, receive: counterpartId)
+            case .receive:
+                refusal.refuses(pay: counterpartId, receive: chainAssetId)
+            }
+        }
+    }
+
+    static func createShownChainAssets(from params: SwapTokenSelectListParams) -> [ChainAsset] {
+        params.routeChains
+            .merging(params.assetList.chainsIncludingHidden) { _, accountChain in accountChain }
+            .values
+            .flatMap { $0.chainAssets() }
+            .filter { isShown($0, params: params) }
+    }
+
+    static func isShown(_ chainAsset: ChainAsset, params: SwapTokenSelectListParams) -> Bool {
+        let chainAssetId = chainAsset.chainAssetId
+
+        if params.side == .pay {
+            guard
+                case let .loaded(walletId, hidden) = params.assetList.visibilityPreferences,
+                walletId == params.wallet.metaId, !hidden.contains(chainAssetId) else {
+                return false
+            }
+        }
+
+        let accountChain = params.assetList.chainsIncludingHidden[chainAssetId.chainId]
+
+        if accountChain?.asset(for: chainAssetId.assetId) != nil {
+            return true
+        }
+
+        return chainAsset.chain.syncMode.enabled() && !hasAccount(on: chainAsset.chain, wallet: params.wallet)
+    }
+
+    static func relayChainIds(from params: SwapTokenSelectListParams) -> Set<ChainModel.Id> {
+        relayChainIds(in: Array(params.assetList.chainsIncludingHidden.values) + Array(params.routeChains.values))
+    }
+
+    static func hasAccount(on chain: ChainModel, wallet: MetaAccountModel) -> Bool {
+        wallet.fetch(for: chain.accountRequest()) != nil
     }
 
     static func isPaused(_ chain: ChainModel) -> Bool {
@@ -79,7 +164,8 @@ private extension SwapTokenSelectListBuilder {
         return chainAssets.filter { networkIds.contains($0.chain.chainId) }
     }
 
-    static func createItem(for chainAsset: ChainAsset, assetList: AssetListModel) -> SwapTokenSelectItem {
+    static func createItem(for chainAsset: ChainAsset, params: SwapTokenSelectListParams) -> SwapTokenSelectItem {
+        let assetList = params.assetList
         let chainAssetId = chainAsset.chainAssetId
         let precision = chainAsset.assetDisplayInfo.assetPrecision
 
@@ -99,7 +185,8 @@ private extension SwapTokenSelectListBuilder {
             chainAsset: chainAsset,
             balance: balance,
             value: value,
-            priceData: priceData
+            priceData: priceData,
+            hasAccount: hasAccount(on: chainAsset.chain, wallet: params.wallet)
         )
     }
 

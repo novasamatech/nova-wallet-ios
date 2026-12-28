@@ -4,19 +4,18 @@ import UIKit_iOS
 final class SwapExecutionDetailsView: UIView {
     let tableView = StackTableView.createSwapReviewCard()
 
-    let rateCell: SwapReviewTextCell = .create {
-        $0.showsInfo = false
-        $0.isUserInteractionEnabled = false
-    }
+    let rateCell = SwapReviewTextCell()
 
     let routeCell: SwapReviewRouteCell = .create {
         $0.showsInfo = false
         $0.showsAccessory = true
     }
 
-    let totalFeeCell: SwapReviewTextCell = .create {
+    let totalFeeCell = SwapReviewTextCell()
+
+    let exchangeIdCell: SwapReviewTextCell = .create {
         $0.showsInfo = false
-        $0.isUserInteractionEnabled = false
+        $0.isHidden = true
     }
 
     override init(frame: CGRect) {
@@ -28,6 +27,7 @@ final class SwapExecutionDetailsView: UIView {
         tableView.addArrangedSubview(rateCell)
         tableView.addArrangedSubview(routeCell)
         tableView.addArrangedSubview(totalFeeCell)
+        tableView.addArrangedSubview(exchangeIdCell)
     }
 
     @available(*, unavailable)
@@ -41,5 +41,11 @@ final class SwapExecutionDetailsView: UIView {
         rateCell.titleButton.setTitle(strings.swapsSetupDetailsRate())
         routeCell.titleButton.setTitle(strings.swapsDetailsRoute())
         totalFeeCell.titleButton.setTitle(strings.swapsDetailsTotalFee())
+        exchangeIdCell.titleButton.setTitle(strings.swapsExchangeId())
+    }
+
+    func bind(exchangeId: String?) {
+        exchangeIdCell.isHidden = exchangeId == nil
+        exchangeIdCell.bind(loadableViewModel: .loaded(value: exchangeId ?? ""))
     }
 }

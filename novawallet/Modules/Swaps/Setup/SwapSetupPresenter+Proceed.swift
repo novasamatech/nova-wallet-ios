@@ -2,19 +2,13 @@ import Foundation
 
 extension SwapSetupPresenter {
     func proceed() {
-        guard let swapModel = getSwapModel() else {
-            return
-        }
-
-        let validators = getBaseValidations(for: swapModel, interactor: interactor, locale: selectedLocale)
-
-        DataValidationRunner(validators: validators).runValidation(
-            notifyingOnSuccess: { [weak self] in
+        runValidation(
+            interactor: interactor,
+            locale: selectedLocale,
+            notifyingOnSuccess: { [weak self] swapModel in
                 self?.view?.didStopLoading()
 
-                guard let slippage = self?.slippage,
-                      let quote = self?.quote,
-                      let quoteArgs = self?.quoteArgs else {
+                guard let quote = self?.quote else {
                     return
                 }
 
@@ -22,18 +16,20 @@ extension SwapSetupPresenter {
                     chainAssetIn: swapModel.payChainAsset,
                     chainAssetOut: swapModel.receiveChainAsset,
                     feeChainAsset: swapModel.feeChainAsset,
-                    slippage: slippage,
+                    slippage: swapModel.slippage,
                     quote: quote,
-                    quoteArgs: quoteArgs,
+                    quoteArgs: swapModel.quoteArgs,
                     payAssetCollateralLimit: swapModel.payAssetCollateralLimit,
                     maxAmountFeeModel: self?.quotedMaxAmountFee
                 )
 
-                self?.trackProceededToConfirmation(for: swapModel, quote: quote)
-
-                self?.wireframe.showConfirmation(
+                self?.confirmation.showConfirmation(
                     from: self?.view,
-                    initState: confirmInitState
+                    initState: confirmInitState,
+                    onReturn: { [weak self] in
+                        self?.hasPendingPoolRequote = true
+                        self?.view?.notifyWhenFrontmost()
+                    }
                 )
             },
             notifyingOnStop: { [weak self] _ in

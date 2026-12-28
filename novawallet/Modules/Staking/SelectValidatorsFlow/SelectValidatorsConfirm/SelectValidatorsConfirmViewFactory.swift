@@ -110,6 +110,7 @@ final class SelectValidatorsConfirmViewFactory {
             presentable: wireframe,
             balanceFactory: balanceViewModelFactory
         )
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = SelectValidatorsConfirmPresenter(
             interactor: interactor,

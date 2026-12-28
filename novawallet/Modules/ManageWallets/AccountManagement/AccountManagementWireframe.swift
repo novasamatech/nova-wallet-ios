@@ -19,56 +19,6 @@ final class AccountManagementWireframe: AccountManagementWireframeProtocol, Auth
         )
     }
 
-    func showCreateAccount(
-        from view: ControllerBackedProtocol?,
-        wallet: MetaAccountModel,
-        chainId: ChainModel.Id,
-        isEthereumBased: Bool
-    ) {
-        guard let createAccountView = AccountCreateViewFactory.createViewForReplaceChainAccount(
-            metaAccountModel: wallet,
-            chainModelId: chainId,
-            isEthereumBased: isEthereumBased
-        ) else {
-            return
-        }
-
-        let controller = createAccountView.controller
-        controller.hidesBottomBarWhenPushed = true
-        if let navigationController = view?.controller.navigationController {
-            navigationController.pushViewController(controller, animated: true)
-        }
-    }
-
-    func showImportAccount(
-        from view: ControllerBackedProtocol?,
-        wallet: MetaAccountModel,
-        chainId: ChainModel.Id,
-        isEthereumBased: Bool
-    ) {
-        let options = SecretSource.chainAccountImportOptions
-
-        let handler: (Int) -> Void = { [weak self] selectedIndex in
-            self?.presentImport(
-                from: view,
-                secretSource: options[selectedIndex],
-                wallet: wallet,
-                chainId: chainId,
-                isEthereumBased: isEthereumBased
-            )
-        }
-
-        guard let picker = ModalPickerFactory.createPickerListForSecretSource(
-            options: options,
-            delegate: self,
-            context: ModalPickerClosureContext(handler: handler)
-        ) else {
-            return
-        }
-
-        view?.controller.present(picker, animated: true, completion: nil)
-    }
-
     func showExportAccount(
         for wallet: MetaAccountModel,
         chain: ChainModel,
@@ -189,29 +139,6 @@ final class AccountManagementWireframe: AccountManagementWireframeProtocol, Auth
             seedView.controller,
             animated: true
         )
-    }
-
-    private func presentImport(
-        from view: ControllerBackedProtocol?,
-        secretSource: SecretSource,
-        wallet: MetaAccountModel,
-        chainId: ChainModel.Id,
-        isEthereumBased: Bool
-    ) {
-        guard let importAccountView = AccountImportViewFactory.createViewForReplaceChainAccount(
-            secretSource: secretSource,
-            modelId: chainId,
-            isEthereumBased: isEthereumBased,
-            in: wallet
-        ) else {
-            return
-        }
-
-        let controller = importAccountView.controller
-        controller.hidesBottomBarWhenPushed = true
-        if let navigationController = view?.controller.navigationController {
-            navigationController.pushViewController(controller, animated: true)
-        }
     }
 }
 

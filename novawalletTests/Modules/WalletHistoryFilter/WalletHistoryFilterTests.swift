@@ -19,9 +19,8 @@ class WalletHistoryFilterTests: XCTestCase {
 
         stub(view) { stub in
             when(stub.didReceive(viewModel: any())).then { viewModel in
-                XCTAssertTrue(viewModel.items[WalletHistoryFilterRow.transfers.rawValue].isOn)
-                XCTAssertFalse(viewModel.items[WalletHistoryFilterRow.rewardsAndSlashes.rawValue].isOn)
-                XCTAssertFalse(viewModel.items[WalletHistoryFilterRow.rewardsAndSlashes.rawValue].isOn)
+                let expected = WalletHistoryFilterRow.allCases.map { $0 == .transfers }
+                XCTAssertEqual(viewModel.sections.first?.items.map(\.isOn), expected)
 
                 setupExpectation.fulfill()
             }

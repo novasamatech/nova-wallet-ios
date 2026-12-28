@@ -5,14 +5,14 @@ struct AssetListState {
     let priceResult: Result<[ChainAssetId: PriceData], Error>?
     let balanceResults: [ChainAssetId: Result<BigUInt, Error>]
     let allChains: [ChainModel.Id: ChainModel]
-    let externalBalances: Result<[ChainAssetId: [ExternalAssetBalance]], Error>?
+    let externalBalances: AssetListExternalBalanceResults?
     let defaultRank: [ChainAssetId: Int]
 
     init(
         priceResult: Result<[ChainAssetId: PriceData], Error>? = nil,
         balanceResults: [ChainAssetId: Result<BigUInt, Error>] = [:],
         allChains: [ChainModel.Id: ChainModel] = [:],
-        externalBalances: Result<[ChainAssetId: [ExternalAssetBalance]], Error>? = nil,
+        externalBalances: AssetListExternalBalanceResults? = nil,
         defaultRank: [ChainAssetId: Int] = [:]
     ) {
         self.priceResult = priceResult

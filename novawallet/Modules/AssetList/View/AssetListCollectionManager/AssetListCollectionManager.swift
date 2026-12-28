@@ -10,6 +10,8 @@ final class AssetListCollectionManager {
     weak var viewController: AssetListViewController?
 
     private var groupsViewModel: AssetListViewModel
+    private var activeBatchUpdates = 0
+    private var needsReloadAfterBatchUpdates = false
 
     private let collectionViewDataSource: AssetListCollectionViewDataSource
     // swiftlint:disable:next weak_delegate
@@ -67,6 +69,28 @@ final class AssetListCollectionManager {
         (cell as? AnimationUpdatibleView)?.updateLayerAnimationIfActive()
     }
 
+    private func performBatchUpdates(
+        _ updates: @escaping (UICollectionView) -> Void,
+        completion: (() -> Void)? = nil
+    ) {
+        guard let collectionView = viewController?.rootView.collectionView else { return }
+
+        activeBatchUpdates += 1
+        collectionView.performBatchUpdates {
+            updates(collectionView)
+        } completion: { [weak self] _ in
+            completion?()
+
+            guard let self else { return }
+
+            activeBatchUpdates -= 1
+
+            if activeBatchUpdates == 0, needsReloadAfterBatchUpdates {
+                reloadData()
+            }
+        }
+    }
+
     func prepareForLayoutTransition() {
         collectionViewLayout?.animatingTransition = true
     }
@@ -121,6 +145,15 @@ extension AssetListCollectionManager: AssetListCollectionManagerProtocol {
         )
     }
 
+    func reloadData() {
+        needsReloadAfterBatchUpdates = activeBatchUpdates > 0
+        viewController?.rootView.collectionView.reloadData()
+    }
+
+    func reloadSection(_ section: Int) {
+        performBatchUpdates { $0.reloadSections([section]) }
+    }
+
     func changeCollectionViewLayout(
         from _: AssetListViewModel,
         to newViewModel: AssetListViewModel
@@ -145,10 +178,10 @@ extension AssetListCollectionManager: AssetListCollectionManagerProtocol {
 
         replaceViewModel(newViewModel)
 
-        view.collectionView.performBatchUpdates {
-            view.collectionView.deleteSections(IndexSet(removingIndexes))
-            view.collectionView.insertSections(IndexSet(insertingIndexes))
-        } completion: { [weak self] _ in
+        performBatchUpdates { collectionView in
+            collectionView.deleteSections(IndexSet(removingIndexes))
+            collectionView.insertSections(IndexSet(insertingIndexes))
+        } completion: { [weak self] in
             self?.endLayoutTransition()
         }
     }
@@ -223,12 +256,14 @@ extension AssetListCollectionManager: AssetListCollectionViewLayoutDelegate {
         collectionViewLayout?.state(for: symbol)?.expandable ?? false
     }
 
-    func expandAssetGroup(for symbol: String) {
+    func expandAssetGroup(for symbol: String, in section: Int) {
         collectionViewLayout?.expandAssetGroup(for: symbol)
+        reloadSection(section)
     }
 
-    func collapseAssetGroup(for symbol: String) {
+    func collapseAssetGroup(for symbol: String, in section: Int) {
         collectionViewLayout?.collapseAssetGroup(for: symbol)
+        reloadSection(section)
     }
 
     func cellHeight(for type: AssetListFlowLayout.CellType, at indexPath: IndexPath) -> CGFloat {

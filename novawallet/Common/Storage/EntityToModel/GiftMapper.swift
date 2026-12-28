@@ -27,6 +27,11 @@ extension GiftMapper: CoreDataMapperProtocol {
         from model: DataProviderModel,
         using _: NSManagedObjectContext
     ) throws {
+        if !entity.isInserted, !model.status.isCompleted,
+           GiftModel.Status(rawValue: entity.status)?.isCompleted == true {
+            return
+        }
+
         entity.amount = String(model.amount)
         entity.chainId = model.chainAssetId.chainId
         entity.assetId = Int32(bitPattern: model.chainAssetId.assetId)

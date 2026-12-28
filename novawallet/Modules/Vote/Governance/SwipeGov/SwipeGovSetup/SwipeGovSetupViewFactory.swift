@@ -22,6 +22,7 @@ struct SwipeGovSetupViewFactory {
         let wireframe = SwipeGovSetupWireframe(newVotingPowerClosure: newVotingPowerClosure)
 
         let dataValidatingFactory = GovernanceValidatorFactory.createFromPresentable(wireframe, govType: option.type)
+        dataValidatingFactory.feeTokenAsset = option.chain.utilityChainAsset()
 
         guard
             let presenter = createPresenter(

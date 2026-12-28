@@ -1,6 +1,8 @@
 import Foundation
 import UIKit_iOS
+import NovaModuleSeam
 
+@ModuleSeam
 protocol MessageSheetPresentable: AnyObject {
     func transitToMessageSheet(_ newMessageSheetView: MessageSheetViewProtocol, on view: ControllerBackedProtocol)
 

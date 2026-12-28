@@ -21,6 +21,7 @@ final class TransferSetupPresenter: AnalyticsTracking {
 
     var childPresenter: TransferSetupChildPresenterProtocol?
 
+    private let requiresCrossChainTransfer: Bool
     private(set) var peerChainAsset: ChainAsset?
     private(set) var availablePeers: [ChainAsset]?
     private(set) var xcmTransfers: XcmTransfers?
@@ -84,6 +85,7 @@ final class TransferSetupPresenter: AnalyticsTracking {
         self.wallet = wallet
         self.chainAsset = chainAsset
         self.whoChainAssetPeer = whoChainAssetPeer
+        requiresCrossChainTransfer = whoChainAssetPeer == .origin || chainAssetPeers != nil
         peerChainAsset = chainAssetPeers?.first
         availablePeers = chainAssetPeers
         self.childPresenterFactory = childPresenterFactory
@@ -438,6 +440,15 @@ extension TransferSetupPresenter: TransferSetupInteractorOutputProtocol {
         }
 
         provideChainsViewModel()
+    }
+
+    func didReceiveXcm(error: Error) {
+        let failure = error as NSError
+        logger.warning("XCM transfer discovery failed: \(failure.domain) (\(failure.code))")
+
+        if requiresCrossChainTransfer || !isOnChainTransfer {
+            wireframe.present(error: error, from: view, locale: view?.selectedLocale)
+        }
     }
 
     func didReceive(error: Error) {

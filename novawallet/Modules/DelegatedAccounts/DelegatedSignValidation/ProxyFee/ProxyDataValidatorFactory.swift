@@ -69,6 +69,7 @@ extension ProxyDataValidatorFactoryProtocol {
 
 final class ProxyDataValidatorFactory: ProxyDataValidatorFactoryProtocol {
     weak var view: ControllerBackedProtocol?
+    var feeTokenAsset: ChainAsset?
 
     var basePresentable: BaseErrorPresentable { presentable }
     let presentable: ProxyErrorPresentable

@@ -6,6 +6,8 @@ final class TransferConfirmViewController: UIViewController, ViewHolder {
 
     let presenter: TransferConfirmPresenterProtocol
 
+    var onReturnToSetup: (() -> Void)?
+
     init(
         presenter: TransferConfirmPresenterProtocol,
         localizationManager: LocalizationManagerProtocol
@@ -19,6 +21,15 @@ final class TransferConfirmViewController: UIViewController, ViewHolder {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+
+        if parent == nil {
+            onReturnToSetup?()
+            onReturnToSetup = nil
+        }
     }
 
     override func loadView() {

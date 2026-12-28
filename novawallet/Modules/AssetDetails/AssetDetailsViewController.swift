@@ -90,16 +90,6 @@ private extension AssetDetailsViewController {
             action: #selector(didTapLocks),
             for: .touchUpInside
         )
-
-        rootView.ahmAlertView.closeAction = { [weak self] _ in
-            self?.presenter.handleAHMAlertClose()
-        }
-        rootView.ahmAlertView.learnMoreAction = { [weak self] _ in
-            self?.presenter.handleAHMAlertLearnMore()
-        }
-        rootView.ahmAlertView.mainAction = { [weak self] _ in
-            self?.presenter.handleAHMAlertAction()
-        }
     }
 
     func configureBuySellAction(for availableOperations: AssetDetailsOperation) {
@@ -177,8 +167,8 @@ extension AssetDetailsViewController: AssetDetailsViewProtocol {
         }
     }
 
-    func didReceive(ahmAlert: InlinableAlertView.Model?) {
-        rootView.setAHMAlert(with: ahmAlert)
+    func didReceive(swapUnavailableReason: String?) {
+        rootView.setSwapUnavailableReason(swapUnavailableReason)
     }
 }
 

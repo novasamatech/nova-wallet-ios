@@ -3,18 +3,18 @@ import UIKit_iOS
 import Foundation_iOS
 
 final class StakingMainViewLayout: UIView {
-    private let ahmAlertLayoutChangesAnimator: BlockViewAnimatorProtocol = BlockViewAnimator(
+    private let bannerLayoutChangesAnimator: BlockViewAnimatorProtocol = BlockViewAnimator(
         duration: 0.3,
         delay: 0.2,
         options: [.curveEaseInOut]
     )
-    private let ahmAlertAppearanceAnimator: ViewAnimatorProtocol = FadeAnimator(
+    private let bannerAppearanceAnimator: ViewAnimatorProtocol = FadeAnimator(
         from: 0.0,
         to: 1.0,
         duration: 0.3,
         options: [.curveEaseInOut]
     )
-    private let ahmAlertDisappearanceAnimator: ViewAnimatorProtocol = FadeAnimator(
+    private let bannerDisappearanceAnimator: ViewAnimatorProtocol = FadeAnimator(
         from: 1.0,
         to: 0.0,
         duration: 0.3,
@@ -39,12 +39,6 @@ final class StakingMainViewLayout: UIView {
 
         view.frame = defaultFrame
     }
-
-    lazy var ahmAlertContainerView: UIView = .create { view in
-        view.isHidden = true
-    }
-
-    lazy var ahmAlertView = InlinableAlertView()
 
     lazy var announcementContainerView: UIView = .create { view in
         view.isHidden = true
@@ -180,19 +174,15 @@ private extension StakingMainViewLayout {
         alertsContainerView.addSubview(alertsView)
         applyConstraints(for: alertsContainerView, innerView: alertsView)
 
-        if ahmAlertContainerView.superview != nil {
-            stackView.insertArranged(view: alertsContainerView, after: ahmAlertContainerView)
-        } else {
-            stackView.insertArrangedSubview(alertsContainerView, at: 0)
-        }
+        stackView.insertArrangedSubview(alertsContainerView, at: 0)
     }
 
     func hideBannerWithAnimation(container: UIView) {
-        ahmAlertDisappearanceAnimator.animate(
+        bannerDisappearanceAnimator.animate(
             view: container,
             completionBlock: nil
         )
-        ahmAlertLayoutChangesAnimator.animate(
+        bannerLayoutChangesAnimator.animate(
             block: { [weak self] in
                 container.isHidden = true
                 self?.stackView.layoutIfNeeded()
@@ -203,26 +193,22 @@ private extension StakingMainViewLayout {
         )
     }
 
-    func showBannerWithAnimation(container: UIView, after siblingView: UIView? = nil) {
+    func showBannerWithAnimation(container: UIView) {
         container.alpha = 0
 
-        if let siblingView, siblingView.superview != nil {
-            stackView.insertArranged(view: container, after: siblingView)
-        } else {
-            stackView.insertArrangedSubview(container, at: 0)
-        }
+        stackView.insertArrangedSubview(container, at: 0)
 
         container.snp.makeConstraints { make in
             make.width.equalToSuperview()
         }
 
-        ahmAlertLayoutChangesAnimator.animate(
+        bannerLayoutChangesAnimator.animate(
             block: { [weak self] in
                 container.isHidden = false
                 self?.stackView.layoutIfNeeded()
             },
             completionBlock: { [weak self] _ in
-                self?.ahmAlertAppearanceAnimator.animate(
+                self?.bannerAppearanceAnimator.animate(
                     view: container,
                     completionBlock: nil
                 )
@@ -406,30 +392,6 @@ extension StakingMainViewLayout {
     func applyStakingReward(viewModel: LocalizableResource<StakingRewardViewModel>) {
         setupStakingRewardViewIfNeeded()
         rewardView?.bind(viewModel: viewModel)
-    }
-
-    func setAHMAlert(with model: InlinableAlertView.Model?) {
-        if let model {
-            guard ahmAlertContainerView.superview == nil else {
-                ahmAlertView.bind(model)
-                return
-            }
-
-            if ahmAlertView.superview == nil {
-                ahmAlertContainerView.addSubview(ahmAlertView)
-                applyConstraints(for: ahmAlertContainerView, innerView: ahmAlertView)
-            }
-
-            ahmAlertView.bind(model)
-
-            showBannerWithAnimation(container: ahmAlertContainerView, after: announcementContainerView)
-        } else {
-            guard ahmAlertView.superview != nil else {
-                return
-            }
-
-            hideBannerWithAnimation(container: ahmAlertContainerView)
-        }
     }
 
     func setAnnouncement(with viewModel: AnnouncementViewModel?) {

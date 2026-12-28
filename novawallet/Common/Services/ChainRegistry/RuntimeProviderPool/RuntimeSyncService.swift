@@ -237,27 +237,26 @@ final class RuntimeSyncService {
         hasher: StorageHasher,
         url: URL
     ) -> CompoundOperationWrapper<String> {
-        let remoteFileOperation = dataOperationFactory.fetchData(from: url)
+        let remoteFileWrapper = dataOperationFactory.createFetchWrapper(from: url)
 
         let fileSaveWrapper = filesOperationFactory.saveChainTypesOperation(for: chainId) {
-            try remoteFileOperation.extractNoCancellableResultData()
+            try remoteFileWrapper.targetOperation.extractNoCancellableResultData()
         }
 
-        fileSaveWrapper.addDependency(operations: [remoteFileOperation])
+        fileSaveWrapper.addDependency(wrapper: remoteFileWrapper)
 
         let mapOperation = ClosureOperation<String> {
             _ = try fileSaveWrapper.targetOperation.extractNoCancellableResultData()
-            let data = try remoteFileOperation.extractNoCancellableResultData()
+            let data = try remoteFileWrapper.targetOperation.extractNoCancellableResultData()
 
             return try hasher.hash(data: data).toHex()
         }
 
         mapOperation.addDependency(fileSaveWrapper.targetOperation)
-        mapOperation.addDependency(remoteFileOperation)
 
         return CompoundOperationWrapper(
             targetOperation: mapOperation,
-            dependencies: [remoteFileOperation] + fileSaveWrapper.allOperations
+            dependencies: remoteFileWrapper.allOperations + fileSaveWrapper.allOperations
         )
     }
 

@@ -3,6 +3,7 @@ import UIKit
 import Foundation_iOS
 
 protocol SecuredApplicationHandlerProxyProtocol: AnyObject {
+    var onInactivityChecked: (() -> Void)? { get set }
     func addApplicationHandler() -> ApplicationHandlerProtocol
 }
 
@@ -10,6 +11,7 @@ final class SecuredApplicationHandlerProxy: ApplicationHandlerProtocol {
     private(set) var applicationHandlers: [WeakWrapper] = []
 
     weak var securedLayer: SecurityLayerServiceProtocol?
+    var onInactivityChecked: (() -> Void)?
 
     deinit {
         NotificationCenter.default.removeObserver(self)
@@ -84,6 +86,7 @@ final class SecuredApplicationHandlerProxy: ApplicationHandlerProtocol {
 
     @objc func didBecomeActiveHandler(notification: Notification) {
         delegate?.didReceiveDidBecomeActive?(notification: notification)
+        onInactivityChecked?()
 
         securedLayer?.scheduleExecution { [weak self] isAuthorized in
             self?.callApplicationHadlersOnAuthorized(for: isAuthorized) { handler in

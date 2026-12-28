@@ -27,13 +27,13 @@ extension WalletSubscriptionEvmBalanceServiceFactory: EvmBalanceUpdateServiceFac
         assetContracts: Set<EvmAssetContractId>,
         block: EvmBalanceUpdateBlock,
         completionClosure: ERC20UpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol {
+    ) throws -> ApplicationServiceProtocol {
         let connection = try chainRegistry.getOneShotConnectionOrError(for: chainId)
 
         return ERC20BalanceUpdateService(
             holder: holder,
             assetContracts: assetContracts,
-            connection: connection,
+            read: EvmBalanceRead(connection: connection, chainId: chainId, registry: chainRegistry),
             updateHandler: updateHandler,
             operationQueue: operationQueue,
             block: block,
@@ -49,13 +49,13 @@ extension WalletSubscriptionEvmBalanceServiceFactory: EvmBalanceUpdateServiceFac
         chainAssetId: ChainAssetId,
         block: EvmBalanceUpdateBlock,
         completionClosure: EvmNativeUpdateServiceCompletionClosure?
-    ) throws -> SyncServiceProtocol {
+    ) throws -> ApplicationServiceProtocol {
         let connection = try chainRegistry.getOneShotConnectionOrError(for: chainAssetId.chainId)
 
         return EvmNativeBalanceUpdateService(
             holder: holder,
             chainAssetId: chainAssetId,
-            connection: connection,
+            read: EvmBalanceRead(connection: connection, chainId: chainAssetId.chainId, registry: chainRegistry),
             updateHandler: updateHandler,
             operationQueue: operationQueue,
             workQueue: .global(),

@@ -100,10 +100,11 @@ class OnChainTransferPresenter {
     func baseValidators(
         for sendingAmount: Decimal?,
         recepientAddress: AccountAddress?,
-        feeAssetInfo: AssetBalanceDisplayInfo,
         view: ControllerBackedProtocol?,
         selectedLocale: Locale
     ) -> [DataValidating] {
+        dataValidatingFactory.feeTokenAsset = feeAsset
+
         var validators: [DataValidating] = [
             dataValidatingFactory.receiverMatchesChain(
                 recepient: recepientAddress,
@@ -133,11 +134,11 @@ class OnChainTransferPresenter {
                 locale: selectedLocale
             ),
 
-            dataValidatingFactory.canPayFeeSpendingAmountInPlank(
+            dataValidatingFactory.canPayTransferFee(
                 balance: senderFeeAssetTransferable,
                 fee: fee?.value,
                 spendingAmount: sendingAssetFeeSelected ? sendingAmount : nil,
-                asset: feeAssetInfo,
+                asset: feeAsset.assetDisplayInfo,
                 locale: selectedLocale
             ),
 
@@ -145,7 +146,7 @@ class OnChainTransferPresenter {
                 fee: fee?.value,
                 total: senderFeeBalanceCountingEd,
                 minBalance: sendingAssetFeeSelected ? sendingAssetExistence?.minBalance : utilityAssetMinBalance,
-                asset: feeAssetInfo,
+                asset: feeAsset.assetDisplayInfo,
                 locale: selectedLocale
             ),
 

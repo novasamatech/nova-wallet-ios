@@ -96,6 +96,67 @@ final class AnalyticsEventCatalogTests: XCTestCase {
             #"{"network":"Bittensor","source":"dapp_notice"}"#
         )
     }
+
+    func testSwapFilterAndLoadEvents() throws {
+        let cases: [(AnalyticsEvent, String, String)] = [
+            (.swapNetworkFilterChanged(source: .chip, mode: .all),
+             "swap_network_filter_changed", #"{"mode":"all","source":"chip"}"#),
+            (.swapNetworkFilterChanged(source: .networksSheet, mode: .filtered),
+             "swap_network_filter_changed", #"{"mode":"filtered","source":"networks_sheet"}"#),
+            (.swapTokenPickerLoadFailed(side: .pay, reason: .unknown),
+             "swap_token_picker_load_failed", #"{"reason":"unknown","side":"pay"}"#),
+            (.swapTokenPickerLoadFailed(side: .receive, reason: .networkError),
+             "swap_token_picker_load_failed", #"{"reason":"network_error","side":"receive"}"#),
+            (.swapQuoteFailed(reason: .networkError), "swap_quote_failed", #"{"reason":"network_error"}"#),
+            (.swapQuoteFailed(reason: .unknown), "swap_quote_failed", #"{"reason":"unknown"}"#)
+        ]
+
+        for (event, name, json) in cases {
+            XCTAssertEqual(event.name.rawValue, name)
+            XCTAssertEqual(try wireJson(of: event), json)
+        }
+    }
+
+    func testSwapCompletedFromPriceMatchesBucketOverload() throws {
+        let assetIn = try XCTUnwrap(AnalyticsContentValue.assetSymbol("DOT"))
+        let assetOut = try XCTUnwrap(AnalyticsContentValue.assetSymbol("ETH"))
+        let networkIn = try XCTUnwrap(AnalyticsContentValue.networkName("Polkadot"))
+        let networkOut = try XCTUnwrap(AnalyticsContentValue.networkName("Ethereum"))
+
+        let jsonPrefix = #"{"amount_bucket":"10_to_100","asset_in":"DOT","asset_out":"ETH","# +
+            #""duration_bucket":"15s_to_30s","network_in":"Polkadot","network_out":"Ethereum","#
+        let cases: [(route: SwapRouteKind, amount: Decimal, json: String)] = [
+            (.onChain, 10, jsonPrefix + #""route_kind":"on_chain"}"#),
+            (.mixed, 2, jsonPrefix + #""route_kind":"mixed"}"#)
+        ]
+
+        for (route, amount, json) in cases {
+            let fromPrice = AnalyticsEvent.swapCompleted(
+                assetIn: assetIn,
+                assetOut: assetOut,
+                networkIn: networkIn,
+                networkOut: networkOut,
+                amount: amount,
+                price: 5,
+                duration: 20,
+                routeKind: route
+            )
+
+            let fromBucket = AnalyticsEvent.swapCompleted(
+                assetIn: assetIn,
+                assetOut: assetOut,
+                networkIn: networkIn,
+                networkOut: networkOut,
+                amountBucket: .from10To100,
+                duration: 20,
+                routeKind: route
+            )
+
+            XCTAssertEqual(fromPrice, fromBucket)
+            XCTAssertEqual(fromBucket.name.rawValue, "swap_completed")
+            XCTAssertEqual(try wireJson(of: fromBucket), json)
+        }
+    }
 }
 
 private extension AnalyticsEventCatalogTests {

@@ -32,6 +32,7 @@ struct CrowdloanUnlockViewFactory {
         )
 
         let dataValidatingFactory = CrowdloanDataValidatingFactory(presentable: wireframe)
+        dataValidatingFactory.feeTokenAsset = chainAsset
 
         let presenter = CrowdloanUnlockPresenter(
             interactor: interactor,

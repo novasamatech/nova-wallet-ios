@@ -22,38 +22,14 @@ struct GiftListViewFactory {
 
         let giftRepository = AccountRepositoryFactory(
             storageFacade: storageFacade
-        ).createGiftsRepository(for: selectedWallet.metaId)
+        ).createGiftsRepository(for: nil)
 
         let giftsLocalSubscriptionFactory = GiftsLocalSubscriptionFactory.shared
 
-        let statusTrackerQueue = DispatchQueue(
-            label: "io.novasama.gift.status.tracking.queue.\(UUID().uuidString)",
-            qos: .utility
-        )
-
-        let blockNumberSubscriptionFactory = BlockNumberCallbackSubscriptionFactory(
-            chainRegistry: chainRegistry,
-            operationQueue: operationQueue,
-            workingQueue: statusTrackerQueue
-        )
-        let walletSubscriptionFactory = WalletRemoteSubscriptionFactory(
-            chainRegistry: chainRegistry,
-            operationQueue: operationQueue,
-            logger: logger
-        )
-
-        let statusTracker = GiftsStatusTracker(
-            chainRegistry: chainRegistry,
-            walletSubscriptionFactory: walletSubscriptionFactory,
-            blockNumberSubscriptionFactory: blockNumberSubscriptionFactory,
-            workingQueue: statusTrackerQueue,
-            operationQueue: operationQueue,
-            logger: logger
-        )
         let giftSyncService = GiftsSyncService(
             giftsLocalSubscriptionFactory: giftsLocalSubscriptionFactory,
             giftRepository: AnyDataProviderRepository(giftRepository),
-            statusTracker: statusTracker,
+            statusTracker: GiftsStatusTracker.create(),
             operationQueue: operationQueue,
             logger: logger
         )
@@ -101,5 +77,38 @@ struct GiftListViewFactory {
         interactor.presenter = presenter
 
         return view
+    }
+}
+
+extension GiftsStatusTracker {
+    static func create() -> GiftsStatusTracker {
+        let logger = Logger.shared
+        let operationQueue = OperationManagerFacade.sharedDefaultQueue
+        let chainRegistry = ChainRegistryFacade.sharedRegistry
+        let statusTrackerQueue = DispatchQueue(
+            label: "io.novasama.gift.status.tracking.queue.\(UUID().uuidString)",
+            qos: .utility
+        )
+
+        let blockNumberSubscriptionFactory = BlockNumberCallbackSubscriptionFactory(
+            chainRegistry: chainRegistry,
+            operationQueue: operationQueue,
+            workingQueue: statusTrackerQueue
+        )
+        let walletSubscriptionFactory = WalletRemoteSubscriptionFactory(
+            chainRegistry: chainRegistry,
+            operationQueue: operationQueue,
+            logger: logger
+        )
+
+        return GiftsStatusTracker(
+            coordinator: .shared,
+            chainRegistry: chainRegistry,
+            walletSubscriptionFactory: walletSubscriptionFactory,
+            blockNumberSubscriptionFactory: blockNumberSubscriptionFactory,
+            workingQueue: statusTrackerQueue,
+            operationQueue: OperationManagerFacade.giftPayoutQueue,
+            logger: logger
+        )
     }
 }

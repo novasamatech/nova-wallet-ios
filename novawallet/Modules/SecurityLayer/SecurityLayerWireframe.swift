@@ -6,7 +6,7 @@ final class SecurityLayerWireframe: SecurityLayerWireframeProtocol, Authorizatio
     weak var authorizationCompletionHandler: SecurityLayerExecutionProtocol?
 
     private var isPincodeVisible: Bool {
-        let rootViewController = UIApplication.shared.keyWindow?.rootViewController
+        let rootViewController = UIApplication.shared.novaWindow?.rootViewController
         let presentedController = rootViewController?.topModalViewController
 
         return rootViewController as? PinSetupViewProtocol != nil || presentedController as? PinSetupViewProtocol != nil
@@ -25,7 +25,7 @@ final class SecurityLayerWireframe: SecurityLayerWireframeProtocol, Authorizatio
     }
 
     func showAuthorization() {
-        guard let window = UIApplication.shared.keyWindow else {
+        guard let window = UIApplication.shared.novaWindow else {
             return
         }
 

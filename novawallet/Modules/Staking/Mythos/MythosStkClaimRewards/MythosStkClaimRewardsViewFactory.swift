@@ -29,6 +29,7 @@ struct MythosStkClaimRewardsViewFactory {
             assetDisplayInfo: chainAsset.assetDisplayInfo,
             priceAssetInfoFactory: priceAssetInfo
         )
+        dataValidationFactory.feeTokenAsset = chainAsset
 
         let balanceViewModelFactory = BalanceViewModelFactory(
             targetAssetInfo: chainAsset.assetDisplayInfo,

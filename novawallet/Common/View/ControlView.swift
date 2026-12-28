@@ -42,8 +42,8 @@ class ControlView<B: UIView, T: UIView>: BackgroundedContentControl {
 
         let width = max(bounds.width - contentInsets.left - contentInsets.right, 0)
 
-        if let preferredHeight = preferredHeight {
-            contentHeight = preferredHeight - contentInsets.top - contentInsets.bottom
+        if preferredHeight != nil {
+            contentHeight = max(bounds.height - contentInsets.top - contentInsets.bottom, 0)
         } else {
             if abs(calculatedWidth - width) > CGFloat.leastNormalMagnitude {
                 updateContentSizeForWidth(width)

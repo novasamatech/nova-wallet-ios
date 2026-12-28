@@ -1,7 +1,6 @@
 import UIKit
 import SnapKit
 import Foundation_iOS
-import NovaAnalytics
 
 protocol SwapsTabPairProviding: AnyObject {
     func provideTabPair(completion: @escaping (SwapSetupInitState) -> Void)
@@ -13,11 +12,13 @@ final class SwapsTabHostViewController: UIViewController {
     let pairPrefillResolver: SwapSetupPrefillResolving
     let walletSettings: SelectedWalletSettings
     let eventCenter: EventCenterProtocol
+    let exchangerAvailability: ExchangerAvailabilityProtocol
     let localizationManager: LocalizationManagerProtocol
 
     weak var swapSetupModule: SwapSetupModuleInputProtocol?
 
     private var contentController: UIViewController?
+    private var currentVisit: (walletId: MetaAccountModel.Id?, visit: SwapSetupVisit)?
     private var needsRebuild = true
 
     init(
@@ -26,6 +27,7 @@ final class SwapsTabHostViewController: UIViewController {
         pairPrefillResolver: SwapSetupPrefillResolving,
         walletSettings: SelectedWalletSettings,
         eventCenter: EventCenterProtocol,
+        exchangerAvailability: ExchangerAvailabilityProtocol,
         localizationManager: LocalizationManagerProtocol
     ) {
         self.assetListObservable = assetListObservable
@@ -33,6 +35,7 @@ final class SwapsTabHostViewController: UIViewController {
         self.pairPrefillResolver = pairPrefillResolver
         self.walletSettings = walletSettings
         self.eventCenter = eventCenter
+        self.exchangerAvailability = exchangerAvailability
         self.localizationManager = localizationManager
 
         super.init(nibName: nil, bundle: nil)
@@ -56,17 +59,23 @@ final class SwapsTabHostViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
 
+        guard needsRebuild else {
+            exchangerAvailability.refresh()
+            return
+        }
+
         rebuildIfNeeded()
     }
 
-    func resetForm(prefilledWith initState: SwapSetupInitState?, source: SwapSource) {
+    func resetForm(prefilledWith initState: SwapSetupInitState?, visit: SwapSetupVisit) {
         needsRebuild = false
+        currentVisit = (walletSettings.value?.metaId, visit)
         prefillResolver.cancel()
 
         if let initState {
-            installForm(with: initState, source: source)
+            installForm(with: initState, visit: visit)
         } else {
-            resolveAndInstallForm(source: source)
+            resolveAndInstallForm(visit: visit)
         }
     }
 }
@@ -79,24 +88,24 @@ private extension SwapsTabHostViewController {
             return
         }
 
-        resetForm(prefilledWith: nil, source: .swapsTab)
+        resetForm(prefilledWith: nil, visit: currentVisit?.visit ?? .init(source: .swapsTab))
     }
 
-    func resolveAndInstallForm(source: SwapSource) {
+    func resolveAndInstallForm(visit: SwapSetupVisit) {
         guard let wallet = walletSettings.value else {
-            installForm(with: SwapSetupInitState(payChainAsset: nil), source: source)
+            installForm(with: SwapSetupInitState(payChainAsset: nil), visit: visit)
             return
         }
 
         prefillResolver.resolveInitState(for: wallet) { [weak self] initState in
-            self?.installForm(with: initState, source: source)
+            self?.installForm(with: initState, visit: visit)
         }
     }
 
-    func installForm(with initState: SwapSetupInitState, source: SwapSource) {
+    func installForm(with initState: SwapSetupInitState, visit: SwapSetupVisit) {
         if let formView = SwapSetupViewFactory.createSwapsTabView(
             initState: initState,
-            source: source,
+            visit: visit,
             assetListObservable: assetListObservable,
             formHost: self
         ) {
@@ -134,6 +143,15 @@ private extension SwapsTabHostViewController {
 
 extension SwapsTabHostViewController: EventVisitorProtocol {
     func processSelectedWalletChanged(event _: SelectedWalletSwitched) {
+        guard swapSetupModule?.selectedWallet != walletSettings.value else {
+            return
+        }
+
+        // A full-screen child may add an account while the form is offscreen.
+        if currentVisit?.walletId != walletSettings.value?.metaId {
+            currentVisit = nil
+        }
+
         needsRebuild = true
         prefillResolver.cancel()
         pairPrefillResolver.cancel()

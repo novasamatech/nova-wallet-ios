@@ -262,24 +262,6 @@ final class AssetListWireframe: AssetListWireframeProtocol, SwapFlowPresentable 
         tabBarController.selectedIndex = MainTabBarIndex.staking
     }
 
-    func showCard(
-        from view: AssetListViewProtocol?,
-        wallet: MetaAccountModel
-    ) {
-        checkingSupport(
-            of: .card,
-            for: wallet,
-            sheetPresentingView: view
-        ) {
-            guard let payCardView = PayCardViewFactory.createView() else {
-                return
-            }
-
-            payCardView.controller.hidesBottomBarWhenPushed = true
-            view?.controller.navigationController?.pushViewController(payCardView.controller, animated: true)
-        }
-    }
-
     func dropModalFlow(
         from view: AssetListViewProtocol?,
         completion: @escaping () -> Void
@@ -294,15 +276,12 @@ final class AssetListWireframe: AssetListWireframeProtocol, SwapFlowPresentable 
         from view: ControllerBackedProtocol?,
         for alertType: InlinableAlertView.Model.AlertType
     ) {
-        var url: URL?
+        guard let view else { return }
 
-        switch alertType {
+        let url = switch alertType {
         case .watchOnlyAssetList:
-            url = applicationConfig.watchOnlyURL
-        default: break
+            applicationConfig.watchOnlyURL
         }
-
-        guard let url, let view else { return }
 
         showWeb(
             url: url,

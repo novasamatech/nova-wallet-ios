@@ -133,6 +133,7 @@ Rules:
 - Wireframes are created without dependencies whenever possible; pass shared state through the
   Presenter/Interactor instead.
 - Do not create services inside the Interactor. Inject them from the ViewFactory.
+- Assemble the [analytics companion and seams](../code/analytics.md) in the ViewFactory.
 
 ## Ownership & Reference Rules
 

@@ -22,17 +22,20 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
     var hasRate = false
     var pendingFocus: TextFieldFocus?
 
+    private let applicationHandler: ApplicationHandlerProtocol
     private var detailsAnimationGeneration = 0
 
     init(
         presenter: SwapSetupPresenterProtocol,
         chartViewProvider: AssetPriceChartCompactProviderProtocol,
         placement: SwapSetupPlacement,
+        applicationHandler: ApplicationHandlerProtocol,
         localizationManager: LocalizationManager
     ) {
         self.presenter = presenter
         self.chartViewProvider = chartViewProvider
         self.placement = placement
+        self.applicationHandler = applicationHandler
         super.init(nibName: nil, bundle: nil)
         self.localizationManager = localizationManager
     }
@@ -67,6 +70,8 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewDidAppear(animated)
 
         isOnScreen = true
+        applicationHandler.delegate = self
+        presenter.didChangeVisibility(true)
         applyPendingFocus()
         presenter.didChangeChartVisibility()
         updateFrontmostCheck()
@@ -76,6 +81,7 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewWillDisappear(animated)
 
         isOnScreen = false
+        applicationHandler.delegate = nil
         updateFrontmostCheck()
     }
 
@@ -83,6 +89,13 @@ final class SwapSetupViewController: UIViewController, ViewHolder {
         super.viewDidDisappear(animated)
 
         clearKeyboardHandler()
+        presenter.didChangeVisibility(false)
+    }
+}
+
+extension SwapSetupViewController: ApplicationHandlerDelegate {
+    func didReceiveWillEnterForeground(notification _: Notification) {
+        presenter.refreshPricesIfStale()
     }
 }
 
@@ -94,12 +107,15 @@ private extension SwapSetupViewController {
         case .swapsTab:
             rootView.setupTabHeader()
         case .flow:
-            navigationItem.rightBarButtonItem = UIBarButtonItem(
-                image: R.image.iconSettingsFilled(),
-                style: .plain,
-                target: self,
-                action: #selector(settingsAction)
-            )
+            navigationItem.rightBarButtonItems = [
+                UIBarButtonItem(
+                    image: R.image.iconSettingsFilled(),
+                    style: .plain,
+                    target: self,
+                    action: #selector(settingsAction)
+                ),
+                UIBarButtonItem(customView: rootView.navigationHistoryButton)
+            ]
         }
     }
 
@@ -116,12 +132,15 @@ private extension SwapSetupViewController {
             (rootView.rateButton, #selector(rateInfoAction), .touchUpInside),
             (rootView.detailsView.rateCell, #selector(rateInfoAction), .touchUpInside),
             (rootView.detailsView.routeCell, #selector(routeDetailsAction), .touchUpInside),
+            (rootView.detailsView.routeCell.titleButton, #selector(routeInfoAction), .touchUpInside),
             (rootView.detailsView.networkFeeCell, #selector(networkFeeInfoAction), .touchUpInside),
             (rootView.detailsView.priceDifferenceCell, #selector(priceDifferenceInfoAction), .touchUpInside),
             (rootView.detailsView.slippageCell, #selector(settingsAction), .touchUpInside),
             (rootView.detailsView.titleControl, #selector(detailsExpansionAction), .valueChanged),
             (rootView.depositTokenButton, #selector(depositTokenAction), .touchUpInside),
-            (rootView.tabSettingsButton, #selector(settingsAction), .touchUpInside)
+            (rootView.tabSettingsButton, #selector(settingsAction), .touchUpInside),
+            (rootView.tabHistoryButton, #selector(historyAction), .touchUpInside),
+            (rootView.navigationHistoryButton, #selector(historyAction), .touchUpInside)
         ]
 
         targets.forEach { control, selector, event in
@@ -219,6 +238,10 @@ private extension SwapSetupViewController {
         presenter.showRouteDetails()
     }
 
+    @objc func routeInfoAction() {
+        presenter.showRouteInfo()
+    }
+
     @objc func priceDifferenceInfoAction() {
         presenter.showPriceDifferenceInfo()
     }
@@ -236,8 +259,14 @@ private extension SwapSetupViewController {
         presenter.showSettings()
     }
 
+    @objc func historyAction() {
+        view.endEditing(true)
+        presenter.showHistory()
+    }
+
     @objc func depositTokenAction() {
         presenter.depositInsufficientToken()
+        notifyWhenFrontmost()
     }
 
     @objc func detailsExpansionAction() {

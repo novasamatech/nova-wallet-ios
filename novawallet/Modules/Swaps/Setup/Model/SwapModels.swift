@@ -8,19 +8,22 @@ struct SwapSetupInitState {
     let feeChainAsset: ChainAsset?
     let amount: Decimal?
     let direction: AssetConversion.Direction?
+    let checksAddedPayAccount: Bool
 
     init(
         payChainAsset: ChainAsset?,
         receiveChainAsset: ChainAsset? = nil,
         feeChainAsset: ChainAsset? = nil,
         amount: Decimal? = nil,
-        direction: AssetConversion.Direction? = nil
+        direction: AssetConversion.Direction? = nil,
+        checksAddedPayAccount: Bool = false
     ) {
         self.payChainAsset = payChainAsset
         self.receiveChainAsset = receiveChainAsset
         self.feeChainAsset = feeChainAsset
         self.amount = amount
         self.direction = direction
+        self.checksAddedPayAccount = checksAddedPayAccount
     }
 }
 

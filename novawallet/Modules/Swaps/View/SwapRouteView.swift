@@ -8,7 +8,7 @@ final class SwapRouteItemView: LoadableIconDetailsView {
 extension SwapRouteItemView: RouteItemViewProtocol {
     struct ItemViewModel {
         let title: String?
-        let icon: ImageViewModelProtocol
+        let icon: ImageViewModelProtocol?
 
         var hasTitle: Bool {
             if let title, !title.isEmpty {
@@ -54,6 +54,7 @@ extension SwapRouteItemView: RouteItemViewProtocol {
         )
 
         detailsLabel.isHidden = !routeItemViewModel.hasTitle
+        hidesIcon = routeItemViewModel.icon == nil
     }
 }
 

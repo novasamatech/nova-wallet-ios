@@ -49,11 +49,7 @@ class NetworkDetailsNodeTableViewCell: PlainBaseTableViewCell<NetworkDetailsNode
     }
 
     func bind(viewModel: NetworkDetailsViewLayout.NodeModel) {
-        if viewModel.dimmed || viewModel.connectionState == .disconnected {
-            isUserInteractionEnabled = false
-        } else {
-            isUserInteractionEnabled = true
-        }
+        isUserInteractionEnabled = viewModel.managementOnly || !viewModel.dimmed
 
         contentDisplayView.bind(viewModel: viewModel)
     }
@@ -147,7 +143,7 @@ final class NetworkDetailsNodeView: UIView {
         nameLabel.text = viewModel.name
         urlLabel.text = viewModel.url
 
-        if viewModel.dimmed || viewModel.connectionState == .disconnected {
+        if viewModel.dimmed {
             nameLabel.apply(style: .footnoteSecondary)
             selectionImageView.startShimmeringOpacity()
         } else {
@@ -256,6 +252,7 @@ private extension NetworkDetailsNodeView {
                 networkStatusIcon.image = R.image.iconConnectionStatusBad()
             }
         case .disconnected:
+            networkStatusLabel.stopShimmering()
             networkStatusLabel.text = nil
             networkStatusIcon.image = R.image.iconConnectionStatusConnecting()
         case let .unknown(string):

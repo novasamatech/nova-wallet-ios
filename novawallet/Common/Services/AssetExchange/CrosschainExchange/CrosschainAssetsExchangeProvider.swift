@@ -111,12 +111,17 @@ final class CrosschainAssetsExchangeProvider: AssetsExchangeBaseProvider {
 
     override func performSetup() {
         syncService.notificationCallback = { [weak self] transfersResult in
+            guard let self else { return }
+
             switch transfersResult {
             case let .success(transfers):
-                self?.xcmTransfers = transfers
-                self?.updateStateIfNeeded()
+                xcmTransfers = transfers
+                updateStateIfNeeded()
             case let .failure(error):
-                self?.logger.error("Xcm trasfers fetch failed \(error)")
+                logger.error("Xcm transfers fetch failed \(error)")
+                if xcmTransfers == nil {
+                    updateState(with: [])
+                }
             }
         }
 
@@ -140,5 +145,8 @@ final class CrosschainAssetsExchangeProvider: AssetsExchangeBaseProvider {
     override func performThrottle() {
         syncService.throttle()
         chainRegistry.chainsUnsubscribe(self)
+        syncQueue.async { [weak self] in
+            self?.allChains = nil
+        }
     }
 }

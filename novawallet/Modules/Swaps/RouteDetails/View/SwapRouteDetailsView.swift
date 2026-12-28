@@ -6,6 +6,11 @@ final class SwapRouteDetailsView: UIView {
     private var stepViews: [BorderedLabelView] = []
 
     func bind(viewModel: SwapRouteDetailsViewModel) {
+        if let items = itemListView?.arrangedSubviews as? [SwapRouteDetailsItemView], items.count == viewModel.count {
+            zip(items, viewModel).forEach { $0.contentView.bind(viewModel: $1) }
+            return
+        }
+
         updateItemsView(for: viewModel)
         updateLineView()
         updateStepViews()

@@ -5,6 +5,8 @@ final class SwapReviewPairView: UIView {
     let payCardView = SwapElementView(style: .review)
     let receiveCardView = SwapElementView(style: .review)
 
+    private lazy var stackView = SwapPairCardStack(arrangedSubviews: [payCardView, receiveCardView])
+
     let arrowBackgroundView: RoundedView = .create {
         $0.apply(style: .swapReviewArrow)
     }
@@ -12,6 +14,11 @@ final class SwapReviewPairView: UIView {
     let arrowImageView: UIImageView = .create {
         $0.image = R.image.iconForwardPrimary()?.tinted(with: R.color.colorTextSecondary()!)
         $0.contentMode = .scaleAspectFit
+    }
+
+    func showArrowCutout() {
+        stackView.arrowSize = Constants.arrowSize
+        arrowBackgroundView.fillColor = .clear
     }
 
     override init(frame: CGRect) {
@@ -30,11 +37,8 @@ final class SwapReviewPairView: UIView {
 
 private extension SwapReviewPairView {
     func setupLayout() {
-        let stackView = UIView.hStack(
-            distribution: .fillEqually,
-            spacing: Constants.cardsSpacing,
-            [payCardView, receiveCardView]
-        )
+        stackView.distribution = .fillEqually
+        stackView.spacing = Constants.cardsSpacing
 
         addSubview(stackView)
         stackView.snp.makeConstraints { $0.edges.equalToSuperview() }

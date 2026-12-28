@@ -20,10 +20,6 @@ extension Banners.Domain {
             .dApps
         case .assets:
             .assets
-        case .ahmKusama:
-            .ahmKusama
-        case .ahmPolkadot:
-            .ahmPolkadot
         }
     }
 }

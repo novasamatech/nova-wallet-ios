@@ -1,445 +1,271 @@
-import UIKit
+import Foundation
 import SubstrateSdk
-import Foundation_iOS
 import Operation_iOS
 
 final class NetworkDetailsInteractor {
     weak var presenter: NetworkDetailsInteractorOutputProtocol?
 
     private let eventCenter: EventCenterProtocol
-
-    private let connectionFactory: ConnectionFactoryProtocol
     private let chainRegistry: ChainRegistryProtocol
+    private let proxyRouting: EvmRpcProxyRoutingProtocol
     private let repository: AnyDataProviderRepository<ChainModel>
-    private let nodePingOperationFactory: NodePingOperationFactoryProtocol
+    private let monitor: NetworkNodeMonitor
     private let operationQueue: OperationQueue
+    private let chainObserver = NSObject()
+    private var stateSubscription: Subscription?
 
-    private var filteredNodes: Set<ChainNodeModel> = []
-    private var nodesConnections: [URL: ChainConnection] = [:]
-    private var urlToNode: [URL: ChainNodeModel] = [:]
-
-    private var currentSelectedNode: ChainNodeModel?
-
+    private weak var previousSave: Operation?
+    private var activeURL: URL?
+    private var lastEditURL: String?
     private var chain: ChainModel
+    private var nodes: NetworkDetailsNodes?
 
     init(
         chain: ChainModel,
         eventCenter: EventCenterProtocol,
-        connectionFactory: ConnectionFactoryProtocol,
         chainRegistry: ChainRegistryProtocol,
+        proxyRouting: EvmRpcProxyRoutingProtocol,
         repository: AnyDataProviderRepository<ChainModel>,
-        nodePingOperationFactory: NodePingOperationFactoryProtocol,
+        monitor: NetworkNodeMonitor,
         operationQueue: OperationQueue
     ) {
         self.chain = chain
         self.eventCenter = eventCenter
-        self.connectionFactory = connectionFactory
         self.chainRegistry = chainRegistry
+        self.proxyRouting = proxyRouting
         self.repository = repository
-        self.nodePingOperationFactory = nodePingOperationFactory
+        self.monitor = monitor
         self.operationQueue = operationQueue
     }
-}
 
-// MARK: NetworkDetailsInteractorInputProtocol
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+        chainRegistry.chainsUnsubscribe(chainObserver)
+        stopStateSubscription()
+        monitor.stop()
+    }
+}
 
 extension NetworkDetailsInteractor: NetworkDetailsInteractorInputProtocol {
     func setup() {
-        filteredNodes = filtered(chain.nodes)
+        monitor.delegate = self
 
-        presenter?.didReceive(
-            chain,
-            filteredNodes: filteredNodes
-        )
-
-        subscribeChainChanges()
-
-        guard chain.syncMode.enabled() else { return }
-
-        connectToNodes(of: chain)
-    }
-
-    func setSetNetworkConnection(enabled: Bool) {
-        let saveOperation = repository.saveOperation(
-            { [weak self] in
-                guard let self else { return [] }
-
-                let updatedChain = enabled
-                    ? chain.updatingSyncMode(for: .full)
-                    : chain.updatingSyncMode(for: .disabled)
-
-                return [updatedChain]
-            },
-            { [] }
-        )
-
-        executeDataOperationWithErrorHandling(saveOperation) { [weak self] in
-            guard let chain = self?.chain else { return }
-
-            self?.eventCenter.notify(
-                with: NetworkEnabledChanged(
-                    chainId: chain.chainId,
-                    enabled: enabled
-                )
+        if EvmRpcProxyChains.pathByChainId[chain.chainId] != nil {
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(routesDidChange(_:)),
+                name: .evmRpcProxyRoutesDidChange,
+                object: nil
             )
         }
+
+        refreshNodes()
+        chainRegistry.chainsSubscribe(chainObserver, runningInQueue: .main) { [weak self] changes in
+            guard let self,
+                  let latest = changes.last(where: { $0.item?.chainId == self.chain.chainId })?.item,
+                  latest != chain else {
+                return
+            }
+
+            chain = latest
+            refreshNodes()
+        }
+    }
+
+    func setNetworkConnection(enabled: Bool) {
+        updateChain({ latest in
+            latest.updatingSyncMode(for: enabled ? .full : .disabled)
+        }, onSuccess: { [eventCenter, chainId = chain.chainId] in
+            eventCenter.notify(with: NetworkEnabledChanged(chainId: chainId, enabled: enabled))
+        })
     }
 
     func setAutoBalance(enabled: Bool) {
-        let saveOperation = repository.saveOperation(
-            { [weak self] in
-                guard let self else { return [] }
+        if let stateSubscription, !stateSubscription.hasReceivedState {
+            stateSubscription.pendingAutoOff = !enabled
+            if !enabled { return }
+        }
 
-                guard let currentSelectedNode, !enabled else {
-                    return [chain.updatingConnectionMode(for: .autoBalanced)]
-                }
+        if enabled {
+            updateChain({ latest in
+                guard latest.syncMode.enabled() else { return nil }
 
-                return [chain.updatingConnectionMode(for: .manual(currentSelectedNode))]
-            },
-            { [] }
-        )
-
-        executeDataOperationWithErrorHandling(saveOperation)
+                return latest.updatingConnectionMode(for: .autoBalanced)
+            }, onSuccess: { [weak self] in
+                self?.refreshSelection()
+            })
+        } else if let selected = nodes?.selectedNode {
+            pin(selected, switchingOffAuto: true)
+        } else {
+            refreshSelection()
+        }
     }
 
     func selectNode(_ node: ChainNodeModel) {
-        let saveOperation = repository.saveOperation(
-            { [weak self] in
-                guard let self else { return [] }
+        guard nodes?.canSelect(node) == true else { return }
 
-                return [chain.updatingConnectionMode(for: .manual(node))]
-            },
-            { [] }
-        )
-
-        executeDataOperationWithErrorHandling(saveOperation)
+        stateSubscription?.pendingAutoOff = false
+        pin(node, switchingOffAuto: false)
     }
 
     func deleteNode(_ node: ChainNodeModel) {
-        delete(node, for: chain)
+        updateChain { latest in
+            guard let target = latest.nodes.first(where: { $0.url == node.url && $0.source == node.source }) else {
+                return nil
+            }
+
+            let updated = latest.removing(node: target)
+            if case let .manual(pin) = latest.connectionMode, pin.url == target.url {
+                return updated.updatingConnectionMode(for: .autoBalanced)
+            }
+
+            return updated
+        }
     }
 
     func deleteNetwork() {
-        let deleteOperation = repository.saveOperation(
-            { [] },
-            { [weak self] in
-                guard let self else { return [] }
-
-                return [chain.chainId]
-            }
-        )
-
-        executeDataOperationWithErrorHandling(deleteOperation) { [weak self] in
+        updateChain({ _ in nil }, deleting: [chain.chainId], onSuccess: { [weak self] in
             self?.presenter?.didDeleteNetwork()
-        }
+        })
     }
 }
 
-// MARK: WebSocketEngineDelegate
-
-extension NetworkDetailsInteractor: WebSocketEngineDelegate {
-    func webSocketDidSwitchURL(_: AnyObject, newUrl _: URL) {}
-
-    func webSocketDidChangeState(
-        _ connection: AnyObject,
-        from oldState: WebSocketEngine.State,
-        to newState: WebSocketEngine.State
-    ) {
-        guard oldState != newState else { return }
-
-        DispatchQueue.main.async {
-            guard
-                let connection = connection as? ChainConnection,
-                let nodeUrl = connection.urls.first,
-                let urlString = self.urlToNode[nodeUrl]?.url
-            else {
-                return
-            }
-
-            switch newState {
-            case .connecting, .waitingReconnection:
-                self.presenter?.didReceive(
-                    .connecting,
-                    for: urlString,
-                    selected: false
-                )
-            case .notConnected:
-                self.presenter?.didReceive(
-                    .disconnected,
-                    for: urlString,
-                    selected: false
-                )
-            case .connected:
-                self.measureNodePing(
-                    for: nodeUrl,
-                    selected: self.currentSelectedNode?.url == urlString
-                )
-            }
-        }
+extension NetworkDetailsInteractor: NetworkNodeMonitorDelegate {
+    func didReceive(_ state: NetworkNodeConnectionState, for node: ChainNodeModel) {
+        presenter?.didReceive(state, for: node)
     }
 }
-
-// MARK: ConnectionStateSubscription
-
-extension NetworkDetailsInteractor: ConnectionStateSubscription {
-    func didReceive(
-        state: WebSocketEngine.State,
-        for chainId: ChainModel.Id
-    ) {
-        guard
-            chainId == chain.chainId,
-            !chain.nodes.isEmpty
-        else {
-            return
-        }
-
-        switch state {
-        case let .connected(selectedUrl):
-            updateCurrentSelectedNode(with: selectedUrl)
-            measureNodePing(
-                for: selectedUrl,
-                selected: true
-            )
-        case let .connecting(selectedUrl), let .waitingReconnection(selectedUrl):
-            guard let node = urlToNode[selectedUrl] else {
-                return
-            }
-
-            updateCurrentSelectedNode(with: selectedUrl)
-            presenter?.didReceive(
-                .connecting,
-                for: node.url,
-                selected: true
-            )
-        case let .notConnected(selectedUrl):
-            guard let selectedUrl, let node = urlToNode[selectedUrl] else { return }
-
-            presenter?.didReceive(
-                .disconnected,
-                for: node.url,
-                selected: node.url == currentSelectedNode?.url
-            )
-        }
-    }
-}
-
-// MARK: Private
 
 private extension NetworkDetailsInteractor {
-    func subscribeChainChanges() {
-        chainRegistry.chainsSubscribe(
-            self,
-            runningInQueue: .main
-        ) { [weak self] changes in
-            let changedChain = changes
-                .filter { change in
-                    change.item?.chainId == self?.chain.chainId
-                }
-                .first?
-                .item
+    final class Subscription: ConnectionStateSubscription {
+        weak var interactor: NetworkDetailsInteractor?
+        private(set) var hasReceivedState = false
+        var pendingAutoOff = false
 
-            guard
-                let self,
-                let changedChain,
-                chain != changedChain
-            else {
-                return
+        func didReceive(state: WebSocketEngine.State, for chainId: ChainModel.Id) {
+            guard let interactor, interactor.stateSubscription === self,
+                  interactor.chain.chainId == chainId else { return }
+
+            hasReceivedState = true
+
+            interactor.activeURL = switch state {
+            case let .connected(url), let .connecting(url), let .waitingReconnection(url):
+                url
+            case let .notConnected(url):
+                url
             }
 
-            filteredNodes = filtered(changedChain.nodes)
+            interactor.refreshSelection()
 
-            toggleNodesAfterChainUpdate(for: changedChain)
+            if pendingAutoOff {
+                pendingAutoOff = false
+                interactor.setAutoBalance(enabled: false)
+            }
+        }
+    }
 
-            presenter?.didReceive(
-                changedChain,
-                filteredNodes: filteredNodes
+    func stopStateSubscription() {
+        guard let subscription = stateSubscription else { return }
+
+        stateSubscription = nil
+        activeURL = nil
+        chainRegistry.unsubscribeChainState(subscription, chainId: chain.chainId)
+    }
+
+    @objc func routesDidChange(_: Notification) {
+        refreshNodes()
+    }
+
+    func refreshNodes() {
+        if !chain.syncMode.enabled() {
+            stopStateSubscription()
+        } else if stateSubscription == nil {
+            let subscription = Subscription()
+            subscription.interactor = self
+            stateSubscription = subscription
+            chainRegistry.subscribeChainState(subscription, chainId: chain.chainId)
+        }
+
+        let snapshot = refreshSelection()
+        monitor.update(
+            chain: chain,
+            nodes: snapshot.monitorableNodes,
+            novaURL: snapshot.novaNode?.getUrl(for: chain.chainId)
+        )
+    }
+
+    @discardableResult
+    func refreshSelection() -> NetworkDetailsNodes {
+        let snapshot = NetworkDetailsNodes(
+            chain: chain,
+            novaNode: proxyRouting.route(for: chain.chainId)?.node,
+            activeURL: activeURL,
+            lastEditURL: lastEditURL
+        )
+        if let editNode = snapshot.editNode {
+            lastEditURL = editNode.url
+        }
+        nodes = snapshot
+        presenter?.didReceive(chain, nodes: snapshot)
+        return snapshot
+    }
+
+    func pin(_ node: ChainNodeModel, switchingOffAuto: Bool) {
+        let selectingNova = node == nodes?.novaNode
+        let displayedURL = node.getUrl(for: chain.chainId)
+        updateChain({ [proxyRouting] latest in
+            guard !switchingOffAuto || latest.connectionMode == .autoBalanced else { return nil }
+
+            let current = NetworkDetailsNodes(
+                chain: latest,
+                novaNode: proxyRouting.route(for: latest.chainId)?.node,
+                activeURL: displayedURL
             )
-
-            addNewNodesIfNeeded(for: changedChain)
-            chain = changedChain
-        }
-
-        chainRegistry.subscribeChainState(
-            self,
-            chainId: chain.chainId
-        )
-    }
-
-    func addNewNodesIfNeeded(for changedChain: ChainModel) {
-        let newNodes = changedChain.nodes.subtracting(chain.nodes)
-
-        guard !newNodes.isEmpty else { return }
-
-        newNodes.forEach { connectTo($0, of: changedChain) }
-    }
-
-    func toggleNodesAfterChainUpdate(for changedChain: ChainModel) {
-        guard chain.syncMode != changedChain.syncMode else {
-            return
-        }
-
-        if changedChain.syncMode.enabled() {
-            connectToNodes(of: changedChain)
-        } else {
-            disconnectNodes()
-        }
-    }
-
-    func updateCurrentSelectedNode(with updatedUrl: URL?) {
-        let newSelectedNode: ChainNodeModel = switch chain.connectionMode {
-        case let .manual(chainNodeModel):
-            chainNodeModel
-        case .autoBalanced:
-            if let updatedUrl, let node = urlToNode[updatedUrl] {
-                node
-            } else {
-                chain.nodes.first!
-            }
-        }
-
-        guard let nodeUrl = newSelectedNode.getUrl() else {
-            return
-        }
-
-        if let currentSelectedNode, currentSelectedNode.url != newSelectedNode.url {
-            nodesConnections[nodeUrl] = chainRegistry.getConnection(for: chain.chainId)
-            connectTo(currentSelectedNode, of: chain)
-        } else {
-            nodesConnections[nodeUrl] = chainRegistry.getConnection(for: chain.chainId)
-        }
-
-        currentSelectedNode = newSelectedNode
-    }
-
-    func connectToNodes(of chain: ChainModel) {
-        filteredNodes.forEach { connectTo($0, of: chain) }
-    }
-
-    func delete(
-        _ node: ChainNodeModel,
-        for chain: ChainModel
-    ) {
-        let wrapper = nodeDeletionWrapper(node, chain: chain)
-
-        execute(
-            wrapper: wrapper,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            switch result {
-            case .success:
-                guard let url = node.getUrl() else {
-                    return
-                }
-
-                self?.nodesConnections[url] = nil
-                self?.urlToNode[url] = nil
-
-                if node.url == self?.currentSelectedNode?.url {
-                    self?.currentSelectedNode = nil
-                }
-            case .failure:
-                self?.presenter?.didReceive(CommonError.dataCorruption)
-            }
-        }
-    }
-
-    func nodeDeletionWrapper(
-        _ node: ChainNodeModel,
-        chain: ChainModel
-    ) -> CompoundOperationWrapper<Void> {
-        let updatedChain = if node == currentSelectedNode {
-            chain
-                .removing(node: node)
-                .updatingConnectionMode(for: .autoBalanced)
-        } else {
-            chain.removing(node: node)
-        }
-
-        let updateOperation = repository.saveOperation(
-            { [updatedChain] },
-            { [] }
-        )
-
-        return CompoundOperationWrapper(targetOperation: updateOperation)
-    }
-
-    func connectTo(
-        _ node: ChainNodeModel,
-        of chain: ChainModel
-    ) {
-        guard
-            let connection = try? connectionFactory.createConnection(
-                for: node,
-                chain: chain,
-                delegate: self
-            ),
-            let url = connection.urls.first else {
-            return
-        }
-
-        nodesConnections[url] = connection
-        urlToNode[url] = node
-    }
-
-    func disconnectNodes() {
-        nodesConnections.values.forEach { connection in
-            connection.disconnect(true)
-        }
-
-        nodesConnections = [:]
-        urlToNode = [:]
-    }
-
-    func measureNodePing(
-        for nodeUrl: URL,
-        selected: Bool
-    ) {
-        guard let connection = nodesConnections[nodeUrl] else {
-            return
-        }
-
-        let nodePingOperation = nodePingOperationFactory.createOperation(
-            for: chain,
-            connection: connection
-        )
-
-        execute(
-            operation: nodePingOperation,
-            inOperationQueue: operationQueue,
-            runningCallbackIn: .main
-        ) { [weak self] result in
-            guard let urlString = self?.urlToNode[nodeUrl]?.url else {
-                return
+            guard selectingNova == (node == current.novaNode),
+                  let mode = current.connectionMode(for: node) else {
+                return nil
             }
 
-            switch result {
-            case let .success(ping):
-                self?.presenter?.didReceive(
-                    .pinged(ping),
-                    for: urlString,
-                    selected: selected
-                )
-            case .failure:
-                self?.presenter?.didReceive(
-                    .unknown,
-                    for: urlString,
-                    selected: selected
-                )
+            return latest.updatingConnectionMode(for: mode)
+        }, onSuccess: { [weak self] in
+            if switchingOffAuto {
+                self?.refreshSelection()
             }
-        }
+        })
     }
 
-    func filtered(_ nodes: Set<ChainNodeModel>) -> Set<ChainNodeModel> {
-        nodes.filter { NSPredicate.ws.evaluate(with: $0.url) }
-    }
-
-    func executeDataOperationWithErrorHandling(
-        _ operation: BaseOperation<Void>,
+    func updateChain(
+        _ transform: @escaping (ChainModel) -> ChainModel?,
+        deleting ids: [ChainModel.Id] = [],
         onSuccess: (() -> Void)? = nil
     ) {
+        let fetch = repository.fetchOperation(by: chain.chainId, options: .init())
+        if let previousSave, !previousSave.isFinished {
+            fetch.addDependency(previousSave)
+            fetch.completionBlock = { [weak fetch, weak previousSave] in
+                if let previousSave {
+                    fetch?.removeDependency(previousSave)
+                }
+            }
+        }
+
+        let save = repository.saveOperation(
+            {
+                guard let latest = try fetch.extractNoCancellableResultData() else {
+                    throw CommonError.dataCorruption
+                }
+
+                guard let updated = transform(latest) else { return [] }
+
+                return [updated]
+            },
+            { ids }
+        )
+        save.addDependency(fetch)
+        previousSave = save
+
         execute(
-            operation: operation,
+            wrapper: CompoundOperationWrapper(targetOperation: save, dependencies: [fetch]),
             inOperationQueue: operationQueue,
             runningCallbackIn: .main
         ) { [weak self] result in
@@ -450,12 +276,5 @@ private extension NetworkDetailsInteractor {
                 self?.presenter?.didReceive(CommonError.dataCorruption)
             }
         }
-    }
-}
-
-extension NetworkDetailsInteractor {
-    enum ConnectionState {
-        case connecting
-        case connected
     }
 }

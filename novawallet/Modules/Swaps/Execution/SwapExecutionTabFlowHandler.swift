@@ -2,7 +2,7 @@ import UIKit
 import NovaAnalytics
 
 protocol SwapsTabFormResetting: AnyObject {
-    func resetForm(prefilledWith initState: SwapSetupInitState?, source: SwapSource)
+    func resetForm(prefilledWith initState: SwapSetupInitState?, visit: SwapSetupVisit)
 }
 
 protocol SwapsTabAssetDetailsShowing: AnyObject {
@@ -32,15 +32,23 @@ private extension SwapExecutionTabFlowHandler {
         source: SwapSource = .swapsTab,
         completion: (() -> Void)? = nil
     ) {
+        returnToForm(
+            from: view,
+            initState: SwapSetupInitState(payChainAsset: payChainAsset, receiveChainAsset: receiveChainAsset),
+            source: source,
+            completion: completion
+        )
+    }
+
+    func returnToForm(
+        from view: ControllerBackedProtocol?,
+        initState: SwapSetupInitState,
+        source: SwapSource,
+        completion: (() -> Void)? = nil
+    ) {
         flowHost(of: view)?.dismiss(animated: true, completion: completion)
 
-        formHost?.resetForm(
-            prefilledWith: SwapSetupInitState(
-                payChainAsset: payChainAsset,
-                receiveChainAsset: receiveChainAsset
-            ),
-            source: source
-        )
+        formHost?.resetForm(prefilledWith: initState, visit: .init(source: source))
     }
 
     func finishSwappedFlow(
@@ -93,17 +101,8 @@ extension SwapExecutionTabFlowHandler: SwapExecutionFlowHandling {
         )
     }
 
-    func retryFlow(
-        from view: ControllerBackedProtocol?,
-        payChainAsset: ChainAsset,
-        receiveChainAsset: ChainAsset
-    ) {
-        returnToForm(
-            from: view,
-            payChainAsset: payChainAsset,
-            receiveChainAsset: receiveChainAsset,
-            source: .retry
-        )
+    func retryFlow(from view: ControllerBackedProtocol?, initState: SwapSetupInitState) {
+        returnToForm(from: view, initState: initState, source: .retry)
     }
 
     func closeFlow(
@@ -142,7 +141,7 @@ extension SwapExecutionTabFlowHandler: SwapExecutionFlowHandling {
                 payChainAsset: payChainAsset,
                 receiveChainAsset: receiveChainAsset
             ),
-            source: .swapsTab
+            visit: .init(source: .swapsTab)
         )
     }
 }

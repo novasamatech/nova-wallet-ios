@@ -14,8 +14,6 @@ enum UniversalLink {
         case staking
         case governance = "gov"
         case dApp = "dapp"
-        case card
-        case assetHubMigration = "ahm"
         case gift
     }
 
@@ -80,18 +78,6 @@ enum UniversalLink {
     enum DAppScreen {
         enum QueryKey {
             static let url = "url"
-        }
-    }
-
-    enum AssetHubMigration {
-        enum QueryKey {
-            static let chainId = "chainId"
-        }
-    }
-
-    enum CardScreen {
-        enum QueryKey {
-            static let provider = "provider"
         }
     }
 

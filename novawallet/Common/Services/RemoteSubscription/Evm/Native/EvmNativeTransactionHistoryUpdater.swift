@@ -10,7 +10,7 @@ protocol EvmNativeTransactionHistoryUpdaterProtocol {
 
 final class EvmNativeTransactionHistoryUpdater {
     let repository: AnyDataProviderRepository<TransactionHistoryItem>
-    let operationFactory: EthereumOperationFactoryProtocol
+    let chainRegistry: ChainRegistryProtocol
     let operationQueue: OperationQueue
     let eventCenter: EventCenterProtocol
     let chainAssetId: ChainAssetId
@@ -20,7 +20,7 @@ final class EvmNativeTransactionHistoryUpdater {
     init(
         chainAssetId: ChainAssetId,
         repository: AnyDataProviderRepository<TransactionHistoryItem>,
-        operationFactory: EthereumOperationFactoryProtocol,
+        chainRegistry: ChainRegistryProtocol,
         operationQueue: OperationQueue,
         eventCenter: EventCenterProtocol,
         accountId: AccountId,
@@ -28,11 +28,20 @@ final class EvmNativeTransactionHistoryUpdater {
     ) {
         self.chainAssetId = chainAssetId
         self.repository = repository
-        self.operationFactory = operationFactory
+        self.chainRegistry = chainRegistry
         self.operationQueue = operationQueue
         self.eventCenter = eventCenter
         self.accountId = accountId
         self.logger = logger
+    }
+
+    private func createOperationFactory() -> EvmWebSocketOperationFactory? {
+        guard let connection = chainRegistry.getOneShotConnection(for: chainAssetId.chainId) else {
+            logger.error("Native history connection unavailable for \(chainAssetId.chainId)")
+            return nil
+        }
+
+        return EvmWebSocketOperationFactory(connection: connection)
     }
 
     private func createTransactionSaveOperation(
@@ -44,9 +53,9 @@ final class EvmNativeTransactionHistoryUpdater {
     ) -> BaseOperation<Void> {
         repository.saveOperation({ [weak self] in
             let txHash = transaction.hash.toHex(includePrefix: true)
-            let receipt = try receiptOperation.extractNoCancellableResultData()
+            let receipt = try receiptOperation.extractNoCancellableResultData()?.validated(for: txHash)
 
-            self?.logger.debug("Tx receipt \(transaction.hash): \(String(describing: receipt))")
+            self?.logger.debug("Tx receipt \(txHash): \(receipt?.localStatus ?? .pending)")
 
             let fee = receipt?.fee.map { String($0) }
 
@@ -90,6 +99,8 @@ final class EvmNativeTransactionHistoryUpdater {
         timestamp: Int64,
         chainAssetId: ChainAssetId
     ) {
+        guard let operationFactory = createOperationFactory() else { return }
+
         let wrappers = transactions.reduce([CompoundOperationWrapper<Void>]()) { accum, transaction in
             let txHash = transaction.hash.toHex(includePrefix: true)
             let transactionReceiptOperation = operationFactory.createTransactionReceiptOperation(for: txHash)
@@ -138,6 +149,8 @@ final class EvmNativeTransactionHistoryUpdater {
 
 extension EvmNativeTransactionHistoryUpdater: EvmNativeTransactionHistoryUpdaterProtocol {
     func processEvmNativeTransactions(from blockNumber: BigUInt) {
+        guard let operationFactory = createOperationFactory() else { return }
+
         let operation = operationFactory.createBlockOperation(for: blockNumber)
 
         operation.completionBlock = { [weak self] in

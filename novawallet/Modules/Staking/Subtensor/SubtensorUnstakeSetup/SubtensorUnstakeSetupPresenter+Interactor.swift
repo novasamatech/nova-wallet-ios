@@ -1,6 +1,14 @@
 import Foundation
 
 extension SubtensorUnstakeSetupPresenter {
+    var hasLockedStake: Bool {
+        guard let basis else {
+            return false
+        }
+
+        return basis.locked > 0 || basis.positions.contains { $0.locked > 0 } || !heldHotkeys.isEmpty
+    }
+
     func reloadGroupData() {
         loadValidatorsIfNeeded()
         loadGroupHotkeys()
@@ -73,14 +81,10 @@ private extension SubtensorUnstakeSetupPresenter {
         state.flatMap { SubtensorPortfolioBuilder.build(state: $0).group(netuid: netuid) }
     }
 
-    func presentSubnetRetry(tracksRetry: Bool) {
+    func presentSubnetRetry() {
         wireframe.presentRequestStatus(on: view, locale: selectedLocale) { [weak self] in
             guard let self else {
                 return
-            }
-
-            if tracksRetry {
-                dataAnalytics.trackRetry(.chainRpc)
             }
 
             interactor.loadSubnetsInfo(for: netuid)
@@ -98,7 +102,7 @@ extension SubtensorUnstakeSetupPresenter: SubtensorUnstakeSetupInteractorOutputP
             let subnetInfo = info.subnets.first(where: { $0.netuid == netuid }),
             let subnetPrice = info.prices[netuid] else {
             guard !isSubnetsRefreshForced else {
-                presentSubnetRetry(tracksRetry: false)
+                presentSubnetRetry()
                 return
             }
 
@@ -125,9 +129,8 @@ extension SubtensorUnstakeSetupPresenter: SubtensorUnstakeSetupInteractorOutputP
 
     func didReceiveSubnetsInfoError(_ error: Error) {
         logger.error("Subtensor unstake subnets info failed: \(error)")
-        dataAnalytics.trackFailure(error, endpoint: .chainRpc)
 
-        presentSubnetRetry(tracksRetry: true)
+        presentSubnetRetry()
     }
 
     func didReceiveCatalogue(_ catalogue: SubtensorSubnetCatalogue?) {
